@@ -501,6 +501,7 @@ export const usePlayerStore = defineStore(
     let lastEndTimestamp: number | null = null;
     let lastPausedText = '';
     let tauriCoreCache: typeof import('@tauri-apps/api/core') | null = null;
+    let discordSyncCallId = 0;
 
     const formatRpcTime = (seconds: number): string => {
       if (!seconds || !isFinite(seconds) || seconds < 0) return '0:00';
@@ -519,9 +520,11 @@ export const usePlayerStore = defineStore(
 
     const doSyncDiscord = async (force: boolean = false): Promise<void> => {
       if (!import.meta.client) return;
+      const callId = ++discordSyncCallId;
       try {
         const { isTauri, invoke } = await getTauriCore();
         if (!isTauri()) return;
+        if (callId !== discordSyncCallId) return;
 
         const config = useRuntimeConfig();
         const rawBaseUrl = (config.public.baseUrl as string) || '';
@@ -556,6 +559,8 @@ export const usePlayerStore = defineStore(
           lastIsPlaying = true;
           lastEndTimestamp = endTimestamp;
           lastPausedText = '';
+
+          if (callId !== discordSyncCallId) return;
 
           const buttonUrl = baseUrl ? `${baseUrl}/?play=${currentTrack.value.videoId}` : undefined;
 
@@ -596,6 +601,8 @@ export const usePlayerStore = defineStore(
           lastEndTimestamp = null;
           lastPausedText = pausedText;
 
+          if (callId !== discordSyncCallId) return;
+
           const buttonUrl = baseUrl ? `${baseUrl}/?play=${currentTrack.value.videoId}` : undefined;
 
           await invoke('set_discord_presence', {
@@ -623,6 +630,8 @@ export const usePlayerStore = defineStore(
           lastStartTimestamp = 0;
           lastEndTimestamp = null;
           lastPausedText = '';
+
+          if (callId !== discordSyncCallId) return;
 
           await invoke('set_discord_presence', {
             details: 'ranzaKord',
