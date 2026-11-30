@@ -5,7 +5,7 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [0.2.0-alpha.2] - 2026-11-30
+## [0.2.1-alpha.1] - 2026-11-30
 
 ### Added
 
@@ -22,6 +22,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - **MiniPlayer Titlebar & Corners**: Hid the main desktop titlebar while in MiniPlayer mode so it no longer overlaps the MiniPlayer header, and removed extra `border-radius` causing corner bleed artifacts.
+
+## [0.2.0-alpha.2] - 2026-11-20
+
+### Added
 
 - **Stream Speed Analytics**: Added developer dashboard (`/stream-stats`) tracking YouTube client resolution latency, cache hit performance, and server-side paginated logs.
 - **Playback Persistence**: Automatically save and restore the last played track and timestamp across restarts via cookie, localStorage, and database.
