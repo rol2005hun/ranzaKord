@@ -1,12 +1,97 @@
 #[cfg(desktop)]
 use discord_rich_presence::{activity, DiscordIpc, DiscordIpcClient};
 #[cfg(desktop)]
-use std::sync::{Arc, Mutex};
+use std::sync::mpsc::{self, Sender};
 #[cfg(desktop)]
 use tauri::{Manager, State};
 
 #[cfg(desktop)]
-struct DiscordState(Arc<Mutex<Option<DiscordIpcClient>>>);
+enum DiscordCommand {
+    SetPresence {
+        details: String,
+        state_str: String,
+        large_image: Option<String>,
+        large_text: Option<String>,
+        small_image: Option<String>,
+        small_text: Option<String>,
+        button_url: Option<String>,
+        start_timestamp: Option<i64>,
+        end_timestamp: Option<i64>,
+    },
+    ClearPresence,
+}
+
+#[cfg(desktop)]
+struct DiscordState(Sender<DiscordCommand>);
+
+#[cfg(desktop)]
+fn build_and_set_activity(
+    client: &mut DiscordIpcClient,
+    details: &str,
+    state_str: &str,
+    large_image: Option<&str>,
+    large_text: Option<&str>,
+    small_image: Option<&str>,
+    small_text: Option<&str>,
+    button_url: Option<&str>,
+    start_timestamp: Option<i64>,
+    end_timestamp: Option<i64>,
+) {
+    let mut act = activity::Activity::new()
+        .details(details)
+        .state(state_str)
+        .activity_type(activity::ActivityType::Listening)
+        .status_display_type(activity::StatusDisplayType::State);
+
+    let image = large_image.unwrap_or("logo");
+    let mut assets = activity::Assets::new().large_image(image);
+
+    if let Some(large_txt) = large_text {
+        assets = assets.large_text(large_txt);
+    }
+
+    if let Some(small_img) = small_image {
+        assets = assets.small_image(small_img);
+    }
+    if let Some(small_txt) = small_text {
+        assets = assets.small_text(small_txt);
+    }
+    act = act.assets(assets);
+
+    let mut timestamps = activity::Timestamps::new();
+    let mut has_timestamps = false;
+    if let Some(start) = start_timestamp {
+        timestamps = timestamps.start(start);
+        has_timestamps = true;
+    }
+    if let Some(end) = end_timestamp {
+        timestamps = timestamps.end(end);
+        has_timestamps = true;
+    }
+    if has_timestamps {
+        act = act.timestamps(timestamps);
+    }
+
+    if let Some(url) = button_url {
+        act = act.buttons(vec![activity::Button::new("Listen on ranzaKord", url)]);
+    }
+
+    if let Err(e) = client.set_activity(act.clone()) {
+        eprintln!(
+            "[Discord RPC] Failed to set activity: {:?}. Attempting reconnect...",
+            e
+        );
+        let _ = client.close();
+        if let Err(e2) = client.connect() {
+            eprintln!("[Discord RPC] Failed to connect: {:?}", e2);
+        } else if let Err(e3) = client.set_activity(act) {
+            eprintln!(
+                "[Discord RPC] Failed to set activity after connect: {:?}",
+                e3
+            );
+        }
+    }
+}
 
 #[cfg(desktop)]
 #[tauri::command]
@@ -15,83 +100,32 @@ fn set_discord_presence(
     details: String,
     state_str: String,
     large_image: Option<String>,
+    large_text: Option<String>,
+    small_image: Option<String>,
+    small_text: Option<String>,
     button_url: Option<String>,
     start_timestamp: Option<i64>,
     end_timestamp: Option<i64>,
+    _is_playing: Option<bool>,
 ) -> Result<(), String> {
-    let mut client_guard = state.0.lock().unwrap();
-    if client_guard.is_none() {
-        let mut new_client = DiscordIpcClient::new("1510265493443973140");
-        if new_client.connect().is_ok() {
-            *client_guard = Some(new_client);
-        }
-    }
-    if let Some(client) = client_guard.as_mut() {
-        let mut activity = activity::Activity::new()
-            .details(&details)
-            .state(&state_str)
-            .activity_type(activity::ActivityType::Listening)
-            .status_display_type(activity::StatusDisplayType::State);
-
-        let image = large_image.unwrap_or_else(|| "logo".to_string());
-        activity = activity.assets(
-            activity::Assets::new()
-                .large_image(&image)
-                .large_text("ranzaKord"),
-        );
-
-        let mut timestamps = activity::Timestamps::new();
-        let mut has_timestamps = false;
-        if let Some(start) = start_timestamp {
-            timestamps = timestamps.start(start);
-            has_timestamps = true;
-        }
-        if let Some(end) = end_timestamp {
-            timestamps = timestamps.end(end);
-            has_timestamps = true;
-        }
-        if has_timestamps {
-            activity = activity.timestamps(timestamps);
-        }
-
-        if let Some(ref url) = button_url {
-            activity = activity.buttons(vec![activity::Button::new("Listen on ranzaKord", url)]);
-        }
-
-        if let Err(e) = client.set_activity(activity.clone()) {
-            eprintln!(
-                "[Discord RPC] Failed to set activity: {:?}. Attempting reconnect...",
-                e
-            );
-            let _ = client.close();
-            if let Err(e2) = client.connect() {
-                eprintln!("[Discord RPC] Failed to connect: {:?}", e2);
-            } else if let Err(e3) = client.set_activity(activity) {
-                eprintln!(
-                    "[Discord RPC] Failed to set activity after connect: {:?}",
-                    e3
-                );
-            }
-        }
-    }
+    let _ = state.0.send(DiscordCommand::SetPresence {
+        details,
+        state_str,
+        large_image,
+        large_text,
+        small_image,
+        small_text,
+        button_url,
+        start_timestamp,
+        end_timestamp,
+    });
     Ok(())
 }
 
 #[cfg(desktop)]
 #[tauri::command]
 fn clear_discord_presence(state: State<'_, DiscordState>) -> Result<(), String> {
-    let mut client_guard = state.0.lock().unwrap();
-    if let Some(client) = client_guard.as_mut() {
-        if let Err(e) = client.clear_activity() {
-            eprintln!("[Discord RPC] Failed to clear activity: {:?}", e);
-            let _ = client.close();
-            if let Err(e2) = client.connect() {
-                eprintln!("[Discord RPC] Failed to reconnect on clear: {:?}", e2);
-            } else {
-                let _ = client.clear_activity();
-            }
-        }
-    }
+    let _ = state.0.send(DiscordCommand::ClearPresence);
     Ok(())
 }
 
@@ -104,14 +138,62 @@ pub fn run() {
 
     #[cfg(desktop)]
     {
-        let client_state = Arc::new(Mutex::new(None));
-        let client_clone = Arc::clone(&client_state);
+        let (tx, rx) = mpsc::channel::<DiscordCommand>();
 
         std::thread::spawn(move || {
             let mut client = DiscordIpcClient::new("1510265493443973140");
-            if client.connect().is_ok() {
-                if let Ok(mut guard) = client_clone.lock() {
-                    *guard = Some(client);
+            let mut connected = client.connect().is_ok();
+
+            while let Ok(mut cmd) = rx.recv() {
+                while let Ok(newer) = rx.try_recv() {
+                    cmd = newer;
+                }
+
+                if !connected {
+                    connected = client.connect().is_ok();
+                }
+
+                if !connected {
+                    continue;
+                }
+
+                match cmd {
+                    DiscordCommand::SetPresence {
+                        details,
+                        state_str,
+                        large_image,
+                        large_text,
+                        small_image,
+                        small_text,
+                        button_url,
+                        start_timestamp,
+                        end_timestamp,
+                    } => {
+                        build_and_set_activity(
+                            &mut client,
+                            &details,
+                            &state_str,
+                            large_image.as_deref(),
+                            large_text.as_deref(),
+                            small_image.as_deref(),
+                            small_text.as_deref(),
+                            button_url.as_deref(),
+                            start_timestamp,
+                            end_timestamp,
+                        );
+                    }
+                    DiscordCommand::ClearPresence => {
+                        if let Err(e) = client.clear_activity() {
+                            eprintln!("[Discord RPC] Failed to clear activity: {:?}", e);
+                            let _ = client.close();
+                            if let Err(e2) = client.connect() {
+                                eprintln!("[Discord RPC] Failed to reconnect on clear: {:?}", e2);
+                                connected = false;
+                            } else {
+                                let _ = client.clear_activity();
+                            }
+                        }
+                    }
                 }
             }
         });
@@ -125,7 +207,7 @@ pub fn run() {
             }))
             .plugin(tauri_plugin_updater::Builder::new().build())
             .plugin(tauri_plugin_global_shortcut::Builder::new().build())
-            .manage(DiscordState(client_state))
+            .manage(DiscordState(tx))
             .invoke_handler(tauri::generate_handler![
                 set_discord_presence,
                 clear_discord_presence

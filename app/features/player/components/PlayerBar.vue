@@ -384,49 +384,62 @@ onClickOutside(moreMenuBtnRef, (e) => {
       </div>
 
       <div class="player-bar__right">
-        <div
-          ref="extraControlsRef"
-          class="player-bar__extra-controls"
-          :class="{ 'is-open': isMoreMenuOpen }">
-          <AppTooltip v-if="isDesktopTauri" :text="$t('core.miniPlayer')">
+        <div class="player-bar__more-wrapper">
+          <AppTooltip :text="$t('core.actions.more')">
             <button
-              class="player-bar__btn"
-              :aria-label="$t('core.miniPlayer')"
-              @click="layoutStore.toggleMiniPlayer()">
-              <AppIcon name="ph:picture-in-picture-fill" />
+              ref="moreMenuBtnRef"
+              class="player-bar__btn player-bar__more-btn"
+              :class="{ 'player-bar__btn--active': isMoreMenuOpen }"
+              :aria-label="$t('core.actions.more')"
+              @click="isMoreMenuOpen = !isMoreMenuOpen">
+              <AppIcon name="ph:dots-three-vertical-bold" />
             </button>
           </AppTooltip>
-          <SleepTimerButton />
-          <AppTooltip :text="$t('player.fullscreenVisualizer')">
-            <button
-              class="player-bar__btn"
-              :class="{ 'player-bar__btn--active': layoutStore.isFullscreenVisualizer }"
-              :aria-label="$t('player.fullscreenVisualizer')"
-              @click="layoutStore.toggleFullscreenVisualizer()">
-              <AppIcon name="ph:monitor-play-bold" />
-            </button>
-          </AppTooltip>
-          <AppTooltip :text="$t('player.karaokeMode')">
-            <button
-              class="player-bar__btn"
-              :class="{ 'player-bar__btn--active': isHydrated ? player.isKaraoke.value : false }"
-              :aria-label="$t('player.karaokeMode')"
-              @click="player.toggleKaraoke()">
-              <AppIcon name="ph:magic-wand" />
-            </button>
-          </AppTooltip>
-          <AppTooltip :text="$t('player.lyrics')">
-            <button
-              id="player-lyrics-btn"
-              class="player-bar__btn player-bar__btn--lyrics"
-              :class="{
-                'player-bar__btn--active': isLyricsActive || layoutStore.isMobileLyricsOpen
-              }"
-              :aria-label="$t('player.lyrics')"
-              @click="toggleLyrics">
-              <AppIcon name="ph:microphone-stage" />
-            </button>
-          </AppTooltip>
+
+          <div
+            ref="extraControlsRef"
+            class="player-bar__extra-controls"
+            :class="{ 'is-open': isMoreMenuOpen }">
+            <AppTooltip v-if="isDesktopTauri" :text="$t('core.miniPlayer')">
+              <button
+                class="player-bar__btn"
+                :aria-label="$t('core.miniPlayer')"
+                @click="layoutStore.toggleMiniPlayer()">
+                <AppIcon name="ph:picture-in-picture-fill" />
+              </button>
+            </AppTooltip>
+            <SleepTimerButton />
+            <AppTooltip :text="$t('player.fullscreenVisualizer')">
+              <button
+                class="player-bar__btn"
+                :class="{ 'player-bar__btn--active': layoutStore.isFullscreenVisualizer }"
+                :aria-label="$t('player.fullscreenVisualizer')"
+                @click="layoutStore.toggleFullscreenVisualizer()">
+                <AppIcon name="ph:monitor-play-bold" />
+              </button>
+            </AppTooltip>
+            <AppTooltip :text="$t('player.karaokeMode')">
+              <button
+                class="player-bar__btn"
+                :class="{ 'player-bar__btn--active': isHydrated ? player.isKaraoke.value : false }"
+                :aria-label="$t('player.karaokeMode')"
+                @click="player.toggleKaraoke()">
+                <AppIcon name="ph:magic-wand" />
+              </button>
+            </AppTooltip>
+            <AppTooltip :text="$t('player.lyrics')">
+              <button
+                id="player-lyrics-btn"
+                class="player-bar__btn player-bar__btn--lyrics"
+                :class="{
+                  'player-bar__btn--active': isLyricsActive || layoutStore.isMobileLyricsOpen
+                }"
+                :aria-label="$t('player.lyrics')"
+                @click="toggleLyrics">
+                <AppIcon name="ph:microphone-stage" />
+              </button>
+            </AppTooltip>
+          </div>
         </div>
 
         <div class="player-bar__volume">
@@ -461,17 +474,6 @@ onClickOutside(moreMenuBtnRef, (e) => {
             @input="onVolumeInput" />
           <AppSkeleton v-else height="4px" width="100px" class="player-bar__slider--volume" />
         </div>
-
-        <AppTooltip :text="$t('core.actions.more')">
-          <button
-            ref="moreMenuBtnRef"
-            class="player-bar__btn player-bar__more-btn"
-            :class="{ 'player-bar__btn--active': isMoreMenuOpen }"
-            :aria-label="$t('core.actions.more')"
-            @click="isMoreMenuOpen = !isMoreMenuOpen">
-            <AppIcon name="ph:dots-three-vertical-bold" />
-          </button>
-        </AppTooltip>
       </div>
     </aside>
 
@@ -607,10 +609,31 @@ onClickOutside(moreMenuBtnRef, (e) => {
     gap: var(--space-3);
   }
 
-  &__extra-controls {
+  &__more-wrapper {
+    position: relative;
     display: flex;
     align-items: center;
-    gap: var(--space-3);
+  }
+
+  &__extra-controls {
+    display: none;
+
+    &.is-open {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      place-items: center;
+      position: absolute;
+      bottom: calc(100% + var(--space-4));
+      left: 50%;
+      transform: translateX(-50%);
+      background: var(--color-surface-raised);
+      border: 1px solid var(--color-border);
+      border-radius: var(--radius-lg);
+      padding: var(--space-3);
+      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5);
+      z-index: 1000;
+      gap: var(--space-4);
+    }
   }
 
   &__volume {
@@ -1085,33 +1108,7 @@ onClickOutside(moreMenuBtnRef, (e) => {
   }
 
   &__more-btn {
-    display: none !important;
-  }
-
-  @media (max-width: 1000px) {
-    &__extra-controls {
-      display: none;
-
-      &.is-open {
-        display: grid;
-        grid-template-columns: repeat(2, 1fr);
-        place-items: center;
-        position: absolute;
-        bottom: calc(100% + var(--space-2));
-        right: var(--space-3);
-        background: var(--color-surface-raised);
-        border: 1px solid var(--color-border);
-        border-radius: var(--radius-lg);
-        padding: var(--space-3);
-        box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5);
-        z-index: 1000;
-        gap: var(--space-4);
-      }
-    }
-
-    &__more-btn {
-      display: flex !important;
-    }
+    display: flex;
   }
 }
 

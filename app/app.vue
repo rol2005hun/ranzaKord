@@ -137,7 +137,7 @@ onMounted(async () => {
 <template>
   <div :class="{ 'is-tauri': isTauriDesktop }">
     <ClientOnly>
-      <AppTitlebar v-if="isTauriDesktop" />
+      <AppTitlebar v-if="isTauriDesktop && !layoutStore.isMiniPlayer" />
     </ClientOnly>
     <NuxtRouteAnnouncer />
     <NuxtLayout>
