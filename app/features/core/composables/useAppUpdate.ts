@@ -156,9 +156,8 @@ export function useAppUpdate() {
         assetCount: displayCount > 0 ? displayCount : null
       });
       showModal.value = true;
-    } catch (e) {
-      console.error('checkViaGithub error:', e);
-      // silently ignore — no network or no releases yet
+    } catch (_) {
+      void _;
     }
   }
 
@@ -222,6 +221,13 @@ export function useAppUpdate() {
   }
 
   async function installUpdate() {
+    if (!isTauri && store.info.readyToInstall) {
+      navigator.serviceWorker.getRegistration().then((reg) => {
+        reg?.waiting?.postMessage({ type: 'SKIP_WAITING' });
+        window.location.reload();
+      });
+      return;
+    }
     if (!isTauri || !store.info.available || store.info.externalDownloadUrl) return;
     if (store.info.readyToInstall) {
       await applyUpdate();
