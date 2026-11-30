@@ -5,6 +5,24 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.1-alpha.1] - 2026-11-30
+
+### Added
+
+- **Tauri Waiting & Redesigned OAuth Callback**: Added a dedicated Tauri browser sign-in waiting view on the login page and redesigned the external OAuth callback page with glassmorphic visuals, floating orbs, success animation, and a browser tab close fallback hint.
+- **Paused Discord Rich Presence**: Added a paused Discord RPC status featuring a pause badge icon and current/total playback position indicator (`⏸ mm:ss / mm:ss`).
+- **Compact Desktop Player Controls**: Grouped extra player bar controls (MiniPlayer, Sleep Timer, Visualizer, Karaoke, Lyrics) into the popover menu positioned on the left side of the volume slider on desktop as well.
+
+### Changed
+
+- **Discord RPC Latency**: Moved Discord IPC calls to a dedicated non-blocking Rust worker thread and removed the 2-second frontend throttle on track changes, play/pause, and seek events.
+- **Login Page Styling**: Updated the login logo to match the split-color `ranzaKord` branding and fixed layout overflow/responsiveness on smaller windows.
+- **Download Button Tooltip**: Replaced the native `title` attribute on `DownloadButton` with `<AppTooltip>` for consistent tooltip styling.
+
+### Fixed
+
+- **MiniPlayer Titlebar & Corners**: Hid the main desktop titlebar while in MiniPlayer mode so it no longer overlaps the MiniPlayer header, and removed extra `border-radius` causing corner bleed artifacts.
+
 ## [0.2.0-alpha.2] - 2026-11-20
 
 ### Added

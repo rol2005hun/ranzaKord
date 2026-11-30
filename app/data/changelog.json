@@ -1,5 +1,27 @@
 [
   {
+    "version": "v0.2.1-alpha.1",
+    "date": "2026-11-30",
+    "changes": {
+      "en": [
+        "Redesigned Tauri external OAuth callback page with animated glassmorphic UI and browser tab close fallback",
+        "Enhanced login page with Tauri waiting screen, split-color brand logo, and responsive overflow-free layout",
+        "Minimized Discord RPC latency with a non-blocking Rust worker thread and instant playback state sync",
+        "Added paused Discord Rich Presence status with pause badge icon and playback position indicator",
+        "Desktop player bar now groups extra controls into the compact popover menu next to the volume slider",
+        "Unified custom tooltip styling on the offline download button and fixed MiniPlayer titlebar overlap and corner artifacts"
+      ],
+      "hu": [
+        "Megújult Tauri külső OAuth callback oldal animált üveghatású felülettel és ablakbezárási visszajelzéssel",
+        "Szépített bejelentkező oldal Tauri várakozó nézettel, kétszínű ranzaKord logóval és reszponzív, görgetésmentes elrendezéssel",
+        "Minimalizált Discord RPC késés külön háttérszállal a Rust oldalon és azonnali állapot-szinkronizációval",
+        "Szüneteltetett Discord Rich Presence állapot pause ikonnal és az aktuális lejátszási pozíció kijelzésével",
+        "Asztali nézetben is felugró menübe rendezett extra lejátszó vezérlők a hangerőszabályzó bal oldalán",
+        "Egységes egyedi tooltip stílus a letöltés gombon, valamint a MiniPlayer fejléc-átfedés és sarokhibák javítása"
+      ]
+    }
+  },
+  {
     "version": "v0.2.0-alpha.2",
     "date": "2026-11-20",
     "changes": {

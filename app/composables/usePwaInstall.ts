@@ -1,3 +1,5 @@
+import { isPwaApp } from '@/utils/pwa';
+
 interface BeforeInstallPromptEvent extends Event {
   readonly platforms: string[];
   readonly userChoice: Promise<{
@@ -9,39 +11,27 @@ interface BeforeInstallPromptEvent extends Event {
 
 const deferredPrompt = ref<BeforeInstallPromptEvent | null>(null);
 const isInstalled = ref(false);
+const isStandalone = ref(false);
 const isListenerAttached = ref(false);
 
 export function usePwaInstall() {
-  function checkInstalled(): boolean {
+  function checkStandalone(): boolean {
     if (!import.meta.client) return false;
-    const hasMatchMedia = typeof window !== 'undefined' && typeof window.matchMedia === 'function';
-    const isStandalone =
-      hasMatchMedia &&
-      (window.matchMedia('(display-mode: standalone)').matches ||
-        window.matchMedia('(display-mode: window-controls-overlay)').matches ||
-        window.matchMedia('(display-mode: fullscreen)').matches ||
-        window.matchMedia('(display-mode: minimal-ui)').matches);
-    const isIosStandalone =
-      typeof navigator !== 'undefined' &&
-      (navigator as unknown as { standalone?: boolean }).standalone === true;
-    const isAndroidApp =
-      typeof document !== 'undefined' && document.referrer.startsWith('android-app://');
-    return isStandalone || isIosStandalone || isAndroidApp;
+    return isPwaApp();
   }
 
   function init(): void {
     if (!import.meta.client) return;
-    isInstalled.value = checkInstalled();
 
-    if ('getInstalledRelatedApps' in navigator) {
-      (navigator as unknown as { getInstalledRelatedApps: () => Promise<unknown[]> })
-        .getInstalledRelatedApps()
-        .then((apps) => {
-          if (Array.isArray(apps) && apps.length > 0) {
-            isInstalled.value = true;
-          }
-        })
-        .catch(() => {});
+    const legacyCookie = useCookie('pwa_installed');
+    if (legacyCookie.value) {
+      legacyCookie.value = null;
+    }
+
+    const standalone = checkStandalone();
+    isStandalone.value = standalone;
+    if (standalone) {
+      isInstalled.value = true;
     }
 
     if (isListenerAttached.value) return;
@@ -59,7 +49,9 @@ export function usePwaInstall() {
           const mql = window.matchMedia(query);
           mql.addEventListener?.('change', (e) => {
             if (e.matches) {
+              isStandalone.value = true;
               isInstalled.value = true;
+              document.documentElement.classList.add('is-pwa');
             }
           });
         } catch {
@@ -105,8 +97,11 @@ export function usePwaInstall() {
   }
 
   return {
-    isInstallable: computed(() => !!deferredPrompt.value),
+    isInstallable: computed(
+      () => !isStandalone.value && !isInstalled.value && Boolean(deferredPrompt.value)
+    ),
     isInstalled: computed(() => isInstalled.value),
+    isStandalone: computed(() => isStandalone.value),
     promptInstall
   };
 }

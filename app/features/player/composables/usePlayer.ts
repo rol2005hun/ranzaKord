@@ -1114,7 +1114,7 @@ export function usePlayer() {
       if (import.meta.client && seconds > 0) {
         localStorage.setItem('player_currentTimeSeconds', String(seconds));
       }
-      store.syncDiscordPresence();
+      store.syncDiscordPresence(true);
       if (
         'mediaSession' in navigator &&
         isFinite(store.durationSeconds) &&

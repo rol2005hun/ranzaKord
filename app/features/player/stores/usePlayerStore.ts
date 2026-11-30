@@ -497,70 +497,165 @@ export const usePlayerStore = defineStore(
 
     let lastStartTimestamp = 0;
     let lastTrackId = '';
-    let lastIsPlaying = false;
+    let lastIsPlaying: boolean | null = null;
     let lastEndTimestamp: number | null = null;
+    let lastPausedText = '';
+    let tauriCoreCache: typeof import('@tauri-apps/api/core') | null = null;
+    let discordSyncCallId = 0;
 
-    const doSyncDiscord = async () => {
+    const formatRpcTime = (seconds: number): string => {
+      if (!seconds || !isFinite(seconds) || seconds < 0) return '0:00';
+      const total = Math.floor(seconds);
+      const mins = Math.floor(total / 60);
+      const secs = total % 60;
+      return `${mins}:${secs.toString().padStart(2, '0')}`;
+    };
+
+    const getTauriCore = async (): Promise<typeof import('@tauri-apps/api/core')> => {
+      if (!tauriCoreCache) {
+        tauriCoreCache = await import('@tauri-apps/api/core');
+      }
+      return tauriCoreCache;
+    };
+
+    const doSyncDiscord = async (force: boolean = false): Promise<void> => {
       if (!import.meta.client) return;
+      const callId = ++discordSyncCallId;
       try {
-        const { isTauri, invoke } = await import('@tauri-apps/api/core');
-        if (isTauri()) {
-          if (isPlaying.value && currentTrack.value) {
-            const startTimestamp = Math.round(Date.now() / 1000 - currentTimeSeconds.value) + 1;
+        const { isTauri, invoke } = await getTauriCore();
+        if (!isTauri()) return;
+        if (callId !== discordSyncCallId) return;
 
-            const currentDuration =
-              durationSeconds.value > 0
-                ? durationSeconds.value
-                : currentTrack.value.durationSeconds || 0;
+        const config = useRuntimeConfig();
+        const rawBaseUrl = (config.public.baseUrl as string) || '';
+        const baseUrl = rawBaseUrl.replace(/\/+$/, '');
+        const isHttpsBase = baseUrl.startsWith('https://');
+        const assetBaseUrl = isHttpsBase
+          ? baseUrl
+          : 'https://raw.githubusercontent.com/rol2005hun/ranzaKord/main/public';
+        const pauseIconUrl =
+          'https://cdn.jsdelivr.net/gh/twitter/twemoji@14.0.2/assets/72x72/23f8.png';
 
-            const endTimestamp =
-              currentDuration > 0 ? Math.round(startTimestamp + currentDuration) : null;
+        if (isPlaying.value && currentTrack.value) {
+          const startTimestamp = Math.round(Date.now() / 1000 - currentTimeSeconds.value);
+          const currentDuration =
+            durationSeconds.value > 0
+              ? durationSeconds.value
+              : currentTrack.value.durationSeconds || 0;
+          const endTimestamp =
+            currentDuration > 0 ? Math.round(startTimestamp + currentDuration) : null;
 
-            const isSameTrack = lastTrackId === currentTrack.value.videoId;
-            const isSamePlaying = lastIsPlaying === isPlaying.value;
-            const isSameEnd = lastEndTimestamp === endTimestamp;
-            const drift = Math.abs(startTimestamp - lastStartTimestamp);
+          const isSameTrack = lastTrackId === currentTrack.value.videoId;
+          const isSamePlaying = lastIsPlaying === true;
+          const isSameEnd = lastEndTimestamp === endTimestamp;
+          const drift = Math.abs(startTimestamp - lastStartTimestamp);
 
-            if (isSameTrack && isSamePlaying && isSameEnd && drift <= 2) {
-              return;
-            }
-
-            lastStartTimestamp = startTimestamp;
-            lastTrackId = currentTrack.value.videoId;
-            lastIsPlaying = isPlaying.value;
-            lastEndTimestamp = endTimestamp;
-
-            const config = useRuntimeConfig();
-            const rawBaseUrl = (config.public.baseUrl as string) || '';
-            const baseUrl = rawBaseUrl.replace(/\/+$/, '');
-            const buttonUrl = baseUrl
-              ? `${baseUrl}/?play=${currentTrack.value.videoId}`
-              : undefined;
-
-            await invoke('set_discord_presence', {
-              details: currentTrack.value.title,
-              stateStr: currentTrack.value.artist,
-              largeImage: currentTrack.value.thumbnailUrl,
-              buttonUrl: buttonUrl,
-              startTimestamp,
-              endTimestamp
-            });
-          } else {
-            lastIsPlaying = false;
-            lastTrackId = '';
-            lastStartTimestamp = 0;
-            lastEndTimestamp = null;
-            await invoke('clear_discord_presence');
+          if (!force && isSameTrack && isSamePlaying && isSameEnd && drift <= 2) {
+            return;
           }
+
+          lastStartTimestamp = startTimestamp;
+          lastTrackId = currentTrack.value.videoId;
+          lastIsPlaying = true;
+          lastEndTimestamp = endTimestamp;
+          lastPausedText = '';
+
+          if (callId !== discordSyncCallId) return;
+
+          const buttonUrl = baseUrl ? `${baseUrl}/?play=${currentTrack.value.videoId}` : undefined;
+
+          await invoke('set_discord_presence', {
+            details: currentTrack.value.title,
+            stateStr: currentTrack.value.artist,
+            largeImage: currentTrack.value.thumbnailUrl,
+            largeText: undefined,
+            smallImage: undefined,
+            smallText: undefined,
+            buttonUrl,
+            startTimestamp,
+            endTimestamp,
+            isPlaying: true
+          });
+        } else if (currentTrack.value) {
+          const currentDuration =
+            durationSeconds.value > 0
+              ? durationSeconds.value
+              : currentTrack.value.durationSeconds || 0;
+          const posText = formatRpcTime(currentTimeSeconds.value);
+          const pausedText =
+            currentDuration > 0
+              ? `⏸ ${posText} / ${formatRpcTime(currentDuration)}`
+              : `⏸ ${posText}`;
+
+          const isSameTrack = lastTrackId === currentTrack.value.videoId;
+          const isSamePlaying = lastIsPlaying === false;
+          const isSamePausedText = lastPausedText === pausedText;
+
+          if (!force && isSameTrack && isSamePlaying && isSamePausedText) {
+            return;
+          }
+
+          lastIsPlaying = false;
+          lastTrackId = currentTrack.value.videoId;
+          lastStartTimestamp = 0;
+          lastEndTimestamp = null;
+          lastPausedText = pausedText;
+
+          if (callId !== discordSyncCallId) return;
+
+          const buttonUrl = baseUrl ? `${baseUrl}/?play=${currentTrack.value.videoId}` : undefined;
+
+          await invoke('set_discord_presence', {
+            details: currentTrack.value.title,
+            stateStr: currentTrack.value.artist,
+            largeImage: currentTrack.value.thumbnailUrl,
+            largeText: pausedText,
+            smallImage: pauseIconUrl,
+            smallText: 'Paused',
+            buttonUrl,
+            startTimestamp: null,
+            endTimestamp: null,
+            isPlaying: false
+          });
+        } else {
+          const isSameTrack = lastTrackId === '__idle__';
+          const isSamePlaying = lastIsPlaying === false;
+
+          if (!force && isSameTrack && isSamePlaying) {
+            return;
+          }
+
+          lastIsPlaying = false;
+          lastTrackId = '__idle__';
+          lastStartTimestamp = 0;
+          lastEndTimestamp = null;
+          lastPausedText = '';
+
+          if (callId !== discordSyncCallId) return;
+
+          await invoke('set_discord_presence', {
+            details: 'ranzaKord',
+            stateStr: 'Paused',
+            largeImage: `${assetBaseUrl}/pwa-192x192.png`,
+            largeText: undefined,
+            smallImage: pauseIconUrl,
+            smallText: 'Paused',
+            buttonUrl: baseUrl || undefined,
+            startTimestamp: null,
+            endTimestamp: null,
+            isPlaying: false
+          });
         }
       } catch {
         void 0;
       }
     };
 
-    const syncDiscordPresence = useThrottleFn(doSyncDiscord, 2000, true);
+    const syncDiscordPresence = (force: boolean = false): Promise<void> => doSyncDiscord(force);
 
     if (import.meta.client) {
+      doSyncDiscord();
+
       watch(
         () => durationSeconds.value,
         (newDuration) => {
@@ -568,31 +663,27 @@ export const usePlayerStore = defineStore(
             if (currentTrack.value && !currentTrack.value.durationSeconds) {
               currentTrack.value.durationSeconds = newDuration;
             }
-            syncDiscordPresence();
+            doSyncDiscord();
           }
         }
       );
       watch(
         () => isPlaying.value,
-        (playing) => {
-          if (!playing) {
-            doSyncDiscord();
-          } else {
-            syncDiscordPresence();
-          }
+        () => {
+          doSyncDiscord(true);
         }
       );
 
       watch(
         () => currentTrack.value?.videoId,
         () => {
-          syncDiscordPresence();
+          doSyncDiscord(true);
         }
       );
 
       useIntervalFn(() => {
         if (isPlaying.value) {
-          syncDiscordPresence();
+          doSyncDiscord();
         }
       }, 5000);
 

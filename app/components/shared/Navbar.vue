@@ -2,15 +2,15 @@
 const { currentUser, logout, isAuthenticated } = useAuth();
 const { updateInfo, showUpdateModal } = useAppUpdate();
 const { isOffline } = useNetworkStatus();
-const { isInstalled } = usePwaInstall();
+const { isStandalone, isInstalled } = usePwaInstall();
 const layoutStore = useLayoutStore();
 
 const isDropdownOpen = ref(false);
-const isTauriApp = ref(false);
+const isTauri = ref(false);
 const showDownloadModal = ref(false);
 
 onMounted(() => {
-  isTauriApp.value = '__TAURI_INTERNALS__' in window;
+  isTauri.value = isTauriApp();
 });
 
 watch(
@@ -58,7 +58,7 @@ function closeDropdown() {
       </button>
 
       <button
-        v-if="!isTauriApp && !isInstalled"
+        v-if="!isTauri && !isStandalone && !isInstalled"
         type="button"
         class="app-navbar__download-btn"
         :aria-label="$t('core.nav.downloadApp')"
@@ -188,6 +188,13 @@ function closeDropdown() {
       background-color: var(--color-primary);
       color: var(--color-primary-foreground, #ffffff);
       border-color: var(--color-primary);
+    }
+
+    @media (display-mode: standalone),
+      (display-mode: window-controls-overlay),
+      (display-mode: minimal-ui),
+      (display-mode: fullscreen) {
+      display: none !important;
     }
 
     @media (max-width: 768px) {

@@ -29,49 +29,50 @@ async function handleClick(event: MouseEvent): Promise<void> {
 </script>
 
 <template>
-  <button
-    class="download-btn"
-    :class="[
-      `download-btn--${size}`,
-      `download-btn--${status}`,
-      { 'download-btn--done': isDownloaded }
-    ]"
-    :aria-label="isDownloaded ? t('offline.delete') : t('offline.download')"
-    :title="isDownloaded ? t('offline.delete') : t('offline.download')"
-    @click="handleClick">
-    <span v-if="status === 'downloading'" class="download-btn__progress-ring">
-      <svg viewBox="0 0 24 24" class="download-btn__ring-svg">
-        <circle
-          class="download-btn__ring-bg"
-          cx="12"
-          cy="12"
-          r="10.2"
-          fill="none"
-          stroke-width="2" />
-        <circle
-          class="download-btn__ring-fill"
-          :class="{ 'download-btn__ring-fill--indeterminate': progress <= 0 }"
-          cx="12"
-          cy="12"
-          r="10.2"
-          fill="none"
-          stroke-width="2"
-          :stroke-dasharray="progress > 0 ? `${(progress / 100) * 64.1} 64.1` : '18 46.1'"
-          stroke-linecap="round"
-          transform="rotate(-90 12 12)" />
-      </svg>
-      <AppIcon name="ph:arrow-down" class="download-btn__icon download-btn__icon--small" />
-    </span>
-    <AppIcon
-      v-else-if="status === 'error'"
-      name="ph:warning-circle"
-      class="download-btn__icon download-btn__icon--error" />
-    <AppIcon
-      v-else-if="isDownloaded"
-      name="ph:check-circle-duotone"
-      class="download-btn__icon download-btn__icon--done" />
-    <AppIcon v-else name="ph:arrow-circle-down-duotone" class="download-btn__icon" />
-  </button>
+  <AppTooltip :text="isDownloaded ? t('offline.delete') : t('offline.download')">
+    <button
+      class="download-btn"
+      :class="[
+        `download-btn--${size}`,
+        `download-btn--${status}`,
+        { 'download-btn--done': isDownloaded }
+      ]"
+      :aria-label="isDownloaded ? t('offline.delete') : t('offline.download')"
+      @click="handleClick">
+      <span v-if="status === 'downloading'" class="download-btn__progress-ring">
+        <svg viewBox="0 0 24 24" class="download-btn__ring-svg">
+          <circle
+            class="download-btn__ring-bg"
+            cx="12"
+            cy="12"
+            r="10.2"
+            fill="none"
+            stroke-width="2" />
+          <circle
+            class="download-btn__ring-fill"
+            :class="{ 'download-btn__ring-fill--indeterminate': progress <= 0 }"
+            cx="12"
+            cy="12"
+            r="10.2"
+            fill="none"
+            stroke-width="2"
+            :stroke-dasharray="progress > 0 ? `${(progress / 100) * 64.1} 64.1` : '18 46.1'"
+            stroke-linecap="round"
+            transform="rotate(-90 12 12)" />
+        </svg>
+        <AppIcon name="ph:arrow-down" class="download-btn__icon download-btn__icon--small" />
+      </span>
+      <AppIcon
+        v-else-if="status === 'error'"
+        name="ph:warning-circle"
+        class="download-btn__icon download-btn__icon--error" />
+      <AppIcon
+        v-else-if="isDownloaded"
+        name="ph:check-circle-duotone"
+        class="download-btn__icon download-btn__icon--done" />
+      <AppIcon v-else name="ph:arrow-circle-down-duotone" class="download-btn__icon" />
+    </button>
+  </AppTooltip>
 </template>
 
 <style scoped lang="scss">

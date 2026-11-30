@@ -299,9 +299,9 @@ onUnmounted(() => {
   align-items: center;
   padding: var(--space-2);
   overflow: hidden;
-  z-index: 99999;
+  z-index: 200000;
   user-select: none;
-  border-radius: var(--radius-lg);
+  border-radius: 0;
   background: var(--color-bg);
 
   &__bg {

@@ -127,152 +127,364 @@ export default defineEventHandler(async (event) => {
 
     const rememberParam = rememberMe ? '1' : '0';
     const deepLinkUrl = `ranzakord://auth?token=${encodeURIComponent(sessionToken)}&remember=${rememberParam}`;
-    setResponseHeader(event, 'content-type', 'text/html');
+    const closeHintText =
+      lang === 'hu'
+        ? 'A böngésző tiltja az automatikus bezárást — zárd be nyugodtan a fület (Ctrl+W).'
+        : 'Browser blocked auto-close — you can safely close this tab (Ctrl+W).';
+    setResponseHeader(event, 'content-type', 'text/html; charset=utf-8');
     return `
       <!DOCTYPE html>
-      <html lang="en">
+      <html lang="${lang}">
       <head>
         <meta charset="UTF-8">
         <meta name="viewport" content="width=device-width, initial-scale=1.0">
-        <title>${tl('successTitle')}</title>
+        <title>${tl('successTitle')} — ranzaKord</title>
         <style>
           :root {
-            --color-bg: #0b0b12;
-            --color-card: #12121c;
-            --color-text-primary: #e8e8f0;
-            --color-text-secondary: #8b8b9e;
-            --color-brand: #7c3aed;
-            --color-brand-light: #9353d3;
-            --radius-xl: 16px;
-            --radius-lg: 8px;
-            --transition-base: all 0.2s ease;
+            --color-bg: #09090f;
+            --color-card: rgba(18, 18, 30, 0.78);
+            --color-border: rgba(255, 255, 255, 0.08);
+            --color-text-primary: #f4f4fa;
+            --color-text-secondary: #9a9ab8;
+            --color-primary: #a855f7;
+            --color-accent: #ec4899;
+            --color-indigo: #6366f1;
+            --color-success: #22c55e;
+            --radius-xl: 20px;
+            --radius-lg: 12px;
           }
-          body { 
-            font-family: system-ui, -apple-system, 'Inter', sans-serif; 
-            display: flex; 
-            align-items: center; 
-            justify-content: center; 
-            min-height: 100vh; 
-            margin: 0; 
-            background-color: var(--color-bg); 
-            color: var(--color-text-primary); 
+          * {
+            box-sizing: border-box;
+          }
+          body {
+            font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            min-height: 100dvh;
+            margin: 0;
+            padding: 1.5rem;
+            background-color: var(--color-bg);
+            color: var(--color-text-primary);
             overflow: hidden;
+            position: relative;
           }
-          .container { 
+          .bg-orbs {
+            position: fixed;
+            inset: 0;
+            pointer-events: none;
+            overflow: hidden;
+            z-index: 0;
+          }
+          .orb {
+            position: absolute;
+            border-radius: 50%;
+            filter: blur(80px);
+            opacity: 0.55;
+            animation: floatOrb 12s ease-in-out infinite alternate;
+          }
+          .orb-1 {
+            width: 420px;
+            height: 420px;
+            background: radial-gradient(circle, rgba(168, 85, 247, 0.55) 0%, transparent 70%);
+            top: -120px;
+            left: -100px;
+          }
+          .orb-2 {
+            width: 380px;
+            height: 380px;
+            background: radial-gradient(circle, rgba(236, 72, 153, 0.4) 0%, transparent 70%);
+            bottom: -120px;
+            right: -80px;
+            animation-delay: -4s;
+          }
+          .orb-3 {
+            width: 300px;
+            height: 300px;
+            background: radial-gradient(circle, rgba(99, 102, 241, 0.4) 0%, transparent 70%);
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            animation-delay: -8s;
+          }
+          @keyframes floatOrb {
+            0% { transform: translate(0, 0) scale(1); }
+            100% { transform: translate(30px, -25px) scale(1.1); }
+          }
+          .container {
             position: relative;
             z-index: 1;
-            text-align: center; 
-            padding: 3.5rem 2.5rem; 
-            background: var(--color-card); 
-            border-radius: var(--radius-xl); 
-            border: 1px solid rgba(255, 255, 255, 0.03); 
-            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.5); 
-            max-width: 380px; 
-            width: 90%; 
-            animation: fadeIn 0.5s ease-out;
+            text-align: center;
+            padding: 2.25rem 2rem;
+            background: var(--color-card);
+            backdrop-filter: blur(24px);
+            -webkit-backdrop-filter: blur(24px);
+            border-radius: var(--radius-xl);
+            border: 1px solid var(--color-border);
+            box-shadow:
+              0 24px 64px rgba(0, 0, 0, 0.6),
+              0 0 80px rgba(168, 85, 247, 0.12),
+              inset 0 1px 0 rgba(255, 255, 255, 0.1);
+            max-width: 420px;
+            width: 100%;
+            overflow: hidden;
+            animation: cardIn 0.55s cubic-bezier(0.16, 1, 0.3, 1);
           }
-          @keyframes fadeIn {
-            from { opacity: 0; transform: translateY(10px); }
-            to { opacity: 1; transform: translateY(0); }
+          .container::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 15%;
+            right: 15%;
+            height: 2px;
+            background: linear-gradient(90deg, transparent, #a855f7, #ec4899, #6366f1, transparent);
+            opacity: 0.85;
+          }
+          @keyframes cardIn {
+            from { opacity: 0; transform: translateY(18px) scale(0.97); }
+            to { opacity: 1; transform: translateY(0) scale(1); }
           }
           .logo {
-            display: flex;
+            display: inline-flex;
             align-items: center;
             justify-content: center;
             gap: 0.5rem;
             font-size: 1.5rem;
-            font-weight: 600;
-            margin-bottom: 2.5rem;
+            font-weight: 800;
+            letter-spacing: -0.3px;
+            margin-bottom: 1.75rem;
           }
-          .logo .note {
-            color: var(--color-brand);
-            font-size: 1.25rem;
+          .logo-icon {
+            width: 24px;
+            height: 24px;
+            color: var(--color-primary);
+            animation: notePulse 2.5s ease-in-out infinite;
+          }
+          @keyframes notePulse {
+            0%, 100% { transform: scale(1); opacity: 0.9; }
+            50% { transform: scale(1.1); opacity: 1; }
           }
           .logo .ranza {
-            color: var(--color-brand-light);
+            color: var(--color-text-primary);
+            text-shadow: 0 2px 12px rgba(0, 0, 0, 0.6);
           }
           .logo .kord {
-            color: var(--color-text-primary);
+            background: linear-gradient(135deg, #a855f7 0%, #ec4899 50%, #6366f1 100%);
+            background-clip: text;
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
           }
-          h1 { 
-            margin: 0 0 1rem 0; 
-            font-size: 1.5rem; 
-            font-weight: 700;
-            color: var(--color-text-primary);
-          }
-          p { 
-            margin: 0 0 2.5rem 0; 
-            color: var(--color-text-secondary); 
-            line-height: 1.6; 
-            font-size: 0.95rem;
-          }
-          button { 
-            background: #3b1480; 
-            color: #d8b4fe; 
-            border: none; 
-            padding: 0.875rem 1.5rem; 
-            border-radius: var(--radius-lg); 
-            font-size: 0.95rem; 
-            cursor: pointer; 
-            transition: var(--transition-base); 
-            width: 100%; 
-            font-weight: 600; 
+          .success-badge {
+            position: relative;
+            width: 76px;
+            height: 76px;
+            margin: 0 auto 1.5rem;
             display: flex;
             align-items: center;
             justify-content: center;
-            gap: 0.6rem;
           }
-          button:hover { 
-            background: #4c1d95; 
-            color: #e9d5ff;
-          }
-          .manual-link { 
-            display: inline-block; 
-            margin-top: 2rem; 
-            font-size: 0.75rem; 
-            color: rgba(255,255,255,0.3); 
-            text-decoration: none; 
-            transition: var(--transition-base); 
-          }
-          .manual-link:hover { 
-            color: rgba(255,255,255,0.6); 
-          }
-          .spinner {
-            width: 14px;
-            height: 14px;
-            border: 2px solid rgba(216, 180, 254, 0.3);
-            border-top-color: currentColor;
+          .success-ring {
+            position: absolute;
+            inset: 0;
             border-radius: 50%;
-            animation: spin 1s linear infinite;
+            border: 1.5px solid rgba(34, 197, 94, 0.45);
+            animation: ripple 2.6s cubic-bezier(0.2, 0.8, 0.4, 1) infinite;
           }
-          @keyframes spin {
-            to { transform: rotate(360deg); }
+          .success-ring-2 {
+            animation-delay: 1.3s;
+          }
+          @keyframes ripple {
+            0% { transform: scale(0.85); opacity: 0.85; }
+            100% { transform: scale(1.7); opacity: 0; }
+          }
+          .success-circle {
+            width: 64px;
+            height: 64px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, rgba(34, 197, 94, 0.2), rgba(168, 85, 247, 0.18));
+            border: 1.5px solid rgba(34, 197, 94, 0.55);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 0 28px rgba(34, 197, 94, 0.25);
+            position: relative;
+            z-index: 1;
+          }
+          .success-check {
+            width: 30px;
+            height: 30px;
+            color: #4ade80;
+            stroke-dasharray: 48;
+            stroke-dashoffset: 48;
+            animation: drawCheck 0.6s 0.15s cubic-bezier(0.65, 0, 0.45, 1) forwards;
+          }
+          @keyframes drawCheck {
+            to { stroke-dashoffset: 0; }
+          }
+          h1 {
+            margin: 0 0 0.5rem 0;
+            font-size: 1.5rem;
+            font-weight: 700;
+            letter-spacing: -0.02em;
+            color: var(--color-text-primary);
+          }
+          .subtitle {
+            margin: 0 0 1.75rem 0;
+            color: var(--color-text-secondary);
+            line-height: 1.55;
+            font-size: 0.9375rem;
+          }
+          .actions {
+            display: flex;
+            flex-direction: column;
+            gap: 0.65rem;
+          }
+          .btn-primary {
+            background: linear-gradient(135deg, #9333ea 0%, #6366f1 100%);
+            color: #ffffff;
+            border: 1px solid rgba(255, 255, 255, 0.14);
+            padding: 0.875rem 1.5rem;
+            border-radius: var(--radius-lg);
+            font-size: 0.95rem;
+            cursor: pointer;
+            transition: transform 0.18s ease, box-shadow 0.18s ease, filter 0.18s ease;
+            width: 100%;
+            font-weight: 600;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.5rem;
+            box-shadow: 0 6px 20px rgba(147, 51, 234, 0.35);
+          }
+          .btn-primary:hover {
+            transform: translateY(-1px);
+            filter: brightness(1.08);
+            box-shadow: 0 8px 26px rgba(147, 51, 234, 0.5);
+          }
+          .btn-primary:active {
+            transform: translateY(0);
+          }
+          .btn-secondary {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.5rem;
+            padding: 0.75rem 1.125rem;
+            border-radius: var(--radius-lg);
+            font-size: 0.8125rem;
+            line-height: 1.35;
+            font-weight: 500;
+            color: var(--color-text-secondary);
+            background: rgba(255, 255, 255, 0.04);
+            border: 1px solid var(--color-border);
+            text-decoration: none;
+            transition: background 0.18s ease, color 0.18s ease, border-color 0.18s ease;
+          }
+          .btn-secondary svg {
+            flex-shrink: 0;
+          }
+          .btn-secondary:hover {
+            background: rgba(255, 255, 255, 0.08);
+            border-color: rgba(255, 255, 255, 0.18);
+            color: var(--color-text-primary);
+          }
+          .close-hint {
+            margin: 0;
+            max-height: 0;
+            overflow: hidden;
+            font-size: 0.8rem;
+            line-height: 1.4;
+            color: #c084fc;
+            opacity: 0;
+            transform: translateY(4px);
+            transition:
+              opacity 0.25s ease,
+              transform 0.25s ease,
+              max-height 0.25s ease,
+              margin-top 0.25s ease;
+          }
+          .close-hint.visible {
+            margin-top: 0.9rem;
+            max-height: 4rem;
+            opacity: 1;
+            transform: translateY(0);
           }
         </style>
       </head>
       <body>
+        <div class="bg-orbs" aria-hidden="true">
+          <div class="orb orb-1"></div>
+          <div class="orb orb-2"></div>
+          <div class="orb orb-3"></div>
+        </div>
         <div class="container">
           <div class="logo">
-            <span class="note">♪</span>
+            <svg class="logo-icon" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true">
+              <path d="M212.92 17.69a8 8 0 0 0-6.86-1.45l-128 32A8 8 0 0 0 72 56v118.1a36 36 0 1 0 16 29.9V110.25l112-28v59.85a36 36 0 1 0 16 29.9V24a8 8 0 0 0-3.08-6.31"/>
+            </svg>
             <div><span class="ranza">ranza</span><span class="kord">Kord</span></div>
           </div>
+
+          <div class="success-badge" aria-hidden="true">
+            <div class="success-ring"></div>
+            <div class="success-ring success-ring-2"></div>
+            <div class="success-circle">
+              <svg class="success-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.75" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="20 6 9 17 4 12"></polyline>
+              </svg>
+            </div>
+          </div>
+
           <h1>${tl('successTitle')}</h1>
-          <p>${tl('successMessage')}</p>
-          <button onclick="window.close()">
-            <div class="spinner"></div>
-            ${tl('closeWindow')}
-          </button>
-          <a class="manual-link" href="${deepLinkUrl}">${tl('openAppManually')}</a>
+          <p class="subtitle">${tl('successMessage')}</p>
+
+          <div class="actions">
+            <button type="button" class="btn-primary" id="close-btn">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <line x1="18" y1="6" x2="6" y2="18"></line>
+                <line x1="6" y1="6" x2="18" y2="18"></line>
+              </svg>
+              ${tl('closeWindow')}
+            </button>
+            <a class="btn-secondary" href="${deepLinkUrl}">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path>
+                <polyline points="15 3 21 3 21 9"></polyline>
+                <line x1="10" y1="14" x2="21" y2="3"></line>
+              </svg>
+              ${tl('openAppManually')}
+            </a>
+          </div>
+
+          <p class="close-hint" id="close-hint" role="status" aria-live="polite">${closeHintText}</p>
         </div>
         <script>
+          function tryCloseWindow() {
+            window.close();
+            try {
+              var win = window.open('', '_self');
+              if (win) win.close();
+            } catch (e) {}
+            setTimeout(function() {
+              if (!window.closed) {
+                var hint = document.getElementById('close-hint');
+                if (hint) hint.classList.add('visible');
+              }
+            }, 150);
+          }
+
           window.onload = function() {
+            var closeBtn = document.getElementById('close-btn');
+            if (closeBtn) {
+              closeBtn.addEventListener('click', tryCloseWindow);
+            }
             window.location.href = "${deepLinkUrl}";
             document.addEventListener("visibilitychange", function() {
               if (document.visibilityState === "hidden") {
                 window.close();
               }
             });
-          }
+          };
         </script>
       </body>
       </html>
