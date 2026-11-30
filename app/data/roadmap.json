@@ -46,17 +46,6 @@
   {
     "status": "planned",
     "title": {
-      "en": "Music Videos",
-      "hu": "Videóklipek"
-    },
-    "description": {
-      "en": "Watch music videos playing in the background while listening to your favorite tracks.",
-      "hu": "Nézd a dalokhoz tartozó videóklipeket a háttérben zenehallgatás közben."
-    }
-  },
-  {
-    "status": "planned",
-    "title": {
       "en": "AI Based Radio",
       "hu": "AI alapú rádió"
     },

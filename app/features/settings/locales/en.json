@@ -118,6 +118,12 @@
     "changelogTitle": "Changelog",
     "roadmapTitle": "Roadmap",
     "aboutTitle": "About",
+    "aboutNote": "Open-source music streaming client built for fun & personal use. Not affiliated with any rights holders — use at your own risk.",
+    "roadmapStatuses": {
+      "planned": "Planned",
+      "in-progress": "In Progress",
+      "critical": "Critical"
+    },
     "shortcuts": {
       "playPause": "Play / Pause",
       "next": "Next Track",

@@ -65,7 +65,7 @@ const shortcuts = [
                 {{ item.title[locale as keyof typeof item.title] }}
               </span>
               <span class="list-card__badge" :class="`list-card__badge--${item.status}`">
-                {{ item.status }}
+                {{ t(`settings.info.roadmapStatuses.${item.status}`) }}
               </span>
             </div>
             <p class="list-card__desc">
@@ -77,8 +77,14 @@ const shortcuts = [
 
       <AppSettingsSection :title="t('settings.info.aboutTitle')">
         <div class="about-info">
-          <AppBrand />
-          <p class="about-info__version">v{{ version }}</p>
+          <AppBrand class="about-info__brand" />
+          <div class="about-info__meta">
+            <div class="about-info__header">
+              <span class="about-info__name">{{ t('core.appName') }}</span>
+              <span class="about-info__version">v{{ version }}</span>
+            </div>
+            <p class="about-info__note">{{ t('settings.info.aboutNote') }}</p>
+          </div>
         </div>
       </AppSettingsSection>
     </div>
@@ -240,14 +246,56 @@ const shortcuts = [
 
 .about-info {
   display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: var(--space-2);
+  flex-direction: row;
+  align-items: center;
+  gap: var(--space-4);
   padding: var(--space-4);
 
+  &__brand {
+    flex-shrink: 0;
+
+    :deep(.app-brand__logo) {
+      height: 48px;
+      width: auto;
+    }
+  }
+
+  &__meta {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    min-width: 0;
+  }
+
+  &__header {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    flex-wrap: wrap;
+  }
+
+  &__name {
+    font-size: var(--text-base);
+    font-weight: 700;
+    color: var(--color-text-primary);
+  }
+
   &__version {
-    font-size: var(--text-sm);
+    font-size: var(--text-xs);
+    font-weight: 600;
+    font-family: monospace;
+    color: var(--color-primary);
+    background: color-mix(in srgb, var(--color-primary) 15%, transparent);
+    border: 1px solid color-mix(in srgb, var(--color-primary) 30%, transparent);
+    padding: 2px 8px;
+    border-radius: var(--radius-full);
+    margin: 0;
+  }
+
+  &__note {
+    font-size: var(--text-xs);
     color: var(--color-text-secondary);
+    line-height: 1.45;
     margin: 0;
   }
 }
