@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto';
+
 import type { ArtistDetail, SearchResult } from '../../app/features/search/types/search.types';
 
 export default defineCachedEventHandler(
@@ -414,10 +416,13 @@ export default defineCachedEventHandler(
   },
   {
     maxAge: 60 * 60 * 12,
-    name: 'artist-details-v3',
+    name: 'artist-details',
     getKey: (event) => {
       const query = getQuery(event);
-      return String(query['id'] || 'none');
+      return createHash('sha256')
+        .update(String(query['id'] || 'none'))
+        .digest('hex')
+        .slice(0, 32);
     }
   }
 );

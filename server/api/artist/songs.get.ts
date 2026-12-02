@@ -1,5 +1,7 @@
-import type { SearchResult } from '../../../app/features/search/types/search.types';
+import { createHash } from 'node:crypto';
 import { Parser } from 'youtubei.js';
+
+import type { SearchResult } from '../../../app/features/search/types/search.types';
 
 export default defineCachedEventHandler(
   async (event) => {
@@ -297,10 +299,11 @@ export default defineCachedEventHandler(
   },
   {
     maxAge: 60 * 60 * 12,
-    name: 'artist-songs-v2',
+    name: 'artist-songs',
     getKey: (event) => {
       const query = getQuery(event);
-      return `${query['artistId'] || 'none'}-${query['q'] || 'none'}-${query['continuation'] || 'none'}`;
+      const rawKey = `${query['artistId'] || 'none'}-${query['q'] || 'none'}-${query['continuation'] || 'none'}`;
+      return createHash('sha256').update(rawKey).digest('hex').slice(0, 32);
     }
   }
 );
