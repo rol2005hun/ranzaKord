@@ -64,7 +64,7 @@ function playTrack(index: number) {
 </script>
 
 <template>
-  <AppMusicPage :title="t('stats.title')" :show-play-button="false">
+  <AppMusicPage :title="`${t('stats.title')} ${statsStore.year}`" :show-play-button="false">
     <template #fallback-icon>
       <StatsCollage
         v-if="statsStore.topArtists.length > 0"

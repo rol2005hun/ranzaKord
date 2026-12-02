@@ -11,11 +11,34 @@ export default defineEventHandler(async (event) => {
     throw createError({ statusCode: 401, message: t('core.errors.unauthorized') });
   }
 
+  const now = new Date();
+  const isJanuary = now.getMonth() === 0;
+  const rawRoles = sessionData.user.roles;
+  const roles = Array.isArray(rawRoles)
+    ? rawRoles.map((r: string) => r.toLowerCase())
+    : typeof rawRoles === 'string'
+      ? [rawRoles.toLowerCase()]
+      : [];
+  const isDev = roles.some((r: string) =>
+    ['developer', 'dev', 'admin', 'ranzakreator'].includes(r)
+  );
+
+  if (!isJanuary && !isDev) {
+    throw createError({ statusCode: 403, message: t('core.errors.unauthorized') });
+  }
+
   const userId = sessionData.user.sub;
+  const targetYear = now.getFullYear() - 1;
+  const yearStart = new Date(targetYear, 0, 1, 0, 0, 0, 0);
+  const yearEnd = new Date(targetYear, 11, 31, 23, 59, 59, 999);
+  const matchFilter = {
+    userId,
+    lastPlayedAt: { $gte: yearStart, $lte: yearEnd }
+  };
 
   const [topTracks, totalStats] = await Promise.all([
     TrackStatModel.aggregate([
-      { $match: { userId } },
+      { $match: matchFilter },
       { $sort: { playCount: -1 } },
       { $limit: 20 },
       {
@@ -39,7 +62,7 @@ export default defineEventHandler(async (event) => {
       }
     ]),
     TrackStatModel.aggregate([
-      { $match: { userId } },
+      { $match: matchFilter },
       {
         $lookup: {
           from: 'tracks',
@@ -63,7 +86,7 @@ export default defineEventHandler(async (event) => {
   ]);
 
   const allStats = await TrackStatModel.aggregate([
-    { $match: { userId } },
+    { $match: matchFilter },
     {
       $lookup: {
         from: 'tracks',
@@ -103,6 +126,7 @@ export default defineEventHandler(async (event) => {
   const totalListenSeconds = totalStats.length > 0 ? totalStats[0].totalListenSeconds : 0;
 
   return {
+    year: targetYear,
     topTracks,
     topArtists,
     totalListenSeconds: Math.round(totalListenSeconds)

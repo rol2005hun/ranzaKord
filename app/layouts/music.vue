@@ -73,7 +73,7 @@ onMounted(() => {
             :label="$t('core.nav.home')"
             :disabled="isOffline" />
           <AppSidebarItem
-            v-if="useAuthStore().currentUser?.roles?.includes('ranzaKreator')"
+            v-if="useAuthStore().isDeveloper || isWrappedSeason()"
             to="/stats"
             icon="ph:chart-bar-duotone"
             :label="$t('stats.title')"
@@ -281,7 +281,7 @@ onMounted(() => {
           </NuxtLink>
 
           <NuxtLink
-            v-if="useAuthStore().currentUser?.roles?.includes('ranzaKreator')"
+            v-if="useAuthStore().isDeveloper || isWrappedSeason()"
             to="/stats"
             class="mobile-playlists__nav-item"
             :class="{ 'mobile-playlists__nav-item--disabled': isOffline }"

@@ -4,7 +4,7 @@ definePageMeta({
   middleware: [
     function () {
       const authStore = useAuthStore();
-      if (!authStore.currentUser?.roles?.includes('ranzaKreator')) {
+      if (!authStore.isDeveloper && !isWrappedSeason()) {
         return navigateTo('/');
       }
     }
