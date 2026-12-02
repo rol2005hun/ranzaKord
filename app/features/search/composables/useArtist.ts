@@ -104,17 +104,33 @@ export function useArtist(id: string) {
     isLoadingSongs.value = true;
     let willRetry = false;
     try {
+      const resolvedArtistId = artist.value?.id || id;
       const data = await $fetch<PaginatedSongs>('/api/artist/songs', {
         headers,
         query: {
+          artistId: resolvedArtistId,
           q: artist.value?.name,
           continuation: continuation.value || undefined
         }
       });
       if (data.items) {
-        const resolvedArtistId = artist.value?.id || id;
         const newItems = data.items.filter((item) => {
-          if (allSongs.value.some((existing) => existing.id === item.id)) return false;
+          const itemKey =
+            item.durationSeconds && item.durationSeconds > 0
+              ? `${item.title.trim().toLowerCase()}|${item.durationSeconds}`
+              : `${item.title.trim().toLowerCase()}|${item.artist.trim().toLowerCase()}`;
+          if (
+            allSongs.value.some((existing) => {
+              if (existing.id === item.id) return true;
+              const existingKey =
+                existing.durationSeconds && existing.durationSeconds > 0
+                  ? `${existing.title.trim().toLowerCase()}|${existing.durationSeconds}`
+                  : `${existing.title.trim().toLowerCase()}|${existing.artist.trim().toLowerCase()}`;
+              return existingKey === itemKey;
+            })
+          ) {
+            return false;
+          }
           return isTrackByArtist(item, resolvedArtistId, artist.value?.name);
         });
         allSongs.value.push(...newItems);

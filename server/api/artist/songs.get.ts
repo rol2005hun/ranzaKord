@@ -5,11 +5,12 @@ export default defineCachedEventHandler(
   async (event) => {
     const query = getQuery(event);
     const q = query['q'] as string | undefined;
+    const artistId = query['artistId'] as string | undefined;
     const continuation = query['continuation'] as string | undefined;
 
     const { t } = useServerTranslation(event);
 
-    if (!q && !continuation) {
+    if (!q && !artistId && !continuation) {
       throw createError({ statusCode: 400, message: t('search.errors.missingQuery') });
     }
 
@@ -210,6 +211,18 @@ export default defineCachedEventHandler(
     };
 
     const items: SearchResult[] = [];
+    const seenKeys = new Set<string>();
+    const pushUnique = (item: SearchResult | null) => {
+      if (!item) return;
+      const key =
+        item.durationSeconds && item.durationSeconds > 0
+          ? `${item.title.trim().toLowerCase()}|${item.durationSeconds}`
+          : `${item.title.trim().toLowerCase()}|${item.artist.trim().toLowerCase()}`;
+      if (seenKeys.has(item.id) || seenKeys.has(key)) return;
+      seenKeys.add(item.id);
+      seenKeys.add(key);
+      items.push(item);
+    };
     let nextContinuation: string | undefined = undefined;
 
     try {
@@ -229,33 +242,45 @@ export default defineCachedEventHandler(
         const contents = parsed.continuation_contents as ContinuationContents | undefined;
         if (contents?.contents) {
           for (const item of contents.contents) {
-            const s = parseItem(item);
-            if (s) {
-              items.push(s);
-            }
+            pushUnique(parseItem(item));
           }
         }
         nextContinuation = contents?.continuation || undefined;
-      } else if (q) {
-        type ShelfItem = {
-          type: string;
-          contents?: unknown[];
-          continuation?: string;
-        };
-
-        const results = await innertube.music.search(q.trim(), { type: 'song' });
-        const shelf = results.contents?.find((c) => (c as ShelfItem).type === 'MusicShelf') as
-          ShelfItem | undefined;
-
-        if (shelf?.contents) {
-          for (const item of shelf.contents) {
-            const s = parseItem(item);
-            if (s) {
-              items.push(s);
+      } else {
+        if (artistId && artistId.startsWith('UC')) {
+          try {
+            const artist = await innertube.music.getArtist(artistId);
+            if (typeof artist.getAllSongs === 'function') {
+              const allSongsShelf = await artist.getAllSongs();
+              if (allSongsShelf?.contents && Array.isArray(allSongsShelf.contents)) {
+                for (const item of allSongsShelf.contents) {
+                  pushUnique(parseItem(item));
+                }
+              }
             }
+          } catch {
+            void 0;
           }
         }
-        nextContinuation = shelf?.continuation || undefined;
+
+        if (items.length === 0 && q) {
+          type ShelfItem = {
+            type: string;
+            contents?: unknown[];
+            continuation?: string;
+          };
+
+          const results = await innertube.music.search(q.trim(), { type: 'song' });
+          const shelf = results.contents?.find((c) => (c as ShelfItem).type === 'MusicShelf') as
+            ShelfItem | undefined;
+
+          if (shelf?.contents) {
+            for (const item of shelf.contents) {
+              pushUnique(parseItem(item));
+            }
+          }
+          nextContinuation = shelf?.continuation || undefined;
+        }
       }
 
       return {
@@ -272,10 +297,10 @@ export default defineCachedEventHandler(
   },
   {
     maxAge: 60 * 60 * 12,
-    name: 'artist-songs',
+    name: 'artist-songs-v2',
     getKey: (event) => {
       const query = getQuery(event);
-      return `${query['q'] || 'none'}-${query['continuation'] || 'none'}`;
+      return `${query['artistId'] || 'none'}-${query['q'] || 'none'}-${query['continuation'] || 'none'}`;
     }
   }
 );
