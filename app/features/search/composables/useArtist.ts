@@ -97,6 +97,7 @@ export function useArtist(id: string) {
       return;
     }
     isLoadingSongs.value = true;
+    let willRetry = false;
     try {
       const data = await $fetch<PaginatedSongs>('/api/artist/songs', {
         headers,
@@ -106,15 +107,17 @@ export function useArtist(id: string) {
         }
       });
       if (data.items) {
+        const resolvedArtistId = artist.value?.id || id;
         const newItems = data.items.filter((item) => {
           if (allSongs.value.some((existing) => existing.id === item.id)) return false;
-          return isTrackByArtist(item, id, artist.value?.name);
+          return isTrackByArtist(item, resolvedArtistId, artist.value?.name);
         });
         allSongs.value.push(...newItems);
 
         if (newItems.length === 0 && data.continuation && retryCount.value < 3) {
           continuation.value = data.continuation;
           retryCount.value++;
+          willRetry = true;
           setTimeout(() => {
             loadSongs();
           }, 50);
@@ -126,8 +129,10 @@ export function useArtist(id: string) {
     } catch {
       void 0;
     } finally {
-      isLoadingSongs.value = false;
-      hasLoadedInitialSongs.value = true;
+      if (!willRetry) {
+        isLoadingSongs.value = false;
+        hasLoadedInitialSongs.value = true;
+      }
     }
   }
 

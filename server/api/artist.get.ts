@@ -33,6 +33,9 @@ export default defineCachedEventHandler(
         thumbnails?: Array<{ url: string }>;
         duration?: { seconds?: number };
         type?: string;
+        fixed_columns?: Array<{
+          title?: { toString?: () => string; runs?: Array<{ text?: string }> };
+        }>;
         flex_columns?: Array<{
           title?: { toString: () => string; runs?: Array<{ text: string }> };
         }>;
@@ -141,24 +144,32 @@ export default defineCachedEventHandler(
                 }
 
                 let plays = '';
-                if (item.flex_columns) {
-                  for (const col of item.flex_columns) {
-                    const text = col.title?.runs?.[0]?.text || col.title?.toString() || '';
+                const columns = [...(item.flex_columns || []), ...(item.fixed_columns || [])];
+                for (const col of columns) {
+                  const fullText =
+                    col.title?.runs?.map((r) => r.text || '').join('') ||
+                    (typeof col.title?.toString === 'function' ? col.title.toString() : '');
+                  const segments = fullText
+                    .split('•')
+                    .map((s) => s.trim())
+                    .filter(Boolean);
+                  for (const seg of segments) {
                     if (
-                      text.toLowerCase().includes('play') ||
-                      text.toLowerCase().includes('megtekintés') ||
-                      text.match(/^\d+[KMB]\s/)
+                      seg.toLowerCase().includes('play') ||
+                      seg.toLowerCase().includes('megtekintés') ||
+                      seg.match(/^\d+[KMB]\s/)
                     ) {
-                      plays = text;
-                    } else if (text.match(/^\d+:\d+/)) {
-                      const parts = text.split(':');
-                      if (parts.length === 2) {
-                        duration = parseInt(parts[0] || '0') * 60 + parseInt(parts[1] || '0');
-                      } else if (parts.length === 3) {
-                        duration =
-                          parseInt(parts[0] || '0') * 3600 +
-                          parseInt(parts[1] || '0') * 60 +
-                          parseInt(parts[2] || '0');
+                      plays = seg;
+                    } else if (!duration) {
+                      const durMatch = seg.match(/\b(\d+:)?(\d+):(\d{2})\b/);
+                      if (durMatch) {
+                        const parts = durMatch[0].split(':').map((p) => parseInt(p, 10));
+                        if (parts.length === 2) {
+                          duration = (parts[0] || 0) * 60 + (parts[1] || 0);
+                        } else if (parts.length === 3) {
+                          duration =
+                            (parts[0] || 0) * 3600 + (parts[1] || 0) * 60 + (parts[2] || 0);
+                        }
                       }
                     }
                   }

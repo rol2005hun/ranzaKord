@@ -51,7 +51,7 @@ export function isTrackByArtist(
 
   const hasResolvedIds =
     Boolean(item.artistId) || Boolean(item.artists?.some((a) => Boolean(a.id)));
-  if (hasResolvedIds) {
+  if (targetArtistId.startsWith('UC') && hasResolvedIds) {
     return false;
   }
 
