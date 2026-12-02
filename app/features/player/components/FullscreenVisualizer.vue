@@ -1532,14 +1532,15 @@ function getStyleIcon(style: string) {
 
     &.is-open {
       display: grid;
-      grid-template-columns: repeat(2, 1fr);
+      grid-template-columns: repeat(2, 36px);
+      grid-auto-rows: 36px;
       place-items: center;
-      gap: 1rem;
+      gap: var(--space-2);
       position: absolute;
-      bottom: calc(100% + 1rem);
-      right: 50%;
-      transform: translateX(50%);
-      padding: 0.75rem 1rem;
+      bottom: calc(100% + var(--space-4));
+      left: 50%;
+      transform: translateX(-50%);
+      padding: var(--space-3);
       background: rgba(20, 20, 24, 0.92);
       backdrop-filter: blur(16px);
       -webkit-backdrop-filter: blur(16px);
@@ -1547,6 +1548,35 @@ function getStyleIcon(style: string) {
       border-radius: var(--radius-lg);
       box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5);
       z-index: 20;
+    }
+
+    .fullscreen-visualizer__action-btn,
+    :deep(.sleep-timer__btn) {
+      width: 36px;
+      height: 36px;
+      border-radius: var(--radius-full);
+      font-size: 20px;
+      color: rgba(255, 255, 255, 0.7);
+      transform: none;
+
+      &:hover:not(:disabled) {
+        color: white;
+        background-color: rgba(255, 255, 255, 0.1);
+        transform: none;
+      }
+    }
+
+    .fullscreen-visualizer__action-btn--active,
+    :deep(.sleep-timer__btn--active) {
+      color: var(--color-primary);
+
+      &:hover:not(:disabled) {
+        color: var(--color-primary);
+      }
+
+      &::after {
+        bottom: 3px;
+      }
     }
   }
 
