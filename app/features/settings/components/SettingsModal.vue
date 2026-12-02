@@ -80,8 +80,9 @@ function onNavClick(e: MouseEvent) {
     ">
     <div class="settings-modal__container">
       <button
+        type="button"
         class="settings-modal__close"
-        aria-label="Close Settings"
+        :aria-label="$t('core.actions.close')"
         @click="layoutStore.closeSettings()">
         <AppIcon name="ph:x-bold" />
       </button>
@@ -90,7 +91,9 @@ function onNavClick(e: MouseEvent) {
         <h2 class="settings-modal__sidebar-title">{{ $t('settings.title') }}</h2>
         <div class="settings-modal__nav-wrapper">
           <button
+            type="button"
             class="settings-modal__scroll-btn settings-modal__scroll-btn--left"
+            :aria-label="$t('core.actions.scrollLeft')"
             @click="scrollNav(-200)">
             <AppIcon name="ph:caret-left-bold" />
           </button>
@@ -115,7 +118,9 @@ function onNavClick(e: MouseEvent) {
           </nav>
 
           <button
+            type="button"
             class="settings-modal__scroll-btn settings-modal__scroll-btn--right"
+            :aria-label="$t('core.actions.scrollRight')"
             @click="scrollNav(200)">
             <AppIcon name="ph:caret-right-bold" />
           </button>

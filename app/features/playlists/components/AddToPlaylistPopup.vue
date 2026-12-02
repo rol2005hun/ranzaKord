@@ -91,7 +91,11 @@ async function toggle(playlistId: string) {
         <span class="add-playlist-popup__title">
           {{ $t('playlists.addToPlaylist') }}
         </span>
-        <button class="add-playlist-popup__close" @click="emit('close')">
+        <button
+          type="button"
+          class="add-playlist-popup__close"
+          :aria-label="$t('core.actions.close')"
+          @click="emit('close')">
           <AppIcon name="ph:x" />
         </button>
       </div>

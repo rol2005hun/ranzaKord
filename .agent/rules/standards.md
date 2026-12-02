@@ -111,6 +111,12 @@ const props = withDefaults(defineProps<Props>(), { disabled: false });
 </style>
 ```
 
+### Icon Buttons & Tooltips
+
+- Every icon-only button or interactive control MUST have a localized description (`$t()` / `t()`).
+- Never use native HTML `title` attributes on buttons or interactive controls — all hover descriptions must render with the shared custom tooltip design (`AppGlobalTooltip` / `AppTooltip`).
+- Prefer `<AppIconButton :label="$t('...')" icon="..." />` for new icon-only buttons, or provide `:aria-label="$t('...')"` / `:data-tooltip="$t('...')"` (with optional `data-tooltip-position="top|right|bottom|left"`) on custom-styled buttons, or wrap with `<AppTooltip :text="$t('...')">`.
+
 ### SCSS & Theme System
 
 - Themes → `app/assets/scss/themes/`, one file per theme

@@ -112,13 +112,17 @@ onMounted(() => {
               :class="{ 'music-layout__library-actions--expanded': isExpanded }">
               <button
                 class="music-layout__library-add"
-                :title="$t('playlists.importPlaylist')"
+                :aria-label="$t('playlists.importPlaylist')"
+                :data-tooltip="$t('playlists.importPlaylist')"
+                :data-tooltip-position="isExpanded ? 'top' : 'right'"
                 @click="showImportModal = true">
                 <AppIcon name="ph:download-simple-bold" />
               </button>
               <button
                 class="music-layout__library-add"
-                :title="$t('playlists.newPlaylist')"
+                :aria-label="$t('playlists.newPlaylist')"
+                :data-tooltip="$t('playlists.newPlaylist')"
+                :data-tooltip-position="isExpanded ? 'top' : 'right'"
                 @click="showCreateModal = true">
                 <AppIcon name="ph:plus-bold" />
               </button>
@@ -163,6 +167,8 @@ onMounted(() => {
                 v-for="playlist in playlistsStore.playlists"
                 :key="playlist.id"
                 :to="`/playlist/${playlist.id}`"
+                :data-tooltip="!isExpanded ? playlist.name : ''"
+                data-tooltip-position="right"
                 class="app-sidebar-item music-layout__playlist-item"
                 :class="{
                   'app-sidebar-item--active': route.path === `/playlist/${playlist.id}`
@@ -209,6 +215,8 @@ onMounted(() => {
                 v-for="playlist in playlistsStore.sharedPlaylists"
                 :key="playlist.id"
                 :to="`/playlist/${playlist.id}`"
+                :data-tooltip="!isExpanded ? playlist.name : ''"
+                data-tooltip-position="right"
                 class="app-sidebar-item music-layout__playlist-item"
                 :class="{
                   'app-sidebar-item--active': route.path === `/playlist/${playlist.id}`

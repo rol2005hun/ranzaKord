@@ -79,7 +79,11 @@ onUnmounted(() => {
             <slot name="header">
               <h2 class="modal__title">{{ props.title }}</h2>
             </slot>
-            <button type="button" class="modal__close" aria-label="Close" @click="close">
+            <button
+              type="button"
+              class="modal__close"
+              :aria-label="$t('core.actions.close')"
+              @click="close">
               <svg
                 width="20"
                 height="20"

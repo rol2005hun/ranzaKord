@@ -14,6 +14,8 @@ import AppTextarea from '@/components/shared/Textarea.vue';
 import AppToast from '@/components/shared/Toast.vue';
 import AppToggle from '@/components/shared/Toggle.vue';
 import AppTooltip from '@/components/shared/Tooltip.vue';
+import AppGlobalTooltip from '@/components/shared/GlobalTooltip.vue';
+import AppIconButton from '@/components/shared/IconButton.vue';
 import AppButton from '@/components/shared/Button.vue';
 
 describe('Shared Components', () => {
@@ -391,13 +393,52 @@ describe('Shared Components', () => {
   describe('Tooltip', () => {
     it('renders and handles hover', async () => {
       const wrapper = await mountSuspended(AppTooltip, {
-        props: { text: 'Tooltip info' },
+        props: { text: 'Tooltip info', teleport: false },
         slots: { default: () => '<div class="trigger">Hover me</div>' }
       });
       expect(wrapper.text()).toContain('Hover me');
       await wrapper.find('.tooltip-wrapper').trigger('mouseenter');
       expect(wrapper.find('.tooltip').exists()).toBe(true);
       await wrapper.find('.tooltip-wrapper').trigger('mouseleave');
+      expect(wrapper.find('.tooltip').exists()).toBe(false);
+    });
+  });
+
+  describe('IconButton', () => {
+    it('renders with required accessible label and tooltip attributes', async () => {
+      const wrapper = await mountSuspended(AppIconButton, {
+        props: { label: 'Close dialog', icon: 'ph:x', tooltipPosition: 'bottom' }
+      });
+      const btn = wrapper.find('button');
+      expect(btn.exists()).toBe(true);
+      expect(btn.attributes('aria-label')).toBe('Close dialog');
+      expect(btn.attributes('data-tooltip')).toBe('Close dialog');
+      expect(btn.attributes('data-tooltip-position')).toBe('bottom');
+    });
+  });
+
+  describe('GlobalTooltip', () => {
+    it('shows unified tooltip for icon-only buttons on hover', async () => {
+      const host = document.createElement('button');
+      host.setAttribute('aria-label', 'Global action');
+      const icon = document.createElement('svg');
+      host.appendChild(icon);
+      document.body.appendChild(host);
+
+      const wrapper = await mountSuspended(AppGlobalTooltip);
+      host.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }));
+      await nextTick();
+
+      const tooltipEl = document.body.querySelector('[role="tooltip"]');
+      expect(tooltipEl?.textContent).toContain('Global action');
+
+      host.dispatchEvent(
+        new MouseEvent('mouseout', { bubbles: true, relatedTarget: document.body })
+      );
+      await nextTick();
+
+      wrapper.unmount();
+      host.remove();
     });
   });
 });

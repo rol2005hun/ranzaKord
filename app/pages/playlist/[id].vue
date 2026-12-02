@@ -526,14 +526,14 @@ const showStickyMobileMenu = ref(false);
         <div class="playlist-page__actions-desktop">
           <button
             class="playlist-page__action-btn"
-            :title="$t('search.placeholder')"
+            :data-tooltip="$t('search.placeholder')"
             :aria-label="$t('search.placeholder')"
             @click="focusSearch">
             <AppIcon name="ph:magnifying-glass" />
           </button>
           <button
             class="playlist-page__action-btn"
-            :title="$t('playlists.editPlaylist')"
+            :data-tooltip="$t('playlists.editPlaylist')"
             :aria-label="$t('playlists.editPlaylist')"
             @click="showEditModal = true">
             <AppIcon name="ph:pencil-simple" />
@@ -541,14 +541,14 @@ const showStickyMobileMenu = ref(false);
           <button
             v-if="isOwner"
             class="playlist-page__action-btn"
-            :title="$t('playlists.collaborators')"
+            :data-tooltip="$t('playlists.collaborators')"
             :aria-label="$t('playlists.collaborators')"
             @click="showCollaboratorModal = true">
             <AppIcon name="ph:users" />
           </button>
           <button
             class="playlist-page__action-btn playlist-page__action-btn--danger"
-            :title="$t('playlists.deletePlaylist')"
+            :data-tooltip="$t('playlists.deletePlaylist')"
             :aria-label="$t('playlists.deletePlaylist')"
             :disabled="isDeleting"
             @click="showDeleteConfirm = true">
@@ -558,7 +558,7 @@ const showStickyMobileMenu = ref(false);
         <div class="playlist-page__actions-mobile">
           <button
             class="playlist-page__action-btn"
-            :title="$t('search.placeholder')"
+            :data-tooltip="$t('search.placeholder')"
             :aria-label="$t('search.placeholder')"
             @click="focusSearch">
             <AppIcon name="ph:magnifying-glass" />
@@ -566,7 +566,7 @@ const showStickyMobileMenu = ref(false);
           <div class="playlist-page__more-container">
             <button
               class="playlist-page__action-btn"
-              :title="$t('core.actions.more')"
+              :data-tooltip="$t('core.actions.more')"
               :aria-label="$t('core.actions.more')"
               @click="showStickyMobileMenu = !showStickyMobileMenu">
               <AppIcon name="ph:dots-three-vertical-bold" />
@@ -618,7 +618,7 @@ const showStickyMobileMenu = ref(false);
             <button
               class="playlist-page__action-btn"
               :class="{ 'playlist-page__action-btn--downloading': isDownloadingPlaylist }"
-              :title="$t('offline.downloadPlaylist')"
+              :data-tooltip="$t('offline.downloadPlaylist')"
               :aria-label="$t('offline.downloadPlaylist')"
               :disabled="isDownloadingPlaylist"
               @click="downloadPlaylist">
@@ -654,7 +654,7 @@ const showStickyMobileMenu = ref(false);
           </div>
           <button
             class="playlist-page__action-btn"
-            :title="$t('playlists.editPlaylist')"
+            :data-tooltip="$t('playlists.editPlaylist')"
             :aria-label="$t('playlists.editPlaylist')"
             @click="showEditModal = true">
             <AppIcon name="ph:pencil-simple" />
@@ -662,14 +662,14 @@ const showStickyMobileMenu = ref(false);
           <button
             v-if="isOwner"
             class="playlist-page__action-btn"
-            :title="$t('playlists.collaborators')"
+            :data-tooltip="$t('playlists.collaborators')"
             :aria-label="$t('playlists.collaborators')"
             @click="showCollaboratorModal = true">
             <AppIcon name="ph:users" />
           </button>
           <button
             class="playlist-page__action-btn playlist-page__action-btn--danger"
-            :title="$t('playlists.deletePlaylist')"
+            :data-tooltip="$t('playlists.deletePlaylist')"
             :aria-label="$t('playlists.deletePlaylist')"
             :disabled="isDeleting"
             @click="showDeleteConfirm = true">
@@ -680,7 +680,7 @@ const showStickyMobileMenu = ref(false);
           <div class="playlist-page__more-container">
             <button
               class="playlist-page__action-btn playlist-page__action-btn--more"
-              :title="$t('core.actions.more')"
+              :data-tooltip="$t('core.actions.more')"
               :aria-label="$t('core.actions.more')"
               @click="showMobileMenu = !showMobileMenu">
               <AppIcon name="ph:dots-three-vertical-bold" />

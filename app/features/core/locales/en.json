@@ -52,7 +52,13 @@
     "back": "Back",
     "settings": "Settings",
     "more": "More",
-    "confirm": "Confirm"
+    "confirm": "Confirm",
+    "remove": "Remove",
+    "minimize": "Minimize",
+    "maximize": "Maximize",
+    "restore": "Restore",
+    "scrollLeft": "Scroll left",
+    "scrollRight": "Scroll right"
   },
   "musicDetail": {
     "titleColumn": "Title",

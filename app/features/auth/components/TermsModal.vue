@@ -9,7 +9,11 @@ const emit = defineEmits<{
     <div class="terms-modal">
       <div class="terms-modal__header">
         <h2 class="terms-modal__title">{{ $t('auth.login.termsModalTitle') }}</h2>
-        <button class="terms-modal__close" @click="emit('close')">
+        <button
+          type="button"
+          class="terms-modal__close"
+          :aria-label="$t('core.actions.close')"
+          @click="emit('close')">
           <AppIcon name="ph:x" />
         </button>
       </div>
@@ -26,7 +30,6 @@ const emit = defineEmits<{
         <h3>{{ $t('auth.login.terms.disclaimerTitle') }}</h3>
         <p>{{ $t('auth.login.terms.disclaimerText') }}</p>
 
-        <!-- Placeholder disclaimer text -->
         <p>
           <i>{{ $t('auth.login.terms.placeholder') }}</i>
         </p>

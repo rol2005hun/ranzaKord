@@ -273,13 +273,15 @@ onUnmounted(() => {
       <button
         class="mini-player__action-btn mini-player__action-btn--close"
         :aria-label="t('core.actions.close')"
+        data-tooltip-position="bottom"
         @click.stop="closeApp()">
         <AppIcon name="ph:x-bold" />
       </button>
       <button
         class="mini-player__action-btn"
         :aria-label="t('core.exitMiniPlayer')"
-        :title="t('core.exitMiniPlayer')"
+        :data-tooltip="t('core.exitMiniPlayer')"
+        data-tooltip-position="bottom"
         @click.stop="layoutStore.toggleMiniPlayer()">
         <AppIcon name="ph:arrows-out" />
       </button>

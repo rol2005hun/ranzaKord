@@ -145,6 +145,7 @@ onMounted(async () => {
     </NuxtLayout>
     <AppToast />
     <ClientOnly>
+      <AppGlobalTooltip />
       <AppUpdateModal v-model="showUpdateModal" />
       <SettingsModal />
       <AppSnowEffect v-if="themeId === 'christmas'" />

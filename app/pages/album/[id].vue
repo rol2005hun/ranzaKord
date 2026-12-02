@@ -224,16 +224,22 @@ function onShuffleAlbum(): void {
       <template #actions>
         <button
           class="album-page__action-btn album-page__action-btn--mobile-search"
-          :title="t('search.localPlaceholder')"
+          :aria-label="t('search.localPlaceholder')"
+          :data-tooltip="t('search.localPlaceholder')"
           @click="focusSearch">
           <AppIcon name="ph:magnifying-glass" />
         </button>
-        <button class="album-page__action-btn" :title="t('player.shuffle')" @click="onShuffleAlbum">
+        <button
+          class="album-page__action-btn"
+          :aria-label="t('player.shuffle')"
+          :data-tooltip="t('player.shuffle')"
+          @click="onShuffleAlbum">
           <AppIcon name="ph:shuffle" />
         </button>
         <button
           class="album-page__action-btn"
-          :title="t('player.offlineDownload')"
+          :aria-label="t('player.offlineDownload')"
+          :data-tooltip="t('player.offlineDownload')"
           @click="() => {}">
           <AppIcon name="ph:download-simple" />
         </button>

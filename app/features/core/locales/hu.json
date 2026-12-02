@@ -52,7 +52,13 @@
     "back": "Vissza",
     "settings": "Beállítások",
     "more": "Továbbiak",
-    "confirm": "Megerősítés"
+    "confirm": "Megerősítés",
+    "remove": "Eltávolítás",
+    "minimize": "Kis méret",
+    "maximize": "Teljes méret",
+    "restore": "Előző méret",
+    "scrollLeft": "Görgetés balra",
+    "scrollRight": "Görgetés jobbra"
   },
   "musicDetail": {
     "titleColumn": "Cím",

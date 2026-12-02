@@ -7,10 +7,6 @@ const isMobile =
 const isMaximized = ref(false);
 
 onMounted(async () => {
-  if (typeof window !== 'undefined') {
-    // static titlebar removed
-  }
-
   try {
     if (isTauriApp && !isMobile) {
       const { getCurrentWindow } = await import('@tauri-apps/api/window');
@@ -57,15 +53,33 @@ async function close() {
     <div class="titlebar-middle" data-tauri-drag-region @dblclick="toggleMaximize"></div>
 
     <div class="titlebar-right">
-      <div class="titlebar-button" @click="minimize">
+      <button
+        type="button"
+        class="titlebar-button"
+        :aria-label="$t('core.actions.minimize')"
+        :data-tooltip="$t('core.actions.minimize')"
+        data-tooltip-position="bottom"
+        @click="minimize">
         <AppIcon name="ph:minus" />
-      </div>
-      <div class="titlebar-button" @click="toggleMaximize">
+      </button>
+      <button
+        type="button"
+        class="titlebar-button"
+        :aria-label="isMaximized ? $t('core.actions.restore') : $t('core.actions.maximize')"
+        :data-tooltip="isMaximized ? $t('core.actions.restore') : $t('core.actions.maximize')"
+        data-tooltip-position="bottom"
+        @click="toggleMaximize">
         <AppIcon :name="isMaximized ? 'ph:copy' : 'ph:square'" />
-      </div>
-      <div class="titlebar-button titlebar-button--close" @click="close">
+      </button>
+      <button
+        type="button"
+        class="titlebar-button titlebar-button--close"
+        :aria-label="$t('core.actions.close')"
+        :data-tooltip="$t('core.actions.close')"
+        data-tooltip-position="bottom"
+        @click="close">
         <AppIcon name="ph:x" />
-      </div>
+      </button>
     </div>
   </div>
 </template>
@@ -123,6 +137,9 @@ async function close() {
   align-items: center;
   width: 46px;
   height: 100%;
+  border: none;
+  background: transparent;
+  padding: 0;
   color: var(--color-text-secondary);
   transition: background 0.1s;
   cursor: default;

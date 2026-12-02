@@ -81,7 +81,8 @@ onMounted(() => {
           <button
             class="player-queue__autoplay-btn"
             :class="{ 'player-queue__autoplay-btn--active': playerStore.autoplayEnabled }"
-            :title="$t('player.autoplay')"
+            :aria-label="$t('player.autoplay')"
+            :data-tooltip="$t('player.autoplay')"
             @click="playerStore.autoplayEnabled = !playerStore.autoplayEnabled">
             <AppIcon name="ph:infinity" />
           </button>
@@ -194,7 +195,8 @@ onMounted(() => {
 
           <button
             class="player-queue__remove-btn"
-            :title="$t('player.removeFromQueue')"
+            :aria-label="$t('player.removeFromQueue')"
+            :data-tooltip="$t('player.removeFromQueue')"
             @click.stop="playerStore.removeFromQueue(playerStore.visibleQueueStartIndex + index)">
             <AppIcon name="ph:x" />
           </button>

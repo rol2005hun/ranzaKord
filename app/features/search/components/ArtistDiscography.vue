@@ -32,7 +32,11 @@ const emit = defineEmits<{
             <AppIcon name="ph:vinyl-record" />
           </div>
           <div class="artist-discography__overlay">
-            <button class="artist-discography__play-btn" @click.stop="emit('play', album)">
+            <button
+              type="button"
+              class="artist-discography__play-btn"
+              :aria-label="$t('player.play')"
+              @click.stop="emit('play', album)">
               <AppIcon name="ph:play-fill" />
             </button>
           </div>

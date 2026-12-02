@@ -189,7 +189,9 @@ const slideTransitionName = computed(() =>
       <button
         id="wrapped-close-x"
         class="wrapped-experience__close"
-        :title="$t('stats.wrapped.close')"
+        :aria-label="$t('stats.wrapped.close')"
+        :data-tooltip="$t('stats.wrapped.close')"
+        data-tooltip-position="bottom"
         @click="close">
         <AppIcon name="ph:x-bold" />
       </button>
@@ -199,7 +201,8 @@ const slideTransitionName = computed(() =>
           id="wrapped-prev-btn"
           class="wrapped-experience__nav-btn"
           :disabled="currentIndex === 0"
-          :title="$t('stats.wrapped.prev')"
+          :aria-label="$t('stats.wrapped.prev')"
+          :data-tooltip="$t('stats.wrapped.prev')"
           @click="prev">
           <AppIcon name="ph:caret-left-bold" />
         </button>
@@ -218,7 +221,8 @@ const slideTransitionName = computed(() =>
           id="wrapped-next-btn"
           class="wrapped-experience__nav-btn"
           :disabled="currentIndex === slideIds.length - 1"
-          :title="$t('stats.wrapped.next')"
+          :aria-label="$t('stats.wrapped.next')"
+          :data-tooltip="$t('stats.wrapped.next')"
           @click="next">
           <AppIcon name="ph:caret-right-bold" />
         </button>

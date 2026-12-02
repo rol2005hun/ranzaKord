@@ -26,6 +26,7 @@ withDefaults(defineProps<Props>(), {
     :aria-label="label"
     :aria-disabled="disabled"
     :disabled="disabled"
+    data-tooltip-position="right"
     class="app-sidebar-item"
     :class="{ 'app-sidebar-item--active': active, 'app-sidebar-item--disabled': disabled }"
     exact-active-class="app-sidebar-item--active">

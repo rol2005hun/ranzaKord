@@ -41,6 +41,7 @@ function closeDropdown() {
       <button
         class="app-navbar__mobile-menu"
         :aria-label="$t('playlists.title')"
+        data-tooltip-position="bottom"
         @click="emit('open-playlists')">
         <AppIcon name="ph:list" />
       </button>
@@ -51,7 +52,8 @@ function closeDropdown() {
       <button
         v-if="updateInfo.available"
         class="app-navbar__update-btn"
-        :title="$t('updater.updateAvailable')"
+        :aria-label="$t('updater.updateAvailable')"
+        data-tooltip-position="bottom"
         @click="showUpdateModal = true">
         <AppIcon name="ph:download-simple" />
         <span class="app-navbar__update-text">{{ $t('updater.updateAvailable') }}</span>
@@ -62,7 +64,7 @@ function closeDropdown() {
         type="button"
         class="app-navbar__download-btn"
         :aria-label="$t('core.nav.downloadApp')"
-        :title="$t('core.nav.downloadApp')"
+        data-tooltip-position="bottom"
         @click="showDownloadModal = true">
         <AppIcon name="ph:download-simple-bold" />
         <span class="app-navbar__download-text">{{ $t('core.nav.downloadApp') }}</span>
@@ -73,6 +75,7 @@ function closeDropdown() {
           <button
             class="app-navbar__avatar"
             :aria-label="$t('auth.profile')"
+            data-tooltip-position="bottom"
             @click="toggleDropdown">
             <img
               v-if="currentUser.picture"
@@ -85,7 +88,8 @@ function closeDropdown() {
           <div
             v-if="currentUser.roles?.includes('ranzaKreator')"
             class="app-navbar__dev-badge"
-            title="ranzaKreator">
+            data-tooltip="ranzaKreator"
+            data-tooltip-position="bottom">
             <AppIcon name="ph:code-bold" />
           </div>
         </div>

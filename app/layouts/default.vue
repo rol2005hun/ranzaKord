@@ -25,7 +25,11 @@ const { isAuthenticated, currentUser, logout } = useAuth();
 
           <template v-if="isAuthenticated">
             <span class="layout__user">{{ currentUser?.name }}</span>
-            <AppButton variant="ghost" @click="logout">
+            <AppButton
+              variant="ghost"
+              :aria-label="$t('core.nav.signOut')"
+              data-tooltip-position="bottom"
+              @click="logout">
               <AppIcon name="ph:sign-out" />
             </AppButton>
           </template>
