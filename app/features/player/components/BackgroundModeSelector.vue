@@ -1,4 +1,4 @@
-﻿<script setup lang="ts">
+<script setup lang="ts">
 import type { SidebarBackgroundMode, VisualizerStyle } from '@/features/core/types/layout.types';
 
 interface Props {
@@ -50,12 +50,13 @@ function openMenu(): void {
   isOpen.value = true;
 }
 
-function toggleMenu(): void {
+function closeMenuImmediately(): void {
   cancelClose();
-  isOpen.value = !isOpen.value;
+  isOpen.value = false;
 }
 
 function selectVisualizer(): void {
+  layoutStore.setVisualizerStyle(VISUALIZER_STYLES[0] ?? 'circle');
   emit('update:modelValue', 'visualizer');
 }
 
@@ -85,30 +86,18 @@ onBeforeUnmount(() => {
     class="background-mode-selector"
     @mouseenter="cancelClose"
     @mouseleave="scheduleClose">
-    <div
-      class="background-mode-selector__split"
-      :class="{ 'background-mode-selector__split--active': isVisualizerActive }">
-      <button
-        type="button"
-        class="background-mode-selector__main"
-        :aria-label="$t('player.backgroundModeVisualizer')"
-        :data-tooltip="$t('player.backgroundModeVisualizer')"
-        data-tooltip-position="bottom"
-        @click="selectVisualizer">
-        <AppIcon name="ph:waveform-bold" />
-      </button>
-      <button
-        type="button"
-        class="background-mode-selector__chevron"
-        :class="{ 'background-mode-selector__chevron--open': isOpen }"
-        :aria-label="$t('player.visualizerStyle')"
-        :aria-expanded="isOpen"
-        aria-haspopup="menu"
-        @mouseenter="openMenu"
-        @click="toggleMenu">
-        <AppIcon name="ph:caret-down-bold" />
-      </button>
-    </div>
+    <button
+      type="button"
+      class="background-mode-selector__main"
+      :class="{ 'background-mode-selector__main--active': isVisualizerActive }"
+      :aria-label="$t('player.backgroundModeVisualizer')"
+      :aria-expanded="isOpen"
+      aria-haspopup="menu"
+      data-tooltip=""
+      @mouseenter="openMenu"
+      @click="selectVisualizer">
+      <AppIcon name="ph:waveform-bold" />
+    </button>
 
     <span class="background-mode-selector__divider" aria-hidden="true"></span>
 
@@ -119,6 +108,7 @@ onBeforeUnmount(() => {
       :aria-label="$t('player.backgroundModeMusicVideo')"
       :data-tooltip="$t('player.backgroundModeMusicVideo')"
       data-tooltip-position="bottom"
+      @mouseenter="closeMenuImmediately"
       @click="selectVideo">
       <AppIcon name="ph:film-slate-bold" />
     </button>
@@ -159,22 +149,6 @@ onBeforeUnmount(() => {
   border: 1px solid rgba(255, 255, 255, 0.1);
   border-radius: var(--radius-full);
 
-  &__split {
-    display: flex;
-    align-items: center;
-    border-radius: var(--radius-full);
-    transition: background-color var(--transition-fast);
-
-    &--active {
-      background: color-mix(in srgb, var(--color-primary) 18%, transparent);
-
-      .background-mode-selector__main,
-      .background-mode-selector__chevron {
-        color: var(--color-primary);
-      }
-    }
-  }
-
   &__main,
   &__video {
     width: var(--selector-size);
@@ -196,45 +170,14 @@ onBeforeUnmount(() => {
       color: white;
       background: rgba(255, 255, 255, 0.1);
     }
-  }
 
-  &__video--active {
-    color: var(--color-primary);
-    background: color-mix(in srgb, var(--color-primary) 18%, transparent);
-
-    &:hover {
+    &--active {
       color: var(--color-primary);
-    }
-  }
+      background: color-mix(in srgb, var(--color-primary) 18%, transparent);
 
-  &__chevron {
-    width: 22px;
-    height: var(--selector-size);
-    margin-left: -4px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    border: none;
-    border-radius: var(--radius-full);
-    background: transparent;
-    color: rgba(255, 255, 255, 0.5);
-    font-size: 0.8rem;
-    cursor: pointer;
-    transition:
-      color var(--transition-fast),
-      background-color var(--transition-fast);
-
-    &:hover {
-      color: white;
-      background: rgba(255, 255, 255, 0.1);
-    }
-
-    :deep(svg) {
-      transition: transform var(--transition-fast);
-    }
-
-    &--open :deep(svg) {
-      transform: rotate(180deg);
+      &:hover {
+        color: var(--color-primary);
+      }
     }
   }
 
