@@ -414,7 +414,7 @@ export default defineCachedEventHandler(
   },
   {
     maxAge: 60 * 60 * 12,
-    name: 'artist-details-v2',
+    name: 'artist-details-v3',
     getKey: (event) => {
       const query = getQuery(event);
       return String(query['id'] || 'none');

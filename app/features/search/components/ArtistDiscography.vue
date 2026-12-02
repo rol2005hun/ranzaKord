@@ -42,6 +42,7 @@ watch(
 
 onMounted(() => {
   updateScrollButtons();
+  nextTick(updateScrollButtons);
   window.addEventListener('resize', updateScrollButtons);
 });
 
