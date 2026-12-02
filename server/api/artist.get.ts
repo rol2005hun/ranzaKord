@@ -41,7 +41,36 @@ export default defineCachedEventHandler(
         }>;
       };
 
+      type ThumbCandidate = {
+        thumbnails?: Array<{ url: string }>;
+        foreground_thumbnails?: Array<{ url: string }>;
+        foreground_thumbnail?: {
+          contents?: Array<{ url: string }>;
+          thumbnails?: Array<{ url: string }>;
+        };
+        thumbnail?: { contents?: Array<{ url: string }>; thumbnails?: Array<{ url: string }> };
+      };
+
+      const normalizeThumbUrl = (url?: string): string => {
+        if (!url) return '';
+        return url.startsWith('//') ? `https:${url}` : url;
+      };
+
+      const extractThumb = (obj: unknown): string => {
+        if (!obj || typeof obj !== 'object') return '';
+        const t = obj as ThumbCandidate;
+        return normalizeThumbUrl(
+          t.thumbnails?.[0]?.url ||
+            t.thumbnail?.contents?.[0]?.url ||
+            t.thumbnail?.thumbnails?.[0]?.url ||
+            t.foreground_thumbnails?.[0]?.url ||
+            t.foreground_thumbnail?.contents?.[0]?.url ||
+            t.foreground_thumbnail?.thumbnails?.[0]?.url
+        );
+      };
+
       let targetBrowseId = id;
+      let fallbackSearchThumb = '';
       if (
         !targetBrowseId.startsWith('UC') &&
         !targetBrowseId.startsWith('FEmusic_library_corpus_track_artists_')
@@ -50,7 +79,9 @@ export default defineCachedEventHandler(
           const cleanName = targetBrowseId.replace(/\s*-\s*(topic|téma)$/i, '').trim();
           const searchRes = await innertube.music.search(cleanName, { type: 'artist' });
           let exactMatchId: string | undefined;
+          let exactMatchThumb = '';
           let firstMatchId: string | undefined;
+          let firstMatchThumb = '';
 
           if (searchRes.contents) {
             for (const section of searchRes.contents) {
@@ -59,10 +90,15 @@ export default defineCachedEventHandler(
                 const it = raw as YTItem;
                 const foundId = it.id || it.endpoint?.payload?.browseId;
                 if (!foundId || !foundId.startsWith('UC')) continue;
-                if (!firstMatchId) firstMatchId = foundId;
+                const itemThumb = extractThumb(it);
+                if (!firstMatchId) {
+                  firstMatchId = foundId;
+                  firstMatchThumb = itemThumb;
+                }
                 const itemName = (it.name?.toString() || it.title?.toString() || '').trim();
                 if (itemName.toLowerCase() === cleanName.toLowerCase()) {
                   exactMatchId = foundId;
+                  exactMatchThumb = itemThumb;
                   break;
                 }
               }
@@ -71,8 +107,10 @@ export default defineCachedEventHandler(
           }
           if (exactMatchId) {
             targetBrowseId = exactMatchId;
+            fallbackSearchThumb = exactMatchThumb || firstMatchThumb;
           } else if (firstMatchId) {
             targetBrowseId = firstMatchId;
+            fallbackSearchThumb = firstMatchThumb;
           }
         } catch {
           void 0;
@@ -86,26 +124,13 @@ export default defineCachedEventHandler(
       const name = header?.title?.toString() || 'Unknown Artist';
       let description = header?.description?.toString() || '';
 
-      let thumbnailUrl = '';
-
-      if (header) {
-        const h = header as unknown as {
-          thumbnails?: Array<{ url: string }>;
-          foreground_thumbnails?: Array<{ url: string }>;
-          thumbnail?: { contents?: Array<{ url: string }> };
-        };
-        const hThumb =
-          h.thumbnails?.[0]?.url ||
-          h.foreground_thumbnails?.[0]?.url ||
-          h.thumbnail?.contents?.[0]?.url;
-        if (hThumb) thumbnailUrl = hThumb;
-      }
+      let thumbnailUrl = extractThumb(header);
 
       if (!thumbnailUrl) {
         const rawVisuals = (artist as unknown as { visuals?: { avatar?: Array<{ url: string }> } })
           ?.visuals;
         if (rawVisuals?.avatar?.[0]?.url) {
-          thumbnailUrl = rawVisuals.avatar[0].url;
+          thumbnailUrl = normalizeThumbUrl(rawVisuals.avatar[0].url);
         }
       }
 
@@ -134,7 +159,7 @@ export default defineCachedEventHandler(
                 const trackTitle = item.title?.toString() || item.name?.toString() || '';
                 const trackArtist = item.authors?.[0]?.name || name;
                 const trackArtistId = item.authors?.[0]?.channel_id || id;
-                const trackThumb = item.thumbnails?.[0]?.url || '';
+                const trackThumb = extractThumb(item);
 
                 if (!thumbnailUrl && trackThumb) thumbnailUrl = trackThumb;
 
@@ -201,7 +226,7 @@ export default defineCachedEventHandler(
                 if (!browseId) continue;
 
                 const albumTitle = item.title?.toString() || item.name?.toString() || '';
-                const albumThumb = item.thumbnails?.[0]?.url || '';
+                const albumThumb = extractThumb(item);
 
                 if (!thumbnailUrl && albumThumb) thumbnailUrl = albumThumb;
 
@@ -242,15 +267,7 @@ export default defineCachedEventHandler(
             const officialArtist = await innertube.music.getArtist(officialId);
             const offHeader = officialArtist.header as YTHeader | undefined;
             if (offHeader) {
-              const h = offHeader as unknown as {
-                thumbnails?: Array<{ url: string }>;
-                foreground_thumbnails?: Array<{ url: string }>;
-                thumbnail?: { contents?: Array<{ url: string }> };
-              };
-              const hThumb =
-                h.thumbnails?.[0]?.url ||
-                h.foreground_thumbnails?.[0]?.url ||
-                h.thumbnail?.contents?.[0]?.url;
+              const hThumb = extractThumb(offHeader);
               if (hThumb && !thumbnailUrl) thumbnailUrl = hThumb;
               if (offHeader.description?.toString() && !description) {
                 description = offHeader.description.toString();
@@ -279,7 +296,7 @@ export default defineCachedEventHandler(
                       const trackTitle = item.title?.toString() || item.name?.toString() || '';
                       const trackArtist = item.authors?.[0]?.name || name;
                       const trackArtistId = item.authors?.[0]?.channel_id || id;
-                      const trackThumb = item.thumbnails?.[0]?.url || '';
+                      const trackThumb = extractThumb(item);
 
                       if (!thumbnailUrl && trackThumb) thumbnailUrl = trackThumb;
 
@@ -313,7 +330,7 @@ export default defineCachedEventHandler(
                       if (!browseId) continue;
 
                       const albumTitle = item.title?.toString() || item.name?.toString() || '';
-                      const albumThumb = item.thumbnails?.[0]?.url || '';
+                      const albumThumb = extractThumb(item);
 
                       if (!thumbnailUrl && albumThumb) thumbnailUrl = albumThumb;
 
@@ -328,6 +345,32 @@ export default defineCachedEventHandler(
                   }
                 }
               }
+            }
+          }
+        } catch {
+          void 0;
+        }
+      }
+
+      if (!thumbnailUrl && fallbackSearchThumb) {
+        thumbnailUrl = fallbackSearchThumb;
+      }
+
+      if (!thumbnailUrl && name && name !== 'Unknown Artist') {
+        try {
+          const cleanName = name.replace(/\s*-\s*(topic|téma)$/i, '').trim();
+          const searchRes = await innertube.music.search(cleanName, { type: 'artist' });
+          if (searchRes.contents) {
+            for (const section of searchRes.contents) {
+              if (!('contents' in section) || !Array.isArray(section.contents)) continue;
+              for (const raw of section.contents) {
+                const itemThumb = extractThumb(raw);
+                if (itemThumb) {
+                  thumbnailUrl = itemThumb;
+                  break;
+                }
+              }
+              if (thumbnailUrl) break;
             }
           }
         } catch {
@@ -354,7 +397,7 @@ export default defineCachedEventHandler(
   },
   {
     maxAge: 60 * 60 * 12,
-    name: 'artist-details',
+    name: 'artist-details-v2',
     getKey: (event) => {
       const query = getQuery(event);
       return String(query['id'] || 'none');

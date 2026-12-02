@@ -202,9 +202,14 @@ export default defineEventHandler(
       }
 
       let thumbnail = '';
-      const thumbs = item.thumbnails || item.thumbnail?.contents;
+      const thumbs =
+        item.thumbnails ||
+        item.thumbnail?.contents ||
+        (item.thumbnail as { thumbnails?: Array<{ url: string; width?: number }> } | undefined)
+          ?.thumbnails;
       if (Array.isArray(thumbs) && thumbs.length > 0) {
-        thumbnail = thumbs.sort((a, b) => (b.width || 0) - (a.width || 0))[0]?.url || '';
+        const rawUrl = [...thumbs].sort((a, b) => (b.width || 0) - (a.width || 0))[0]?.url || '';
+        thumbnail = rawUrl.startsWith('//') ? `https:${rawUrl}` : rawUrl;
       }
 
       let duration = 0;

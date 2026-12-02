@@ -125,7 +125,7 @@ function focusSearch() {
         :is-loading="status === 'pending'"
         :title="artist?.name || ''"
         :badge="t('search.artist.badge')"
-        :image-url="artist?.thumbnailUrl || ''"
+        :image-url="artist?.thumbnailUrl || allSongs[0]?.thumbnailUrl || ''"
         :rounded-image="true"
         :is-list-playing="isArtistPlaying"
         :is-list-loading="isArtistLoading"

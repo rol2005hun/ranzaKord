@@ -168,6 +168,7 @@ onMounted(() => {
                 format="webp"
                 loading="eager"
                 fetchpriority="high"
+                referrerpolicy="no-referrer"
                 preload
                 @error="handleImageError" />
               <slot v-else name="fallback-icon">
