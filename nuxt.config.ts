@@ -284,5 +284,24 @@ export default defineNuxtConfig({
         port: 5183
       }
     }
+  },
+
+  hooks: {
+    'vite:extendConfig'(config) {
+      const viteConfig = config as {
+        css?: Record<string, unknown>;
+        dev?: { sourcemap?: boolean | { css?: boolean } };
+      };
+      if (viteConfig.css && 'devSourcemap' in viteConfig.css) {
+        const devSourcemap = Boolean(viteConfig.css.devSourcemap);
+        delete viteConfig.css.devSourcemap;
+        viteConfig.dev ??= {};
+        if (typeof viteConfig.dev.sourcemap !== 'object') {
+          viteConfig.dev.sourcemap = { css: devSourcemap };
+        } else {
+          viteConfig.dev.sourcemap.css ??= devSourcemap;
+        }
+      }
+    }
   }
 });
