@@ -46,7 +46,7 @@ onBeforeUnmount(() => {
         class="tooltip"
         :class="[`tooltip--${state.position}`, { 'tooltip--unpositioned': !state.positioned }]"
         :style="{ left: `${state.x}px`, top: `${state.y}px` }"
-        role="tooltip">
+        aria-hidden="true">
         {{ state.text }}
       </span>
     </Transition>

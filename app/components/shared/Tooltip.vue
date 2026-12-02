@@ -84,7 +84,7 @@ watch(
           class="tooltip"
           :class="[`tooltip--${resolvedPosition}`, { 'tooltip--unpositioned': !isPositioned }]"
           :style="{ left: `${coords.x}px`, top: `${coords.y}px` }"
-          role="tooltip">
+          aria-hidden="true">
           {{ props.text }}
         </span>
       </Transition>

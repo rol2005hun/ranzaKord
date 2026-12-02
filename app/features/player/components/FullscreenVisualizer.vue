@@ -460,12 +460,18 @@ function getStyleIcon(style: string) {
 
 <template>
   <Transition name="fade">
-    <div v-if="layoutStore.isFullscreenVisualizer" ref="containerRef" class="fullscreen-visualizer">
+    <div
+      v-if="layoutStore.isFullscreenVisualizer"
+      ref="containerRef"
+      class="fullscreen-visualizer"
+      role="region"
+      :aria-label="$t('player.fullscreenVisualizer')">
       <img
         v-if="player.currentTrack.value?.thumbnailUrl"
         :src="player.currentTrack.value.thumbnailUrl"
         class="fullscreen-visualizer__bg"
         alt=""
+        aria-hidden="true"
         width="1920"
         height="1080"
         fetchpriority="high" />
@@ -476,6 +482,7 @@ function getStyleIcon(style: string) {
         :src="musicVideoUrl"
         class="fullscreen-visualizer__music-video"
         :class="{ 'fullscreen-visualizer__music-video--ready': isVideoReady }"
+        aria-hidden="true"
         loop
         muted
         playsinline
@@ -492,7 +499,8 @@ function getStyleIcon(style: string) {
       <canvas
         v-show="!isMusicVideoMode"
         ref="canvasRef"
-        class="fullscreen-visualizer__canvas"></canvas>
+        class="fullscreen-visualizer__canvas"
+        aria-hidden="true"></canvas>
 
       <div class="fullscreen-visualizer__overlay">
         <div class="fullscreen-visualizer__top-bar">
@@ -568,7 +576,6 @@ function getStyleIcon(style: string) {
           </div>
         </div>
 
-        <!-- Fullscreen Lyrics -->
         <div
           v-if="isLyricsActive || isMobileLyricsActive"
           class="fullscreen-visualizer__lyrics-container">
@@ -587,7 +594,7 @@ function getStyleIcon(style: string) {
             class="fullscreen-visualizer__lyrics-list"
             tabindex="0"
             role="region"
-            :aria-label="$t('player.lyrics')"
+            :aria-label="`${$t('player.fullscreenVisualizer')} — ${$t('player.lyrics')}`"
             @scroll.passive="onLyricsScroll">
             <p
               v-for="(line, idx) in syncedLines"

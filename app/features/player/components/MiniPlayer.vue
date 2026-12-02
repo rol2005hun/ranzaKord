@@ -163,8 +163,10 @@ onUnmounted(() => {
     v-if="layoutStore.isMiniPlayer"
     ref="containerRef"
     class="mini-player"
+    role="region"
+    :aria-label="t('core.miniPlayer')"
     data-tauri-drag-region>
-    <div class="mini-player__bg" data-tauri-drag-region>
+    <div class="mini-player__bg" aria-hidden="true" data-tauri-drag-region>
       <img
         v-if="displayTrack?.thumbnailUrl"
         :src="displayTrack.thumbnailUrl"

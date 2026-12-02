@@ -429,7 +429,7 @@ describe('Shared Components', () => {
       host.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }));
       await nextTick();
 
-      const tooltipEl = document.body.querySelector('[role="tooltip"]');
+      const tooltipEl = document.body.querySelector('.tooltip');
       expect(tooltipEl?.textContent).toContain('Global action');
 
       host.dispatchEvent(
