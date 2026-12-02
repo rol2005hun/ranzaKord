@@ -474,54 +474,9 @@ const sidebarStyle = computed(() => ({
             <canvas v-show="!isMusicVideoMode" ref="canvasRef" class="right-sidebar__canvas" />
 
             <div class="right-sidebar__visualizer-selector">
-              <AppTooltip :text="$t('player.backgroundModeVisualizer')" position="bottom">
-                <button
-                  class="right-sidebar__style-btn"
-                  :class="{
-                    'right-sidebar__style-btn--active': !isMusicVideoMode
-                  }"
-                  :aria-label="$t('player.backgroundModeVisualizer')"
-                  @click="layoutStore.setSidebarBackgroundMode('visualizer')">
-                  <AppIcon name="ph:waveform-bold" />
-                </button>
-              </AppTooltip>
-              <AppTooltip :text="$t('player.backgroundModeMusicVideo')" position="bottom">
-                <button
-                  class="right-sidebar__style-btn"
-                  :class="{
-                    'right-sidebar__style-btn--active': isMusicVideoMode
-                  }"
-                  :aria-label="$t('player.backgroundModeMusicVideo')"
-                  @click="layoutStore.setSidebarBackgroundMode('musicvideo')">
-                  <AppIcon name="ph:film-slate-bold" />
-                </button>
-              </AppTooltip>
-              <template v-if="!isMusicVideoMode">
-                <AppTooltip
-                  v-for="style in ['circle', 'bars', 'wave', 'particles'] as const"
-                  :key="style"
-                  :text="$t(`player.visualizerStyles.${style}`)"
-                  position="bottom">
-                  <button
-                    class="right-sidebar__style-btn"
-                    :class="{
-                      'right-sidebar__style-btn--active': layoutStore.visualizerStyle === style
-                    }"
-                    :aria-label="$t(`player.visualizerStyles.${style}`)"
-                    @click="layoutStore.setVisualizerStyle(style)">
-                    <AppIcon
-                      :name="
-                        style === 'circle'
-                          ? 'ph:circle-bold'
-                          : style === 'bars'
-                            ? 'ph:chart-bar-bold'
-                            : style === 'wave'
-                              ? 'ph:wave-sine-bold'
-                              : 'ph:sparkle-bold'
-                      " />
-                  </button>
-                </AppTooltip>
-              </template>
+              <BackgroundModeSelector
+                :model-value="layoutStore.sidebarBackgroundMode"
+                @update:model-value="layoutStore.setSidebarBackgroundMode" />
             </div>
 
             <div
@@ -871,38 +826,9 @@ const sidebarStyle = computed(() => ({
     position: absolute;
     top: var(--space-4);
     right: var(--space-4);
-    display: flex;
-    gap: var(--space-2);
     z-index: 10;
-    background: rgba(0, 0, 0, 0.4);
-    padding: var(--space-1);
-    border-radius: var(--radius-full);
-    backdrop-filter: blur(8px);
-  }
 
-  &__style-btn {
-    width: 32px;
-    height: 32px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    border-radius: 50%;
-    border: none;
-    background: transparent;
-    color: var(--color-text-secondary);
-    cursor: pointer;
-    transition: all var(--transition-fast);
-    font-size: 1.1rem;
-
-    &:hover {
-      color: var(--color-text-primary);
-      background: rgba(255, 255, 255, 0.1);
-    }
-
-    &--active {
-      color: var(--color-primary);
-      background: color-mix(in srgb, var(--color-primary) 15%, transparent);
-    }
+    --selector-size: 32px;
   }
 
   &__artwork-center {

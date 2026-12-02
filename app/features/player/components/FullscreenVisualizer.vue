@@ -441,21 +441,6 @@ watch(
 function closeFullscreen() {
   layoutStore.toggleFullscreenVisualizer();
 }
-
-function getStyleIcon(style: string) {
-  switch (style) {
-    case 'circle':
-      return 'ph:circle';
-    case 'bars':
-      return 'ph:chart-bar';
-    case 'wave':
-      return 'ph:wave-sine';
-    case 'particles':
-      return 'ph:sparkle';
-    default:
-      return 'ph:paint-brush';
-  }
-}
 </script>
 
 <template>
@@ -524,46 +509,9 @@ function getStyleIcon(style: string) {
           </div>
 
           <div class="fullscreen-visualizer__controls">
-            <div class="fullscreen-visualizer__style-selector">
-              <button
-                :class="{
-                  'fullscreen-visualizer__style-btn': true,
-                  'fullscreen-visualizer__style-btn--active': !isMusicVideoMode
-                }"
-                :data-tooltip="$t('player.backgroundModeVisualizer')"
-                data-tooltip-position="bottom"
-                :aria-label="$t('player.backgroundModeVisualizer')"
-                @click="layoutStore.setFullscreenBackgroundMode('visualizer')">
-                <AppIcon name="ph:waveform-bold" />
-              </button>
-              <button
-                :class="{
-                  'fullscreen-visualizer__style-btn': true,
-                  'fullscreen-visualizer__style-btn--active': isMusicVideoMode
-                }"
-                :data-tooltip="$t('player.backgroundModeMusicVideo')"
-                data-tooltip-position="bottom"
-                :aria-label="$t('player.backgroundModeMusicVideo')"
-                @click="layoutStore.setFullscreenBackgroundMode('musicvideo')">
-                <AppIcon name="ph:film-slate-bold" />
-              </button>
-              <template v-if="!isMusicVideoMode">
-                <button
-                  v-for="style in ['circle', 'bars', 'wave', 'particles'] as const"
-                  :key="style"
-                  class="fullscreen-visualizer__style-btn"
-                  :class="{
-                    'fullscreen-visualizer__style-btn--active':
-                      layoutStore.visualizerStyle === style
-                  }"
-                  :data-tooltip="$t(`player.visualizerStyles.${style}`)"
-                  data-tooltip-position="bottom"
-                  :aria-label="$t(`player.visualizerStyles.${style}`)"
-                  @click="layoutStore.setVisualizerStyle(style)">
-                  <AppIcon :name="getStyleIcon(style)" />
-                </button>
-              </template>
-            </div>
+            <BackgroundModeSelector
+              :model-value="layoutStore.fullscreenBackgroundMode"
+              @update:model-value="layoutStore.setFullscreenBackgroundMode" />
 
             <button
               class="fullscreen-visualizer__close"
@@ -1176,47 +1124,6 @@ function getStyleIcon(style: string) {
     gap: 1.5rem;
     position: relative;
     z-index: 10;
-  }
-
-  &__style-selector {
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-    background: rgba(0, 0, 0, 0.4);
-    backdrop-filter: blur(8px);
-    padding: 0.5rem;
-    border-radius: 2rem;
-    border: 1px solid rgba(255, 255, 255, 0.1);
-  }
-
-  &__style-btn {
-    background: transparent;
-    border: none;
-    color: rgba(255, 255, 255, 0.6);
-    width: 40px;
-    height: 40px;
-    border-radius: 50%;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-size: 20px;
-    cursor: pointer;
-    transition: all 0.2s;
-
-    &:hover {
-      color: white;
-      background: rgba(255, 255, 255, 0.1);
-    }
-
-    &--active {
-      color: white;
-      background: rgba(var(--color-primary-h), var(--color-primary-s), 50%, 0.8);
-      box-shadow: 0 0 12px rgba(var(--color-primary-h), var(--color-primary-s), 50%, 0.5);
-
-      &:hover {
-        background: rgba(var(--color-primary-h), var(--color-primary-s), 50%, 1);
-      }
-    }
   }
 
   &__close {
