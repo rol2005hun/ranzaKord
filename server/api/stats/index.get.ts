@@ -58,7 +58,7 @@ export default defineEventHandler(async (event) => {
   }
 
   const userId = sessionData.user.sub;
-  const targetYear = now.getFullYear() - 1;
+  const targetYear = isJanuary ? now.getFullYear() - 1 : now.getFullYear();
   const yearStart = new Date(targetYear, 0, 1, 0, 0, 0, 0);
   const yearEnd = new Date(targetYear, 11, 31, 23, 59, 59, 999);
   const yearRangeFilter = { lastPlayedAt: { $gte: yearStart, $lte: yearEnd } };

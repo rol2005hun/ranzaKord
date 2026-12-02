@@ -266,7 +266,10 @@ const slideTransitionName = computed(() =>
 <style scoped lang="scss">
 .wrapped-experience {
   position: fixed;
-  inset: 0;
+  top: var(--titlebar-height, 0px);
+  right: 0;
+  bottom: 0;
+  left: 0;
   z-index: 1000;
   display: flex;
   flex-direction: column;

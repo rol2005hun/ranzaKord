@@ -3,5 +3,5 @@ export function isWrappedSeason(date: Date = new Date()): boolean {
 }
 
 export function getWrappedYear(date: Date = new Date()): number {
-  return date.getFullYear() - 1;
+  return isWrappedSeason(date) ? date.getFullYear() - 1 : date.getFullYear();
 }

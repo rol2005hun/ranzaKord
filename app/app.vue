@@ -107,7 +107,8 @@ useHead(() => ({
   htmlAttrs: {
     'data-theme': themeId.value,
     style: htmlInlineStyle.value,
-    lang: locale.value
+    lang: locale.value,
+    class: isTauriDesktop.value ? 'is-tauri' : undefined
   },
   bodyAttrs: {
     class: playerStore.isAudioReactiveLyrics ? 'audio-reactive-lyrics' : ''

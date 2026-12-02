@@ -118,7 +118,7 @@ onUnmounted(() => {
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: var(--space-4);
+  padding: calc(var(--space-4) + var(--titlebar-height, 0px)) var(--space-4) var(--space-4);
   background-color: var(--color-overlay);
   z-index: var(--z-modal);
 }

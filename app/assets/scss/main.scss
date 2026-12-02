@@ -14,6 +14,7 @@
   --safe-area-bottom: env(safe-area-inset-bottom, 0px);
 }
 
+html.is-tauri,
 .is-tauri {
   --titlebar-height: 40px;
 
