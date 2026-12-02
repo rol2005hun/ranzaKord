@@ -495,49 +495,69 @@ function getStyleIcon(style: string) {
         class="fullscreen-visualizer__canvas"></canvas>
 
       <div class="fullscreen-visualizer__overlay">
-        <!-- Controls (Top Right) -->
-        <div class="fullscreen-visualizer__controls">
-          <div class="fullscreen-visualizer__style-selector">
+        <div class="fullscreen-visualizer__top-bar">
+          <div class="fullscreen-visualizer__top-left">
             <button
-              :class="{
-                'fullscreen-visualizer__style-btn': true,
-                'fullscreen-visualizer__style-btn--active': !isMusicVideoMode
-              }"
-              :title="$t('player.backgroundModeVisualizer')"
-              @click="layoutStore.setFullscreenBackgroundMode('visualizer')">
-              <AppIcon name="ph:waveform-bold" />
+              v-if="isLyricsActive || layoutStore.isMobileLyricsOpen"
+              class="fullscreen-visualizer__translate-btn"
+              :class="{ 'fullscreen-visualizer__translate-btn--active': translatedLanguage }"
+              :disabled="isTranslating || !lyricsData"
+              :title="translatedLanguage ? $t('player.showOriginal') : $t('player.translateToHu')"
+              :aria-label="
+                translatedLanguage ? $t('player.showOriginal') : $t('player.translateToHu')
+              "
+              @click.stop="translatedLanguage ? resetTranslation() : translateLyrics('hu')">
+              <AppSpinner v-if="isTranslating" size="sm" />
+              <AppIcon v-else :name="translatedLanguage ? 'ph:arrow-u-up-left' : 'ph:translate'" />
             </button>
-            <button
-              :class="{
-                'fullscreen-visualizer__style-btn': true,
-                'fullscreen-visualizer__style-btn--active': isMusicVideoMode
-              }"
-              :title="$t('player.backgroundModeMusicVideo')"
-              @click="layoutStore.setFullscreenBackgroundMode('musicvideo')">
-              <AppIcon name="ph:film-slate-bold" />
-            </button>
-            <template v-if="!isMusicVideoMode">
-              <button
-                v-for="style in ['circle', 'bars', 'wave', 'particles'] as const"
-                :key="style"
-                class="fullscreen-visualizer__style-btn"
-                :class="{
-                  'fullscreen-visualizer__style-btn--active': layoutStore.visualizerStyle === style
-                }"
-                :title="$t(`player.visualizerStyles.${style}`)"
-                @click="layoutStore.setVisualizerStyle(style)">
-                <AppIcon :name="getStyleIcon(style)" />
-              </button>
-            </template>
           </div>
 
-          <!-- Close button -->
-          <button
-            class="fullscreen-visualizer__close"
-            :aria-label="$t('player.closeVisualizer')"
-            @click="closeFullscreen">
-            <AppIcon name="ph:x-bold" />
-          </button>
+          <!-- Controls (Top Right) -->
+          <div class="fullscreen-visualizer__controls">
+            <div class="fullscreen-visualizer__style-selector">
+              <button
+                :class="{
+                  'fullscreen-visualizer__style-btn': true,
+                  'fullscreen-visualizer__style-btn--active': !isMusicVideoMode
+                }"
+                :title="$t('player.backgroundModeVisualizer')"
+                @click="layoutStore.setFullscreenBackgroundMode('visualizer')">
+                <AppIcon name="ph:waveform-bold" />
+              </button>
+              <button
+                :class="{
+                  'fullscreen-visualizer__style-btn': true,
+                  'fullscreen-visualizer__style-btn--active': isMusicVideoMode
+                }"
+                :title="$t('player.backgroundModeMusicVideo')"
+                @click="layoutStore.setFullscreenBackgroundMode('musicvideo')">
+                <AppIcon name="ph:film-slate-bold" />
+              </button>
+              <template v-if="!isMusicVideoMode">
+                <button
+                  v-for="style in ['circle', 'bars', 'wave', 'particles'] as const"
+                  :key="style"
+                  class="fullscreen-visualizer__style-btn"
+                  :class="{
+                    'fullscreen-visualizer__style-btn--active':
+                      layoutStore.visualizerStyle === style
+                  }"
+                  :title="$t(`player.visualizerStyles.${style}`)"
+                  @click="layoutStore.setVisualizerStyle(style)">
+                  <AppIcon :name="getStyleIcon(style)" />
+                </button>
+              </template>
+            </div>
+
+            <!-- Close button -->
+            <button
+              class="fullscreen-visualizer__close"
+              :title="$t('player.closeVisualizer')"
+              :aria-label="$t('player.closeVisualizer')"
+              @click="closeFullscreen">
+              <AppIcon name="ph:x-bold" />
+            </button>
+          </div>
         </div>
 
         <!-- Fullscreen Lyrics -->
@@ -618,6 +638,9 @@ function getStyleIcon(style: string) {
               <button
                 ref="mobilePlaylistBtnRef"
                 class="fullscreen-visualizer__action-btn"
+                :title="
+                  isInAnyPlaylist ? $t('playlists.inPlaylist') : $t('playlists.addToPlaylist')
+                "
                 :aria-label="$t('playlists.addToPlaylist')"
                 @click.stop="layoutStore.toggleAddToPlaylist()">
                 <AppIcon v-if="isInAnyPlaylist" name="ph:check-circle-fill" class="text-success" />
@@ -652,6 +675,9 @@ function getStyleIcon(style: string) {
                 <button
                   ref="playlistBtnRef"
                   class="fullscreen-visualizer__action-btn"
+                  :title="
+                    isInAnyPlaylist ? $t('playlists.inPlaylist') : $t('playlists.addToPlaylist')
+                  "
                   :aria-label="$t('playlists.addToPlaylist')"
                   @click.stop="layoutStore.toggleAddToPlaylist()">
                   <AppIcon
@@ -675,6 +701,7 @@ function getStyleIcon(style: string) {
                   'fullscreen-visualizer__action-btn--active':
                     player.playbackOrder.value === 'random'
                 }"
+                :title="$t('player.shuffle')"
                 :aria-label="$t('player.shuffle')"
                 @click.stop="player.toggleShuffle()">
                 <AppIcon name="ph:shuffle" />
@@ -682,6 +709,7 @@ function getStyleIcon(style: string) {
               <button
                 class="fullscreen-visualizer__playback-btn"
                 :disabled="!player.currentTrack.value"
+                :title="$t('player.prev')"
                 :aria-label="$t('player.prev')"
                 @click.stop="player.playPrev()">
                 <AppIcon name="ph:skip-back-fill" />
@@ -689,6 +717,7 @@ function getStyleIcon(style: string) {
               <button
                 class="fullscreen-visualizer__playback-btn fullscreen-visualizer__playback-btn--play"
                 :disabled="!player.currentTrack.value"
+                :title="player.isPlaying.value ? $t('player.pause') : $t('player.play')"
                 :aria-label="player.isPlaying.value ? $t('player.pause') : $t('player.play')"
                 @click.stop="player.togglePlay()">
                 <AppSpinner v-if="player.isLoading.value" size="md" />
@@ -697,6 +726,7 @@ function getStyleIcon(style: string) {
               <button
                 class="fullscreen-visualizer__playback-btn"
                 :disabled="!player.currentTrack.value"
+                :title="$t('player.next')"
                 :aria-label="$t('player.next')"
                 @click.stop="player.playNext()">
                 <AppIcon name="ph:skip-forward-fill" />
@@ -706,6 +736,7 @@ function getStyleIcon(style: string) {
                 :class="{
                   'fullscreen-visualizer__action-btn--active': player.repeatMode.value !== 'off'
                 }"
+                :title="$t('player.repeat')"
                 :aria-label="$t('player.repeat')"
                 @click.stop="player.toggleRepeat()">
                 <AppIcon
@@ -765,34 +796,12 @@ function getStyleIcon(style: string) {
 
           <!-- Right Controls -->
           <div class="fullscreen-visualizer__right-controls">
-            <button
-              v-if="isLyricsActive || layoutStore.isMobileLyricsOpen"
-              class="fullscreen-visualizer__action-btn"
-              :class="{ 'fullscreen-visualizer__action-btn--active': translatedLanguage }"
-              :disabled="isTranslating || !lyricsData"
-              :aria-label="
-                translatedLanguage ? $t('player.showOriginal') : $t('player.translateToHu')
-              "
-              @click.stop="translatedLanguage ? resetTranslation() : translateLyrics('hu')">
-              <AppSpinner v-if="isTranslating" size="sm" />
-              <AppIcon v-else :name="translatedLanguage ? 'ph:arrow-u-up-left' : 'ph:translate'" />
-            </button>
-            <button
-              class="fullscreen-visualizer__action-btn"
-              :class="{
-                'fullscreen-visualizer__action-btn--active':
-                  isLyricsActive || layoutStore.isMobileLyricsOpen
-              }"
-              :aria-label="$t('player.lyrics')"
-              @click.stop="toggleLyrics()">
-              <AppIcon name="ph:microphone-stage" />
-            </button>
-
             <div class="fullscreen-visualizer__more-wrapper">
               <button
                 ref="moreMenuBtnRef"
                 class="fullscreen-visualizer__action-btn"
                 :class="{ 'fullscreen-visualizer__action-btn--active': isMoreMenuOpen }"
+                :title="$t('core.actions.more')"
                 :aria-label="$t('core.actions.more')"
                 @click.stop="isMoreMenuOpen = !isMoreMenuOpen">
                 <AppIcon name="ph:dots-three-vertical-bold" />
@@ -804,6 +813,7 @@ function getStyleIcon(style: string) {
                 <button
                   v-if="isDesktopTauri"
                   class="fullscreen-visualizer__action-btn"
+                  :title="$t('core.miniPlayer')"
                   :aria-label="$t('core.miniPlayer')"
                   @click.stop="layoutStore.toggleMiniPlayer()">
                   <AppIcon name="ph:picture-in-picture-fill" />
@@ -812,9 +822,21 @@ function getStyleIcon(style: string) {
                 <button
                   class="fullscreen-visualizer__action-btn"
                   :class="{ 'fullscreen-visualizer__action-btn--active': player.isKaraoke.value }"
+                  :title="$t('player.karaokeMode')"
                   :aria-label="$t('player.karaokeMode')"
                   @click.stop="player.toggleKaraoke()">
                   <AppIcon name="ph:magic-wand" />
+                </button>
+                <button
+                  class="fullscreen-visualizer__action-btn"
+                  :class="{
+                    'fullscreen-visualizer__action-btn--active':
+                      isLyricsActive || layoutStore.isMobileLyricsOpen
+                  }"
+                  :title="$t('player.lyrics')"
+                  :aria-label="$t('player.lyrics')"
+                  @click.stop="toggleLyrics()">
+                  <AppIcon name="ph:microphone-stage" />
                 </button>
               </div>
             </div>
@@ -822,6 +844,7 @@ function getStyleIcon(style: string) {
             <div class="fullscreen-visualizer__volume">
               <button
                 class="fullscreen-visualizer__action-btn"
+                :title="$t('player.mute')"
                 :aria-label="$t('player.mute')"
                 @click.stop="toggleMute()">
                 <AppIcon :name="volumeIcon" />
@@ -1080,9 +1103,60 @@ function getStyleIcon(style: string) {
     }
   }
 
+  &__top-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    position: relative;
+    z-index: 10;
+  }
+
+  &__top-left {
+    pointer-events: auto;
+    display: flex;
+    align-items: center;
+  }
+
+  &__translate-btn {
+    background: rgba(255, 255, 255, 0.1);
+    border: none;
+    color: white;
+    width: 48px;
+    height: 48px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 22px;
+    cursor: pointer;
+    backdrop-filter: blur(8px);
+    transition:
+      background 0.2s,
+      color 0.2s,
+      box-shadow 0.2s;
+
+    &:hover:not(:disabled) {
+      background: rgba(255, 255, 255, 0.2);
+    }
+
+    &:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+    }
+
+    &--active {
+      background: rgba(var(--color-primary-h), var(--color-primary-s), 50%, 0.8);
+      box-shadow: 0 0 12px rgba(var(--color-primary-h), var(--color-primary-s), 50%, 0.5);
+
+      &:hover:not(:disabled) {
+        background: rgba(var(--color-primary-h), var(--color-primary-s), 50%, 1);
+      }
+    }
+  }
+
   &__controls {
     pointer-events: auto;
-    align-self: flex-end;
     display: flex;
     align-items: center;
     gap: 1.5rem;
