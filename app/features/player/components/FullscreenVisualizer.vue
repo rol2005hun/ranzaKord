@@ -1,9 +1,31 @@
 <script setup lang="ts">
 import { useMusicVideo } from '@/features/player/composables/useMusicVideo';
+import { useSponsorBlock } from '@/features/player/composables/useSponsorBlock';
 
 import type { LyricLine } from '../types/sidebar.types';
+
+import OfflineDownloadButton from '@/features/offline/components/DownloadButton.vue';
+
 const player = usePlayer();
+const playerStore = usePlayerStore();
 const layoutStore = useLayoutStore();
+const { segments: sponsorSegments } = useSponsorBlock();
+
+const isDesktopTauri = computed(
+  () =>
+    typeof window !== 'undefined' &&
+    '__TAURI_INTERNALS__' in window &&
+    !/Android|iPhone|iPad|iPod/i.test(navigator.userAgent)
+);
+
+const isMoreMenuOpen = ref(false);
+const moreMenuBtnRef = ref<HTMLElement | null>(null);
+const extraControlsRef = ref<HTMLElement | null>(null);
+
+onClickOutside(moreMenuBtnRef, (event: Event) => {
+  if (extraControlsRef.value?.contains(event.target as Node)) return;
+  isMoreMenuOpen.value = false;
+});
 const playlistsStore = usePlaylistsStore();
 const { connect: connectVisualizer } = useAudioVisualizer();
 const { drawVisualizer } = useCanvasVisualizer();
@@ -601,6 +623,7 @@ function getStyleIcon(style: string) {
                 <AppIcon v-if="isInAnyPlaylist" name="ph:check-circle-fill" class="text-success" />
                 <AppIcon v-else name="ph:plus-circle" />
               </button>
+              <OfflineDownloadButton :track="player.currentTrack.value" size="sm" />
             </div>
           </div>
         </div>
@@ -637,6 +660,7 @@ function getStyleIcon(style: string) {
                     class="text-success" />
                   <AppIcon v-else name="ph:plus-circle" />
                 </button>
+                <OfflineDownloadButton :track="player.currentTrack.value" size="sm" />
               </div>
             </div>
           </div>
@@ -693,24 +717,46 @@ function getStyleIcon(style: string) {
               <span class="fullscreen-visualizer__time">
                 {{ formatTime(player.currentTimeSeconds.value) }}
               </span>
-              <input
-                v-if="player.currentTrack.value"
-                class="fullscreen-visualizer__slider fullscreen-visualizer__slider--seek"
-                type="range"
-                min="0"
-                :max="player.durationSeconds.value || 1"
-                :value="player.currentTimeSeconds.value"
-                step="any"
-                :aria-label="$t('player.seek')"
-                :style="{
-                  '--progress':
-                    (player.currentTimeSeconds.value / (player.durationSeconds.value || 1)) * 100 +
-                    '%',
-                  '--progress-ratio':
-                    player.currentTimeSeconds.value / (player.durationSeconds.value || 1)
-                }"
-                @input="onSeekInput" />
-              <AppSkeleton v-else height="4px" class="fullscreen-visualizer__slider--seek" />
+              <div class="fullscreen-visualizer__slider-wrap">
+                <input
+                  v-if="player.currentTrack.value"
+                  class="fullscreen-visualizer__slider fullscreen-visualizer__slider--seek"
+                  type="range"
+                  min="0"
+                  :max="player.durationSeconds.value || 1"
+                  :value="player.currentTimeSeconds.value"
+                  step="any"
+                  :aria-label="$t('player.seek')"
+                  :style="{
+                    '--progress':
+                      (player.currentTimeSeconds.value / (player.durationSeconds.value || 1)) *
+                        100 +
+                      '%',
+                    '--progress-ratio':
+                      player.currentTimeSeconds.value / (player.durationSeconds.value || 1)
+                  }"
+                  @input="onSeekInput" />
+                <div
+                  v-if="
+                    playerStore.sponsorBlockEnabled &&
+                    player.durationSeconds.value > 0 &&
+                    sponsorSegments.length > 0
+                  "
+                  class="fullscreen-visualizer__sponsor-segments">
+                  <div
+                    v-for="(seg, idx) in sponsorSegments"
+                    :key="idx"
+                    class="fullscreen-visualizer__sponsor-segment"
+                    :style="{
+                      left: `${(seg[0] / player.durationSeconds.value) * 100}%`,
+                      width: `${((seg[1] - seg[0]) / player.durationSeconds.value) * 100}%`
+                    }" />
+                </div>
+                <AppSkeleton
+                  v-if="!player.currentTrack.value"
+                  height="4px"
+                  class="fullscreen-visualizer__slider--seek" />
+              </div>
               <span class="fullscreen-visualizer__time">
                 {{ formatTime(player.durationSeconds.value) }}
               </span>
@@ -719,13 +765,17 @@ function getStyleIcon(style: string) {
 
           <!-- Right Controls -->
           <div class="fullscreen-visualizer__right-controls">
-            <SleepTimerButton />
             <button
+              v-if="isLyricsActive || layoutStore.isMobileLyricsOpen"
               class="fullscreen-visualizer__action-btn"
-              :class="{ 'fullscreen-visualizer__action-btn--active': player.isKaraoke.value }"
-              :aria-label="$t('player.karaokeMode')"
-              @click.stop="player.toggleKaraoke()">
-              <AppIcon name="ph:magic-wand" />
+              :class="{ 'fullscreen-visualizer__action-btn--active': translatedLanguage }"
+              :disabled="isTranslating || !lyricsData"
+              :aria-label="
+                translatedLanguage ? $t('player.showOriginal') : $t('player.translateToHu')
+              "
+              @click.stop="translatedLanguage ? resetTranslation() : translateLyrics('hu')">
+              <AppSpinner v-if="isTranslating" size="sm" />
+              <AppIcon v-else :name="translatedLanguage ? 'ph:arrow-u-up-left' : 'ph:translate'" />
             </button>
             <button
               class="fullscreen-visualizer__action-btn"
@@ -738,39 +788,59 @@ function getStyleIcon(style: string) {
               <AppIcon name="ph:microphone-stage" />
             </button>
 
-            <button
-              v-if="(isLyricsActive || layoutStore.isMobileLyricsOpen) && lyricsData"
-              class="fullscreen-visualizer__action-btn"
-              :class="{ 'fullscreen-visualizer__action-btn--active': translatedLanguage }"
-              :disabled="isTranslating"
-              :aria-label="
-                translatedLanguage ? $t('player.showOriginal') : $t('player.translateToHu')
-              "
-              @click.stop="translatedLanguage ? resetTranslation() : translateLyrics('hu')">
-              <AppSpinner v-if="isTranslating" size="sm" />
-              <AppIcon v-else :name="translatedLanguage ? 'ph:arrow-u-up-left' : 'ph:translate'" />
-            </button>
+            <div class="fullscreen-visualizer__more-wrapper">
+              <button
+                ref="moreMenuBtnRef"
+                class="fullscreen-visualizer__action-btn"
+                :class="{ 'fullscreen-visualizer__action-btn--active': isMoreMenuOpen }"
+                :aria-label="$t('core.actions.more')"
+                @click.stop="isMoreMenuOpen = !isMoreMenuOpen">
+                <AppIcon name="ph:dots-three-vertical-bold" />
+              </button>
+              <div
+                ref="extraControlsRef"
+                class="fullscreen-visualizer__extra-controls"
+                :class="{ 'is-open': isMoreMenuOpen }">
+                <button
+                  v-if="isDesktopTauri"
+                  class="fullscreen-visualizer__action-btn"
+                  :aria-label="$t('core.miniPlayer')"
+                  @click.stop="layoutStore.toggleMiniPlayer()">
+                  <AppIcon name="ph:picture-in-picture-fill" />
+                </button>
+                <SleepTimerButton />
+                <button
+                  class="fullscreen-visualizer__action-btn"
+                  :class="{ 'fullscreen-visualizer__action-btn--active': player.isKaraoke.value }"
+                  :aria-label="$t('player.karaokeMode')"
+                  @click.stop="player.toggleKaraoke()">
+                  <AppIcon name="ph:magic-wand" />
+                </button>
+              </div>
+            </div>
 
-            <button
-              class="fullscreen-visualizer__action-btn"
-              :aria-label="$t('player.mute')"
-              @click.stop="toggleMute()">
-              <AppIcon :name="volumeIcon" />
-            </button>
-            <input
-              v-if="player.currentTrack.value"
-              class="fullscreen-visualizer__slider"
-              type="range"
-              min="0"
-              max="1"
-              :value="player.volume.value"
-              step="0.01"
-              :aria-label="$t('player.volume')"
-              :style="{
-                '--progress': player.volume.value * 100 + '%',
-                '--progress-ratio': player.volume.value
-              }"
-              @input.stop="onVolumeInput" />
+            <div class="fullscreen-visualizer__volume">
+              <button
+                class="fullscreen-visualizer__action-btn"
+                :aria-label="$t('player.mute')"
+                @click.stop="toggleMute()">
+                <AppIcon :name="volumeIcon" />
+              </button>
+              <input
+                v-if="player.currentTrack.value"
+                class="fullscreen-visualizer__slider"
+                type="range"
+                min="0"
+                max="1"
+                :value="player.volume.value"
+                step="0.01"
+                :aria-label="$t('player.volume')"
+                :style="{
+                  '--progress': player.volume.value * 100 + '%',
+                  '--progress-ratio': player.volume.value
+                }"
+                @input.stop="onVolumeInput" />
+            </div>
           </div>
         </div>
       </div>
@@ -863,7 +933,7 @@ function getStyleIcon(style: string) {
   }
 
   &__lyric-line {
-    font-size: 3rem;
+    font-size: 2.5rem;
     font-weight: 800;
     color: rgba(255, 255, 255, 0.65);
     text-align: center;
@@ -895,7 +965,7 @@ function getStyleIcon(style: string) {
 
   &__lyric-translated {
     display: block;
-    font-size: 1.75rem;
+    font-size: 1.4rem;
     font-weight: 600;
     color: var(--color-primary);
     margin-top: 0.35rem;
@@ -1085,9 +1155,11 @@ function getStyleIcon(style: string) {
     display: flex;
     align-items: center;
     justify-content: space-between;
+    gap: 1.5rem;
     pointer-events: auto;
-    width: auto;
-    margin: 0 4rem;
+    width: calc(100% - 4rem);
+    max-width: 1200px;
+    margin: 0 auto;
     position: relative;
     z-index: 10;
 
@@ -1095,18 +1167,18 @@ function getStyleIcon(style: string) {
     backdrop-filter: blur(16px);
     -webkit-backdrop-filter: blur(16px);
     border: 1px solid rgba(255, 255, 255, 0.08);
-    border-radius: 100px;
-    padding: 0.75rem 3rem;
+    border-radius: 1.5rem;
+    padding: 0.6rem 1.5rem;
 
     @media (max-width: 768px) {
       flex-direction: column;
-      gap: 1.25rem;
+      gap: 1rem;
       align-items: center;
       text-align: center;
       margin: 0 1rem;
+      width: auto;
       border-radius: 2rem;
       padding: 1.25rem;
-      width: auto;
     }
   }
 
@@ -1139,9 +1211,9 @@ function getStyleIcon(style: string) {
   &__info {
     display: flex;
     align-items: center;
-    gap: 1.5rem;
-    flex: 1;
-    min-width: 0; /* Enable truncation for children */
+    gap: 1rem;
+    flex: 1 1 0;
+    min-width: 0;
 
     @media (max-width: 768px) {
       display: none;
@@ -1160,8 +1232,8 @@ function getStyleIcon(style: string) {
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: 1rem;
-    flex: 1;
+    gap: 0.5rem;
+    flex: 0 1 560px;
     width: 100%;
 
     @media (max-width: 768px) {
@@ -1173,7 +1245,7 @@ function getStyleIcon(style: string) {
     display: flex;
     align-items: center;
     justify-content: center;
-    gap: 1.5rem;
+    gap: 1.25rem;
 
     @media (max-width: 768px) {
       gap: 1rem;
@@ -1183,24 +1255,50 @@ function getStyleIcon(style: string) {
   &__progress {
     display: flex;
     align-items: center;
-    gap: 1rem;
+    gap: 0.75rem;
     width: 100%;
-    padding: 0 1rem;
   }
 
   &__time {
-    font-size: var(--text-sm);
+    font-size: var(--text-xs);
     color: var(--color-text-secondary);
     font-variant-numeric: tabular-nums;
-    min-width: 45px;
+    min-width: 36px;
     text-align: center;
+  }
+
+  &__slider-wrap {
+    position: relative;
+    flex: 1;
+    display: flex;
+    align-items: center;
+  }
+
+  &__sponsor-segments {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 50%;
+    height: 4px;
+    transform: translateY(-50%);
+    pointer-events: none;
+    border-radius: var(--radius-full);
+    overflow: hidden;
+  }
+
+  &__sponsor-segment {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    background: rgba(0, 210, 130, 0.55);
+    border-radius: 2px;
   }
 
   &__playback-btn {
     background: transparent;
     border: none;
     color: rgba(255, 255, 255, 0.8);
-    font-size: 24px;
+    font-size: 20px;
     cursor: pointer;
     display: flex;
     align-items: center;
@@ -1218,9 +1316,9 @@ function getStyleIcon(style: string) {
     }
 
     &--play {
-      font-size: 28px;
-      width: 48px;
-      height: 48px;
+      font-size: 22px;
+      width: 40px;
+      height: 40px;
       background: white;
       color: black;
       --spinner-color: black;
@@ -1241,11 +1339,11 @@ function getStyleIcon(style: string) {
   }
 
   &__thumbnail {
-    width: 80px;
-    height: 80px;
+    width: 56px;
+    height: 56px;
     border-radius: var(--radius-md);
     object-fit: cover;
-    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.4);
     flex-shrink: 0;
 
     @media (max-width: 768px) {
@@ -1259,8 +1357,8 @@ function getStyleIcon(style: string) {
   &__text {
     display: flex;
     flex-direction: column;
-    gap: 0.25rem;
-    min-width: 0; /* Enable text truncation */
+    gap: 0.15rem;
+    min-width: 0;
 
     @media (max-width: 768px) {
       align-items: center;
@@ -1283,7 +1381,7 @@ function getStyleIcon(style: string) {
     background: transparent;
     border: none;
     color: rgba(255, 255, 255, 0.6);
-    font-size: 24px;
+    font-size: 20px;
     cursor: pointer;
     display: flex;
     align-items: center;
@@ -1291,9 +1389,14 @@ function getStyleIcon(style: string) {
     transition: all 0.2s;
     padding: 0;
 
-    &:hover {
+    &:hover:not(:disabled) {
       color: white;
       transform: scale(1.1);
+    }
+
+    &:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
     }
 
     &--active {
@@ -1320,13 +1423,49 @@ function getStyleIcon(style: string) {
     display: flex;
     align-items: center;
     justify-content: flex-end;
-    gap: 1.5rem;
-    flex: 1;
+    gap: 1rem;
+    flex: 1 1 0;
+    min-width: 0;
 
     @media (max-width: 768px) {
       justify-content: center;
       width: 100%;
       flex: none;
+    }
+  }
+
+  &__volume {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  &__more-wrapper {
+    position: relative;
+    display: flex;
+    align-items: center;
+  }
+
+  &__extra-controls {
+    display: none;
+
+    &.is-open {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      place-items: center;
+      gap: 1rem;
+      position: absolute;
+      bottom: calc(100% + 1rem);
+      right: 50%;
+      transform: translateX(50%);
+      padding: 0.75rem 1rem;
+      background: rgba(20, 20, 24, 0.92);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: var(--radius-lg);
+      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5);
+      z-index: 20;
     }
   }
 
@@ -1401,7 +1540,7 @@ function getStyleIcon(style: string) {
   }
 
   &__title {
-    font-size: 2rem;
+    font-size: 1.05rem;
     font-weight: 700;
     color: white;
     text-shadow: 0 2px 8px rgba(0, 0, 0, 0.5);
@@ -1419,7 +1558,7 @@ function getStyleIcon(style: string) {
   }
 
   &__artist {
-    font-size: 1.25rem;
+    font-size: 0.85rem;
     color: rgba(255, 255, 255, 0.8);
     text-shadow: 0 2px 4px rgba(0, 0, 0, 0.5);
     white-space: nowrap;
