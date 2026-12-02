@@ -1,23 +1,42 @@
 import { useApiUrl } from '@/composables/useApiUrl';
 import { getAuthHeaders } from '@/utils/auth';
 
-import type { TopTrackAggregated, TopArtistAggregated } from '../types/stats.types';
+import type {
+  StatsCommunity,
+  StatsOverview,
+  StatsResponse,
+  TopArtistAggregated,
+  TopTrackAggregated
+} from '../types/stats.types';
 
-interface StatsResponse {
-  year?: number;
-  topTracks: TopTrackAggregated[];
-  topArtists: TopArtistAggregated[];
-  totalListenSeconds: number;
-}
+const DEFAULT_OVERVIEW: StatsOverview = {
+  totalPlays: 0,
+  uniqueTracks: 0,
+  uniqueArtists: 0,
+  totalSkips: 0,
+  loyaltyRate: 100,
+  peakMonth: null,
+  persona: 'connoisseur'
+};
+
+const DEFAULT_COMMUNITY: StatsCommunity = {
+  rank: 1,
+  totalUsers: 0,
+  topPercentile: 100,
+  averageListenSeconds: 0,
+  leaderboard: []
+};
 
 export const useStatsStore = defineStore('stats', () => {
   const year = ref<number>(getWrappedYear());
   const topTracks = ref<TopTrackAggregated[]>([]);
   const topArtists = ref<TopArtistAggregated[]>([]);
-  const totalListeningSeconds = ref(0);
-  const isLoading = ref(false);
+  const totalListeningSeconds = ref<number>(0);
+  const overview = ref<StatsOverview>({ ...DEFAULT_OVERVIEW });
+  const community = ref<StatsCommunity>({ ...DEFAULT_COMMUNITY });
+  const isLoading = ref<boolean>(false);
 
-  async function fetchStats() {
+  async function fetchStats(): Promise<void> {
     if (isLoading.value) return;
     isLoading.value = true;
     try {
@@ -28,6 +47,8 @@ export const useStatsStore = defineStore('stats', () => {
       topTracks.value = data.topTracks;
       topArtists.value = data.topArtists;
       totalListeningSeconds.value = data.totalListenSeconds;
+      overview.value = data.overview ?? { ...DEFAULT_OVERVIEW };
+      community.value = data.community ?? { ...DEFAULT_COMMUNITY };
     } catch (err) {
       console.error('Failed to load stats', err);
     } finally {
@@ -40,6 +61,8 @@ export const useStatsStore = defineStore('stats', () => {
     topTracks,
     topArtists,
     totalListeningSeconds,
+    overview,
+    community,
     isLoading,
     fetchStats
   };

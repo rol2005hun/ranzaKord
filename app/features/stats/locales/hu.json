@@ -11,6 +11,54 @@
   "clearConfirm": "Biztosan törölni szeretnéd a hallgatási előzményeidet? Ez a művelet nem vonható vissza.",
   "empty": "Még nincsenek hallgatási előzményeid. Hallgass egy kis zenét, hogy lásd a statisztikáidat!",
   "openWrapped": "✨ Wrapped megnyitása",
+  "leaderboardTitle": "Közösségi Ranglista",
+  "rankBadge": "#{rank} / {total}",
+  "topPercentBadge": "Top {percent}%",
+  "youTag": "Te",
+  "metrics": {
+    "totalPlays": "Összes lejátszás",
+    "uniqueTracks": "Egyedi dalok",
+    "uniqueArtists": "Egyedi előadók",
+    "loyaltyRate": "Végighallgatási arány",
+    "peakMonth": "Csúcshónap",
+    "communityRank": "Közösségi helyezés"
+  },
+  "personas": {
+    "explorer": {
+      "title": "A Zenei Felfedező",
+      "desc": "Mindig új előadókat fedezel fel és tágítod a zenei világod."
+    },
+    "loyalist": {
+      "title": "A Hűséges Ismétlő",
+      "desc": "Ha megtalálsz egy jó számot, egész évben pörög a lejátszón."
+    },
+    "marathon": {
+      "title": "A Maratoni Hallgató",
+      "desc": "Nálad a zene nem csak háttérzaj — életforma."
+    },
+    "skipper": {
+      "title": "A Hangulatkurátor",
+      "desc": "Nincs idő gyenge számokra — csak a top vibe maradhat."
+    },
+    "connoisseur": {
+      "title": "A Hangzás Mestere",
+      "desc": "Kiegyensúlyozott ízlés és kifinomult fül a minőségi zenékhez."
+    }
+  },
+  "months": [
+    "Január",
+    "Február",
+    "Március",
+    "Április",
+    "Május",
+    "Június",
+    "Július",
+    "Augusztus",
+    "Szeptember",
+    "Október",
+    "November",
+    "December"
+  ],
   "wrapped": {
     "intro": {
       "eyebrow": "A Te Zenei Éved",
@@ -22,6 +70,20 @@
       "hours": "{n} órát",
       "minutes": "{n} percet",
       "suffix": "tiszta zenét"
+    },
+    "overview": {
+      "eyebrow": "A Hallgatási DNS-ed",
+      "title": "Az Éved Számokban",
+      "personaLabel": "A Hallgatói Típusod"
+    },
+    "community": {
+      "eyebrow": "A Felhasználók Között",
+      "title": "Hol Állsz a Közösségben",
+      "rankSummary": "#{rank}. helyezés {total} hallgatóból",
+      "youVsAvg": "Te vs. Közösségi Átlag",
+      "you": "Te",
+      "average": "Átlag",
+      "leaderboard": "Top Hallgatók"
     },
     "topArtist": {
       "eyebrow": "A #1 Leggyakrabban Hallgatott Előadód",

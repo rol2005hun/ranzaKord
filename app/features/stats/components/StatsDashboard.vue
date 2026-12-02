@@ -88,8 +88,7 @@ function playTrack(index: number) {
         </div>
         <button
           v-if="
-            statsStore.topTracks.length > 0 &&
-            useAuthStore().currentUser?.roles?.includes('ranzaKreator')
+            statsStore.topTracks.length > 0 && (useAuthStore().isDeveloper || isWrappedSeason())
           "
           id="open-wrapped-btn"
           class="stats-header-meta__wrapped-btn"
@@ -111,6 +110,38 @@ function playTrack(index: number) {
         </div>
 
         <div v-else class="stats-dashboard__content">
+          <section class="stats-bento">
+            <div class="stats-bento__card">
+              <AppIcon name="ph:play-circle-duotone" class="stats-bento__icon" />
+              <span class="stats-bento__value">{{ statsStore.overview.totalPlays }}</span>
+              <span class="stats-bento__label">{{ t('stats.metrics.totalPlays') }}</span>
+            </div>
+            <div class="stats-bento__card">
+              <AppIcon name="ph:music-notes-duotone" class="stats-bento__icon" />
+              <span class="stats-bento__value">{{ statsStore.overview.uniqueTracks }}</span>
+              <span class="stats-bento__label">{{ t('stats.metrics.uniqueTracks') }}</span>
+            </div>
+            <div class="stats-bento__card">
+              <AppIcon name="ph:microphone-stage-duotone" class="stats-bento__icon" />
+              <span class="stats-bento__value">{{ statsStore.overview.uniqueArtists }}</span>
+              <span class="stats-bento__label">{{ t('stats.metrics.uniqueArtists') }}</span>
+            </div>
+            <div class="stats-bento__card stats-bento__card--accent">
+              <AppIcon name="ph:trophy-duotone" class="stats-bento__icon" />
+              <span class="stats-bento__value">
+                {{
+                  t('stats.rankBadge', {
+                    rank: statsStore.community.rank,
+                    total: Math.max(1, statsStore.community.totalUsers)
+                  })
+                }}
+              </span>
+              <span class="stats-bento__label">
+                {{ t('stats.topPercentBadge', { percent: statsStore.community.topPercentile }) }}
+              </span>
+            </div>
+          </section>
+
           <section class="stats-section stats-section--artists">
             <h2 class="stats-section__title">
               <AppIcon name="ph:microphone-stage-duotone" />
@@ -225,6 +256,43 @@ function playTrack(index: number) {
               </div>
             </div>
           </section>
+
+          <section
+            v-if="statsStore.community.leaderboard.length > 0"
+            class="stats-section stats-section--community">
+            <h2 class="stats-section__title">
+              <AppIcon name="ph:trophy-duotone" />
+              {{ t('stats.leaderboardTitle') }}
+            </h2>
+            <div class="stats-list">
+              <div
+                v-for="entry in statsStore.community.leaderboard"
+                :key="entry.userId"
+                class="stats-leader"
+                :class="{ 'stats-leader--me': entry.isCurrentUser }">
+                <span class="stats-leader__rank">#{{ entry.rank }}</span>
+                <div class="stats-leader__avatar">
+                  <img v-if="entry.picture" :src="entry.picture" :alt="entry.name" />
+                  <span v-else>{{ entry.name.charAt(0).toUpperCase() }}</span>
+                </div>
+                <div class="stats-leader__info">
+                  <span class="stats-leader__name">
+                    {{ entry.name }}
+                    <span v-if="entry.isCurrentUser" class="stats-leader__you">
+                      {{ t('stats.youTag') }}
+                    </span>
+                  </span>
+                  <span class="stats-leader__plays">
+                    {{ t('stats.plays', { count: entry.totalPlays }) }}
+                  </span>
+                </div>
+                <span class="stats-leader__time">
+                  {{ Math.floor(entry.totalListenSeconds / 3600) }}h
+                  {{ Math.floor((entry.totalListenSeconds % 3600) / 60) }}m
+                </span>
+              </div>
+            </div>
+          </section>
         </div>
       </div>
     </template>
@@ -236,6 +304,8 @@ function playTrack(index: number) {
       :top-tracks="statsStore.topTracks"
       :top-artists="statsStore.topArtists"
       :total-listening-seconds="statsStore.totalListeningSeconds"
+      :overview="statsStore.overview"
+      :community="statsStore.community"
       @close="isWrappedOpen = false" />
   </Transition>
 </template>
@@ -571,6 +641,149 @@ function playTrack(index: number) {
       transform: scale(1.1);
       color: var(--color-primary);
     }
+  }
+}
+
+.stats-bento {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: var(--space-3);
+
+  @media (max-width: 768px) {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  &__card {
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-xl);
+    padding: var(--space-4);
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--space-1);
+    transition:
+      transform var(--transition-fast),
+      border-color var(--transition-fast);
+
+    &:hover {
+      transform: translateY(-2px);
+      border-color: var(--color-border-hover);
+    }
+
+    &--accent {
+      background: linear-gradient(
+        135deg,
+        hsla(var(--color-primary-h), var(--color-primary-s), 50%, 0.16),
+        var(--color-surface)
+      );
+      border-color: hsla(var(--color-primary-h), var(--color-primary-s), 60%, 0.35);
+    }
+  }
+
+  &__icon {
+    font-size: 1.4rem;
+    color: var(--color-primary);
+    margin-bottom: var(--space-1);
+  }
+
+  &__value {
+    font-size: var(--text-xl);
+    font-weight: var(--font-weight-extrabold);
+    color: var(--color-text-primary);
+    font-variant-numeric: tabular-nums;
+  }
+
+  &__label {
+    font-size: var(--text-xs);
+    color: var(--color-text-secondary);
+    font-weight: var(--font-weight-medium);
+  }
+}
+
+.stats-section--community {
+  grid-column: 1 / -1;
+}
+
+.stats-leader {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+
+  &--me {
+    border-color: hsla(var(--color-primary-h), var(--color-primary-s), 60%, 0.45);
+    background: hsla(var(--color-primary-h), var(--color-primary-s), 50%, 0.1);
+  }
+
+  &__rank {
+    width: 28px;
+    font-weight: var(--font-weight-bold);
+    color: var(--color-text-secondary);
+    font-variant-numeric: tabular-nums;
+  }
+
+  &__avatar {
+    width: 36px;
+    height: 36px;
+    border-radius: var(--radius-full);
+    overflow: hidden;
+    background: var(--color-surface-hover);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: var(--font-weight-bold);
+    color: var(--color-text-primary);
+    flex-shrink: 0;
+
+    img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+  }
+
+  &__info {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  &__name {
+    font-size: var(--text-sm);
+    font-weight: var(--font-weight-semibold);
+    color: var(--color-text-primary);
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+  }
+
+  &__you {
+    font-size: 0.65rem;
+    text-transform: uppercase;
+    padding: 2px 6px;
+    border-radius: var(--radius-full);
+    background: var(--color-primary);
+    color: var(--color-primary-foreground);
+    font-weight: var(--font-weight-bold);
+  }
+
+  &__plays {
+    font-size: var(--text-xs);
+    color: var(--color-text-secondary);
+  }
+
+  &__time {
+    font-size: var(--text-sm);
+    font-weight: var(--font-weight-bold);
+    color: var(--color-primary);
+    font-variant-numeric: tabular-nums;
   }
 }
 </style>
