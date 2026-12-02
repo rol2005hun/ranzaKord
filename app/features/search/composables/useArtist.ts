@@ -89,8 +89,8 @@ export function useArtist(id: string) {
     })
   );
 
-  async function loadSongs() {
-    if (isLoadingSongs.value && hasLoadedInitialSongs.value) return;
+  async function loadSongs(isRetry = false) {
+    if (!isRetry && isLoadingSongs.value && hasLoadedInitialSongs.value) return;
     if (!artist.value?.name && !continuation.value) {
       isLoadingSongs.value = false;
       hasLoadedInitialSongs.value = true;
@@ -119,8 +119,13 @@ export function useArtist(id: string) {
           retryCount.value++;
           willRetry = true;
           setTimeout(() => {
-            loadSongs();
+            loadSongs(true);
           }, 50);
+          return;
+        }
+        if (newItems.length === 0 && retryCount.value >= 3) {
+          continuation.value = null;
+          retryCount.value = 0;
           return;
         }
         retryCount.value = 0;

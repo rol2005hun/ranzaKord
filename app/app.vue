@@ -87,11 +87,7 @@ onMounted(() => {
   initNetworkListener();
 });
 
-const isTauriDesktop = ref(
-  typeof window !== 'undefined' &&
-    isTauriApp() &&
-    !/android|ios|iphone|ipad/i.test(navigator.userAgent)
-);
+const isTauriDesktop = ref(false);
 
 watch(
   () => playerStore.isAudioReactiveLyrics,
