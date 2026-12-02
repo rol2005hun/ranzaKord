@@ -6,17 +6,76 @@ interface Props {
   title: string;
 }
 
-defineProps<Props>();
+const props = defineProps<Props>();
 
 const emit = defineEmits<{
   (e: 'play' | 'navigate', album: SearchResult): void;
 }>();
+
+const trackRef = ref<HTMLElement | null>(null);
+const canScrollLeft = ref(false);
+const canScrollRight = ref(false);
+
+function updateScrollButtons(): void {
+  const el = trackRef.value;
+  if (!el) return;
+  canScrollLeft.value = el.scrollLeft > 4;
+  canScrollRight.value = el.scrollLeft + el.clientWidth < el.scrollWidth - 4;
+}
+
+function scrollTrack(direction: 'left' | 'right'): void {
+  const el = trackRef.value;
+  if (!el) return;
+  const amount = Math.max(el.clientWidth * 0.75, 220);
+  el.scrollBy({
+    left: direction === 'left' ? -amount : amount,
+    behavior: 'smooth'
+  });
+}
+
+watch(
+  () => props.albums.length,
+  () => {
+    nextTick(updateScrollButtons);
+  }
+);
+
+onMounted(() => {
+  updateScrollButtons();
+  window.addEventListener('resize', updateScrollButtons);
+});
+
+onBeforeUnmount(() => {
+  window.removeEventListener('resize', updateScrollButtons);
+});
 </script>
 
 <template>
   <section class="artist-discography">
-    <h2 class="artist-discography__title">{{ title }}</h2>
-    <div class="artist-discography__grid">
+    <div class="artist-discography__header">
+      <h2 class="artist-discography__title">{{ title }}</h2>
+      <div v-if="canScrollLeft || canScrollRight" class="artist-discography__controls">
+        <button
+          type="button"
+          class="artist-discography__nav-btn"
+          :disabled="!canScrollLeft"
+          :aria-label="$t('search.artist.scrollLeft')"
+          :data-tooltip="$t('search.artist.scrollLeft')"
+          @click="scrollTrack('left')">
+          <AppIcon name="ph:caret-left-bold" />
+        </button>
+        <button
+          type="button"
+          class="artist-discography__nav-btn"
+          :disabled="!canScrollRight"
+          :aria-label="$t('search.artist.scrollRight')"
+          :data-tooltip="$t('search.artist.scrollRight')"
+          @click="scrollTrack('right')">
+          <AppIcon name="ph:caret-right-bold" />
+        </button>
+      </div>
+    </div>
+    <div ref="trackRef" class="artist-discography__track" @scroll="updateScrollButtons">
       <div
         v-for="album in albums"
         :key="album.id"
@@ -27,6 +86,9 @@ const emit = defineEmits<{
             v-if="album.thumbnailUrl"
             :src="album.thumbnailUrl"
             :alt="album.title"
+            referrerpolicy="no-referrer"
+            loading="lazy"
+            decoding="async"
             class="artist-discography__cover" />
           <div v-else class="artist-discography__cover artist-discography__cover--empty">
             <AppIcon name="ph:vinyl-record" />
@@ -43,7 +105,7 @@ const emit = defineEmits<{
         </div>
         <p class="artist-discography__card-title">{{ album.title }}</p>
         <p class="artist-discography__card-type">
-          {{ album.type === 'album' ? 'Album' : 'Single' }}
+          {{ $t('search.list.album') }}
         </p>
       </div>
     </div>
@@ -52,20 +114,72 @@ const emit = defineEmits<{
 
 <style scoped lang="scss">
 .artist-discography {
+  &__header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    margin-bottom: 1rem;
+  }
+
   &__title {
     font-size: 1.35rem;
     font-weight: 700;
     color: var(--color-text-primary);
-    margin: 0 0 1rem;
+    margin: 0;
   }
 
-  &__grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
-    gap: 1.25rem;
+  &__controls {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  &__nav-btn {
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    border: 1px solid var(--color-border);
+    background: var(--color-surface);
+    color: var(--color-text-primary);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition:
+      background-color 0.2s,
+      border-color 0.2s,
+      opacity 0.2s;
+
+    &:hover:not(:disabled) {
+      background: var(--color-surface-hover);
+      border-color: var(--color-border-hover);
+    }
+
+    &:disabled {
+      opacity: 0.35;
+      cursor: default;
+    }
+  }
+
+  &__track {
+    display: flex;
+    gap: 1rem;
+    overflow-x: auto;
+    scroll-behavior: smooth;
+    scroll-snap-type: x proximity;
+    padding-bottom: 0.25rem;
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+
+    &::-webkit-scrollbar {
+      display: none;
+    }
   }
 
   &__card {
+    flex: 0 0 156px;
+    scroll-snap-align: start;
     cursor: pointer;
     transition: opacity 0.2s;
 

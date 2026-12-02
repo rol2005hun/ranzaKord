@@ -35,7 +35,9 @@
     "titleFallback": "Előadó",
     "singles": "Kislemezek",
     "discography": "Diszkográfia",
-    "plays": "lejátszás"
+    "plays": "lejátszás",
+    "scrollLeft": "Albumok görgetése balra",
+    "scrollRight": "Albumok görgetése jobbra"
   },
   "list": {
     "song": "Zene",

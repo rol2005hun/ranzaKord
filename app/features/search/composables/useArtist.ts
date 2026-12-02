@@ -1,6 +1,11 @@
 import { isTrackByArtist } from '@/utils/artist';
 
-import type { ArtistDetail, SearchResult, PaginatedSongs } from '../types/search.types';
+import type {
+  AlbumDetail,
+  ArtistDetail,
+  SearchResult,
+  PaginatedSongs
+} from '../types/search.types';
 import type { Track } from '@/features/player/types/player.types';
 import type { TrackListItem } from '@/components/shared/TrackList.vue';
 
@@ -200,16 +205,26 @@ export function useArtist(id: string) {
     playQueue(tracksToPlay, resolvedIndex >= 0 ? resolvedIndex : index);
   }
 
-  function onPlayAlbumSong(result: SearchResult) {
-    playTrack({
-      videoId: result.id,
-      title: result.title,
-      artist: result.artist,
-      artists: result.artists,
-      artistId: result.artistId,
-      thumbnailUrl: result.thumbnailUrl,
-      durationSeconds: result.durationSeconds || 0
-    });
+  async function onPlayAlbumSong(result: SearchResult) {
+    try {
+      const album = await $fetch<AlbumDetail>('/api/album', {
+        headers,
+        query: { id: result.id }
+      });
+      if (!album.tracks || album.tracks.length === 0) return;
+      const tracksToPlay: Track[] = album.tracks.map((t: SearchResult) => ({
+        videoId: t.id,
+        title: t.title,
+        artist: t.artist || album.artist,
+        artists: t.artists,
+        artistId: t.artistId || id,
+        thumbnailUrl: t.thumbnailUrl || album.thumbnailUrl,
+        durationSeconds: t.durationSeconds || 0
+      }));
+      playQueue(tracksToPlay, 0);
+    } catch {
+      void 0;
+    }
   }
 
   function onScroll(event: Event) {

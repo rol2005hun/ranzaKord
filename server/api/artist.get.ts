@@ -21,6 +21,7 @@ export default defineCachedEventHandler(
 
       type YTSection = {
         title?: { toString: () => string };
+        header?: { title?: { toString: () => string } };
         contents?: Array<unknown>;
       };
 
@@ -48,7 +49,9 @@ export default defineCachedEventHandler(
           contents?: Array<{ url: string }>;
           thumbnails?: Array<{ url: string }>;
         };
-        thumbnail?: { contents?: Array<{ url: string }>; thumbnails?: Array<{ url: string }> };
+        thumbnail?:
+          | Array<{ url: string }>
+          | { contents?: Array<{ url: string }>; thumbnails?: Array<{ url: string }> };
       };
 
       const normalizeThumbUrl = (url?: string): string => {
@@ -59,10 +62,12 @@ export default defineCachedEventHandler(
       const extractThumb = (obj: unknown): string => {
         if (!obj || typeof obj !== 'object') return '';
         const t = obj as ThumbCandidate;
+        const directThumb = Array.isArray(t.thumbnail)
+          ? t.thumbnail[0]?.url
+          : t.thumbnail?.contents?.[0]?.url || t.thumbnail?.thumbnails?.[0]?.url;
         return normalizeThumbUrl(
           t.thumbnails?.[0]?.url ||
-            t.thumbnail?.contents?.[0]?.url ||
-            t.thumbnail?.thumbnails?.[0]?.url ||
+            directThumb ||
             t.foreground_thumbnails?.[0]?.url ||
             t.foreground_thumbnail?.contents?.[0]?.url ||
             t.foreground_thumbnail?.thumbnails?.[0]?.url
@@ -140,7 +145,11 @@ export default defineCachedEventHandler(
       if (artist.sections) {
         for (const rawSection of artist.sections) {
           const section = rawSection as YTSection;
-          const title = section.title?.toString()?.toLowerCase() || '';
+          const title = (
+            section.title?.toString() ||
+            section.header?.title?.toString() ||
+            ''
+          ).toLowerCase();
 
           if (
             title.includes('song') ||
@@ -230,13 +239,15 @@ export default defineCachedEventHandler(
 
                 if (!thumbnailUrl && albumThumb) thumbnailUrl = albumThumb;
 
-                albums.push({
-                  id: browseId,
-                  type: 'album',
-                  title: albumTitle,
-                  artist: name,
-                  thumbnailUrl: albumThumb
-                });
+                if (!albums.some((a) => a.id === browseId)) {
+                  albums.push({
+                    id: browseId,
+                    type: 'album',
+                    title: albumTitle,
+                    artist: name,
+                    thumbnailUrl: albumThumb
+                  });
+                }
               }
             }
           }
@@ -277,7 +288,11 @@ export default defineCachedEventHandler(
             if (officialArtist.sections) {
               for (const rawSection of officialArtist.sections) {
                 const section = rawSection as YTSection;
-                const secTitle = section.title?.toString()?.toLowerCase() || '';
+                const secTitle = (
+                  section.title?.toString() ||
+                  section.header?.title?.toString() ||
+                  ''
+                ).toLowerCase();
 
                 if (
                   secTitle.includes('song') ||
@@ -334,13 +349,15 @@ export default defineCachedEventHandler(
 
                       if (!thumbnailUrl && albumThumb) thumbnailUrl = albumThumb;
 
-                      albums.push({
-                        id: browseId,
-                        type: 'album',
-                        title: albumTitle,
-                        artist: name,
-                        thumbnailUrl: albumThumb
-                      });
+                      if (!albums.some((a) => a.id === browseId)) {
+                        albums.push({
+                          id: browseId,
+                          type: 'album',
+                          title: albumTitle,
+                          artist: name,
+                          thumbnailUrl: albumThumb
+                        });
+                      }
                     }
                   }
                 }
