@@ -430,7 +430,7 @@ function onPlayRadio(radio: RecommendedRadio) {
 
 <style lang="scss" scoped>
 .home-dashboard {
-  padding: var(--space-8) var(--space-8) var(--space-16);
+  padding: var(--space-8);
 
   &__hero {
     position: relative;
@@ -547,26 +547,31 @@ function onPlayRadio(radio: RecommendedRadio) {
   }
 
   &__section {
-    margin-bottom: var(--space-10);
+    margin-bottom: var(--space-8);
+
+    &:last-child {
+      margin-bottom: 0;
+    }
   }
 
   &__section-header {
     display: flex;
     align-items: flex-end;
     justify-content: space-between;
-    margin-bottom: var(--space-4);
+    margin-bottom: var(--space-3);
   }
 
   &__section-title {
     font-size: var(--text-2xl);
     font-weight: var(--font-weight-bold);
     color: var(--color-text-primary);
-    margin-bottom: var(--space-2);
+    margin-bottom: 0;
   }
 
   &__section-desc {
     font-size: var(--text-sm);
     color: var(--color-text-secondary);
+    margin-top: var(--space-1);
   }
 
   &__mix-grid {

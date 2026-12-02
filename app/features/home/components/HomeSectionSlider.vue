@@ -113,7 +113,7 @@ onBeforeUnmount(() => {
     scroll-behavior: smooth;
     scroll-snap-type: x mandatory;
     scrollbar-width: none;
-    padding: var(--space-2) 0 var(--space-4);
+    padding: 0 0 var(--space-2);
 
     &::-webkit-scrollbar {
       display: none;
@@ -143,10 +143,10 @@ onBeforeUnmount(() => {
 
   &__header {
     display: flex;
-    align-items: center;
+    align-items: flex-end;
     justify-content: space-between;
     gap: var(--space-4);
-    margin-bottom: var(--space-4);
+    margin-bottom: var(--space-3);
   }
 
   &__header-content {
