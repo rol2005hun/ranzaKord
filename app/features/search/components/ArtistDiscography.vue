@@ -180,6 +180,9 @@ onBeforeUnmount(() => {
 
   &__card {
     flex: 0 0 156px;
+    width: 156px;
+    min-width: 156px;
+    max-width: 156px;
     scroll-snap-align: start;
     cursor: pointer;
     transition: opacity 0.2s;
@@ -199,9 +202,10 @@ onBeforeUnmount(() => {
 
   &__cover-wrap {
     position: relative;
+    width: 156px;
+    height: 156px;
     border-radius: var(--radius-md);
     overflow: hidden;
-    aspect-ratio: 1;
     margin-bottom: 0.6rem;
     box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
   }
