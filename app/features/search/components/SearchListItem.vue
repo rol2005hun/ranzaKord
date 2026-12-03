@@ -25,6 +25,8 @@ const emit = defineEmits<{
   (e: 'click'): void;
 }>();
 
+const { primeTitlebarMeta } = useTitlebarMeta();
+
 function onClick() {
   emit('click');
   if (props.track.type === 'song') {
@@ -38,13 +40,43 @@ function onClick() {
       durationSeconds: props.track.durationSeconds || 0
     });
   } else if (props.track.type === 'artist') {
-    router.push(`/artist/${props.track.id}`);
+    const path = `/artist/${props.track.id}`;
+    primeTitlebarMeta(path, {
+      title: props.track.title,
+      image: props.track.thumbnailUrl || undefined,
+      icon: 'ph:microphone-stage',
+      rounded: true
+    });
+    router.push(path);
   } else if (props.track.type === 'album') {
-    router.push(`/album/${props.track.id}`);
+    const path = `/album/${props.track.id}`;
+    primeTitlebarMeta(path, {
+      title: props.track.artist
+        ? `${props.track.artist} - ${props.track.title}`
+        : props.track.title,
+      image: props.track.thumbnailUrl || undefined,
+      icon: 'ph:vinyl-record',
+      rounded: false
+    });
+    router.push(path);
   } else if (props.track.type === 'playlist') {
-    router.push(`/playlist/${props.track.id}`);
+    const path = `/playlist/${props.track.id}`;
+    primeTitlebarMeta(path, {
+      title: props.track.title,
+      image: props.track.thumbnailUrl || undefined,
+      icon: 'ph:music-notes-fill',
+      rounded: false
+    });
+    router.push(path);
   } else if (props.track.type === 'profile') {
-    router.push(`/user/${props.track.id}`);
+    const path = `/user/${props.track.id}`;
+    primeTitlebarMeta(path, {
+      title: props.track.title,
+      image: props.track.thumbnailUrl || undefined,
+      icon: 'ph:user-circle',
+      rounded: true
+    });
+    router.push(path);
   }
 }
 

@@ -12,6 +12,7 @@ export interface PaginatedResponse<T> {
 }
 
 export interface TitlebarPageMeta {
+  title?: string;
   image?: string;
   icon?: string;
   rounded?: boolean;

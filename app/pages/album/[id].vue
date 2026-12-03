@@ -30,11 +30,12 @@ const playerStore = usePlayerStore();
 const player = usePlayer();
 const { playTrack, togglePlay, isPlaying, currentTrack } = player;
 
-const { setTitlebarMeta } = useTitlebarMeta();
+const { setTitlebarMeta, getPrimedTitlebarMeta } = useTitlebarMeta();
+const primedAlbumMeta = computed(() => getPrimedTitlebarMeta(route.path));
 
 watchEffect(() => {
   setTitlebarMeta({
-    image: album.value?.thumbnailUrl || undefined,
+    image: album.value?.thumbnailUrl || primedAlbumMeta.value?.image || undefined,
     icon: 'ph:vinyl-record',
     rounded: false
   });
@@ -42,7 +43,7 @@ watchEffect(() => {
 
 useHead({
   title: computed(() => {
-    if (!album.value) return t('search.types.album');
+    if (!album.value) return primedAlbumMeta.value?.title || t('search.list.album');
     return album.value.artist ? `${album.value.artist} - ${album.value.title}` : album.value.title;
   })
 });

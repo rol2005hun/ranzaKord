@@ -31,18 +31,26 @@ const {
 const { playTrack } = usePlayer();
 const playerStore = usePlayerStore();
 
-const { setTitlebarMeta } = useTitlebarMeta();
+const { setTitlebarMeta, primeTitlebarMeta, getPrimedTitlebarMeta } = useTitlebarMeta();
+const route = useRoute();
+const primedArtistMeta = computed(() => getPrimedTitlebarMeta(route.path));
 
 watchEffect(() => {
   setTitlebarMeta({
-    image: artist.value?.thumbnailUrl || allSongs.value[0]?.thumbnailUrl || undefined,
+    image:
+      artist.value?.thumbnailUrl ||
+      allSongs.value[0]?.thumbnailUrl ||
+      primedArtistMeta.value?.image ||
+      undefined,
     icon: 'ph:microphone-stage',
     rounded: true
   });
 });
 
 useHead({
-  title: computed(() => artist.value?.name || t('search.artist.titleFallback'))
+  title: computed(
+    () => artist.value?.name || primedArtistMeta.value?.title || t('search.artist.titleFallback')
+  )
 });
 
 function onShuffleArtist() {
@@ -67,6 +75,12 @@ function onShuffleArtist() {
 }
 
 function onNavigateAlbum(album: SearchResult) {
+  primeTitlebarMeta(`/album/${album.id}`, {
+    title: album.artist ? `${album.artist} - ${album.title}` : album.title,
+    image: album.thumbnailUrl || undefined,
+    icon: 'ph:vinyl-record',
+    rounded: false
+  });
   router.push(`/album/${album.id}`);
 }
 

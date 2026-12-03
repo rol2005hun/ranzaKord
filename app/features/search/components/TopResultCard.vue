@@ -47,11 +47,26 @@ const hasBadge = computed(() => {
   if (!props.result?.type) return false;
   return ['song', 'artist', 'album', 'playlist', 'profile'].includes(props.result.type);
 });
+
+const { primeTitlebarMeta } = useTitlebarMeta();
+
+function primeNavigation(): void {
+  if (!routeTo.value) return;
+  const title =
+    props.result.type === 'album' && props.result.artist
+      ? `${props.result.artist} - ${props.result.title}`
+      : props.result.title;
+  primeTitlebarMeta(routeTo.value, {
+    title,
+    image: props.result.thumbnailUrl || undefined,
+    rounded: props.result.type === 'artist' || props.result.type === 'profile'
+  });
+}
 </script>
 
 <template>
   <div class="top-result-card">
-    <NuxtLink v-if="routeTo" :to="routeTo" class="top-result-card__inner">
+    <NuxtLink v-if="routeTo" :to="routeTo" class="top-result-card__inner" @click="primeNavigation">
       <div
         class="top-result-card__image-container"
         :class="{
