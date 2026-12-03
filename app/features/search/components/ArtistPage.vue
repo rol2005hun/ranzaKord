@@ -31,6 +31,16 @@ const {
 const { playTrack } = usePlayer();
 const playerStore = usePlayerStore();
 
+const { setTitlebarMeta } = useTitlebarMeta();
+
+watchEffect(() => {
+  setTitlebarMeta({
+    image: artist.value?.thumbnailUrl || allSongs.value[0]?.thumbnailUrl || undefined,
+    icon: 'ph:microphone-stage',
+    rounded: true
+  });
+});
+
 useHead({
   title: computed(() => artist.value?.name || t('search.artist.titleFallback'))
 });

@@ -11,5 +11,11 @@ export interface PaginatedResponse<T> {
   perPage: number;
 }
 
+export interface TitlebarPageMeta {
+  image?: string;
+  icon?: string;
+  rounded?: boolean;
+}
+
 export type Nullable<T> = T | null;
 export type Optional<T> = T | undefined;

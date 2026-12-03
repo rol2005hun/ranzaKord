@@ -30,6 +30,16 @@ const playerStore = usePlayerStore();
 const player = usePlayer();
 const { playTrack, togglePlay, isPlaying, currentTrack } = player;
 
+const { setTitlebarMeta } = useTitlebarMeta();
+
+watchEffect(() => {
+  setTitlebarMeta({
+    image: album.value?.thumbnailUrl || undefined,
+    icon: 'ph:vinyl-record',
+    rounded: false
+  });
+});
+
 useHead({
   title: computed(() => {
     if (!album.value) return t('search.types.album');

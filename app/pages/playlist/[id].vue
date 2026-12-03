@@ -151,6 +151,17 @@ function focusSearch() {
   }, 100);
 }
 
+const { setTitlebarMeta } = useTitlebarMeta();
+
+watchEffect(() => {
+  const cachedPlaylist = store.playlists?.find((p) => p.id === id.value);
+  setTitlebarMeta({
+    image: playlist.value?.imageUrl || cachedPlaylist?.imageUrl || undefined,
+    icon: 'ph:music-notes-fill',
+    rounded: false
+  });
+});
+
 useHead({
   title: computed(
     () =>

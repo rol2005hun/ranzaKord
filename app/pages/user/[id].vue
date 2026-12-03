@@ -32,6 +32,16 @@ const profile = computed(() => data.value?.profile);
 const playlists = computed(() => data.value?.playlists || []);
 const isSelf = computed(() => authStore.currentUser?.sub === userId.value);
 
+const { setTitlebarMeta } = useTitlebarMeta();
+
+watchEffect(() => {
+  setTitlebarMeta({
+    image: profile.value?.picture || undefined,
+    icon: 'ph:user-circle',
+    rounded: true
+  });
+});
+
 useHead(() => ({
   title: profile.value ? profile.value.name : t('profile.badge')
 }));

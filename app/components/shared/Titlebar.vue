@@ -1,12 +1,40 @@
 <script setup lang="ts">
 const nuxtApp = useNuxtApp();
 const route = useRoute();
+const { titlebarMeta, clearTitlebarMeta } = useTitlebarMeta();
 
 const isTauriApp = typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
 const isMobile =
   typeof window !== 'undefined' && /android|ios|iphone|ipad/i.test(navigator.userAgent);
 const isMaximized = ref(false);
 const pageTitle = ref('');
+const imageFailed = ref(false);
+
+const routeIcon = computed(() => {
+  const path = route.path;
+  if (path === '/') return 'ph:house-fill';
+  if (path.startsWith('/search')) return 'ph:magnifying-glass';
+  if (path.startsWith('/offline')) return 'ph:download-simple';
+  if (path.startsWith('/stream-stats')) return 'ph:chart-line-up';
+  if (path.startsWith('/stats')) return 'ph:chart-bar-fill';
+  if (path.startsWith('/login')) return 'ph:sign-in';
+  if (path.startsWith('/unauthorized')) return 'ph:lock-key';
+  if (path.startsWith('/playlist/')) return 'ph:music-notes-fill';
+  if (path.startsWith('/album/')) return 'ph:vinyl-record';
+  if (path.startsWith('/artist/')) return 'ph:microphone-stage';
+  if (path.startsWith('/user/')) return 'ph:user-circle';
+  return '';
+});
+
+const resolvedImage = computed(() => (imageFailed.value ? '' : titlebarMeta.value.image || ''));
+const resolvedIcon = computed(() => titlebarMeta.value.icon || routeIcon.value);
+
+watch(
+  () => titlebarMeta.value.image,
+  () => {
+    imageFailed.value = false;
+  }
+);
 
 let titleObserver: MutationObserver | null = null;
 
@@ -24,6 +52,8 @@ function syncPageTitle(): void {
 watch(
   () => route.fullPath,
   () => {
+    clearTitlebarMeta();
+    imageFailed.value = false;
     nextTick(syncPageTitle);
   }
 );
@@ -87,7 +117,18 @@ async function close() {
     </div>
 
     <div class="titlebar-middle" data-tauri-drag-region @dblclick="toggleMaximize">
-      <span v-if="pageTitle" class="titlebar-page-title">{{ pageTitle }}</span>
+      <span v-if="pageTitle" class="titlebar-page-title">
+        <img
+          v-if="resolvedImage"
+          :src="resolvedImage"
+          alt=""
+          referrerpolicy="no-referrer"
+          class="titlebar-page-avatar"
+          :class="{ 'titlebar-page-avatar--rounded': titlebarMeta.rounded }"
+          @error="imageFailed = true" />
+        <AppIcon v-else-if="resolvedIcon" :name="resolvedIcon" class="titlebar-page-icon" />
+        <span class="titlebar-page-text">{{ pageTitle }}</span>
+      </span>
     </div>
 
     <div class="titlebar-right">
@@ -173,13 +214,36 @@ async function close() {
   left: 50%;
   transform: translateX(-50%);
   max-width: calc(100% - 320px);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   font-size: 12px;
   font-weight: 500;
   color: var(--color-text-secondary);
+  pointer-events: none;
+}
+
+.titlebar-page-avatar {
+  width: 16px;
+  height: 16px;
+  border-radius: 3px;
+  object-fit: cover;
+  flex-shrink: 0;
+
+  &--rounded {
+    border-radius: 50%;
+  }
+}
+
+.titlebar-page-icon {
+  font-size: 14px;
+  flex-shrink: 0;
+}
+
+.titlebar-page-text {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  pointer-events: none;
 }
 
 .titlebar-right {
