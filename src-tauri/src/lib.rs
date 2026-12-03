@@ -137,13 +137,14 @@ fn clear_discord_presence(state: State<'_, DiscordState>) -> Result<(), String> 
 fn update_taskbar_playback_state(
     app: tauri::AppHandle,
     is_playing: bool,
+    is_loading: bool,
     is_shuffled: bool,
     repeat_mode: String,
 ) -> Result<(), String> {
     #[cfg(target_os = "windows")]
-    taskbar_controls::update_playback_state(app, is_playing, is_shuffled, repeat_mode);
+    taskbar_controls::update_playback_state(app, is_playing, is_loading, is_shuffled, repeat_mode);
     #[cfg(not(target_os = "windows"))]
-    let _ = (app, is_playing, is_shuffled, repeat_mode);
+    let _ = (app, is_playing, is_loading, is_shuffled, repeat_mode);
     Ok(())
 }
 

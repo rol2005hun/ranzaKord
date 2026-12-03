@@ -1,3 +1,4 @@
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::OnceLock;
 use tauri::{AppHandle, Emitter, Manager};
 use windows::core::w;
@@ -33,6 +34,7 @@ struct TaskbarIcons {
     prev: usize,
     play: usize,
     pause: usize,
+    loading_frames: [usize; 8],
     next: usize,
     repeat_off: usize,
     repeat_all: usize,
@@ -41,6 +43,9 @@ struct TaskbarIcons {
 
 static ICONS: OnceLock<TaskbarIcons> = OnceLock::new();
 static TASKBAR_CREATED_MSG: OnceLock<u32> = OnceLock::new();
+static IS_LOADING: AtomicBool = AtomicBool::new(false);
+static SPINNER_RUNNING: AtomicBool = AtomicBool::new(false);
+static LOADING_FRAME: AtomicUsize = AtomicUsize::new(0);
 
 struct SubclassData {
     app: AppHandle,
@@ -221,6 +226,28 @@ unsafe fn create_hicon_from_bgra(bgra: &[u8], size: i32) -> HICON {
     hicon
 }
 
+fn build_spinner_buf(angle_offset: f32) -> Vec<u8> {
+    let mut buf = vec![0u8; (ICON_SIZE * ICON_SIZE * 4) as usize];
+    let cx = 11.5_f32;
+    let cy = 11.5_f32;
+    let track_bgra: [u8; 4] = [110, 110, 110, 110];
+    let arc_len = std::f32::consts::PI * 1.35;
+
+    for y in 0..ICON_SIZE {
+        for x in 0..ICON_SIZE {
+            let dx = x as f32 - cx;
+            let dy = y as f32 - cy;
+            let dist = (dx * dx + dy * dy).sqrt();
+            if (4.8..=7.8).contains(&dist) {
+                let rel = (dy.atan2(dx) - angle_offset).rem_euclid(std::f32::consts::TAU);
+                let color = if rel <= arc_len { COLOR_WHITE } else { track_bgra };
+                set_pixel(&mut buf, ICON_SIZE, x, y, color);
+            }
+        }
+    }
+    buf
+}
+
 fn get_or_init_icons() -> &'static TaskbarIcons {
     ICONS.get_or_init(|| unsafe {
         let len = (ICON_SIZE * ICON_SIZE * 4) as usize;
@@ -254,12 +281,18 @@ fn get_or_init_icons() -> &'static TaskbarIcons {
         let repeat_one =
             create_hicon_from_bgra(&build_repeat_buf(COLOR_ACCENT, true, true), ICON_SIZE);
 
+        let loading_frames = std::array::from_fn(|i| {
+            let angle = (i as f32) * (std::f32::consts::TAU / 8.0);
+            create_hicon_from_bgra(&build_spinner_buf(angle), ICON_SIZE).0 as usize
+        });
+
         TaskbarIcons {
             shuffle_off: shuffle_off.0 as usize,
             shuffle_on: shuffle_on.0 as usize,
             prev: prev.0 as usize,
             play: play.0 as usize,
             pause: pause.0 as usize,
+            loading_frames,
             next: next.0 as usize,
             repeat_off: repeat_off.0 as usize,
             repeat_all: repeat_all.0 as usize,
@@ -370,9 +403,12 @@ pub fn init_taskbar_controls(app: AppHandle) {
 pub fn update_playback_state(
     app: AppHandle,
     is_playing: bool,
+    is_loading: bool,
     is_shuffled: bool,
     repeat_mode: String,
 ) {
+    IS_LOADING.store(is_loading, Ordering::SeqCst);
+
     let app_clone = app.clone();
     let _ = app.run_on_main_thread(move || unsafe {
         let Some(window) = app_clone.get_webview_window("main") else {
@@ -388,7 +424,10 @@ pub fn update_playback_state(
         if let Ok(tb) = taskbar {
             if tb.HrInit().is_ok() {
                 let icons = get_or_init_icons();
-                let (play_icon, play_tip) = if is_playing {
+                let (play_icon, play_tip) = if is_loading {
+                    let frame = LOADING_FRAME.load(Ordering::Relaxed) % icons.loading_frames.len();
+                    (icons.loading_frames[frame], "Loading...")
+                } else if is_playing {
                     (icons.pause, "Pause")
                 } else {
                     (icons.play, "Play")
@@ -412,4 +451,48 @@ pub fn update_playback_state(
             }
         }
     });
+
+    if is_loading
+        && SPINNER_RUNNING
+            .compare_exchange(false, true, Ordering::SeqCst, Ordering::SeqCst)
+            .is_ok()
+    {
+        std::thread::spawn(move || {
+            loop {
+                std::thread::sleep(std::time::Duration::from_millis(90));
+                if !IS_LOADING.load(Ordering::SeqCst) {
+                    SPINNER_RUNNING.store(false, Ordering::SeqCst);
+                    break;
+                }
+                let frame = LOADING_FRAME.fetch_add(1, Ordering::Relaxed).wrapping_add(1) % 8;
+                let app_tick = app.clone();
+                let _ = app.run_on_main_thread(move || unsafe {
+                    if !IS_LOADING.load(Ordering::SeqCst) {
+                        return;
+                    }
+                    let Some(window) = app_tick.get_webview_window("main") else {
+                        return;
+                    };
+                    let Ok(hwnd) = window.hwnd() else {
+                        return;
+                    };
+                    let win_hwnd = HWND(hwnd.0);
+                    let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
+                    let taskbar: Result<ITaskbarList3, _> =
+                        CoCreateInstance(&TaskbarList, None, CLSCTX_INPROC_SERVER);
+                    if let Ok(tb) = taskbar {
+                        if tb.HrInit().is_ok() {
+                            let icons = get_or_init_icons();
+                            let buttons = [make_button(
+                                BTN_PLAY_PAUSE_ID,
+                                icons.loading_frames[frame],
+                                "Loading...",
+                            )];
+                            let _ = tb.ThumbBarUpdateButtons(win_hwnd, &buttons);
+                        }
+                    }
+                });
+            }
+        });
+    }
 }

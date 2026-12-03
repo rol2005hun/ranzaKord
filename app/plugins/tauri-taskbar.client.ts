@@ -18,7 +18,9 @@ export default defineNuxtPlugin(() => {
     } else if (event.payload === 'prev') {
       player.playPrev();
     } else if (event.payload === 'toggle') {
-      player.togglePlay();
+      if (!playerStore.isLoading) {
+        player.togglePlay();
+      }
     } else if (event.payload === 'next') {
       player.playNext();
     } else if (event.payload === 'repeat') {
@@ -29,12 +31,14 @@ export default defineNuxtPlugin(() => {
   watch(
     [
       () => playerStore.isPlaying,
+      () => playerStore.isLoading,
       () => playerStore.playbackOrder === 'random',
       () => playerStore.repeatMode
     ],
-    ([isPlaying, isShuffled, repeatMode]) => {
+    ([isPlaying, isLoading, isShuffled, repeatMode]) => {
       invoke('update_taskbar_playback_state', {
         isPlaying,
+        isLoading,
         isShuffled,
         repeatMode
       }).catch(() => {});
