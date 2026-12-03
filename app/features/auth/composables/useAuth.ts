@@ -56,6 +56,9 @@ export function useAuth(): UseAuthReturn {
       return;
     }
     if (store.currentUser?.isDemo) return;
+    if (import.meta.client && !navigator.onLine) {
+      if (store.restoreCachedUser()) return;
+    }
     try {
       const fetcher =
         import.meta.server && requestFetch
@@ -76,8 +79,17 @@ export function useAuth(): UseAuthReturn {
       } else {
         store.setUser(null);
       }
-    } catch {
-      store.setUser(null);
+    } catch (err: unknown) {
+      const statusCode =
+        (err as { statusCode?: number; status?: number } | null)?.statusCode ??
+        (err as { status?: number } | null)?.status;
+      if (statusCode === 401 || statusCode === 403) {
+        store.setUser(null);
+        return;
+      }
+      if (!store.restoreCachedUser()) {
+        store.setUser(null);
+      }
     }
   }
 
