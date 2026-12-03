@@ -152,7 +152,10 @@ function focusSearch() {
 }
 
 useHead({
-  title: computed(() => playlist.value?.name || 'Playlist')
+  title: computed(
+    () =>
+      playlist.value?.name || store.playlists?.find((p) => p.id === id.value)?.name || 'Playlist'
+  )
 });
 
 const isReorderable = computed(() => !debouncedSearch.value && !sortBy.value);
