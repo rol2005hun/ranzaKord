@@ -72,5 +72,20 @@
     "title": "Skip Non-Music Sections",
     "description": "Automatically skip music video intros, mid-song dialogues, and credits using SponsorBlock",
     "skippedToast": "Skipped non-music section"
+  },
+  "artistInsights": {
+    "scrollHint": "Scroll for artist details",
+    "sectionTitle": "About the artists",
+    "openArtistPage": "Open artist profile",
+    "about": "Biography & Info",
+    "noBio": "No biography available for this artist yet.",
+    "origin": "Origin",
+    "activeYears": "Active",
+    "concerts": "Upcoming Concerts",
+    "noConcerts": "No upcoming concerts found.",
+    "tickets": "Tickets & Info",
+    "topTracks": "Popular Tracks",
+    "discography": "Albums & Releases",
+    "externalLinks": "Learn more"
   }
 }

@@ -1,0 +1,802 @@
+<script setup lang="ts">
+import type { ArtistInsight } from '@/features/player/types/artistInsights.types';
+import type { SearchResult } from '@/features/search/types/search.types';
+
+interface Props {
+  artists: ArtistInsight[];
+  loading: boolean;
+}
+
+const props = defineProps<Props>();
+
+const emit = defineEmits<{
+  (e: 'navigate'): void;
+}>();
+
+const player = usePlayer();
+const { locale } = useI18n();
+const rootRef = ref<HTMLElement | null>(null);
+let observer: IntersectionObserver | null = null;
+
+function formatConcertDate(iso: string): { month: string; day: string; time: string } {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) {
+    return { month: '', day: '', time: '' };
+  }
+  const loc = locale.value === 'hu' ? 'hu-HU' : 'en-US';
+  return {
+    month: date.toLocaleDateString(loc, { month: 'short' }).toUpperCase(),
+    day: date.toLocaleDateString(loc, { day: '2-digit' }),
+    time: date.toLocaleTimeString(loc, { hour: '2-digit', minute: '2-digit' })
+  };
+}
+
+function playTopTrack(song: SearchResult): void {
+  player.playTrack({
+    videoId: song.id,
+    title: song.title,
+    artist: song.artist,
+    artistId: song.artistId,
+    thumbnailUrl: song.thumbnailUrl,
+    durationSeconds: song.durationSeconds || 0
+  });
+}
+
+function openExternal(url: string): void {
+  if (typeof window !== 'undefined') {
+    window.open(url, '_blank', 'noopener,noreferrer');
+  }
+}
+
+function setupObserver(): void {
+  observer?.disconnect();
+  if (typeof IntersectionObserver === 'undefined' || !rootRef.value) return;
+
+  observer = new IntersectionObserver(
+    (entries) => {
+      for (const entry of entries) {
+        if (entry.isIntersecting) {
+          entry.target.classList.add('is-revealed');
+          observer?.unobserve(entry.target);
+        }
+      }
+    },
+    {
+      threshold: 0.08,
+      rootMargin: '0px 0px -40px 0px'
+    }
+  );
+
+  const targets = rootRef.value.querySelectorAll('[data-reveal]');
+  for (const el of targets) {
+    observer.observe(el);
+  }
+}
+
+watch(
+  () => [props.artists, props.loading],
+  () => {
+    nextTick(() => {
+      setupObserver();
+    });
+  },
+  { deep: true }
+);
+
+onMounted(() => {
+  nextTick(() => {
+    setupObserver();
+  });
+});
+
+onUnmounted(() => {
+  observer?.disconnect();
+  observer = null;
+});
+</script>
+
+<template>
+  <section ref="rootRef" class="artist-insights">
+    <div class="artist-insights__inner">
+      <h2 class="artist-insights__heading" data-reveal>
+        {{ $t('player.artistInsights.sectionTitle') }}
+      </h2>
+
+      <div v-if="loading && artists.length === 0" class="artist-insights__loading">
+        <AppSpinner size="lg" />
+      </div>
+
+      <div v-else class="artist-insights__list">
+        <article
+          v-for="(artist, artistIdx) in artists"
+          :key="`${artist.id}-${artist.name}`"
+          class="artist-insight-card"
+          data-reveal
+          :style="{ '--reveal-delay': `${artistIdx * 100}ms` }">
+          <div class="artist-insight-card__header">
+            <img
+              v-if="artist.bannerUrl || artist.thumbnailUrl"
+              :src="artist.bannerUrl || artist.thumbnailUrl"
+              alt=""
+              aria-hidden="true"
+              class="artist-insight-card__banner" />
+            <div class="artist-insight-card__header-content">
+              <div class="artist-insight-card__identity">
+                <div class="artist-insight-card__avatar">
+                  <img
+                    v-if="artist.thumbnailUrl"
+                    :src="artist.thumbnailUrl"
+                    :alt="artist.name"
+                    referrerpolicy="no-referrer" />
+                  <AppIcon v-else name="ph:microphone-stage-fill" />
+                </div>
+                <div class="artist-insight-card__meta">
+                  <h3 class="artist-insight-card__name">{{ artist.name }}</h3>
+                  <div class="artist-insight-card__facts">
+                    <span v-if="artist.origin" class="artist-insight-card__fact">
+                      <AppIcon name="ph:map-pin-fill" />
+                      {{ $t('player.artistInsights.origin') }}: {{ artist.origin }}
+                    </span>
+                    <span v-if="artist.activeYears" class="artist-insight-card__fact">
+                      <AppIcon name="ph:calendar-blank-fill" />
+                      {{ $t('player.artistInsights.activeYears') }}: {{ artist.activeYears }}
+                    </span>
+                  </div>
+                  <div v-if="artist.genres.length > 0" class="artist-insight-card__genres">
+                    <span
+                      v-for="genre in artist.genres"
+                      :key="genre"
+                      class="artist-insight-card__genre">
+                      {{ genre }}
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              <NuxtLink
+                v-if="artist.id"
+                :to="`/artist/${encodeURIComponent(artist.id)}`"
+                class="artist-insight-card__profile-btn"
+                @click="emit('navigate')">
+                <span>{{ $t('player.artistInsights.openArtistPage') }}</span>
+                <AppIcon name="ph:arrow-up-right-bold" />
+              </NuxtLink>
+            </div>
+          </div>
+
+          <div class="artist-insight-card__grid">
+            <div class="artist-insight-card__panel" data-reveal style="--reveal-delay: 80ms">
+              <h4 class="artist-insight-card__panel-title">
+                <AppIcon name="ph:info-fill" />
+                <span>{{ $t('player.artistInsights.about') }}</span>
+              </h4>
+              <p v-if="artist.description" class="artist-insight-card__bio">
+                {{ artist.description }}
+              </p>
+              <p v-else class="artist-insight-card__empty">
+                {{ $t('player.artistInsights.noBio') }}
+              </p>
+
+              <div v-if="artist.externalLinks.length > 0" class="artist-insight-card__links">
+                <button
+                  v-for="link in artist.externalLinks"
+                  :key="link.url"
+                  type="button"
+                  class="artist-insight-card__link-chip"
+                  @click="openExternal(link.url)">
+                  <span>{{ link.label }}</span>
+                  <AppIcon name="ph:arrow-square-out" />
+                </button>
+              </div>
+            </div>
+
+            <div class="artist-insight-card__panel" data-reveal style="--reveal-delay: 160ms">
+              <h4 class="artist-insight-card__panel-title">
+                <AppIcon name="ph:ticket-fill" />
+                <span>{{ $t('player.artistInsights.concerts') }}</span>
+              </h4>
+
+              <div v-if="artist.concerts.length > 0" class="artist-insight-card__concerts">
+                <div
+                  v-for="concert in artist.concerts"
+                  :key="concert.id"
+                  class="artist-insight-card__concert">
+                  <div class="artist-insight-card__concert-date">
+                    <span class="artist-insight-card__concert-month">
+                      {{ formatConcertDate(concert.datetime).month }}
+                    </span>
+                    <span class="artist-insight-card__concert-day">
+                      {{ formatConcertDate(concert.datetime).day }}
+                    </span>
+                  </div>
+                  <div class="artist-insight-card__concert-info">
+                    <div class="artist-insight-card__concert-venue">
+                      {{ concert.venueName || concert.title }}
+                    </div>
+                    <div class="artist-insight-card__concert-location">
+                      {{ [concert.city, concert.country].filter(Boolean).join(', ') }}
+                      <span v-if="formatConcertDate(concert.datetime).time">
+                        · {{ formatConcertDate(concert.datetime).time }}
+                      </span>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    class="artist-insight-card__concert-btn"
+                    :aria-label="$t('player.artistInsights.tickets')"
+                    :data-tooltip="$t('player.artistInsights.tickets')"
+                    data-tooltip-position="top"
+                    @click="openExternal(concert.offersUrl || concert.url)">
+                    <AppIcon name="ph:arrow-up-right-bold" />
+                  </button>
+                </div>
+              </div>
+              <p v-else class="artist-insight-card__empty">
+                {{ $t('player.artistInsights.noConcerts') }}
+              </p>
+            </div>
+          </div>
+
+          <div
+            v-if="artist.topSongs.length > 0"
+            class="artist-insight-card__section"
+            data-reveal
+            style="--reveal-delay: 200ms">
+            <h4 class="artist-insight-card__panel-title">
+              <AppIcon name="ph:fire-fill" />
+              <span>{{ $t('player.artistInsights.topTracks') }}</span>
+            </h4>
+            <div class="artist-insight-card__tracks">
+              <button
+                v-for="(song, idx) in artist.topSongs"
+                :key="song.id"
+                type="button"
+                class="artist-insight-card__track"
+                @click="playTopTrack(song)">
+                <span class="artist-insight-card__track-index">{{ idx + 1 }}</span>
+                <img
+                  v-if="song.thumbnailUrl"
+                  :src="song.thumbnailUrl"
+                  :alt="song.title"
+                  class="artist-insight-card__track-thumb"
+                  referrerpolicy="no-referrer" />
+                <div class="artist-insight-card__track-meta">
+                  <span class="artist-insight-card__track-title">{{ song.title }}</span>
+                  <span v-if="song.plays" class="artist-insight-card__track-plays">
+                    {{ song.plays }}
+                  </span>
+                </div>
+                <AppIcon name="ph:play-fill" class="artist-insight-card__track-play" />
+              </button>
+            </div>
+          </div>
+
+          <div
+            v-if="artist.albums.length > 0"
+            class="artist-insight-card__section"
+            data-reveal
+            style="--reveal-delay: 240ms">
+            <h4 class="artist-insight-card__panel-title">
+              <AppIcon name="ph:vinyl-record-fill" />
+              <span>{{ $t('player.artistInsights.discography') }}</span>
+            </h4>
+            <div class="artist-insight-card__albums">
+              <NuxtLink
+                v-for="album in artist.albums"
+                :key="album.id"
+                :to="`/album/${encodeURIComponent(album.id)}`"
+                class="artist-insight-card__album"
+                @click="emit('navigate')">
+                <div class="artist-insight-card__album-cover">
+                  <img
+                    v-if="album.thumbnailUrl"
+                    :src="album.thumbnailUrl"
+                    :alt="album.title"
+                    referrerpolicy="no-referrer" />
+                  <AppIcon v-else name="ph:vinyl-record" />
+                </div>
+                <span class="artist-insight-card__album-title">{{ album.title }}</span>
+              </NuxtLink>
+            </div>
+          </div>
+        </article>
+      </div>
+    </div>
+  </section>
+</template>
+
+<style scoped lang="scss">
+.artist-insights {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  padding: 2rem 2rem 5rem;
+  background: linear-gradient(
+    to bottom,
+    rgba(0, 0, 0, 0.25) 0%,
+    rgba(8, 10, 16, 0.88) 120px,
+    rgba(8, 10, 16, 0.96) 100%
+  );
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+
+  &__inner {
+    max-width: 1120px;
+    margin: 0 auto;
+    display: flex;
+    flex-direction: column;
+    gap: 2rem;
+  }
+
+  &__heading {
+    font-size: 1.75rem;
+    font-weight: 800;
+    color: white;
+    margin: 0;
+    letter-spacing: -0.02em;
+  }
+
+  &__loading {
+    display: flex;
+    justify-content: center;
+    padding: 4rem 0;
+  }
+
+  &__list {
+    display: flex;
+    flex-direction: column;
+    gap: 2.5rem;
+  }
+}
+
+[data-reveal] {
+  opacity: 0;
+  transform: translateY(36px);
+  transition:
+    opacity 0.8s cubic-bezier(0.22, 1, 0.36, 1) var(--reveal-delay, 0ms),
+    transform 0.8s cubic-bezier(0.22, 1, 0.36, 1) var(--reveal-delay, 0ms);
+}
+
+[data-reveal].is-revealed {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.artist-insight-card {
+  border-radius: 1.5rem;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+  padding-bottom: 1.75rem;
+
+  &__header {
+    position: relative;
+    padding: 2rem;
+    overflow: hidden;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  }
+
+  &__banner {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    filter: blur(24px) brightness(0.35) saturate(1.4);
+    transform: scale(1.15);
+    pointer-events: none;
+  }
+
+  &__header-content {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1.5rem;
+    flex-wrap: wrap;
+  }
+
+  &__identity {
+    display: flex;
+    align-items: center;
+    gap: 1.25rem;
+    min-width: 0;
+  }
+
+  &__avatar {
+    width: 84px;
+    height: 84px;
+    border-radius: 50%;
+    overflow: hidden;
+    flex-shrink: 0;
+    background: rgba(255, 255, 255, 0.1);
+    border: 2px solid rgba(255, 255, 255, 0.2);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: rgba(255, 255, 255, 0.7);
+    font-size: 2rem;
+
+    img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+  }
+
+  &__meta {
+    display: flex;
+    flex-direction: column;
+    gap: 0.45rem;
+    min-width: 0;
+  }
+
+  &__name {
+    margin: 0;
+    font-size: 1.6rem;
+    font-weight: 800;
+    color: white;
+    line-height: 1.2;
+  }
+
+  &__facts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem 1.25rem;
+  }
+
+  &__fact {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    font-size: 0.875rem;
+    color: rgba(255, 255, 255, 0.75);
+  }
+
+  &__genres {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+    margin-top: 0.15rem;
+  }
+
+  &__genre {
+    font-size: 0.75rem;
+    font-weight: 600;
+    text-transform: capitalize;
+    padding: 0.2rem 0.65rem;
+    border-radius: 9999px;
+    background: rgba(255, 255, 255, 0.1);
+    color: rgba(255, 255, 255, 0.9);
+  }
+
+  &__profile-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.65rem 1.15rem;
+    border-radius: 9999px;
+    background: rgba(255, 255, 255, 0.14);
+    color: white;
+    text-decoration: none;
+    font-size: 0.875rem;
+    font-weight: 600;
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    transition:
+      background 0.2s,
+      transform 0.2s;
+
+    &:hover {
+      background: rgba(255, 255, 255, 0.24);
+      transform: translateY(-2px);
+    }
+  }
+
+  &__grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1.25rem;
+    padding: 0 1.75rem;
+
+    @media (max-width: 820px) {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  &__panel {
+    background: rgba(255, 255, 255, 0.03);
+    border: 1px solid rgba(255, 255, 255, 0.07);
+    border-radius: 1rem;
+    padding: 1.25rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.9rem;
+  }
+
+  &__panel-title {
+    margin: 0;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-size: 1rem;
+    font-weight: 700;
+    color: white;
+  }
+
+  &__bio {
+    margin: 0;
+    font-size: 0.925rem;
+    line-height: 1.65;
+    color: rgba(255, 255, 255, 0.8);
+    white-space: pre-line;
+  }
+
+  &__empty {
+    margin: 0;
+    font-size: 0.9rem;
+    color: rgba(255, 255, 255, 0.48);
+  }
+
+  &__links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-top: auto;
+  }
+
+  &__link-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0.4rem 0.85rem;
+    border-radius: 9999px;
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    background: rgba(255, 255, 255, 0.08);
+    color: white;
+    font-size: 0.8rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.2s;
+
+    &:hover {
+      background: rgba(255, 255, 255, 0.18);
+    }
+  }
+
+  &__concerts {
+    display: flex;
+    flex-direction: column;
+    gap: 0.65rem;
+  }
+
+  &__concert {
+    display: flex;
+    align-items: center;
+    gap: 0.85rem;
+    padding: 0.65rem 0.75rem;
+    border-radius: 0.75rem;
+    background: rgba(255, 255, 255, 0.04);
+  }
+
+  &__concert-date {
+    width: 44px;
+    height: 44px;
+    border-radius: 0.6rem;
+    background: hsla(var(--color-primary-h), var(--color-primary-s), 55%, 0.22);
+    border: 1px solid hsla(var(--color-primary-h), var(--color-primary-s), 60%, 0.4);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+
+  &__concert-month {
+    font-size: 0.625rem;
+    font-weight: 700;
+    color: rgba(255, 255, 255, 0.8);
+    line-height: 1;
+  }
+
+  &__concert-day {
+    font-size: 1rem;
+    font-weight: 800;
+    color: white;
+    line-height: 1.15;
+  }
+
+  &__concert-info {
+    flex: 1;
+    min-width: 0;
+  }
+
+  &__concert-venue {
+    font-size: 0.9rem;
+    font-weight: 600;
+    color: white;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  &__concert-location {
+    font-size: 0.8rem;
+    color: rgba(255, 255, 255, 0.65);
+  }
+
+  &__concert-btn {
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    border: none;
+    background: rgba(255, 255, 255, 0.1);
+    color: white;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: background 0.2s;
+
+    &:hover {
+      background: rgba(255, 255, 255, 0.22);
+    }
+  }
+
+  &__section {
+    padding: 0 1.75rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.9rem;
+  }
+
+  &__tracks {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+    gap: 0.65rem;
+  }
+
+  &__track {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.55rem 0.75rem;
+    border-radius: 0.75rem;
+    border: 1px solid rgba(255, 255, 255, 0.06);
+    background: rgba(255, 255, 255, 0.03);
+    color: white;
+    text-align: left;
+    cursor: pointer;
+    transition:
+      background 0.2s,
+      transform 0.2s;
+
+    &:hover {
+      background: rgba(255, 255, 255, 0.1);
+      transform: translateY(-2px);
+
+      .artist-insight-card__track-play {
+        opacity: 1;
+      }
+    }
+  }
+
+  &__track-index {
+    width: 18px;
+    text-align: center;
+    font-size: 0.8rem;
+    color: rgba(255, 255, 255, 0.5);
+    flex-shrink: 0;
+  }
+
+  &__track-thumb {
+    width: 40px;
+    height: 40px;
+    border-radius: 0.4rem;
+    object-fit: cover;
+    flex-shrink: 0;
+  }
+
+  &__track-meta {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+  }
+
+  &__track-title {
+    font-size: 0.875rem;
+    font-weight: 600;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  &__track-plays {
+    font-size: 0.75rem;
+    color: rgba(255, 255, 255, 0.55);
+  }
+
+  &__track-play {
+    opacity: 0;
+    font-size: 1rem;
+    flex-shrink: 0;
+    transition: opacity 0.2s;
+  }
+
+  &__albums {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(145px, 1fr));
+    gap: 1rem;
+  }
+
+  &__album {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    text-decoration: none;
+    color: white;
+    padding: 0.6rem;
+    border-radius: 0.85rem;
+    background: rgba(255, 255, 255, 0.03);
+    border: 1px solid rgba(255, 255, 255, 0.06);
+    transition:
+      background 0.2s,
+      transform 0.2s;
+
+    &:hover {
+      background: rgba(255, 255, 255, 0.1);
+      transform: translateY(-3px);
+    }
+  }
+
+  &__album-cover {
+    width: 100%;
+    aspect-ratio: 1;
+    border-radius: 0.55rem;
+    overflow: hidden;
+    background: rgba(255, 255, 255, 0.08);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: rgba(255, 255, 255, 0.5);
+    font-size: 2rem;
+
+    img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+  }
+
+  &__album-title {
+    font-size: 0.85rem;
+    font-weight: 600;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
+
+@media (max-width: 768px) {
+  .artist-insights {
+    padding: 1.5rem 1rem 4rem;
+  }
+
+  .artist-insight-card {
+    &__header {
+      padding: 1.25rem;
+    }
+
+    &__grid,
+    &__section {
+      padding: 0 1.25rem;
+    }
+  }
+}
+</style>

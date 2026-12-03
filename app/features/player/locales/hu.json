@@ -72,5 +72,20 @@
     "title": "Nem-zenei szakaszok átugrása",
     "description": "Zenei klipek intróinak, beszédes részeinek és stáblistájának automatikus átugrása a SponsorBlock segítségével",
     "skippedToast": "Nem-zenei szakasz átugorva"
+  },
+  "artistInsights": {
+    "scrollHint": "Görgess le az előadók részleteiért",
+    "sectionTitle": "Az előadókról",
+    "openArtistPage": "Előadó megnyitása",
+    "about": "Bemutatkozás és információk",
+    "noBio": "Ehhez az előadóhoz jelenleg nem érhető el leírás.",
+    "origin": "Származás",
+    "activeYears": "Aktív",
+    "concerts": "Közelgő koncertek",
+    "noConcerts": "Jelenleg nincs közelgő koncert.",
+    "tickets": "Jegyek és infó",
+    "topTracks": "Népszerű dalok",
+    "discography": "Albumok és kiadványok",
+    "externalLinks": "További információk"
   }
 }

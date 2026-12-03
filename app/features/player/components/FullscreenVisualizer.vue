@@ -5,11 +5,14 @@ import { useSponsorBlock } from '@/features/player/composables/useSponsorBlock';
 import type { LyricLine } from '../types/sidebar.types';
 
 import OfflineDownloadButton from '@/features/offline/components/DownloadButton.vue';
+import FullscreenArtistInsights from '@/features/player/components/FullscreenArtistInsights.vue';
 
 const player = usePlayer();
 const playerStore = usePlayerStore();
 const layoutStore = useLayoutStore();
 const { segments: sponsorSegments } = useSponsorBlock();
+const { insights: artistInsights, isLoading: isArtistInsightsLoading } =
+  useFullscreenArtistInsights();
 
 const isDesktopTauri = computed(
   () =>
@@ -496,6 +499,14 @@ function closeFullscreen() {
   exitNativeFullscreen().catch(() => {});
   layoutStore.toggleFullscreenVisualizer();
 }
+
+function scrollToInsights() {
+  if (!containerRef.value) return;
+  containerRef.value.scrollTo({
+    top: containerRef.value.clientHeight,
+    behavior: 'smooth'
+  });
+}
 </script>
 
 <template>
@@ -506,41 +517,43 @@ function closeFullscreen() {
       class="fullscreen-visualizer"
       role="region"
       :aria-label="$t('player.fullscreenVisualizer')">
-      <img
-        v-if="player.currentTrack.value?.thumbnailUrl"
-        :src="player.currentTrack.value.thumbnailUrl"
-        class="fullscreen-visualizer__bg"
-        alt=""
-        aria-hidden="true"
-        width="1920"
-        height="1080"
-        fetchpriority="high" />
-      <video
-        v-if="isMusicVideoMode && musicVideoUrl"
-        ref="musicVideoRef"
-        :key="musicVideoUrl"
-        :src="musicVideoUrl"
-        class="fullscreen-visualizer__music-video"
-        :class="{ 'fullscreen-visualizer__music-video--ready': isVideoReady }"
-        aria-hidden="true"
-        loop
-        muted
-        playsinline
-        preload="auto"
-        @loadedmetadata="onVideoLoadedMetadata"
-        @canplay="onVideoCanPlay"
-        @playing="onVideoPlaying"
-        @error="onVideoError" />
-      <div
-        v-if="isMusicVideoMode && (isMusicVideoLoading || (musicVideoUrl && !isVideoReady))"
-        class="fullscreen-visualizer__music-video-loading">
-        <AppSpinner size="lg" />
+      <div class="fullscreen-visualizer__backdrop" aria-hidden="true">
+        <img
+          v-if="player.currentTrack.value?.thumbnailUrl"
+          :src="player.currentTrack.value.thumbnailUrl"
+          class="fullscreen-visualizer__bg"
+          alt=""
+          aria-hidden="true"
+          width="1920"
+          height="1080"
+          fetchpriority="high" />
+        <video
+          v-if="isMusicVideoMode && musicVideoUrl"
+          ref="musicVideoRef"
+          :key="musicVideoUrl"
+          :src="musicVideoUrl"
+          class="fullscreen-visualizer__music-video"
+          :class="{ 'fullscreen-visualizer__music-video--ready': isVideoReady }"
+          aria-hidden="true"
+          loop
+          muted
+          playsinline
+          preload="auto"
+          @loadedmetadata="onVideoLoadedMetadata"
+          @canplay="onVideoCanPlay"
+          @playing="onVideoPlaying"
+          @error="onVideoError" />
+        <div
+          v-if="isMusicVideoMode && (isMusicVideoLoading || (musicVideoUrl && !isVideoReady))"
+          class="fullscreen-visualizer__music-video-loading">
+          <AppSpinner size="lg" />
+        </div>
+        <canvas
+          v-show="!isMusicVideoMode"
+          ref="canvasRef"
+          class="fullscreen-visualizer__canvas"
+          aria-hidden="true"></canvas>
       </div>
-      <canvas
-        v-show="!isMusicVideoMode"
-        ref="canvasRef"
-        class="fullscreen-visualizer__canvas"
-        aria-hidden="true"></canvas>
 
       <div class="fullscreen-visualizer__overlay">
         <div class="fullscreen-visualizer__top-bar">
@@ -897,7 +910,22 @@ function closeFullscreen() {
             </div>
           </div>
         </div>
+
+        <button
+          v-if="player.currentTrack.value && (artistInsights.length > 0 || isArtistInsightsLoading)"
+          type="button"
+          class="fullscreen-visualizer__scroll-hint"
+          @click="scrollToInsights">
+          <span>{{ $t('player.artistInsights.scrollHint') }}</span>
+          <AppIcon name="ph:caret-down-bold" />
+        </button>
       </div>
+
+      <FullscreenArtistInsights
+        v-if="player.currentTrack.value"
+        :artists="artistInsights"
+        :loading="isArtistInsightsLoading"
+        @navigate="closeFullscreen" />
     </div>
   </Transition>
   <AddToPlaylistPopup
@@ -923,11 +951,19 @@ function closeFullscreen() {
   inset: 0;
   z-index: 9999;
   background-color: var(--color-bg);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  overflow: hidden;
+  display: block;
+  overflow-y: auto;
+  overflow-x: hidden;
+  scroll-behavior: smooth;
   --bass-scale: 1;
+
+  &__backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+    overflow: hidden;
+  }
 
   &__bg {
     position: absolute;
@@ -1106,8 +1142,11 @@ function closeFullscreen() {
   }
 
   &__overlay {
-    position: absolute;
-    inset: 0;
+    position: relative;
+    width: 100%;
+    height: 100dvh;
+    min-height: 100dvh;
+    box-sizing: border-box;
     z-index: 2;
     background: linear-gradient(
       to top,
@@ -1131,6 +1170,36 @@ function closeFullscreen() {
       padding-bottom: 1rem;
       padding-left: 1rem;
       padding-right: 1rem;
+    }
+  }
+
+  &__scroll-hint {
+    pointer-events: auto;
+    align-self: center;
+    margin-top: 0.75rem;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0.35rem 0.9rem;
+    border-radius: 9999px;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    background: rgba(0, 0, 0, 0.4);
+    backdrop-filter: blur(10px);
+    color: rgba(255, 255, 255, 0.78);
+    font-size: 0.78rem;
+    font-weight: 600;
+    cursor: pointer;
+    position: relative;
+    z-index: 10;
+    transition:
+      color 0.2s,
+      background 0.2s,
+      transform 0.2s;
+
+    &:hover {
+      color: white;
+      background: rgba(255, 255, 255, 0.14);
+      transform: translateY(2px);
     }
   }
 
