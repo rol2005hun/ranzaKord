@@ -73,9 +73,11 @@ const mappedTracks = computed<MusicTrack[]>(() => {
     id: t.id,
     title: t.title,
     artist: t.artist,
+    artists: t.artists?.map((a) => ({ name: a.name, channelId: a.id })),
     artistId: t.artistId,
     thumbnailUrl: t.thumbnailUrl,
     durationSeconds: t.durationSeconds || 0,
+    plays: t.plays,
     isPlaying: player.currentTrack.value?.videoId === t.id
   }));
 });
@@ -255,8 +257,8 @@ function onShuffleAlbum(): void {
       <template #skeleton-tracks>
         <AppTrackList
           :is-loading="true"
-          :columns="['index', 'title', 'time']"
-          :show-thumbnails="false" />
+          :columns="['index', 'title', 'plays', 'time', 'download']"
+          :show-thumbnails="true" />
       </template>
 
       <template #tracks>
@@ -278,8 +280,8 @@ function onShuffleAlbum(): void {
         <div v-else-if="filteredMappedTracks.length > 0" class="album-page__tracks">
           <AppTrackList
             :tracks="filteredMappedTracks"
-            :columns="['index', 'title', 'time']"
-            :show-thumbnails="false"
+            :columns="['index', 'title', 'plays', 'time', 'download']"
+            :show-thumbnails="true"
             @play="onPlaySong" />
         </div>
       </template>

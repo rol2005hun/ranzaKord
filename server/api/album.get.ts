@@ -28,7 +28,10 @@ export default defineCachedEventHandler(
         thumbnails?: Array<{ url: string; width?: number }>;
         thumbnail?: { contents?: Array<{ url: string; width?: number }> };
         subtitle?: { toString: () => string };
-        strapline_text_one?: { toString: () => string };
+        strapline_text_one?: {
+          toString: () => string;
+          runs?: Array<{ text?: string; endpoint?: { payload?: { browseId?: string } } }>;
+        };
       };
 
       type YTItem = {
@@ -37,12 +40,15 @@ export default defineCachedEventHandler(
         title?: { toString: () => string };
         name?: { toString: () => string };
         authors?: Array<{ name?: string; channel_id?: string }>;
+        artists?: Array<{ name?: string; channel_id?: string }>;
         thumbnails?: Array<{ url: string }>;
         duration?: { seconds?: number };
         flex_columns?: Array<{
           title?: {
+            toString?: () => string;
             runs?: Array<{
-              endpoint?: { payload?: { videoId?: string } };
+              text?: string;
+              endpoint?: { payload?: { videoId?: string; browseId?: string } };
             }>;
           };
         }>;
@@ -59,7 +65,11 @@ export default defineCachedEventHandler(
           album.contents?.[0] ? (album.contents[0] as YTItem).authors?.[0]?.name : undefined
         ) || 'Unknown Artist';
 
-      const albumArtistId = header?.author?.channel_id || '';
+      const albumArtistId =
+        header?.author?.channel_id ||
+        header?.artists?.[0]?.channel_id ||
+        header?.strapline_text_one?.runs?.[0]?.endpoint?.payload?.browseId ||
+        '';
 
       let year = header?.year || '';
       if (!year && header?.subtitle) {
@@ -86,10 +96,43 @@ export default defineCachedEventHandler(
           if (!videoId) continue;
 
           const trackTitle = item.title?.toString() || item.name?.toString() || '';
+          const trackArtists = (item.artists || item.authors || [])
+            .filter((a) => Boolean(a?.name))
+            .map((a) => ({ name: a.name || '', id: a.channel_id }));
           const trackArtist =
-            firstNonEmptyString(item.authors?.[0]?.name, header?.author?.name, artist) || artist;
+            firstNonEmptyString(
+              trackArtists.map((a) => a.name).join(', '),
+              item.authors?.[0]?.name,
+              header?.author?.name,
+              artist
+            ) || artist;
           const trackThumb = item.thumbnails?.[0]?.url || thumbnailUrl;
-          const trackArtistId = item.authors?.[0]?.channel_id || albumArtistId;
+          const trackArtistId =
+            item.artists?.[0]?.channel_id || item.authors?.[0]?.channel_id || albumArtistId;
+
+          let plays = '';
+          if (item.flex_columns) {
+            for (const col of item.flex_columns) {
+              const fullText =
+                col.title?.runs?.map((r) => r.text || '').join('') ||
+                (typeof col.title?.toString === 'function' ? col.title.toString() : '');
+              const segments = fullText
+                .split('•')
+                .map((s) => s.trim())
+                .filter(Boolean);
+              for (const seg of segments) {
+                if (
+                  seg.toLowerCase().includes('play') ||
+                  seg.toLowerCase().includes('megtekintés') ||
+                  /^\d+[.,]?\d*[KMB]\b/i.test(seg)
+                ) {
+                  plays = seg;
+                  break;
+                }
+              }
+              if (plays) break;
+            }
+          }
 
           let duration = 0;
           if (item.duration?.seconds) {
@@ -111,9 +154,11 @@ export default defineCachedEventHandler(
             type: 'song',
             title: trackTitle,
             artist: trackArtist,
+            artists: trackArtists.length > 0 ? trackArtists : undefined,
             artistId: trackArtistId,
             thumbnailUrl: trackThumb,
-            durationSeconds: duration
+            durationSeconds: duration,
+            plays: plays || undefined
           });
         }
       }
