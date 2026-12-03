@@ -959,8 +959,8 @@ onClickOutside(moreMenuBtnRef, (e) => {
     grid-template-rows: auto auto;
     gap: var(--space-2);
     padding: var(--space-2) var(--space-3);
-    height: auto;
-    min-height: 80px;
+    height: var(--player-height, 90px);
+    min-height: var(--player-height, 90px);
 
     &__center {
       display: contents;
