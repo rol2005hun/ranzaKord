@@ -55,6 +55,7 @@ onMounted(() => {
   initNetworkListener();
   window.setTimeout(() => {
     const routesToPreload = [
+      '/offline',
       '/search',
       '/stats',
       '/stream-stats',
