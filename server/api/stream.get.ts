@@ -541,13 +541,12 @@ async function discoverStream(
   const webInnertube = await createInnertube(false, true);
   const cleanInnertube = await createInnertube(false, false);
 
-  const primarySpec: CandidateSpec = { client: 'ANDROID', useAuth: false };
-  const secondarySpec: CandidateSpec = { client: 'VISIONOS', useAuth: false };
-
-  const fallbackSpecs: CandidateSpec[] =
+  const allSpecs: CandidateSpec[] =
     streamType === 'video'
       ? [
+          { client: 'VISIONOS', useAuth: false },
           { client: 'IOS', useAuth: false },
+          { client: 'ANDROID', useAuth: false },
           { client: 'YTMUSIC', useAuth: false },
           { client: 'MWEB', useAuth: false },
           { client: 'WEB', useAuth: false },
@@ -556,7 +555,9 @@ async function discoverStream(
           ...(isTvOAuth ? [{ client: 'TV' as ClientType, useAuth: true }] : [])
         ]
       : [
+          { client: 'VISIONOS', useAuth: false },
           { client: 'IOS', useAuth: false },
+          { client: 'ANDROID', useAuth: false },
           { client: 'MWEB', useAuth: false },
           { client: 'YTMUSIC', useAuth: false },
           { client: 'WEB', useAuth: false },
@@ -595,23 +596,31 @@ async function discoverStream(
     }
   };
 
-  let result = await trySpec(primarySpec);
-
-  if (!result) {
-    result = await trySpec(secondarySpec);
-  }
-
-  if (!result) {
-    for (const spec of fallbackSpecs) {
-      result = await trySpec(spec);
-      if (result) break;
+  const raceSpecs = async (
+    specs: CandidateSpec[],
+    poToken?: string
+  ): Promise<DiscoveryCandidateResult | null> => {
+    try {
+      return await Promise.any(
+        specs.map(async (spec) => {
+          const candidateResult = await trySpec(spec, poToken);
+          if (!candidateResult) {
+            throw new Error(`No stream from ${spec.client}`);
+          }
+          return candidateResult;
+        })
+      );
+    } catch {
+      return null;
     }
-  }
+  };
+
+  let result = await raceSpecs(allSpecs);
 
   if (!result) {
     const poData = await mintPoTokenForVideo(vid);
     if (poData?.poToken) {
-      result = await trySpec(primarySpec, poData.poToken);
+      result = await trySpec({ client: 'VISIONOS', useAuth: false }, poData.poToken);
     }
   }
 
