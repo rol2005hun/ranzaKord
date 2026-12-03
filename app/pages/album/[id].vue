@@ -16,7 +16,7 @@ const {
   data: album,
   status,
   error
-} = await useFetch<AlbumDetail>('/api/album', {
+} = useFetch<AlbumDetail>('/api/album', {
   headers,
   query: { id },
   lazy: true,

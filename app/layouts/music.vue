@@ -8,6 +8,21 @@ const layoutStore = useLayoutStore();
 const showCreateModal = ref(false);
 const showImportModal = ref(false);
 const showMobilePlaylists = ref(false);
+const hasPreloadedPlaylistRoute = ref(false);
+
+watch(
+  () => playlistsStore.playlists.length,
+  (len) => {
+    if (import.meta.client && len > 0 && !hasPreloadedPlaylistRoute.value) {
+      hasPreloadedPlaylistRoute.value = true;
+      const firstId = playlistsStore.playlists[0]?.id;
+      if (firstId) {
+        preloadRouteComponents(`/playlist/${firstId}`).catch(() => {});
+      }
+    }
+  },
+  { immediate: true }
+);
 
 watch(
   isOffline,
