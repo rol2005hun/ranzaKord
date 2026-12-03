@@ -1,12 +1,44 @@
 <script setup lang="ts">
-import { ref, onMounted } from 'vue';
+const nuxtApp = useNuxtApp();
+const route = useRoute();
 
 const isTauriApp = typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
 const isMobile =
   typeof window !== 'undefined' && /android|ios|iphone|ipad/i.test(navigator.userAgent);
 const isMaximized = ref(false);
+const pageTitle = ref('');
+
+let titleObserver: MutationObserver | null = null;
+
+function syncPageTitle(): void {
+  if (typeof document === 'undefined') return;
+  const appName =
+    (nuxtApp.$i18n as { t?: (key: string) => string } | undefined)?.t?.('core.appName') ||
+    'ranzaKord';
+  const raw = document.title.trim();
+  const suffixPattern = new RegExp(`\\s*[-|•]\\s*${appName}$`, 'i');
+  const cleaned = raw.replace(suffixPattern, '').trim();
+  pageTitle.value = cleaned && cleaned.toLowerCase() !== appName.toLowerCase() ? cleaned : '';
+}
+
+watch(
+  () => route.fullPath,
+  () => {
+    nextTick(syncPageTitle);
+  }
+);
 
 onMounted(async () => {
+  syncPageTitle();
+
+  if (typeof MutationObserver !== 'undefined') {
+    const titleEl = document.querySelector('title');
+    if (titleEl) {
+      titleObserver = new MutationObserver(syncPageTitle);
+      titleObserver.observe(titleEl, { childList: true, characterData: true, subtree: true });
+    }
+  }
+
   try {
     if (isTauriApp && !isMobile) {
       const { getCurrentWindow } = await import('@tauri-apps/api/window');
@@ -22,6 +54,10 @@ onMounted(async () => {
   } catch (err) {
     console.error('Failed to init titlebar:', err);
   }
+});
+
+onBeforeUnmount(() => {
+  titleObserver?.disconnect();
 });
 
 async function minimize() {
@@ -50,7 +86,9 @@ async function close() {
       <span class="titlebar-title">{{ $t('core.appName') }}</span>
     </div>
 
-    <div class="titlebar-middle" data-tauri-drag-region @dblclick="toggleMaximize"></div>
+    <div class="titlebar-middle" data-tauri-drag-region @dblclick="toggleMaximize">
+      <span v-if="pageTitle" class="titlebar-page-title">{{ pageTitle }}</span>
+    </div>
 
     <div class="titlebar-right">
       <button
@@ -124,6 +162,24 @@ async function close() {
 .titlebar-middle {
   flex: 1;
   height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+}
+
+.titlebar-page-title {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: calc(100% - 320px);
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--color-text-secondary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  pointer-events: none;
 }
 
 .titlebar-right {
