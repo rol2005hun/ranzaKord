@@ -541,14 +541,14 @@ async function discoverStream(
   const webInnertube = await createInnertube(false, true);
   const cleanInnertube = await createInnertube(false, false);
 
-  const primarySpec: CandidateSpec = { client: 'VISIONOS', useAuth: false };
-  const secondarySpec: CandidateSpec = { client: 'IOS', useAuth: false };
+  const primarySpec: CandidateSpec = { client: 'ANDROID', useAuth: false };
+  const secondarySpec: CandidateSpec = { client: 'VISIONOS', useAuth: false };
 
   const fallbackSpecs: CandidateSpec[] =
     streamType === 'video'
       ? [
+          { client: 'IOS', useAuth: false },
           { client: 'YTMUSIC', useAuth: false },
-          { client: 'ANDROID', useAuth: false },
           { client: 'MWEB', useAuth: false },
           { client: 'WEB', useAuth: false },
           { client: 'TV_SIMPLY' as ClientType, useAuth: false },
@@ -556,11 +556,11 @@ async function discoverStream(
           ...(isTvOAuth ? [{ client: 'TV' as ClientType, useAuth: true }] : [])
         ]
       : [
+          { client: 'IOS', useAuth: false },
           { client: 'MWEB', useAuth: false },
           { client: 'YTMUSIC', useAuth: false },
           { client: 'WEB', useAuth: false },
           { client: 'TV_SIMPLY' as ClientType, useAuth: false },
-          { client: 'ANDROID', useAuth: false },
           { client: 'ANDROID_VR', useAuth: false },
           ...(isTvOAuth ? [{ client: 'TV' as ClientType, useAuth: true }] : [])
         ];
