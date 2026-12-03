@@ -1,3 +1,6 @@
+#[cfg(target_os = "windows")]
+mod taskbar_controls;
+
 #[cfg(desktop)]
 use discord_rich_presence::{activity, DiscordIpc, DiscordIpcClient};
 #[cfg(desktop)]
@@ -129,6 +132,16 @@ fn clear_discord_presence(state: State<'_, DiscordState>) -> Result<(), String> 
     Ok(())
 }
 
+#[cfg(desktop)]
+#[tauri::command]
+fn update_taskbar_playback_state(app: tauri::AppHandle, is_playing: bool) -> Result<(), String> {
+    #[cfg(target_os = "windows")]
+    taskbar_controls::update_playback_state(app, is_playing);
+    #[cfg(not(target_os = "windows"))]
+    let _ = (app, is_playing);
+    Ok(())
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     #[allow(unused_mut)]
@@ -210,7 +223,8 @@ pub fn run() {
             .manage(DiscordState(tx))
             .invoke_handler(tauri::generate_handler![
                 set_discord_presence,
-                clear_discord_presence
+                clear_discord_presence,
+                update_taskbar_playback_state
             ]);
     }
 
@@ -221,6 +235,10 @@ pub fn run() {
             {
                 use tauri_plugin_deep_link::DeepLinkExt;
                 let _ = _app.deep_link().register_all();
+            }
+            #[cfg(target_os = "windows")]
+            {
+                taskbar_controls::init_taskbar_controls(_app.handle().clone());
             }
             Ok(())
         })
