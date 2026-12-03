@@ -15,8 +15,9 @@
         "title": "ranzaKord",
         "label": "main",
         "visible": true,
-        "width": 800,
-        "height": 600,
+        "width": 1200,
+        "height": 800,
+        "maximized": true,
         "resizable": true,
         "fullscreen": false,
         "decorations": false
