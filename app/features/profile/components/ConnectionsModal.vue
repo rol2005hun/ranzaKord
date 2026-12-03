@@ -17,6 +17,7 @@ const emit = defineEmits<{
 }>();
 
 const { t } = useI18n({ useScope: 'global' });
+const { primeTitlebarMeta } = useTitlebarMeta();
 
 const data = ref<UserConnectionsResponse | null>(null);
 const pending = ref(false);
@@ -87,7 +88,17 @@ const close = () => {
             :key="user.sub"
             :to="`/user/${user.sub}`"
             class="connections-modal__user"
-            @click="close">
+            @click="
+              () => {
+                primeTitlebarMeta(`/user/${user.sub}`, {
+                  title: user.name,
+                  image: user.picture || undefined,
+                  icon: 'ph:user-circle',
+                  rounded: true
+                });
+                close();
+              }
+            ">
             <div class="connections-modal__avatar">
               <img v-if="user.picture" :src="user.picture" :alt="user.name" />
               <AppIcon v-else name="ph:user-fill" class="connections-modal__avatar-icon" />

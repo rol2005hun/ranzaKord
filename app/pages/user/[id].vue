@@ -32,18 +32,24 @@ const profile = computed(() => data.value?.profile);
 const playlists = computed(() => data.value?.playlists || []);
 const isSelf = computed(() => authStore.currentUser?.sub === userId.value);
 
-const { setTitlebarMeta } = useTitlebarMeta();
+const { setTitlebarMeta, getPrimedTitlebarMeta } = useTitlebarMeta();
+const primedUserMeta = computed(() => getPrimedTitlebarMeta(route.path));
 
 watchEffect(() => {
+  const fallbackImage = isSelf.value ? authStore.currentUser?.picture : undefined;
   setTitlebarMeta({
-    image: profile.value?.picture || undefined,
+    image: profile.value?.picture || primedUserMeta.value?.image || fallbackImage || undefined,
     icon: 'ph:user-circle',
     rounded: true
   });
 });
 
 useHead(() => ({
-  title: profile.value ? profile.value.name : t('profile.badge')
+  title:
+    profile.value?.name ||
+    primedUserMeta.value?.title ||
+    (isSelf.value ? authStore.currentUser?.name : undefined) ||
+    t('profile.badge')
 }));
 
 const isFollowLoading = ref(false);

@@ -3,6 +3,7 @@ const { currentUser, logout, isAuthenticated } = useAuth();
 const { updateInfo, showUpdateModal } = useAppUpdate();
 const { isOffline } = useNetworkStatus();
 const { isStandalone, isInstalled } = usePwaInstall();
+const { primeTitlebarMeta } = useTitlebarMeta();
 const layoutStore = useLayoutStore();
 
 const isDropdownOpen = ref(false);
@@ -104,7 +105,17 @@ function closeDropdown() {
             v-if="currentUser?.sub"
             :to="`/user/${currentUser.sub}`"
             class="app-navbar__dropdown-item"
-            @click="closeDropdown">
+            @click="
+              () => {
+                primeTitlebarMeta(`/user/${currentUser!.sub}`, {
+                  title: currentUser?.name,
+                  image: currentUser?.picture || undefined,
+                  icon: 'ph:user-circle',
+                  rounded: true
+                });
+                closeDropdown();
+              }
+            ">
             <AppIcon name="ph:user" class="app-navbar__dropdown-icon" />
             <span class="app-navbar__dropdown-label">{{ $t('auth.profile') }}</span>
           </NuxtLink>
