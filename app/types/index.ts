@@ -15,6 +15,7 @@ export interface TitlebarPageMeta {
   image?: string;
   icon?: string;
   rounded?: boolean;
+  routePath?: string;
 }
 
 export type Nullable<T> = T | null;

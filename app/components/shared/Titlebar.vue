@@ -1,7 +1,7 @@
 <script setup lang="ts">
 const nuxtApp = useNuxtApp();
 const route = useRoute();
-const { titlebarMeta, clearTitlebarMeta } = useTitlebarMeta();
+const { titlebarMeta } = useTitlebarMeta();
 
 const isTauriApp = typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
 const isMobile =
@@ -14,7 +14,7 @@ const routeIcon = computed(() => {
   const path = route.path;
   if (path === '/') return 'ph:house-fill';
   if (path.startsWith('/search')) return 'ph:magnifying-glass';
-  if (path.startsWith('/offline')) return 'ph:download-simple';
+  if (path.startsWith('/offline')) return 'ph:wifi-slash';
   if (path.startsWith('/stream-stats')) return 'ph:chart-line-up';
   if (path.startsWith('/stats')) return 'ph:chart-bar-fill';
   if (path.startsWith('/login')) return 'ph:sign-in';
@@ -26,11 +26,14 @@ const routeIcon = computed(() => {
   return '';
 });
 
-const resolvedImage = computed(() => (imageFailed.value ? '' : titlebarMeta.value.image || ''));
-const resolvedIcon = computed(() => titlebarMeta.value.icon || routeIcon.value);
+const activeMeta = computed(() =>
+  titlebarMeta.value.routePath === route.path ? titlebarMeta.value : {}
+);
+const resolvedImage = computed(() => (imageFailed.value ? '' : activeMeta.value.image || ''));
+const resolvedIcon = computed(() => activeMeta.value.icon || routeIcon.value);
 
 watch(
-  () => titlebarMeta.value.image,
+  () => activeMeta.value.image,
   () => {
     imageFailed.value = false;
   }
@@ -52,7 +55,6 @@ function syncPageTitle(): void {
 watch(
   () => route.fullPath,
   () => {
-    clearTitlebarMeta();
     imageFailed.value = false;
     nextTick(syncPageTitle);
   }
@@ -124,7 +126,7 @@ async function close() {
           alt=""
           referrerpolicy="no-referrer"
           class="titlebar-page-avatar"
-          :class="{ 'titlebar-page-avatar--rounded': titlebarMeta.rounded }"
+          :class="{ 'titlebar-page-avatar--rounded': activeMeta.rounded }"
           @error="imageFailed = true" />
         <AppIcon v-else-if="resolvedIcon" :name="resolvedIcon" class="titlebar-page-icon" />
         <span class="titlebar-page-text">{{ pageTitle }}</span>
