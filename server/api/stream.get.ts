@@ -607,6 +607,15 @@ async function discoverStream(
           if (!candidateResult) {
             throw new Error(`No stream from ${spec.client}`);
           }
+          recordStreamStat(event, {
+            videoId: vid,
+            client: candidateResult.client,
+            durationMs: candidateResult.durationMs,
+            status: 'resolved',
+            isDeciphered: candidateResult.isDeciphered,
+            formatsCount: candidateResult.formatsCount,
+            contentLength: candidateResult.cached.contentLength
+          });
           return candidateResult;
         })
       );
@@ -621,19 +630,21 @@ async function discoverStream(
     const poData = await mintPoTokenForVideo(vid);
     if (poData?.poToken) {
       result = await trySpec({ client: 'VISIONOS', useAuth: false }, poData.poToken);
+      if (result) {
+        recordStreamStat(event, {
+          videoId: vid,
+          client: result.client,
+          durationMs: result.durationMs,
+          status: 'resolved',
+          isDeciphered: result.isDeciphered,
+          formatsCount: result.formatsCount,
+          contentLength: result.cached.contentLength
+        });
+      }
     }
   }
 
   if (result) {
-    recordStreamStat(event, {
-      videoId: vid,
-      client: result.client,
-      durationMs: result.durationMs,
-      status: 'resolved',
-      isDeciphered: result.isDeciphered,
-      formatsCount: result.formatsCount,
-      contentLength: result.cached.contentLength
-    });
     return result.cached;
   }
 
