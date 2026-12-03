@@ -113,12 +113,12 @@ async function close() {
 
 <template>
   <div v-if="isTauriApp && !isMobile" class="titlebar" role="region" aria-label="Window Titlebar">
-    <div class="titlebar-left" data-tauri-drag-region @dblclick="toggleMaximize">
+    <div class="titlebar-left" data-tauri-drag-region>
       <img src="/logo.webp" alt="Logo" class="titlebar-icon" />
       <span class="titlebar-title">{{ $t('core.appName') }}</span>
     </div>
 
-    <div class="titlebar-middle" data-tauri-drag-region @dblclick="toggleMaximize">
+    <div class="titlebar-middle" data-tauri-drag-region>
       <span v-if="pageTitle" class="titlebar-page-title">
         <img
           v-if="resolvedImage"
