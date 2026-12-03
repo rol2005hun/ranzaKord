@@ -30,6 +30,13 @@ const playerStore = usePlayerStore();
 const player = usePlayer();
 const { playTrack, togglePlay, isPlaying, currentTrack } = player;
 
+useHead({
+  title: computed(() => {
+    if (!album.value) return t('search.types.album');
+    return album.value.artist ? `${album.value.artist} - ${album.value.title}` : album.value.title;
+  })
+});
+
 const isMounted = ref(false);
 onMounted(() => {
   isMounted.value = true;
