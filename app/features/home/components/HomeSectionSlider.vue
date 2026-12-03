@@ -113,7 +113,8 @@ onBeforeUnmount(() => {
     scroll-behavior: smooth;
     scroll-snap-type: x mandatory;
     scrollbar-width: none;
-    padding: 0 0 var(--space-2);
+    padding: var(--space-2) 0;
+    margin-top: calc(var(--space-2) * -1);
 
     &::-webkit-scrollbar {
       display: none;
