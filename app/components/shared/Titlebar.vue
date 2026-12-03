@@ -7,6 +7,7 @@ const isTauriApp = typeof window !== 'undefined' && '__TAURI_INTERNALS__' in win
 const isMobile =
   typeof window !== 'undefined' && /android|ios|iphone|ipad/i.test(navigator.userAgent);
 const isMaximized = ref(false);
+const isWindowFullscreen = ref(false);
 const pageTitle = ref('');
 const imageFailed = ref(false);
 
@@ -75,13 +76,18 @@ onMounted(async () => {
     if (isTauriApp && !isMobile) {
       const { getCurrentWindow } = await import('@tauri-apps/api/window');
       const appWindow = getCurrentWindow();
-      isMaximized.value = await appWindow.isMaximized();
-      localStorage.setItem('window-maximized', String(isMaximized.value));
-
-      appWindow.onResized(async () => {
+      const syncWindowState = async () => {
         isMaximized.value = await appWindow.isMaximized();
+        isWindowFullscreen.value = await appWindow.isFullscreen();
         localStorage.setItem('window-maximized', String(isMaximized.value));
-      });
+        document.documentElement.style.setProperty(
+          '--titlebar-height',
+          isWindowFullscreen.value ? '0px' : '32px'
+        );
+      };
+      await syncWindowState();
+
+      appWindow.onResized(syncWindowState);
     }
   } catch (err) {
     console.error('Failed to init titlebar:', err);
@@ -112,7 +118,11 @@ async function close() {
 </script>
 
 <template>
-  <div v-if="isTauriApp && !isMobile" class="titlebar" role="region" aria-label="Window Titlebar">
+  <div
+    v-if="isTauriApp && !isMobile && !isWindowFullscreen"
+    class="titlebar"
+    role="region"
+    aria-label="Window Titlebar">
     <div class="titlebar-left" data-tauri-drag-region>
       <img src="/logo.webp" alt="Logo" class="titlebar-icon" />
       <span class="titlebar-title">{{ $t('core.appName') }}</span>

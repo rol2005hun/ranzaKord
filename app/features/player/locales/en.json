@@ -40,6 +40,8 @@
   "noRecommendations": "No recommendations available",
   "fullscreenVisualizer": "Fullscreen visualizer",
   "closeVisualizer": "Close visualizer",
+  "enterFullscreen": "Enter fullscreen",
+  "exitFullscreen": "Exit fullscreen",
   "backgroundMode": "Background",
   "backgroundModeVisualizer": "Visualizer",
   "backgroundModeMusicVideo": "Music Video",

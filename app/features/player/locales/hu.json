@@ -40,6 +40,8 @@
   "noRecommendations": "Nincsenek ajánlások",
   "fullscreenVisualizer": "Teljes képernyős vizualizáció",
   "closeVisualizer": "Vizualizáció bezárása",
+  "enterFullscreen": "Teljes képernyő",
+  "exitFullscreen": "Kilépés a teljes képernyőből",
   "backgroundMode": "Háttér",
   "backgroundModeVisualizer": "Vizualizáció",
   "backgroundModeMusicVideo": "Videóklip",

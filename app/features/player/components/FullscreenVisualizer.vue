@@ -19,6 +19,7 @@ const isDesktopTauri = computed(
 );
 
 const isMoreMenuOpen = ref(false);
+const isNativeFullscreen = ref(false);
 const moreMenuBtnRef = ref<HTMLElement | null>(null);
 const extraControlsRef = ref<HTMLElement | null>(null);
 
@@ -415,6 +416,8 @@ onMounted(() => {
   if (containerRef.value) {
     ro.observe(containerRef.value);
   }
+  document.addEventListener('fullscreenchange', onFullscreenChange);
+  window.addEventListener('keydown', onKeyDown);
   animId = requestAnimationFrame(drawFrame);
 });
 
@@ -426,6 +429,9 @@ onUnmounted(() => {
     ro.disconnect();
     ro = null;
   }
+  document.removeEventListener('fullscreenchange', onFullscreenChange);
+  window.removeEventListener('keydown', onKeyDown);
+  exitNativeFullscreen().catch(() => {});
 });
 
 watch(
@@ -438,7 +444,56 @@ watch(
   }
 );
 
+function onFullscreenChange() {
+  if (!isDesktopTauri.value) {
+    isNativeFullscreen.value = Boolean(document.fullscreenElement);
+  }
+}
+
+function onKeyDown(event: KeyboardEvent) {
+  if (event.key === 'Escape' && isNativeFullscreen.value && layoutStore.isFullscreenVisualizer) {
+    exitNativeFullscreen().catch(() => {});
+  }
+}
+
+async function toggleNativeFullscreen(): Promise<void> {
+  if (isDesktopTauri.value) {
+    const { getCurrentWindow } = await import('@tauri-apps/api/window');
+    const appWindow = getCurrentWindow();
+    const next = !(await appWindow.isFullscreen());
+    await appWindow.setFullscreen(next);
+    isNativeFullscreen.value = next;
+    return;
+  }
+
+  if (document.fullscreenElement) {
+    await document.exitFullscreen();
+    isNativeFullscreen.value = false;
+  } else if (containerRef.value?.requestFullscreen) {
+    await containerRef.value.requestFullscreen();
+    isNativeFullscreen.value = true;
+  }
+}
+
+async function exitNativeFullscreen(): Promise<void> {
+  if (isDesktopTauri.value) {
+    const { getCurrentWindow } = await import('@tauri-apps/api/window');
+    const appWindow = getCurrentWindow();
+    if (await appWindow.isFullscreen()) {
+      await appWindow.setFullscreen(false);
+    }
+    isNativeFullscreen.value = false;
+    return;
+  }
+
+  if (document.fullscreenElement) {
+    await document.exitFullscreen();
+  }
+  isNativeFullscreen.value = false;
+}
+
 function closeFullscreen() {
+  exitNativeFullscreen().catch(() => {});
   layoutStore.toggleFullscreenVisualizer();
 }
 </script>
@@ -512,6 +567,20 @@ function closeFullscreen() {
             <BackgroundModeSelector
               :model-value="layoutStore.fullscreenBackgroundMode"
               @update:model-value="layoutStore.setFullscreenBackgroundMode" />
+
+            <button
+              type="button"
+              class="fullscreen-visualizer__close"
+              :data-tooltip="
+                isNativeFullscreen ? $t('player.exitFullscreen') : $t('player.enterFullscreen')
+              "
+              data-tooltip-position="bottom"
+              :aria-label="
+                isNativeFullscreen ? $t('player.exitFullscreen') : $t('player.enterFullscreen')
+              "
+              @click="toggleNativeFullscreen">
+              <AppIcon :name="isNativeFullscreen ? 'ph:corners-in-bold' : 'ph:corners-out-bold'" />
+            </button>
 
             <button
               class="fullscreen-visualizer__close"
