@@ -3,7 +3,7 @@ import { listen } from '@tauri-apps/api/event';
 
 import { isTauriApp } from '@/utils/tauri';
 
-type TaskbarMediaAction = 'prev' | 'toggle' | 'next';
+type TaskbarMediaAction = 'shuffle' | 'prev' | 'toggle' | 'next' | 'repeat';
 
 export default defineNuxtPlugin(() => {
   if (!import.meta.client || !isTauriApp()) return;
@@ -13,19 +13,31 @@ export default defineNuxtPlugin(() => {
   const playerStore = usePlayerStore();
 
   listen<TaskbarMediaAction>('taskbar-media-control', (event) => {
-    if (event.payload === 'prev') {
+    if (event.payload === 'shuffle') {
+      player.toggleShuffle();
+    } else if (event.payload === 'prev') {
       player.playPrev();
     } else if (event.payload === 'toggle') {
       player.togglePlay();
     } else if (event.payload === 'next') {
       player.playNext();
+    } else if (event.payload === 'repeat') {
+      player.toggleRepeat();
     }
   }).catch(() => {});
 
   watch(
-    () => playerStore.isPlaying,
-    (isPlaying) => {
-      invoke('update_taskbar_playback_state', { isPlaying }).catch(() => {});
+    [
+      () => playerStore.isPlaying,
+      () => playerStore.playbackOrder === 'random',
+      () => playerStore.repeatMode
+    ],
+    ([isPlaying, isShuffled, repeatMode]) => {
+      invoke('update_taskbar_playback_state', {
+        isPlaying,
+        isShuffled,
+        repeatMode
+      }).catch(() => {});
     },
     { immediate: true }
   );
