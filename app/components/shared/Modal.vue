@@ -207,9 +207,7 @@ onUnmounted(() => {
 
 .modal-enter-active,
 .modal-leave-active {
-  transition:
-    opacity var(--transition-base),
-    transform var(--transition-base);
+  transition: background-color var(--transition-base);
 }
 
 .modal-enter-active .modal,
@@ -219,7 +217,7 @@ onUnmounted(() => {
 
 .modal-enter-from,
 .modal-leave-to {
-  opacity: 0;
+  background-color: transparent;
 }
 
 .modal-enter-from .modal {
