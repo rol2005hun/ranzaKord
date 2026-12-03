@@ -20,6 +20,12 @@ const isCurrentlyPlaying = computed(
   () => props.track.type === 'song' && playerStore.currentTrack?.videoId === props.track.id
 );
 const isPlaying = computed(() => isCurrentlyPlaying.value && playerStore.isPlaying);
+const fallbackIcon = computed(() => {
+  if (props.track.type === 'profile') return 'ph:user-fill';
+  if (props.track.type === 'artist') return 'ph:microphone-stage';
+  if (props.track.type === 'album') return 'ph:vinyl-record';
+  return 'ph:music-notes-simple';
+});
 
 const emit = defineEmits<{
   (e: 'click'): void;
@@ -108,7 +114,7 @@ function resolveArtists(track: SearchResult): { name: string; id?: string }[] {
   <div
     class="search-list-item"
     :class="{
-      'search-list-item--artist': track.type === 'artist',
+      'search-list-item--artist': track.type === 'artist' || track.type === 'profile',
       'search-list-item--active': isCurrentlyPlaying,
       'search-list-item--menu-open': showAddToPlaylist
     }"
@@ -121,7 +127,7 @@ function resolveArtists(track: SearchResult): { name: string; id?: string }[] {
         referrerpolicy="no-referrer"
         loading="lazy"
         decoding="async" />
-      <AppIcon v-else name="ph:music-notes-simple" />
+      <AppIcon v-else :name="fallbackIcon" />
       <div
         v-if="track.type === 'song'"
         class="search-list-item__overlay"
@@ -211,6 +217,7 @@ function resolveArtists(track: SearchResult): { name: string; id?: string }[] {
             </template>
           </template>
         </span>
+        <span v-else-if="track.type === 'profile'">{{ $t('search.badges.profile') }}</span>
         <span v-else-if="track.type === 'playlist'">
           Playlist
           <template v-if="track.artistId || track.artist">
@@ -290,6 +297,12 @@ function resolveArtists(track: SearchResult): { name: string; id?: string }[] {
     width: 48px;
     height: 48px;
     border-radius: var(--radius-sm);
+    background-color: var(--color-surface-raised);
+    color: var(--color-text-secondary);
+    font-size: 1.4rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
     overflow: hidden;
     flex-shrink: 0;
 

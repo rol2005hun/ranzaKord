@@ -84,7 +84,15 @@ function primeNavigation(): void {
           fetchpriority="high"
           referrerpolicy="no-referrer"
           preload />
-        <AppIcon v-else name="ph:music-notes-simple" />
+        <AppIcon
+          v-else
+          :name="
+            props.result.type === 'profile'
+              ? 'ph:user-fill'
+              : props.result.type === 'artist'
+                ? 'ph:microphone-stage'
+                : 'ph:music-notes-simple'
+          " />
       </div>
       <div class="top-result-card__info">
         <h2 class="top-result-card__title" :class="{ 'text-primary': isCurrentlyPlaying }">
@@ -163,7 +171,15 @@ function primeNavigation(): void {
           fetchpriority="high"
           referrerpolicy="no-referrer"
           preload />
-        <AppIcon v-else name="ph:music-notes-simple" />
+        <AppIcon
+          v-else
+          :name="
+            props.result.type === 'profile'
+              ? 'ph:user-fill'
+              : props.result.type === 'artist'
+                ? 'ph:microphone-stage'
+                : 'ph:music-notes-simple'
+          " />
       </div>
       <div class="top-result-card__info">
         <h2 class="top-result-card__title" :class="{ 'text-primary': isCurrentlyPlaying }">
