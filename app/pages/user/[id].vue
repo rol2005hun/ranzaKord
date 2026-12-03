@@ -18,7 +18,7 @@ const authStore = useAuthStore();
 const toast = useToast();
 const { t } = useI18n();
 
-const { data, status, error, refresh } = await useLazyFetch<UserProfileResponse>(
+const { data, status, error, refresh } = useLazyFetch<UserProfileResponse>(
   () => useApiUrl(`/api/user/profile?id=${encodeURIComponent(userId.value)}`),
   {
     key: `user-profile-${userId.value}`,
