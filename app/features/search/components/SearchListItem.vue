@@ -77,7 +77,8 @@ function resolveArtists(track: SearchResult): { name: string; id?: string }[] {
     class="search-list-item"
     :class="{
       'search-list-item--artist': track.type === 'artist',
-      'search-list-item--active': isCurrentlyPlaying
+      'search-list-item--active': isCurrentlyPlaying,
+      'search-list-item--menu-open': showAddToPlaylist
     }"
     @click="onClick">
     <div class="search-list-item__thumb">
@@ -312,16 +313,16 @@ function resolveArtists(track: SearchResult): { name: string; id?: string }[] {
   }
 
   &__actions {
-    display: flex;
+    display: none;
     align-items: center;
     gap: var(--space-2);
     flex-shrink: 0;
-    opacity: 0;
-    transition: opacity var(--transition-fast);
   }
 
-  &:hover &__actions {
-    opacity: 1;
+  &:hover &__actions,
+  &:focus-within &__actions,
+  &--menu-open &__actions {
+    display: flex;
   }
 
   &__action {
@@ -347,9 +348,9 @@ function resolveArtists(track: SearchResult): { name: string; id?: string }[] {
   }
 }
 
-@media (max-width: 768px) {
+@media (hover: none), (max-width: 1024px) {
   .search-list-item__actions {
-    opacity: 1;
+    display: flex;
   }
 }
 
