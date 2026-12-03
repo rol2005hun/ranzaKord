@@ -309,6 +309,8 @@ function onPlay(track: SearchResult) {
 <style lang="scss" scoped>
 .search-page {
   padding: var(--space-8);
+  min-width: 0;
+  overflow-x: hidden;
 
   &__header {
     margin-bottom: var(--space-6);
@@ -335,19 +337,25 @@ function onPlay(track: SearchResult) {
 
   &__top-section {
     display: grid;
-    grid-template-columns: 400px 1fr;
+    grid-template-columns: minmax(0, 400px) minmax(0, 1fr);
     gap: var(--space-6);
     margin-bottom: var(--space-10);
+
+    > * {
+      min-width: 0;
+    }
   }
 
   &__section {
     margin-bottom: var(--space-10);
+    min-width: 0;
   }
 
   &__list {
     display: flex;
     flex-direction: column;
     gap: var(--space-2);
+    min-width: 0;
   }
 
   &__grid {

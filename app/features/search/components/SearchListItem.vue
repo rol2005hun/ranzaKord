@@ -233,6 +233,8 @@ function resolveArtists(track: SearchResult): { name: string; id?: string }[] {
   display: flex;
   align-items: center;
   gap: var(--space-4);
+  min-width: 0;
+  width: 100%;
   padding: var(--space-2) var(--space-4);
   border-radius: var(--radius-md);
   cursor: pointer;
@@ -313,6 +315,7 @@ function resolveArtists(track: SearchResult): { name: string; id?: string }[] {
     display: flex;
     align-items: center;
     gap: var(--space-2);
+    flex-shrink: 0;
     opacity: 0;
     transition: opacity var(--transition-fast);
   }
