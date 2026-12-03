@@ -76,14 +76,17 @@ export default defineCachedEventHandler(
         );
       };
 
-      let targetBrowseId = id;
+      let targetBrowseId = id.trim();
       let fallbackSearchThumb = '';
-      if (
-        !targetBrowseId.startsWith('UC') &&
-        !targetBrowseId.startsWith('FEmusic_library_corpus_track_artists_')
-      ) {
+      let fallbackChannelName = '';
+      const isDirectBrowseId =
+        targetBrowseId.startsWith('UC') ||
+        targetBrowseId.startsWith('FEmusic_library_corpus_track_artists_');
+
+      if (!isDirectBrowseId) {
+        const cleanName = targetBrowseId.replace(/\s*-\s*(topic|téma)$/i, '').trim();
+        fallbackChannelName = cleanName;
         try {
-          const cleanName = targetBrowseId.replace(/\s*-\s*(topic|téma)$/i, '').trim();
           const searchRes = await innertube.music.search(cleanName, { type: 'artist' });
           let exactMatchId: string | undefined;
           let exactMatchThumb = '';
@@ -122,9 +125,65 @@ export default defineCachedEventHandler(
         } catch {
           void 0;
         }
+
+        if (
+          !targetBrowseId.startsWith('UC') &&
+          !targetBrowseId.startsWith('FEmusic_library_corpus_track_artists_')
+        ) {
+          try {
+            const ytSearch = await innertube.search(cleanName, { type: 'channel' });
+            type YTChannelItem = {
+              type?: string;
+              id?: string;
+              author?: { name?: string; thumbnails?: Array<{ url: string }> };
+              thumbnails?: Array<{ url: string }>;
+            };
+            const channel = ytSearch.results?.find(
+              (r) => (r as YTChannelItem).type === 'Channel'
+            ) as YTChannelItem | undefined;
+            if (channel?.id) {
+              targetBrowseId = channel.id;
+              fallbackChannelName = channel.author?.name?.trim() || cleanName;
+              fallbackSearchThumb = normalizeThumbUrl(
+                channel.author?.thumbnails?.[0]?.url || channel.thumbnails?.[0]?.url
+              );
+            }
+          } catch {
+            void 0;
+          }
+        }
       }
 
-      const artist = await innertube.music.getArtist(targetBrowseId);
+      if (
+        !targetBrowseId.startsWith('UC') &&
+        !targetBrowseId.startsWith('FEmusic_library_corpus_track_artists_')
+      ) {
+        return {
+          id: targetBrowseId,
+          name: fallbackChannelName || targetBrowseId,
+          description: '',
+          thumbnailUrl: fallbackSearchThumb,
+          topSongs: [],
+          albums: []
+        };
+      }
+
+      let artist: Awaited<ReturnType<typeof innertube.music.getArtist>>;
+      try {
+        artist = await innertube.music.getArtist(targetBrowseId);
+      } catch (err: unknown) {
+        if (!isDirectBrowseId && fallbackChannelName) {
+          return {
+            id: targetBrowseId,
+            name: fallbackChannelName,
+            description: '',
+            thumbnailUrl: fallbackSearchThumb,
+            topSongs: [],
+            albums: []
+          };
+        }
+        throw err;
+      }
 
       const header = artist.header as YTHeader | undefined;
 
@@ -407,10 +466,9 @@ export default defineCachedEventHandler(
       };
     } catch (error: unknown) {
       console.error('artist.get.ts error:', error);
-      const errorMessage = error instanceof Error ? error.message : String(error);
       throw createError({
-        statusCode: 500,
-        message: errorMessage || t('search.errors.fetchArtistFailed')
+        statusCode: 404,
+        message: t('search.errors.fetchArtistFailed')
       });
     }
   },
