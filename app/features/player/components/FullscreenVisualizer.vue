@@ -1342,10 +1342,11 @@ function scrollToInsights() {
   }
 
   &__bottom-bar {
-    display: flex;
+    display: grid;
+    grid-template-areas: 'info playback right';
+    grid-template-columns: minmax(180px, 1fr) minmax(260px, 380px) auto;
     align-items: center;
-    justify-content: space-between;
-    gap: 1.5rem;
+    gap: 1rem;
     pointer-events: auto;
     width: calc(100% - 4rem);
     max-width: 960px;
@@ -1360,7 +1361,23 @@ function scrollToInsights() {
     border-radius: 1.5rem;
     padding: 0.6rem 1.5rem;
 
+    @media (max-width: 1120px) {
+      width: calc(100% - 2.5rem);
+      padding: 0.6rem 1.25rem;
+      gap: 0.75rem;
+    }
+
+    @media (max-width: 960px) {
+      grid-template-areas:
+        'info right'
+        'playback playback';
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 0.75rem 1rem;
+      padding: 0.85rem 1.25rem;
+    }
+
     @media (max-width: 768px) {
+      display: flex;
       flex-direction: column;
       gap: 1rem;
       align-items: center;
@@ -1399,10 +1416,10 @@ function scrollToInsights() {
   }
 
   &__info {
+    grid-area: info;
     display: flex;
     align-items: center;
     gap: 1rem;
-    flex: 1 1 0;
     min-width: 0;
 
     @media (max-width: 768px) {
@@ -1418,16 +1435,21 @@ function scrollToInsights() {
   }
 
   &__playback {
+    grid-area: playback;
     display: flex;
     flex-direction: column;
     align-items: center;
     justify-content: center;
     gap: 0.5rem;
-    flex: 0 1 380px;
     width: 100%;
 
+    @media (max-width: 960px) {
+      justify-self: center;
+      max-width: 440px;
+    }
+
     @media (max-width: 768px) {
-      flex: none;
+      max-width: none;
     }
   }
 
@@ -1610,12 +1632,16 @@ function scrollToInsights() {
   }
 
   &__right-controls {
+    grid-area: right;
     display: flex;
     align-items: center;
     justify-content: flex-end;
     gap: 0.5rem;
-    flex: 1 1 0;
     min-width: 0;
+
+    @media (max-width: 1120px) {
+      gap: 0.25rem;
+    }
 
     @media (max-width: 768px) {
       justify-content: center;
@@ -1645,6 +1671,10 @@ function scrollToInsights() {
     border-radius: var(--radius-full);
     outline: none;
     cursor: pointer;
+
+    @media (max-width: 1120px) {
+      width: 72px;
+    }
 
     &--seek {
       width: 100%;
