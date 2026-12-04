@@ -78,6 +78,23 @@ describe('playlist/[id].vue', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mockStatus.value = 'success';
+    mockAsyncData.value = {
+      id: 'p1',
+      name: 'My Playlist',
+      description: 'Desc',
+      imageUrl: 'img.jpg',
+      trackCount: 1,
+      tracks: [
+        {
+          videoId: 't1',
+          title: 'T1',
+          artist: 'A1',
+          artistId: 'a1',
+          thumbnailUrl: '',
+          durationMs: 1000
+        }
+      ]
+    };
   });
 
   const mountPage = () => {
@@ -95,13 +112,20 @@ describe('playlist/[id].vue', () => {
             RouterLink: true,
             AppMusicPage: {
               name: 'AppMusicPage',
+              props: ['isLoading'],
               template: `
-              <div class="mock-detail">
+              <div class="mock-detail" :data-loading="isLoading">
                 <slot name="meta" />
+                <slot name="center-header" />
                 <slot name="actions" />
                 <slot name="tracks" />
               </div>
             `
+            },
+            AppSearchInput: {
+              name: 'AppSearchInput',
+              props: ['modelValue', 'loading'],
+              template: '<input class="mock-search-input" :data-loading="loading" />'
             },
             PlaylistModal: true,
             AppIcon: true,
@@ -154,8 +178,20 @@ describe('playlist/[id].vue', () => {
     await wrapper.find('.playlist-page__confirm-btn--danger').trigger('click');
     expect(mockRemove).toHaveBeenCalledWith('p1');
 
-    // wait for promise
     await new Promise((r) => setTimeout(r, 0));
     expect(mockNavigateTo).toHaveBeenCalledWith('/');
+  });
+
+  it('keeps page header mounted without full skeleton when refetching same playlist', async () => {
+    const wrapper = mountPage();
+    await new Promise((r) => setTimeout(r, 0));
+
+    mockStatus.value = 'pending';
+    await wrapper.vm.$nextTick();
+
+    const musicPage = wrapper.findComponent({ name: 'AppMusicPage' });
+    expect(musicPage.props('isLoading')).toBe(false);
+    expect(wrapper.find('.playlist-page__tracks--loading').exists()).toBe(true);
+    expect(wrapper.findComponent({ name: 'AppSearchInput' }).props('loading')).toBe(true);
   });
 });

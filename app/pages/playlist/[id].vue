@@ -82,7 +82,12 @@ const isError = computed(() => {
     Boolean(error?.value) || status.value === 'error' || (status.value === 'success' && !data.value)
   );
 });
-const isLoading = computed(() => status.value === 'pending' || status.value === 'idle');
+const isLoading = computed(
+  () => (status.value === 'pending' || status.value === 'idle') && playlist.value?.id !== id.value
+);
+const isRefetchingTracks = computed(
+  () => status.value === 'pending' && playlist.value?.id === id.value
+);
 
 const trackCount = computed(() => playlist.value?.trackCount ?? 0);
 
@@ -98,7 +103,7 @@ async function fetchChunk(offset: number, limit: number): Promise<PlaylistTrack[
   return result?.tracks ?? [];
 }
 
-const { virtualTracks, visibleItems, totalHeight, offsetY, onScroll, containerRef } =
+const { virtualTracks, visibleItems, totalHeight, offsetY, onScroll, containerRef, scrollTop } =
   useVirtualPlaylist({
     trackCount,
     fetchChunk,
@@ -126,7 +131,8 @@ function setContainerRef(el: Element | ComponentPublicInstance | null) {
   containerRef.value = el as HTMLElement | null;
 }
 
-watch(debouncedSearch, () => {
+watch([debouncedSearch, sortBy, sortOrder], () => {
+  scrollTop.value = 0;
   if (containerRef.value) {
     const scrollArea = containerRef.value.closest('.music-page__scroll-area');
     if (scrollArea) {
@@ -424,6 +430,10 @@ const hasCoverError = ref(false);
 
 watch(id, () => {
   hasCoverError.value = false;
+  searchQuery.value = '';
+  debouncedSearch.value = '';
+  sortBy.value = '';
+  sortOrder.value = 'asc';
 });
 
 const coverImageUrl = computed(() => {
@@ -509,7 +519,7 @@ const showStickyMobileMenu = ref(false);
           ref="searchInputRef"
           v-model="searchQuery"
           class="playlist-page__search-bar"
-          :loading="status === 'pending' && Boolean(playlist)"
+          :loading="isRefetchingTracks"
           :placeholder="$t('search.localPlaceholder')"
           :aria-label="$t('search.localPlaceholder')" />
       </template>
@@ -769,12 +779,25 @@ const showStickyMobileMenu = ref(false);
           </div>
         </template>
         <template v-else>
-          <div v-if="trackCount === 0 && debouncedSearch" class="music-page__empty">
+          <div v-if="isRefetchingTracks && trackCount === 0" class="playlist-page__tracks-skeleton">
+            <AppTrackList
+              :is-loading="true"
+              :columns="['index', 'title', 'date', 'time', 'download', 'action']"
+              :show-thumbnails="true" />
+          </div>
+
+          <div
+            v-else-if="trackCount === 0 && debouncedSearch && !isRefetchingTracks"
+            class="music-page__empty">
             <AppIcon name="ph:magnifying-glass" class="music-page__empty-icon" size="4rem" />
             <p>{{ $t('search.page.noResultsQuery', { query: debouncedSearch }) }}</p>
           </div>
 
-          <div v-else :ref="setContainerRef">
+          <div
+            v-else
+            :ref="setContainerRef"
+            class="playlist-page__tracks"
+            :class="{ 'playlist-page__tracks--loading': isRefetchingTracks }">
             <ClientOnly>
               <AppTrackList
                 :virtual="true"
@@ -1057,6 +1080,15 @@ const showStickyMobileMenu = ref(false);
   &__search-bar {
     max-width: 400px;
     z-index: 10;
+  }
+
+  &__tracks {
+    transition: opacity var(--transition-fast);
+
+    &--loading {
+      opacity: 0.45;
+      pointer-events: none;
+    }
   }
 
   &__inline-loader {
