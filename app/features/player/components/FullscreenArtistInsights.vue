@@ -206,8 +206,71 @@ onUnmounted(() => {
         </div>
       </div>
 
-      <div v-if="loading && artists.length === 0" class="artist-insights__loading">
-        <AppSpinner size="lg" />
+      <div
+        v-if="(loading && artists.length === 0) || activeArtist?.isLoading"
+        class="artist-insight-card artist-insight-card--skeleton is-revealed">
+        <div class="artist-insight-card__header">
+          <div class="artist-insight-card__header-content">
+            <div class="artist-insight-card__identity">
+              <AppSkeleton width="84px" height="84px" circle />
+              <div class="artist-insight-card__meta">
+                <h3 v-if="activeArtist?.name" class="artist-insight-card__name">
+                  {{ activeArtist.name }}
+                </h3>
+                <AppSkeleton v-else width="200px" height="28px" />
+                <div class="artist-insight-card__facts">
+                  <AppSkeleton width="120px" height="16px" />
+                  <AppSkeleton width="90px" height="16px" />
+                </div>
+                <div class="artist-insight-card__genres">
+                  <AppSkeleton width="64px" height="22px" border-radius="9999px" />
+                  <AppSkeleton width="76px" height="22px" border-radius="9999px" />
+                  <AppSkeleton width="58px" height="22px" border-radius="9999px" />
+                </div>
+              </div>
+            </div>
+            <AppSkeleton width="150px" height="38px" border-radius="9999px" />
+          </div>
+        </div>
+
+        <div class="artist-insight-card__grid">
+          <div class="artist-insight-card__panel is-revealed">
+            <AppSkeleton width="180px" height="20px" />
+            <AppSkeleton width="100%" height="14px" />
+            <AppSkeleton width="94%" height="14px" />
+            <AppSkeleton width="82%" height="14px" />
+            <AppSkeleton width="60%" height="14px" />
+          </div>
+          <div class="artist-insight-card__panel is-revealed">
+            <AppSkeleton width="160px" height="20px" />
+            <AppSkeleton width="100%" height="56px" border-radius="0.75rem" />
+            <AppSkeleton width="100%" height="56px" border-radius="0.75rem" />
+          </div>
+        </div>
+
+        <div class="artist-insight-card__section is-revealed">
+          <AppSkeleton width="150px" height="20px" />
+          <div class="artist-insight-card__tracks">
+            <AppSkeleton
+              v-for="n in 5"
+              :key="`sk-track-${n}`"
+              width="100%"
+              height="56px"
+              border-radius="0.75rem" />
+          </div>
+        </div>
+
+        <div class="artist-insight-card__section is-revealed">
+          <AppSkeleton width="180px" height="20px" />
+          <div class="artist-insight-card__albums">
+            <div v-for="n in 6" :key="`sk-album-${n}`" class="artist-insight-card__album">
+              <div class="artist-insight-card__album-cover">
+                <AppSkeleton width="100%" height="100%" border-radius="0.55rem" />
+              </div>
+              <AppSkeleton width="80%" height="14px" />
+            </div>
+          </div>
+        </div>
       </div>
 
       <Transition v-else-if="activeArtist" name="artist-switch" mode="out-in">
@@ -1022,8 +1085,8 @@ onUnmounted(() => {
 .artist-switch-enter-active,
 .artist-switch-leave-active {
   transition:
-    opacity 0.25s ease,
-    transform 0.25s ease;
+    opacity 0.12s ease,
+    transform 0.12s ease;
 }
 
 .artist-switch-enter-from {

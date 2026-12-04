@@ -71,12 +71,33 @@ export function useFullscreenArtistInsights() {
     const token = ++activeFetchToken;
     isLoading.value = true;
 
+    insights.value = artists.map((artist) => {
+      const cacheKey = `${artist.id || ''}::${artist.name.toLowerCase()}`;
+      const cached = insightCache.get(cacheKey);
+      if (cached) return { ...cached, isLoading: false };
+      return {
+        id: artist.id || artist.name,
+        name: artist.name,
+        thumbnailUrl: '',
+        genres: [],
+        concerts: [],
+        topSongs: [],
+        albums: [],
+        externalLinks: [],
+        isLoading: true
+      };
+    });
+
     try {
-      const results = await Promise.all(
-        artists.map((artist) => fetchArtistInsight(artist.id, artist.name))
+      await Promise.all(
+        artists.map(async (artist, idx) => {
+          const result = await fetchArtistInsight(artist.id, artist.name);
+          if (token !== activeFetchToken) return;
+          const next = [...insights.value];
+          next[idx] = { ...result, isLoading: false };
+          insights.value = next;
+        })
       );
-      if (token !== activeFetchToken) return;
-      insights.value = results;
     } finally {
       if (token === activeFetchToken) {
         isLoading.value = false;

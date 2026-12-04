@@ -38,4 +38,5 @@ export interface ArtistInsight {
   topSongs: SearchResult[];
   albums: SearchResult[];
   externalLinks: ArtistExternalLink[];
+  isLoading?: boolean;
 }
