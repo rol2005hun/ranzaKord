@@ -158,7 +158,7 @@ async function close() {
     <div class="titlebar-right">
       <button
         type="button"
-        class="titlebar-button titlebar-button--minimize"
+        class="titlebar-button"
         :aria-label="$t('core.actions.minimize')"
         :data-tooltip="$t('core.actions.minimize')"
         data-tooltip-position="bottom"
@@ -167,7 +167,7 @@ async function close() {
       </button>
       <button
         type="button"
-        class="titlebar-button titlebar-button--maximize"
+        class="titlebar-button"
         :aria-label="isMaximized ? $t('core.actions.restore') : $t('core.actions.maximize')"
         :data-tooltip="isMaximized ? $t('core.actions.restore') : $t('core.actions.maximize')"
         data-tooltip-position="bottom"
@@ -285,9 +285,7 @@ async function close() {
   background: transparent;
   padding: 0;
   color: var(--color-text-secondary);
-  transition:
-    background 0.15s ease,
-    color 0.15s ease;
+  transition: background 0.1s;
   cursor: default;
   font-size: 16px;
 
@@ -296,31 +294,9 @@ async function close() {
     color: var(--color-text-primary);
   }
 
-  &--minimize {
-    color: rgba(245, 158, 11, 0.82);
-
-    &:hover {
-      background: rgba(245, 158, 11, 0.16);
-      color: #fbbf24;
-    }
-  }
-
-  &--maximize {
-    color: rgba(16, 185, 129, 0.82);
-
-    &:hover {
-      background: rgba(16, 185, 129, 0.16);
-      color: #34d399;
-    }
-  }
-
-  &--close {
-    color: rgba(239, 68, 68, 0.85);
-
-    &:hover {
-      background: #e81123;
-      color: #fff;
-    }
+  &--close:hover {
+    background: #e81123;
+    color: #fff;
   }
 }
 </style>
