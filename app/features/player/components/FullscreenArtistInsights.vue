@@ -14,6 +14,7 @@ const emit = defineEmits<{
 }>();
 
 const player = usePlayer();
+const playerStore = usePlayerStore();
 const { locale, t } = useI18n();
 const rootRef = ref<HTMLElement | null>(null);
 let observer: IntersectionObserver | null = null;
@@ -39,7 +40,16 @@ function formatConcertDate(iso: string): { month: string; day: string; time: str
   };
 }
 
+function isTrackActive(song: SearchResult): boolean {
+  return playerStore.currentTrack?.videoId === song.id;
+}
+
 function playTopTrack(songs: SearchResult[], index: number): void {
+  const clicked = songs[index];
+  if (clicked && isTrackActive(clicked) && !playerStore.error && !playerStore.isLoading) {
+    player.togglePlay();
+    return;
+  }
   const queue = songs.map((song) => ({
     videoId: song.id,
     title: song.title,
@@ -262,8 +272,12 @@ onUnmounted(() => {
                 :key="song.id"
                 type="button"
                 class="artist-insight-card__track"
+                :class="{ 'artist-insight-card__track--active': isTrackActive(song) }"
                 @click.stop="playTopTrack(artist.topSongs, idx)">
-                <span class="artist-insight-card__track-index">{{ idx + 1 }}</span>
+                <span class="artist-insight-card__track-index">
+                  <AppPlayingIndicator v-if="isTrackActive(song)" />
+                  <template v-else>{{ idx + 1 }}</template>
+                </span>
                 <img
                   v-if="song.thumbnailUrl"
                   :src="song.thumbnailUrl"
@@ -276,7 +290,11 @@ onUnmounted(() => {
                     {{ formatPlays(song.plays) }}
                   </span>
                 </div>
-                <AppIcon name="ph:play-fill" class="artist-insight-card__track-play" />
+                <AppIcon
+                  :name="
+                    isTrackActive(song) && playerStore.isPlaying ? 'ph:pause-fill' : 'ph:play-fill'
+                  "
+                  class="artist-insight-card__track-play" />
               </button>
             </div>
           </div>
@@ -694,10 +712,22 @@ onUnmounted(() => {
         opacity: 1;
       }
     }
+
+    &--active {
+      background: hsla(var(--color-primary-h), var(--color-primary-s), 55%, 0.14);
+      border-color: hsla(var(--color-primary-h), var(--color-primary-s), 60%, 0.35);
+
+      .artist-insight-card__track-title {
+        color: var(--color-primary);
+      }
+    }
   }
 
   &__track-index {
-    width: 18px;
+    width: 20px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
     text-align: center;
     font-size: 0.8rem;
     color: rgba(255, 255, 255, 0.5);
