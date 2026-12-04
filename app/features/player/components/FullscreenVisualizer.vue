@@ -321,6 +321,9 @@ watch(
 );
 
 const isMusicVideoMode = computed(() => layoutStore.fullscreenBackgroundMode === 'musicvideo');
+const shouldShowMusicVideo = computed(
+  () => isMusicVideoMode.value && Boolean(musicVideoUrl.value) && isVideoReady.value
+);
 
 function getPlaylistBtnAnchor() {
   if (window.innerWidth <= 768 && mobilePlaylistBtnRef.value) {
@@ -367,7 +370,7 @@ function handleResize() {
 
 function drawFrame() {
   if (!layoutStore.isFullscreenVisualizer) return;
-  if (isMusicVideoMode.value) {
+  if (shouldShowMusicVideo.value) {
     animId = requestAnimationFrame(drawFrame);
     return;
   }
@@ -592,7 +595,7 @@ function scrollToInsights() {
           <AppSpinner size="lg" />
         </div>
         <canvas
-          v-show="!isMusicVideoMode"
+          v-show="!shouldShowMusicVideo"
           ref="canvasRef"
           class="fullscreen-visualizer__canvas"
           aria-hidden="true"></canvas>
