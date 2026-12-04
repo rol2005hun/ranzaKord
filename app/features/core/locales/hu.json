@@ -44,6 +44,8 @@
   },
   "miniPlayer": "Mini lejátszó",
   "exitMiniPlayer": "Kilépés a mini lejátszóból",
+  "pinMiniPlayer": "Mindig felül",
+  "unpinMiniPlayer": "Kitűzés feloldása",
   "actions": {
     "cancel": "Mégsem",
     "stop": "Leállít",

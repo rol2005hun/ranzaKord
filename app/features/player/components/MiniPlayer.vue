@@ -92,6 +92,39 @@ function drawFrame() {
 }
 
 const displayTrack = computed(() => player.currentTrack.value);
+const isPinned = ref(true);
+const previousVolume = ref(1);
+
+const volumeIcon = computed(() => {
+  if (player.volume.value === 0) return 'ph:speaker-slash-fill';
+  if (player.volume.value < 0.3) return 'ph:speaker-low-fill';
+  return 'ph:speaker-high-fill';
+});
+
+function toggleMute(): void {
+  if (player.volume.value > 0) {
+    previousVolume.value = player.volume.value;
+    player.setVolume(0);
+  } else {
+    player.setVolume(previousVolume.value || 1);
+  }
+}
+
+function onVolumeInput(event: Event): void {
+  const input = event.target as HTMLInputElement;
+  player.setVolume(parseFloat(input.value));
+}
+
+async function togglePin(): Promise<void> {
+  const next = !isPinned.value;
+  isPinned.value = next;
+  try {
+    const { getCurrentWindow } = await import('@tauri-apps/api/window');
+    await getCurrentWindow().setAlwaysOnTop(next);
+  } catch {
+    // Ignore if not in Tauri
+  }
+}
 const progress = computed(() => {
   if (!player.durationSeconds.value) return 0;
   return (player.currentTimeSeconds.value / player.durationSeconds.value) * 100;
@@ -118,6 +151,7 @@ watch(
   (isMini) => {
     if (import.meta.client) {
       if (isMini) {
+        isPinned.value = true;
         document.body.style.overflow = 'hidden';
         syncThemeColors();
         nextTick(() => {
@@ -271,10 +305,42 @@ onUnmounted(() => {
               <AppIcon :name="player.repeatMode.value === 'one' ? 'ph:repeat-once' : 'ph:repeat'" />
             </button>
           </div>
+
+          <div class="mini-player__volume" data-tauri-drag-region>
+            <button
+              class="mini-player__btn mini-player__btn--volume"
+              :aria-label="t('player.mute')"
+              :data-tooltip="t('player.mute')"
+              @click.stop="toggleMute()">
+              <AppIcon :name="volumeIcon" />
+            </button>
+            <input
+              type="range"
+              class="mini-player__seek mini-player__volume-slider"
+              min="0"
+              max="1"
+              step="0.01"
+              :value="player.volume.value"
+              :aria-label="t('player.volume')"
+              :style="{
+                '--progress-ratio': player.volume.value
+              }"
+              @input.stop="onVolumeInput"
+              @click.stop />
+          </div>
         </div>
       </div>
 
       <div class="mini-player__actions">
+        <button
+          class="mini-player__action-btn"
+          :class="{ 'mini-player__action-btn--pinned': isPinned }"
+          :aria-label="isPinned ? t('core.unpinMiniPlayer') : t('core.pinMiniPlayer')"
+          :data-tooltip="isPinned ? t('core.unpinMiniPlayer') : t('core.pinMiniPlayer')"
+          data-tooltip-position="bottom"
+          @click.stop="togglePin()">
+          <AppIcon :name="isPinned ? 'ph:push-pin-fill' : 'ph:push-pin'" />
+        </button>
         <button
           class="mini-player__action-btn mini-player__action-btn--close"
           :aria-label="t('core.actions.close')"
@@ -515,11 +581,30 @@ onUnmounted(() => {
     letter-spacing: 0.02em;
   }
 
+  &__bottom {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    gap: var(--space-2);
+  }
+
   &__controls {
     display: flex;
     align-items: center;
-    justify-content: center;
-    gap: var(--space-1);
+    justify-content: flex-start;
+    gap: 2px;
+  }
+
+  &__volume {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    flex-shrink: 0;
+  }
+
+  &__volume-slider {
+    width: 56px;
   }
 
   &__btn {
@@ -610,6 +695,15 @@ onUnmounted(() => {
 
     &--close:hover {
       color: #ff4444;
+    }
+
+    &--pinned {
+      color: var(--color-primary);
+
+      &:hover {
+        color: var(--color-primary);
+        filter: brightness(1.15);
+      }
     }
   }
 }

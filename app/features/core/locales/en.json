@@ -44,6 +44,8 @@
   },
   "miniPlayer": "Mini Player",
   "exitMiniPlayer": "Exit Mini Player",
+  "pinMiniPlayer": "Always on top",
+  "unpinMiniPlayer": "Unpin from top",
   "actions": {
     "cancel": "Cancel",
     "stop": "Stop",
