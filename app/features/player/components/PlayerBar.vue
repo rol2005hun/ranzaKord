@@ -1075,6 +1075,16 @@ function onVolumeInput(event: Event) {
       min-width: 0;
     }
 
+    &__track-trigger {
+      flex: 1;
+      min-width: 0;
+    }
+
+    &__actions {
+      margin-left: auto;
+      flex-shrink: 0;
+    }
+
     &__info {
       flex: 0 1 auto;
       min-width: 0;
