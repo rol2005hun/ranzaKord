@@ -110,6 +110,7 @@ export default defineNuxtConfig({
     ranzakonnectClientId: '',
     ranzakonnectClientSecret: '',
     imgurClientId: '',
+    rapidapiKey: '',
     public: {
       baseUrl: process.env.NUXT_PUBLIC_BASE_URL || '',
       siteUrl: process.env.NUXT_SITE_URL || 'https://kord.ranzak.dev',

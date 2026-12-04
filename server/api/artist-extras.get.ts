@@ -45,21 +45,28 @@ interface MusicBrainzSearchResponse {
   artists?: MusicBrainzArtistItem[];
 }
 
-interface BandsintownOffer {
-  url?: string;
+interface RapidApiEventVenue {
+  name?: string;
+  city?: string;
+  country?: string;
 }
 
-interface BandsintownEvent {
-  id?: string | number;
-  title?: string;
-  datetime?: string;
-  url?: string;
-  venue?: {
-    name?: string;
-    city?: string;
-    country?: string;
-  };
-  offers?: BandsintownOffer[];
+interface RapidApiEventLink {
+  link?: string;
+}
+
+interface RapidApiEventItem {
+  event_id?: string;
+  name?: string;
+  link?: string;
+  start_time?: string;
+  venue?: RapidApiEventVenue;
+  ticket_links?: RapidApiEventLink[];
+  info_links?: RapidApiEventLink[];
+}
+
+interface RapidApiEventsResponse {
+  data?: RapidApiEventItem[];
 }
 
 const DISAMBIGUATION_RE =
@@ -157,6 +164,26 @@ export default defineCachedEventHandler(
 
     const cleanName = rawName.replace(/\s*-\s*(topic|téma)$/i, '').trim();
     const encodedName = encodeURIComponent(cleanName);
+    const config = useRuntimeConfig(event);
+    const rapidapiKey = (config.rapidapiKey || process.env.NUXT_RAPIDAPI_KEY || '').trim();
+
+    const concertsPromise: Promise<RapidApiEventItem[] | null> = rapidapiKey
+      ? fetch(
+          `https://real-time-events-search.p.rapidapi.com/search-events?query=${encodeURIComponent(`${cleanName} concert`)}&is_virtual=false`,
+          {
+            signal: AbortSignal.timeout(4000),
+            headers: {
+              Accept: 'application/json',
+              'x-rapidapi-key': rapidapiKey,
+              'x-rapidapi-host': 'real-time-events-search.p.rapidapi.com'
+            }
+          }
+        ).then(async (res) => {
+          if (!res.ok) return null;
+          const json = (await res.json()) as RapidApiEventsResponse;
+          return Array.isArray(json.data) ? json.data : null;
+        })
+      : Promise.resolve(null);
 
     const [wikiResult, mbResult, concertsResult] = await Promise.allSettled([
       fetchWikipediaBio(cleanName),
@@ -170,14 +197,7 @@ export default defineCachedEventHandler(
         if (!res.ok) return null;
         return (await res.json()) as MusicBrainzSearchResponse;
       }),
-      fetch(`https://rest.bandsintown.com/artists/${encodedName}/events?app_id=ranzaKord`, {
-        signal: AbortSignal.timeout(3500),
-        headers: { Accept: 'application/json' }
-      }).then(async (res) => {
-        if (!res.ok) return null;
-        const data = (await res.json()) as unknown;
-        return Array.isArray(data) ? (data as BandsintownEvent[]) : null;
-      })
+      concertsPromise
     ]);
 
     let bio: string | undefined;
@@ -217,16 +237,16 @@ export default defineCachedEventHandler(
     const concerts: ArtistConcert[] = [];
     if (concertsResult.status === 'fulfilled' && concertsResult.value) {
       for (const item of concertsResult.value.slice(0, 6)) {
-        if (!item.datetime || !item.url) continue;
+        if (!item.start_time || !item.link) continue;
         concerts.push({
-          id: String(item.id || `${item.datetime}-${item.venue?.name || ''}`),
-          title: item.title || item.venue?.name || cleanName,
-          datetime: item.datetime,
+          id: String(item.event_id || `${item.start_time}-${item.venue?.name || ''}`),
+          title: item.name || item.venue?.name || cleanName,
+          datetime: item.start_time.replace(' ', 'T'),
           venueName: item.venue?.name || '',
           city: item.venue?.city || '',
           country: item.venue?.country || '',
-          url: item.url,
-          offersUrl: item.offers?.[0]?.url
+          url: item.link,
+          offersUrl: item.ticket_links?.[0]?.link || item.info_links?.[0]?.link
         });
       }
     }
@@ -242,7 +262,7 @@ export default defineCachedEventHandler(
   },
   {
     maxAge: 60 * 60,
-    name: 'artist-extras-v2',
+    name: 'artist-extras-v3',
     getKey: (event) => {
       const query = getQuery(event);
       return String(query['name'] || '')
