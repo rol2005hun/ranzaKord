@@ -371,7 +371,7 @@ onUnmounted(() => {
   flex-direction: column;
   justify-content: center;
   align-items: center;
-  padding: var(--space-2);
+  padding: var(--space-2) var(--space-4);
   overflow: hidden;
   z-index: 200000;
   user-select: none;
@@ -669,7 +669,7 @@ onUnmounted(() => {
   &__actions {
     position: absolute;
     top: var(--space-2);
-    right: var(--space-2);
+    right: var(--space-3);
     z-index: 10;
     display: flex;
     gap: 2px;
