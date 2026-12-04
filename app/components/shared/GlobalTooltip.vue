@@ -61,8 +61,6 @@ onBeforeUnmount(() => {
   font-weight: var(--font-weight-medium);
   color: var(--color-text-primary);
   background-color: var(--color-surface-raised);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
   border: 1px solid var(--color-border-hover, var(--color-border));
   box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45);
   border-radius: var(--radius-md);
@@ -89,22 +87,24 @@ onBeforeUnmount(() => {
 
 .tooltip-enter-from,
 .tooltip-leave-to {
-  opacity: 0;
-
   &.tooltip--top {
-    transform: translateY(4px);
+    transform: translateY(4px) scale(0.96);
   }
 
   &.tooltip--bottom {
-    transform: translateY(-4px);
+    transform: translateY(-4px) scale(0.96);
   }
 
   &.tooltip--left {
-    transform: translateX(4px);
+    transform: translateX(4px) scale(0.96);
   }
 
   &.tooltip--right {
-    transform: translateX(-4px);
+    transform: translateX(-4px) scale(0.96);
   }
+}
+
+.tooltip-leave-to {
+  opacity: 0;
 }
 </style>
