@@ -1,4 +1,4 @@
-export type ThemeId = 'dark' | 'light' | 'ocean' | 'rose' | 'walker' | 'christmas';
+export type ThemeId = 'dark' | 'light' | 'ocean' | 'rose' | 'walker' | 'christmas' | 'future';
 
 export interface ThemeOption {
   id: ThemeId;

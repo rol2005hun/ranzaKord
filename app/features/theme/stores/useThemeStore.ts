@@ -12,7 +12,8 @@ const DEFAULT_THEME_COLORS: Record<ThemeId, string> = {
   ocean: '#0982ae',
   rose: '#cd143d',
   walker: '#ffcc00',
-  christmas: '#dc2626'
+  christmas: '#dc2626',
+  future: '#2cb5fb'
 };
 
 export const useThemeStore = defineStore('theme', () => {
