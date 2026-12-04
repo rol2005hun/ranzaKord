@@ -137,9 +137,11 @@ onMounted(async () => {
       <AppTitlebar v-if="isTauriDesktop && !layoutStore.isMiniPlayer" />
     </ClientOnly>
     <NuxtRouteAnnouncer />
-    <NuxtLayout>
-      <NuxtPage />
-    </NuxtLayout>
+    <div v-show="!layoutStore.isMiniPlayer">
+      <NuxtLayout>
+        <NuxtPage />
+      </NuxtLayout>
+    </div>
     <AppToast />
     <ClientOnly>
       <AppGlobalTooltip />

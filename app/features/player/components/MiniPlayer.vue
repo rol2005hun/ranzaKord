@@ -159,136 +159,140 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <div
-    v-if="layoutStore.isMiniPlayer"
-    ref="containerRef"
-    class="mini-player"
-    role="region"
-    :aria-label="t('core.miniPlayer')"
-    data-tauri-drag-region>
-    <div class="mini-player__bg" aria-hidden="true" data-tauri-drag-region>
-      <img
-        v-if="displayTrack?.thumbnailUrl"
-        :src="displayTrack.thumbnailUrl"
-        aria-hidden="true"
-        class="mini-player__bg-img"
-        data-tauri-drag-region />
-      <canvas ref="canvasRef" class="mini-player__bg-canvas" data-tauri-drag-region></canvas>
-    </div>
+  <Transition name="mini-player-fade" appear>
+    <div
+      v-if="layoutStore.isMiniPlayer"
+      ref="containerRef"
+      class="mini-player"
+      role="region"
+      :aria-label="t('core.miniPlayer')"
+      data-tauri-drag-region>
+      <div class="mini-player__bg" aria-hidden="true" data-tauri-drag-region>
+        <img
+          v-if="displayTrack?.thumbnailUrl"
+          :src="displayTrack.thumbnailUrl"
+          aria-hidden="true"
+          class="mini-player__bg-img"
+          data-tauri-drag-region />
+        <canvas ref="canvasRef" class="mini-player__bg-canvas" data-tauri-drag-region></canvas>
+      </div>
 
-    <div class="mini-player__content-wrap" data-tauri-drag-region>
-      <div class="mini-player__top" data-tauri-drag-region>
-        <div class="mini-player__artwork" data-tauri-drag-region>
-          <img
-            v-if="displayTrack?.thumbnailUrl"
-            :src="displayTrack.thumbnailUrl"
-            :alt="displayTrack?.title"
-            data-tauri-drag-region />
-          <div v-else class="mini-player__artwork-placeholder" data-tauri-drag-region>
-            <AppIcon name="ph:music-notes-simple" />
-          </div>
-        </div>
-
-        <div class="mini-player__info" data-tauri-drag-region>
-          <div class="mini-player__meta" data-tauri-drag-region>
-            <p class="mini-player__title" data-tauri-drag-region>
-              {{ displayTrack?.title ?? t('player.noTrack') }}
-            </p>
-            <AppTrackArtists
-              v-if="displayTrack"
-              :track="displayTrack"
-              class="mini-player__artist"
-              @click.capture="layoutStore.isMiniPlayer = false" />
-            <p v-else class="mini-player__artist" data-tauri-drag-region>—</p>
+      <div class="mini-player__content-wrap" data-tauri-drag-region>
+        <div class="mini-player__top" data-tauri-drag-region>
+          <div class="mini-player__artwork" data-tauri-drag-region>
+            <img
+              v-if="displayTrack?.thumbnailUrl"
+              :src="displayTrack.thumbnailUrl"
+              :alt="displayTrack?.title"
+              data-tauri-drag-region />
+            <div v-else class="mini-player__artwork-placeholder" data-tauri-drag-region>
+              <AppIcon name="ph:music-notes-simple" />
+            </div>
           </div>
 
-          <div class="mini-player__progress" data-tauri-drag-region>
-            <input
-              type="range"
-              class="mini-player__seek"
-              min="0"
-              :max="player.durationSeconds.value || 100"
-              :value="player.currentTimeSeconds.value"
-              :style="{
-                '--pct': `${progress}%`,
-                '--progress-ratio': progress / 100
-              }"
-              step="0.5"
-              @input="(e) => player.seek(parseFloat((e.target as HTMLInputElement).value))"
-              @click.stop />
-            <div class="mini-player__times" data-tauri-drag-region>
-              <span data-tauri-drag-region>{{ formatTime(player.currentTimeSeconds.value) }}</span>
-              <span data-tauri-drag-region>{{ formatTime(player.durationSeconds.value) }}</span>
+          <div class="mini-player__info" data-tauri-drag-region>
+            <div class="mini-player__meta" data-tauri-drag-region>
+              <p class="mini-player__title" data-tauri-drag-region>
+                {{ displayTrack?.title ?? t('player.noTrack') }}
+              </p>
+              <AppTrackArtists
+                v-if="displayTrack"
+                :track="displayTrack"
+                class="mini-player__artist"
+                @click.capture="layoutStore.isMiniPlayer = false" />
+              <p v-else class="mini-player__artist" data-tauri-drag-region>—</p>
+            </div>
+
+            <div class="mini-player__progress" data-tauri-drag-region>
+              <input
+                type="range"
+                class="mini-player__seek"
+                min="0"
+                :max="player.durationSeconds.value || 100"
+                :value="player.currentTimeSeconds.value"
+                :style="{
+                  '--pct': `${progress}%`,
+                  '--progress-ratio': progress / 100
+                }"
+                step="0.5"
+                @input="(e) => player.seek(parseFloat((e.target as HTMLInputElement).value))"
+                @click.stop />
+              <div class="mini-player__times" data-tauri-drag-region>
+                <span data-tauri-drag-region>
+                  {{ formatTime(player.currentTimeSeconds.value) }}
+                </span>
+                <span data-tauri-drag-region>{{ formatTime(player.durationSeconds.value) }}</span>
+              </div>
             </div>
           </div>
         </div>
-      </div>
 
-      <div class="mini-player__bottom" data-tauri-drag-region>
-        <div class="mini-player__controls" data-tauri-drag-region>
-          <button
-            class="mini-player__btn"
-            :class="{ 'mini-player__btn--active': player.playbackOrder.value === 'random' }"
-            :aria-label="t('player.shuffle')"
-            @click.stop="player.toggleShuffle()">
-            <AppIcon name="ph:shuffle" />
-          </button>
+        <div class="mini-player__bottom" data-tauri-drag-region>
+          <div class="mini-player__controls" data-tauri-drag-region>
+            <button
+              class="mini-player__btn"
+              :class="{ 'mini-player__btn--active': player.playbackOrder.value === 'random' }"
+              :aria-label="t('player.shuffle')"
+              @click.stop="player.toggleShuffle()">
+              <AppIcon name="ph:shuffle" />
+            </button>
 
-          <button
-            class="mini-player__btn"
-            :disabled="!player.hasPrev.value"
-            :aria-label="t('player.prev')"
-            @click.stop="player.playPrev()">
-            <AppIcon name="ph:skip-back-fill" />
-          </button>
+            <button
+              class="mini-player__btn"
+              :disabled="!player.hasPrev.value"
+              :aria-label="t('player.prev')"
+              @click.stop="player.playPrev()">
+              <AppIcon name="ph:skip-back-fill" />
+            </button>
 
-          <button
-            class="mini-player__btn mini-player__btn--play"
-            :disabled="!displayTrack"
-            :aria-label="player.isPlaying.value ? t('player.pause') : t('player.play')"
-            @click.stop="player.togglePlay()">
-            <AppSpinner v-if="player.isLoading.value" size="sm" />
-            <AppIcon v-else-if="player.isPlaying.value" name="ph:pause-fill" />
-            <AppIcon v-else name="ph:play-fill" />
-          </button>
+            <button
+              class="mini-player__btn mini-player__btn--play"
+              :disabled="!displayTrack"
+              :aria-label="player.isPlaying.value ? t('player.pause') : t('player.play')"
+              @click.stop="player.togglePlay()">
+              <AppSpinner v-if="player.isLoading.value" size="sm" />
+              <AppIcon v-else-if="player.isPlaying.value" name="ph:pause-fill" />
+              <AppIcon v-else name="ph:play-fill" />
+            </button>
 
-          <button
-            class="mini-player__btn"
-            :disabled="!player.hasNext.value"
-            :aria-label="t('player.next')"
-            @click.stop="player.playNext()">
-            <AppIcon name="ph:skip-forward-fill" />
-          </button>
+            <button
+              class="mini-player__btn"
+              :disabled="!player.hasNext.value"
+              :aria-label="t('player.next')"
+              @click.stop="player.playNext()">
+              <AppIcon name="ph:skip-forward-fill" />
+            </button>
 
-          <button
-            class="mini-player__btn"
-            :class="{ 'mini-player__btn--active': player.repeatMode.value !== 'off' }"
-            :aria-label="t('player.repeat')"
-            @click.stop="player.toggleRepeat()">
-            <AppIcon :name="player.repeatMode.value === 'one' ? 'ph:repeat-once' : 'ph:repeat'" />
-          </button>
+            <button
+              class="mini-player__btn"
+              :class="{ 'mini-player__btn--active': player.repeatMode.value !== 'off' }"
+              :aria-label="t('player.repeat')"
+              @click.stop="player.toggleRepeat()">
+              <AppIcon :name="player.repeatMode.value === 'one' ? 'ph:repeat-once' : 'ph:repeat'" />
+            </button>
+          </div>
         </div>
       </div>
-    </div>
 
-    <div class="mini-player__actions">
-      <button
-        class="mini-player__action-btn mini-player__action-btn--close"
-        :aria-label="t('core.actions.close')"
-        data-tooltip-position="bottom"
-        @click.stop="closeApp()">
-        <AppIcon name="ph:x-bold" />
-      </button>
-      <button
-        class="mini-player__action-btn"
-        :aria-label="t('core.exitMiniPlayer')"
-        :data-tooltip="t('core.exitMiniPlayer')"
-        data-tooltip-position="bottom"
-        @click.stop="layoutStore.toggleMiniPlayer()">
-        <AppIcon name="ph:arrows-out" />
-      </button>
+      <div class="mini-player__actions">
+        <button
+          class="mini-player__action-btn mini-player__action-btn--close"
+          :aria-label="t('core.actions.close')"
+          data-tooltip-position="bottom"
+          @click.stop="closeApp()">
+          <AppIcon name="ph:x-bold" />
+        </button>
+        <button
+          class="mini-player__action-btn"
+          :aria-label="t('core.exitMiniPlayer')"
+          :data-tooltip="t('core.exitMiniPlayer')"
+          data-tooltip-position="bottom"
+          @click.stop="layoutStore.toggleMiniPlayer()">
+          <AppIcon name="ph:arrows-out" />
+        </button>
+      </div>
     </div>
-  </div>
+  </Transition>
 </template>
 
 <style scoped lang="scss">
@@ -317,8 +321,9 @@ onUnmounted(() => {
       width: 100%;
       height: 100%;
       object-fit: cover;
-      filter: blur(40px) saturate(1.6) brightness(0.3);
-      transform: scale(1.2);
+      filter: blur(28px) saturate(1.5) brightness(0.32);
+      transform: scale(1.15);
+      will-change: transform;
     }
 
     &-canvas {
@@ -326,10 +331,11 @@ onUnmounted(() => {
       inset: 0;
       width: 100%;
       height: 100%;
-      opacity: 1;
+      opacity: 0.9;
       mix-blend-mode: screen;
-      filter: blur(16px);
-      transform: scale(3.5);
+      filter: blur(8px);
+      transform: scale(1.25);
+      will-change: transform;
     }
   }
 
@@ -606,5 +612,18 @@ onUnmounted(() => {
       color: #ff4444;
     }
   }
+}
+
+.mini-player-fade-enter-active,
+.mini-player-fade-leave-active {
+  transition:
+    opacity 0.25s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.mini-player-fade-enter-from,
+.mini-player-fade-leave-to {
+  opacity: 0;
+  transform: scale(0.96);
 }
 </style>

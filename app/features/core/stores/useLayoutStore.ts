@@ -108,21 +108,39 @@ export const useLayoutStore = defineStore(
       isAddToPlaylistOpen.value = false;
     }
 
+    let wasMaximizedBeforeMini = false;
+
     async function toggleMiniPlayer() {
       if (!import.meta.client) return;
       try {
         const { getCurrentWindow, LogicalSize } = await import('@tauri-apps/api/window');
         const win = getCurrentWindow();
         if (isMiniPlayer.value) {
-          await win.setAlwaysOnTop(false);
-          await win.setSize(new LogicalSize(900, 650));
-          await win.setResizable(true);
+          await Promise.all([
+            win.setAlwaysOnTop(false),
+            win.setResizable(true),
+            win.setSize(new LogicalSize(900, 650))
+          ]);
+          if (wasMaximizedBeforeMini) {
+            wasMaximizedBeforeMini = false;
+            if (typeof win.maximize === 'function') {
+              await win.maximize();
+            }
+          }
           isMiniPlayer.value = false;
         } else {
-          await win.setResizable(false);
-          await win.setSize(new LogicalSize(MINI_PLAYER_WIDTH, MINI_PLAYER_HEIGHT));
-          await win.setAlwaysOnTop(true);
           isMiniPlayer.value = true;
+          if (typeof win.isMaximized === 'function' && (await win.isMaximized())) {
+            wasMaximizedBeforeMini = true;
+            if (typeof win.unmaximize === 'function') {
+              await win.unmaximize();
+            }
+          }
+          await Promise.all([
+            win.setResizable(false),
+            win.setSize(new LogicalSize(MINI_PLAYER_WIDTH, MINI_PLAYER_HEIGHT)),
+            win.setAlwaysOnTop(true)
+          ]);
         }
       } catch {
         // Not in Tauri context
