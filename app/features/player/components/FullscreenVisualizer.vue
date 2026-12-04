@@ -726,18 +726,23 @@ function scrollToInsights() {
                 :track="player.currentTrack.value"
                 class="fullscreen-visualizer__artist"
                 @click.capture="closeFullscreen" />
-              <button
-                ref="mobilePlaylistBtnRef"
-                class="fullscreen-visualizer__action-btn"
-                :data-tooltip="
-                  isInAnyPlaylist ? $t('playlists.inPlaylist') : $t('playlists.addToPlaylist')
-                "
-                :aria-label="$t('playlists.addToPlaylist')"
-                @click.stop="layoutStore.toggleAddToPlaylist()">
-                <AppIcon v-if="isInAnyPlaylist" name="ph:check-circle-fill" class="text-success" />
-                <AppIcon v-else name="ph:plus-circle" />
-              </button>
-              <OfflineDownloadButton :track="player.currentTrack.value" size="sm" />
+              <div class="fullscreen-visualizer__track-actions">
+                <button
+                  ref="mobilePlaylistBtnRef"
+                  class="fullscreen-visualizer__action-btn"
+                  :data-tooltip="
+                    isInAnyPlaylist ? $t('playlists.inPlaylist') : $t('playlists.addToPlaylist')
+                  "
+                  :aria-label="$t('playlists.addToPlaylist')"
+                  @click.stop="layoutStore.toggleAddToPlaylist()">
+                  <AppIcon
+                    v-if="isInAnyPlaylist"
+                    name="ph:check-circle-fill"
+                    class="text-success" />
+                  <AppIcon v-else name="ph:plus-circle" />
+                </button>
+                <OfflineDownloadButton :track="player.currentTrack.value" size="sm" />
+              </div>
             </div>
           </div>
         </div>
@@ -762,21 +767,23 @@ function scrollToInsights() {
                   :track="player.currentTrack.value"
                   class="fullscreen-visualizer__artist"
                   @click.capture="closeFullscreen" />
-                <button
-                  ref="playlistBtnRef"
-                  class="fullscreen-visualizer__action-btn"
-                  :data-tooltip="
-                    isInAnyPlaylist ? $t('playlists.inPlaylist') : $t('playlists.addToPlaylist')
-                  "
-                  :aria-label="$t('playlists.addToPlaylist')"
-                  @click.stop="layoutStore.toggleAddToPlaylist()">
-                  <AppIcon
-                    v-if="isInAnyPlaylist"
-                    name="ph:check-circle-fill"
-                    class="text-success" />
-                  <AppIcon v-else name="ph:plus-circle" />
-                </button>
-                <OfflineDownloadButton :track="player.currentTrack.value" size="sm" />
+                <div class="fullscreen-visualizer__track-actions">
+                  <button
+                    ref="playlistBtnRef"
+                    class="fullscreen-visualizer__action-btn"
+                    :data-tooltip="
+                      isInAnyPlaylist ? $t('playlists.inPlaylist') : $t('playlists.addToPlaylist')
+                    "
+                    :aria-label="$t('playlists.addToPlaylist')"
+                    @click.stop="layoutStore.toggleAddToPlaylist()">
+                    <AppIcon
+                      v-if="isInAnyPlaylist"
+                      name="ph:check-circle-fill"
+                      class="text-success" />
+                    <AppIcon v-else name="ph:plus-circle" />
+                  </button>
+                  <OfflineDownloadButton :track="player.currentTrack.value" size="sm" />
+                </div>
               </div>
             </div>
           </div>
@@ -1587,11 +1594,18 @@ function scrollToInsights() {
   &__artist-row {
     display: flex;
     align-items: center;
-    gap: 0.5rem;
+    gap: 0.45rem;
 
     @media (max-width: 768px) {
       justify-content: center;
     }
+  }
+
+  &__track-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.125rem;
+    flex-shrink: 0;
   }
 
   &__action-btn {
