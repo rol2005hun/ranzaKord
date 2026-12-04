@@ -33,7 +33,9 @@ export function useFullscreenArtistInsights() {
     const detail = detailRes.status === 'fulfilled' ? detailRes.value : null;
     const extras = extrasRes.status === 'fulfilled' ? extrasRes.value : null;
 
-    const description = detail?.description?.trim() || extras?.bio?.trim() || undefined;
+    const rawDesc = detail?.description?.trim();
+    const cleanDesc = rawDesc && !/^n\/?a$/i.test(rawDesc) ? rawDesc : '';
+    const description = cleanDesc || extras?.bio?.trim() || undefined;
 
     const insight: ArtistInsight = {
       id: detail?.id || id || name,

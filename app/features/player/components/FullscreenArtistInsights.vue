@@ -14,9 +14,17 @@ const emit = defineEmits<{
 }>();
 
 const player = usePlayer();
-const { locale } = useI18n();
+const { locale, t } = useI18n();
 const rootRef = ref<HTMLElement | null>(null);
 let observer: IntersectionObserver | null = null;
+
+function formatPlays(plays?: string): string {
+  if (!plays) return '';
+  if (/\bplays?\b/i.test(plays)) {
+    return `${plays.replace(/\s*\bplays?\b/i, '').trim()} ${t('player.artistInsights.playsUnit')}`;
+  }
+  return plays;
+}
 
 function formatConcertDate(iso: string): { month: string; day: string; time: string } {
   const date = new Date(iso);
@@ -31,15 +39,17 @@ function formatConcertDate(iso: string): { month: string; day: string; time: str
   };
 }
 
-function playTopTrack(song: SearchResult): void {
-  player.playTrack({
+function playTopTrack(songs: SearchResult[], index: number): void {
+  const queue = songs.map((song) => ({
     videoId: song.id,
     title: song.title,
     artist: song.artist,
+    artists: song.artists,
     artistId: song.artistId,
     thumbnailUrl: song.thumbnailUrl,
     durationSeconds: song.durationSeconds || 0
-  });
+  }));
+  player.playQueue(queue, index, true);
 }
 
 function openExternal(url: string): void {
@@ -252,7 +262,7 @@ onUnmounted(() => {
                 :key="song.id"
                 type="button"
                 class="artist-insight-card__track"
-                @click="playTopTrack(song)">
+                @click.stop="playTopTrack(artist.topSongs, idx)">
                 <span class="artist-insight-card__track-index">{{ idx + 1 }}</span>
                 <img
                   v-if="song.thumbnailUrl"
@@ -263,7 +273,7 @@ onUnmounted(() => {
                 <div class="artist-insight-card__track-meta">
                   <span class="artist-insight-card__track-title">{{ song.title }}</span>
                   <span v-if="song.plays" class="artist-insight-card__track-plays">
-                    {{ song.plays }}
+                    {{ formatPlays(song.plays) }}
                   </span>
                 </div>
                 <AppIcon name="ph:play-fill" class="artist-insight-card__track-play" />
