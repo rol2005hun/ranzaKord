@@ -696,229 +696,234 @@ function scrollToInsights() {
           </div>
         </div>
 
-        <!-- Bottom Bar -->
-        <div class="fullscreen-visualizer__bottom-bar">
-          <!-- Track Info -->
-          <div v-if="player.currentTrack.value" class="fullscreen-visualizer__info">
-            <img
-              v-if="player.currentTrack.value.thumbnailUrl"
-              :src="player.currentTrack.value.thumbnailUrl"
-              class="fullscreen-visualizer__thumbnail"
-              alt="Thumbnail"
-              width="180"
-              height="180"
-              fetchpriority="high" />
-            <div class="fullscreen-visualizer__text">
-              <div class="fullscreen-visualizer__title" :title="player.currentTrack.value.title">
-                {{ player.currentTrack.value.title }}
-              </div>
-              <div class="fullscreen-visualizer__artist-row">
-                <AppTrackArtists
-                  :track="player.currentTrack.value"
-                  class="fullscreen-visualizer__artist"
-                  @click.capture="closeFullscreen" />
-                <button
-                  ref="playlistBtnRef"
-                  class="fullscreen-visualizer__action-btn"
-                  :data-tooltip="
-                    isInAnyPlaylist ? $t('playlists.inPlaylist') : $t('playlists.addToPlaylist')
-                  "
-                  :aria-label="$t('playlists.addToPlaylist')"
-                  @click.stop="layoutStore.toggleAddToPlaylist()">
-                  <AppIcon
-                    v-if="isInAnyPlaylist"
-                    name="ph:check-circle-fill"
-                    class="text-success" />
-                  <AppIcon v-else name="ph:plus-circle" />
-                </button>
-                <OfflineDownloadButton :track="player.currentTrack.value" size="sm" />
-              </div>
-            </div>
-          </div>
-          <div v-else class="fullscreen-visualizer__info"></div>
-
-          <!-- Playback Controls -->
-          <div class="fullscreen-visualizer__playback">
-            <div class="fullscreen-visualizer__playback-buttons">
-              <button
-                class="fullscreen-visualizer__action-btn"
-                :class="{
-                  'fullscreen-visualizer__action-btn--active':
-                    player.playbackOrder.value === 'random'
-                }"
-                :data-tooltip="$t('player.shuffle')"
-                :aria-label="$t('player.shuffle')"
-                @click.stop="player.toggleShuffle()">
-                <AppIcon name="ph:shuffle" />
-              </button>
-              <button
-                class="fullscreen-visualizer__playback-btn"
-                :disabled="!player.currentTrack.value"
-                :data-tooltip="$t('player.prev')"
-                :aria-label="$t('player.prev')"
-                @click.stop="player.playPrev()">
-                <AppIcon name="ph:skip-back-fill" />
-              </button>
-              <button
-                class="fullscreen-visualizer__playback-btn fullscreen-visualizer__playback-btn--play"
-                :disabled="!player.currentTrack.value"
-                :data-tooltip="player.isPlaying.value ? $t('player.pause') : $t('player.play')"
-                :aria-label="player.isPlaying.value ? $t('player.pause') : $t('player.play')"
-                @click.stop="player.togglePlay()">
-                <AppSpinner v-if="player.isLoading.value" size="md" />
-                <AppIcon v-else :name="player.isPlaying.value ? 'ph:pause-fill' : 'ph:play-fill'" />
-              </button>
-              <button
-                class="fullscreen-visualizer__playback-btn"
-                :disabled="!player.currentTrack.value"
-                :data-tooltip="$t('player.next')"
-                :aria-label="$t('player.next')"
-                @click.stop="player.playNext()">
-                <AppIcon name="ph:skip-forward-fill" />
-              </button>
-              <button
-                class="fullscreen-visualizer__action-btn"
-                :class="{
-                  'fullscreen-visualizer__action-btn--active': player.repeatMode.value !== 'off'
-                }"
-                :data-tooltip="$t('player.repeat')"
-                :aria-label="$t('player.repeat')"
-                @click.stop="player.toggleRepeat()">
-                <AppIcon
-                  :name="player.repeatMode.value === 'one' ? 'ph:repeat-once' : 'ph:repeat'" />
-              </button>
-            </div>
-
-            <div class="fullscreen-visualizer__progress">
-              <span class="fullscreen-visualizer__time">
-                {{ formatTime(player.currentTimeSeconds.value) }}
-              </span>
-              <div class="fullscreen-visualizer__slider-wrap">
-                <input
-                  v-if="player.currentTrack.value"
-                  class="fullscreen-visualizer__slider fullscreen-visualizer__slider--seek"
-                  type="range"
-                  min="0"
-                  :max="player.durationSeconds.value || 1"
-                  :value="player.currentTimeSeconds.value"
-                  step="any"
-                  :aria-label="$t('player.seek')"
-                  :style="{
-                    '--progress':
-                      (player.currentTimeSeconds.value / (player.durationSeconds.value || 1)) *
-                        100 +
-                      '%',
-                    '--progress-ratio':
-                      player.currentTimeSeconds.value / (player.durationSeconds.value || 1)
-                  }"
-                  @input="onSeekInput" />
-                <div
-                  v-if="
-                    playerStore.sponsorBlockEnabled &&
-                    player.durationSeconds.value > 0 &&
-                    sponsorSegments.length > 0
-                  "
-                  class="fullscreen-visualizer__sponsor-segments">
-                  <div
-                    v-for="(seg, idx) in sponsorSegments"
-                    :key="idx"
-                    class="fullscreen-visualizer__sponsor-segment"
-                    :style="{
-                      left: `${(seg[0] / player.durationSeconds.value) * 100}%`,
-                      width: `${((seg[1] - seg[0]) / player.durationSeconds.value) * 100}%`
-                    }" />
+        <div class="fullscreen-visualizer__bottom-wrap">
+          <div class="fullscreen-visualizer__bottom-bar">
+            <!-- Track Info -->
+            <div v-if="player.currentTrack.value" class="fullscreen-visualizer__info">
+              <img
+                v-if="player.currentTrack.value.thumbnailUrl"
+                :src="player.currentTrack.value.thumbnailUrl"
+                class="fullscreen-visualizer__thumbnail"
+                alt="Thumbnail"
+                width="180"
+                height="180"
+                fetchpriority="high" />
+              <div class="fullscreen-visualizer__text">
+                <div class="fullscreen-visualizer__title" :title="player.currentTrack.value.title">
+                  {{ player.currentTrack.value.title }}
                 </div>
-                <AppSkeleton
-                  v-if="!player.currentTrack.value"
-                  height="4px"
-                  class="fullscreen-visualizer__slider--seek" />
+                <div class="fullscreen-visualizer__artist-row">
+                  <AppTrackArtists
+                    :track="player.currentTrack.value"
+                    class="fullscreen-visualizer__artist"
+                    @click.capture="closeFullscreen" />
+                  <button
+                    ref="playlistBtnRef"
+                    class="fullscreen-visualizer__action-btn"
+                    :data-tooltip="
+                      isInAnyPlaylist ? $t('playlists.inPlaylist') : $t('playlists.addToPlaylist')
+                    "
+                    :aria-label="$t('playlists.addToPlaylist')"
+                    @click.stop="layoutStore.toggleAddToPlaylist()">
+                    <AppIcon
+                      v-if="isInAnyPlaylist"
+                      name="ph:check-circle-fill"
+                      class="text-success" />
+                    <AppIcon v-else name="ph:plus-circle" />
+                  </button>
+                  <OfflineDownloadButton :track="player.currentTrack.value" size="sm" />
+                </div>
               </div>
-              <span class="fullscreen-visualizer__time">
-                {{ formatTime(player.durationSeconds.value) }}
-              </span>
             </div>
-          </div>
+            <div v-else class="fullscreen-visualizer__info"></div>
 
-          <div class="fullscreen-visualizer__right-controls">
-            <div class="fullscreen-visualizer__more-wrapper">
-              <button
-                ref="moreMenuBtnRef"
-                class="fullscreen-visualizer__action-btn"
-                :class="{ 'fullscreen-visualizer__action-btn--active': isMoreMenuOpen }"
-                :data-tooltip="$t('core.actions.more')"
-                :aria-label="$t('core.actions.more')"
-                @click.stop="isMoreMenuOpen = !isMoreMenuOpen">
-                <AppIcon name="ph:dots-three-vertical-bold" />
-              </button>
-              <div
-                ref="extraControlsRef"
-                class="fullscreen-visualizer__extra-controls"
-                :class="{ 'is-open': isMoreMenuOpen }">
-                <button
-                  v-if="isDesktopTauri"
-                  class="fullscreen-visualizer__action-btn"
-                  :data-tooltip="$t('core.miniPlayer')"
-                  :aria-label="$t('core.miniPlayer')"
-                  @click.stop="layoutStore.toggleMiniPlayer()">
-                  <AppIcon name="ph:picture-in-picture-fill" />
-                </button>
-                <SleepTimerButton />
-                <button
-                  class="fullscreen-visualizer__action-btn"
-                  :class="{ 'fullscreen-visualizer__action-btn--active': player.isKaraoke.value }"
-                  :data-tooltip="$t('player.karaokeMode')"
-                  :aria-label="$t('player.karaokeMode')"
-                  @click.stop="player.toggleKaraoke()">
-                  <AppIcon name="ph:magic-wand" />
-                </button>
+            <!-- Playback Controls -->
+            <div class="fullscreen-visualizer__playback">
+              <div class="fullscreen-visualizer__playback-buttons">
                 <button
                   class="fullscreen-visualizer__action-btn"
                   :class="{
                     'fullscreen-visualizer__action-btn--active':
-                      isLyricsActive || layoutStore.isMobileLyricsOpen
+                      player.playbackOrder.value === 'random'
                   }"
-                  :data-tooltip="$t('player.lyrics')"
-                  :aria-label="$t('player.lyrics')"
-                  @click.stop="toggleLyrics()">
-                  <AppIcon name="ph:microphone-stage" />
+                  :data-tooltip="$t('player.shuffle')"
+                  :aria-label="$t('player.shuffle')"
+                  @click.stop="player.toggleShuffle()">
+                  <AppIcon name="ph:shuffle" />
                 </button>
+                <button
+                  class="fullscreen-visualizer__playback-btn"
+                  :disabled="!player.currentTrack.value"
+                  :data-tooltip="$t('player.prev')"
+                  :aria-label="$t('player.prev')"
+                  @click.stop="player.playPrev()">
+                  <AppIcon name="ph:skip-back-fill" />
+                </button>
+                <button
+                  class="fullscreen-visualizer__playback-btn fullscreen-visualizer__playback-btn--play"
+                  :disabled="!player.currentTrack.value"
+                  :data-tooltip="player.isPlaying.value ? $t('player.pause') : $t('player.play')"
+                  :aria-label="player.isPlaying.value ? $t('player.pause') : $t('player.play')"
+                  @click.stop="player.togglePlay()">
+                  <AppSpinner v-if="player.isLoading.value" size="md" />
+                  <AppIcon
+                    v-else
+                    :name="player.isPlaying.value ? 'ph:pause-fill' : 'ph:play-fill'" />
+                </button>
+                <button
+                  class="fullscreen-visualizer__playback-btn"
+                  :disabled="!player.currentTrack.value"
+                  :data-tooltip="$t('player.next')"
+                  :aria-label="$t('player.next')"
+                  @click.stop="player.playNext()">
+                  <AppIcon name="ph:skip-forward-fill" />
+                </button>
+                <button
+                  class="fullscreen-visualizer__action-btn"
+                  :class="{
+                    'fullscreen-visualizer__action-btn--active': player.repeatMode.value !== 'off'
+                  }"
+                  :data-tooltip="$t('player.repeat')"
+                  :aria-label="$t('player.repeat')"
+                  @click.stop="player.toggleRepeat()">
+                  <AppIcon
+                    :name="player.repeatMode.value === 'one' ? 'ph:repeat-once' : 'ph:repeat'" />
+                </button>
+              </div>
+
+              <div class="fullscreen-visualizer__progress">
+                <span class="fullscreen-visualizer__time">
+                  {{ formatTime(player.currentTimeSeconds.value) }}
+                </span>
+                <div class="fullscreen-visualizer__slider-wrap">
+                  <input
+                    v-if="player.currentTrack.value"
+                    class="fullscreen-visualizer__slider fullscreen-visualizer__slider--seek"
+                    type="range"
+                    min="0"
+                    :max="player.durationSeconds.value || 1"
+                    :value="player.currentTimeSeconds.value"
+                    step="any"
+                    :aria-label="$t('player.seek')"
+                    :style="{
+                      '--progress':
+                        (player.currentTimeSeconds.value / (player.durationSeconds.value || 1)) *
+                          100 +
+                        '%',
+                      '--progress-ratio':
+                        player.currentTimeSeconds.value / (player.durationSeconds.value || 1)
+                    }"
+                    @input="onSeekInput" />
+                  <div
+                    v-if="
+                      playerStore.sponsorBlockEnabled &&
+                      player.durationSeconds.value > 0 &&
+                      sponsorSegments.length > 0
+                    "
+                    class="fullscreen-visualizer__sponsor-segments">
+                    <div
+                      v-for="(seg, idx) in sponsorSegments"
+                      :key="idx"
+                      class="fullscreen-visualizer__sponsor-segment"
+                      :style="{
+                        left: `${(seg[0] / player.durationSeconds.value) * 100}%`,
+                        width: `${((seg[1] - seg[0]) / player.durationSeconds.value) * 100}%`
+                      }" />
+                  </div>
+                  <AppSkeleton
+                    v-if="!player.currentTrack.value"
+                    height="4px"
+                    class="fullscreen-visualizer__slider--seek" />
+                </div>
+                <span class="fullscreen-visualizer__time">
+                  {{ formatTime(player.durationSeconds.value) }}
+                </span>
               </div>
             </div>
 
-            <div class="fullscreen-visualizer__volume">
-              <button
-                class="fullscreen-visualizer__action-btn"
-                :data-tooltip="$t('player.mute')"
-                :aria-label="$t('player.mute')"
-                @click.stop="toggleMute()">
-                <AppIcon :name="volumeIcon" />
-              </button>
-              <input
-                v-if="player.currentTrack.value"
-                class="fullscreen-visualizer__slider"
-                type="range"
-                min="0"
-                max="1"
-                :value="player.volume.value"
-                step="0.01"
-                :aria-label="$t('player.volume')"
-                :style="{
-                  '--progress': player.volume.value * 100 + '%',
-                  '--progress-ratio': player.volume.value
-                }"
-                @input.stop="onVolumeInput" />
+            <div class="fullscreen-visualizer__right-controls">
+              <div class="fullscreen-visualizer__more-wrapper">
+                <button
+                  ref="moreMenuBtnRef"
+                  class="fullscreen-visualizer__action-btn"
+                  :class="{ 'fullscreen-visualizer__action-btn--active': isMoreMenuOpen }"
+                  :data-tooltip="$t('core.actions.more')"
+                  :aria-label="$t('core.actions.more')"
+                  @click.stop="isMoreMenuOpen = !isMoreMenuOpen">
+                  <AppIcon name="ph:dots-three-vertical-bold" />
+                </button>
+                <div
+                  ref="extraControlsRef"
+                  class="fullscreen-visualizer__extra-controls"
+                  :class="{ 'is-open': isMoreMenuOpen }">
+                  <button
+                    v-if="isDesktopTauri"
+                    class="fullscreen-visualizer__action-btn"
+                    :data-tooltip="$t('core.miniPlayer')"
+                    :aria-label="$t('core.miniPlayer')"
+                    @click.stop="layoutStore.toggleMiniPlayer()">
+                    <AppIcon name="ph:picture-in-picture-fill" />
+                  </button>
+                  <SleepTimerButton />
+                  <button
+                    class="fullscreen-visualizer__action-btn"
+                    :class="{ 'fullscreen-visualizer__action-btn--active': player.isKaraoke.value }"
+                    :data-tooltip="$t('player.karaokeMode')"
+                    :aria-label="$t('player.karaokeMode')"
+                    @click.stop="player.toggleKaraoke()">
+                    <AppIcon name="ph:magic-wand" />
+                  </button>
+                  <button
+                    class="fullscreen-visualizer__action-btn"
+                    :class="{
+                      'fullscreen-visualizer__action-btn--active':
+                        isLyricsActive || layoutStore.isMobileLyricsOpen
+                    }"
+                    :data-tooltip="$t('player.lyrics')"
+                    :aria-label="$t('player.lyrics')"
+                    @click.stop="toggleLyrics()">
+                    <AppIcon name="ph:microphone-stage" />
+                  </button>
+                </div>
+              </div>
+
+              <div class="fullscreen-visualizer__volume">
+                <button
+                  class="fullscreen-visualizer__action-btn"
+                  :data-tooltip="$t('player.mute')"
+                  :aria-label="$t('player.mute')"
+                  @click.stop="toggleMute()">
+                  <AppIcon :name="volumeIcon" />
+                </button>
+                <input
+                  v-if="player.currentTrack.value"
+                  class="fullscreen-visualizer__slider"
+                  type="range"
+                  min="0"
+                  max="1"
+                  :value="player.volume.value"
+                  step="0.01"
+                  :aria-label="$t('player.volume')"
+                  :style="{
+                    '--progress': player.volume.value * 100 + '%',
+                    '--progress-ratio': player.volume.value
+                  }"
+                  @input.stop="onVolumeInput" />
+              </div>
             </div>
           </div>
-        </div>
 
-        <button
-          v-if="player.currentTrack.value && (artistInsights.length > 0 || isArtistInsightsLoading)"
-          type="button"
-          class="fullscreen-visualizer__scroll-hint"
-          @click="scrollToInsights">
-          <span>{{ $t('player.artistInsights.scrollHint') }}</span>
-          <AppIcon name="ph:caret-down-bold" />
-        </button>
+          <button
+            v-if="
+              player.currentTrack.value && (artistInsights.length > 0 || isArtistInsightsLoading)
+            "
+            type="button"
+            class="fullscreen-visualizer__scroll-hint"
+            @click="scrollToInsights">
+            <span>{{ $t('player.artistInsights.scrollHint') }}</span>
+            <AppIcon name="ph:caret-down-bold" />
+          </button>
+        </div>
       </div>
 
       <FullscreenArtistInsights
@@ -1173,10 +1178,19 @@ function scrollToInsights() {
     }
   }
 
+  &__bottom-wrap {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.65rem;
+    width: 100%;
+    position: relative;
+    z-index: 10;
+  }
+
   &__scroll-hint {
     pointer-events: auto;
     align-self: center;
-    margin-top: 0.75rem;
     display: inline-flex;
     align-items: center;
     gap: 0.4rem;
