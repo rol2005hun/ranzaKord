@@ -21,6 +21,7 @@ const isVisible = ref<boolean>(false);
 const isPositioned = ref<boolean>(false);
 const resolvedPosition = ref<TooltipPosition>(props.position);
 const coords = ref<{ x: number; y: number }>({ x: 0, y: 0 });
+let isTouch = false;
 
 function measureAndPlace(): void {
   const triggerEl = wrapperRef.value;
@@ -37,7 +38,7 @@ function measureAndPlace(): void {
 }
 
 function show(): void {
-  if (!props.text) return;
+  if (isTouch || !props.text) return;
   isPositioned.value = false;
   isVisible.value = true;
   nextTick(() => {
@@ -49,6 +50,31 @@ function hide(): void {
   isVisible.value = false;
   isPositioned.value = false;
 }
+
+function onPointerDown(event: PointerEvent): void {
+  isTouch = event.pointerType === 'touch';
+  if (isTouch) {
+    hide();
+  }
+}
+
+function onPointerMove(event: PointerEvent): void {
+  if (event.pointerType === 'mouse' || event.pointerType === 'pen') {
+    isTouch = false;
+  }
+}
+
+function onFocusIn(event: FocusEvent): void {
+  if (isTouch) return;
+  const target = event.target as HTMLElement | null;
+  if (target?.matches?.(':focus-visible')) {
+    show();
+  }
+}
+
+onBeforeUnmount(() => {
+  hide();
+});
 
 watch(
   () => props.text,
@@ -71,10 +97,13 @@ watch(
     ref="wrapperRef"
     class="tooltip-wrapper"
     data-has-app-tooltip="true"
+    @pointerdown="onPointerDown"
+    @pointermove="onPointerMove"
     @mouseenter="show"
     @mouseleave="hide"
-    @focusin="show"
-    @focusout="hide">
+    @focusin="onFocusIn"
+    @focusout="hide"
+    @click.capture="hide">
     <slot />
     <Teleport to="body" :disabled="!props.teleport">
       <Transition name="tooltip">
