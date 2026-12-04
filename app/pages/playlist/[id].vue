@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
 import type { ComponentPublicInstance } from 'vue';
+import type { SearchInputExpose } from '@/types';
 import type { PlaylistDetail, PlaylistTrack } from '@/features/playlists/types/playlists.types';
 import type { TrackListItem } from '@/components/shared/TrackList.vue';
 import type { Track } from '@/features/player/types/player.types';
@@ -134,7 +135,9 @@ watch(debouncedSearch, () => {
   }
 });
 
-function focusSearch() {
+const searchInputRef = ref<SearchInputExpose | null>(null);
+
+function focusSearch(): void {
   if (containerRef.value) {
     const scrollArea = containerRef.value.closest('.music-page__scroll-area');
     if (scrollArea) {
@@ -142,12 +145,7 @@ function focusSearch() {
     }
   }
   setTimeout(() => {
-    const searchInput = document.querySelector(
-      '.playlist-page__search-input'
-    ) as HTMLInputElement | null;
-    if (searchInput) {
-      searchInput.focus();
-    }
+    searchInputRef.value?.focus();
   }, 100);
 }
 
@@ -506,30 +504,14 @@ const showStickyMobileMenu = ref(false);
       </template>
 
       <template #center-header>
-        <div class="playlist-page__search-bar">
-          <AppIcon
-            v-if="status === 'pending' && playlist"
-            name="ph:spinner-gap"
-            class="playlist-page__search-icon spin" />
-          <AppIcon v-else name="ph:magnifying-glass" class="playlist-page__search-icon" />
-          <input
-            id="playlist-search-input"
-            v-model="searchQuery"
-            type="text"
-            :placeholder="$t('search.localPlaceholder')"
-            :aria-label="$t('search.localPlaceholder')"
-            class="playlist-page__search-input" />
-
-          <div class="playlist-page__search-actions">
-            <button
-              v-if="searchQuery"
-              class="playlist-page__search-clear"
-              :aria-label="$t('search.clear')"
-              @click="searchQuery = ''">
-              <AppIcon name="ph:x" />
-            </button>
-          </div>
-        </div>
+        <AppSearchInput
+          id="playlist-search-input"
+          ref="searchInputRef"
+          v-model="searchQuery"
+          class="playlist-page__search-bar"
+          :loading="status === 'pending' && Boolean(playlist)"
+          :placeholder="$t('search.localPlaceholder')"
+          :aria-label="$t('search.localPlaceholder')" />
       </template>
 
       <template #sticky-subtitle>
@@ -1073,82 +1055,8 @@ const showStickyMobileMenu = ref(false);
   }
 
   &__search-bar {
-    position: relative;
-    display: flex;
-    align-items: center;
-    width: 100%;
     max-width: 400px;
     z-index: 10;
-  }
-
-  &__search-icon {
-    position: absolute;
-    left: var(--space-4);
-    color: var(--color-text-secondary);
-    font-size: var(--text-lg);
-    pointer-events: none;
-    z-index: 2;
-  }
-
-  &__search-input {
-    width: 100%;
-    padding: var(--space-3) 2.5rem var(--space-3) calc(var(--space-4) + 1.5rem + var(--space-2));
-    background: color-mix(in srgb, var(--color-surface-raised) 80%, transparent);
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-full);
-    color: var(--color-text-primary);
-    font-size: var(--text-base);
-    font-family: var(--font-sans);
-    outline: none;
-    transition:
-      border-color var(--transition-fast),
-      box-shadow var(--transition-fast),
-      background-color var(--transition-fast);
-
-    &::placeholder {
-      color: var(--color-text-secondary);
-    }
-
-    &:focus {
-      border-color: var(--color-border-focus);
-      box-shadow: 0 0 0 3px var(--color-ring);
-      background: var(--color-surface);
-    }
-
-    &::-webkit-search-cancel-button {
-      display: none;
-    }
-  }
-
-  &__search-actions {
-    position: absolute;
-    right: var(--space-2);
-    display: flex;
-    align-items: center;
-    gap: var(--space-2);
-    z-index: 2;
-  }
-
-  &__search-clear {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    width: 28px;
-    height: 28px;
-    border: none;
-    background: var(--color-surface-hover);
-    color: var(--color-text-secondary);
-    cursor: pointer;
-    border-radius: var(--radius-full);
-    font-size: var(--text-sm);
-    transition:
-      color var(--transition-fast),
-      background var(--transition-fast);
-
-    &:hover {
-      color: var(--color-text-primary);
-      background: var(--color-surface-raised);
-    }
   }
 
   &__inline-loader {

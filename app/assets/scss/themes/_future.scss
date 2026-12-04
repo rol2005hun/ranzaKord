@@ -380,21 +380,20 @@ html[data-theme='future']:root {
     }
   }
 
-  .search-bar {
-    margin: 0 auto;
-    max-width: 480px;
-
+  .app-search-input {
     &__icon {
       left: 14px;
       font-size: 1rem;
       color: var(--color-text-tertiary);
     }
 
-    &__input {
+    &__field {
       height: 38px;
       padding: 0 40px 0 40px;
-      background: rgba(255, 255, 255, 0.04);
-      border: 1px solid rgba(255, 255, 255, 0.09);
+      background: rgba(9, 12, 22, 0.55);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(255, 255, 255, 0.1);
       border-radius: 11px;
       font-size: 0.875rem;
       transition:
@@ -403,8 +402,8 @@ html[data-theme='future']:root {
         box-shadow 0.22s var(--future-ease);
 
       &:hover:not(:disabled) {
-        background: rgba(255, 255, 255, 0.07);
-        border-color: rgba(255, 255, 255, 0.16);
+        background: rgba(14, 18, 32, 0.72);
+        border-color: rgba(255, 255, 255, 0.18);
       }
 
       &:focus {
@@ -422,6 +421,11 @@ html[data-theme='future']:root {
       right: 8px;
       border-radius: 7px;
     }
+  }
+
+  .search-bar {
+    margin: 0 auto;
+    max-width: 480px;
 
     &__dropdown {
       background: rgba(11, 15, 25, 0.96);

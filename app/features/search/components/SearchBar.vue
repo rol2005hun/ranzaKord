@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import type { SearchInputExpose } from '@/types';
 import type { SearchResult, CategorizedSearchResults } from '../types/search.types';
 
 interface Props {
@@ -16,6 +17,7 @@ const localQuery = ref((route.query.q as string) || '');
 const isDropdownOpen = ref(false);
 const isLoading = ref(false);
 const dropdownItems = ref<SearchResult[]>([]);
+const searchInputRef = ref<SearchInputExpose | null>(null);
 
 let debounceTimer: ReturnType<typeof setTimeout> | null = null;
 
@@ -28,8 +30,7 @@ watch(
   }
 );
 
-function onInput(event: Event) {
-  const text = (event.target as HTMLInputElement).value;
+function onQueryUpdate(text: string): void {
   localQuery.value = text;
 
   if (text.trim().length === 0) {
@@ -47,8 +48,8 @@ function onInput(event: Event) {
       const data = await $fetch<CategorizedSearchResults>(
         useApiUrl(`/api/search?q=${encodeURIComponent(text.trim())}`)
       );
-      const items = [];
-      const seenIds = new Set();
+      const items: SearchResult[] = [];
+      const seenIds = new Set<string>();
 
       if (data && typeof data === 'object') {
         if (data.topResult) {
@@ -75,68 +76,53 @@ function onInput(event: Event) {
   }, 350);
 }
 
-function onFocus() {
+function onFocus(): void {
   if (localQuery.value.trim().length > 0) {
     isDropdownOpen.value = true;
   }
 }
 
-function onBlur() {
+function onBlur(): void {
   setTimeout(() => {
     isDropdownOpen.value = false;
   }, 200);
 }
 
-const inputRef = ref<HTMLInputElement | null>(null);
-
-function onKeyDown(event: KeyboardEvent) {
+function onKeyDown(event: KeyboardEvent): void {
   if (event.key === 'Enter') {
     const text = localQuery.value.trim();
     if (text) {
       isDropdownOpen.value = false;
-      inputRef.value?.blur();
+      searchInputRef.value?.blur();
       router.push({ path: '/search', query: { q: text } });
     }
   } else if (event.key === 'Escape') {
     isDropdownOpen.value = false;
-    inputRef.value?.blur();
+    searchInputRef.value?.blur();
   }
 }
 
-function onClear() {
+function onClear(): void {
   localQuery.value = '';
   isDropdownOpen.value = false;
   dropdownItems.value = [];
-  inputRef.value?.focus();
 }
 </script>
 
 <template>
-  <div class="search-bar" :class="{ 'search-bar--disabled': disabled }">
-    <AppIcon name="ph:magnifying-glass" class="search-bar__icon" />
-    <input
-      id="search-input"
-      ref="inputRef"
-      class="search-bar__input"
-      type="search"
-      :value="localQuery"
-      :disabled="disabled"
-      :placeholder="disabled ? $t('core.offline.disabled') : $t('search.placeholder')"
-      :aria-label="disabled ? $t('core.offline.disabled') : $t('search.placeholder')"
-      autocomplete="off"
-      @input="onInput"
-      @focus="onFocus"
-      @blur="onBlur"
-      @keydown="onKeyDown" />
-
-    <button
-      v-if="localQuery"
-      class="search-bar__clear"
-      :aria-label="$t('search.clear')"
-      @click="onClear">
-      <AppIcon name="ph:x" />
-    </button>
-
+  <AppSearchInput
+    id="search-input"
+    ref="searchInputRef"
+    class="search-bar"
+    :model-value="localQuery"
+    :disabled="disabled"
+    :placeholder="disabled ? $t('core.offline.disabled') : $t('search.placeholder')"
+    :aria-label="disabled ? $t('core.offline.disabled') : $t('search.placeholder')"
+    @update:model-value="onQueryUpdate"
+    @focus="onFocus"
+    @blur="onBlur"
+    @keydown="onKeyDown"
+    @clear="onClear">
     <div v-if="isDropdownOpen && localQuery" class="search-bar__dropdown" @mousedown.prevent>
       <div v-if="isLoading" class="search-bar__dropdown-list">
         <div
@@ -168,91 +154,13 @@ function onClear() {
           @click="isDropdownOpen = false" />
       </div>
     </div>
-  </div>
+  </AppSearchInput>
 </template>
 
-<style lang="scss" scoped>
+<style scoped lang="scss">
 .search-bar {
-  position: relative;
-  display: flex;
-  align-items: center;
-  width: 100%;
   max-width: 600px;
   z-index: 101;
-
-  &--disabled {
-    opacity: 0.45;
-    pointer-events: none;
-
-    .search-bar__input {
-      cursor: not-allowed;
-    }
-  }
-
-  &__icon {
-    position: absolute;
-    left: var(--space-4);
-    color: var(--color-text-secondary);
-    font-size: var(--text-lg);
-    pointer-events: none;
-    z-index: 2;
-  }
-
-  &__input {
-    width: 100%;
-    padding: var(--space-3) var(--space-4) var(--space-3)
-      calc(var(--space-4) + 1.5rem + var(--space-2));
-    background: var(--color-surface);
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-full);
-    color: var(--color-text-primary);
-    font-size: var(--text-base);
-    font-family: var(--font-sans);
-    outline: none;
-    position: relative;
-    z-index: 1;
-    transition:
-      border-color var(--transition-fast),
-      box-shadow var(--transition-fast);
-
-    &::placeholder {
-      color: var(--color-text-secondary);
-    }
-
-    &:focus {
-      border-color: var(--color-border-focus);
-      box-shadow: 0 0 0 3px var(--color-ring);
-    }
-
-    &::-webkit-search-cancel-button {
-      display: none;
-    }
-  }
-
-  &__clear {
-    position: absolute;
-    right: var(--space-3);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    width: 28px;
-    height: 28px;
-    border: none;
-    background: var(--color-surface-hover);
-    color: var(--color-text-secondary);
-    cursor: pointer;
-    border-radius: var(--radius-full);
-    font-size: var(--text-sm);
-    z-index: 2;
-    transition:
-      color var(--transition-fast),
-      background var(--transition-fast);
-
-    &:hover {
-      color: var(--color-text-primary);
-      background: var(--color-surface-raised);
-    }
-  }
 
   &__dropdown {
     position: absolute;

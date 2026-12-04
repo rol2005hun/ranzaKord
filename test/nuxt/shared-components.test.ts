@@ -8,6 +8,7 @@ import AppCheckbox from '@/components/shared/Checkbox.vue';
 import AppIcon from '@/components/shared/Icon.vue';
 import AppInput from '@/components/shared/Input.vue';
 import AppModal from '@/components/shared/Modal.vue';
+import AppSearchInput from '@/components/shared/SearchInput.vue';
 import AppSelect from '@/components/shared/Select.vue';
 import AppSpinner from '@/components/shared/Spinner.vue';
 import AppTextarea from '@/components/shared/Textarea.vue';
@@ -439,6 +440,37 @@ describe('Shared Components', () => {
 
       wrapper.unmount();
       host.remove();
+    });
+  });
+
+  describe('SearchInput', () => {
+    it('emits update:modelValue on input and clears when clicking clear button', async () => {
+      const wrapper = await mountSuspended(AppSearchInput, {
+        props: { modelValue: 'test', placeholder: 'Search tracks' }
+      });
+
+      const input = wrapper.find('.app-search-input__field');
+      expect(input.exists()).toBe(true);
+      expect(input.attributes('placeholder')).toBe('Search tracks');
+
+      await input.setValue('hello');
+      expect(wrapper.emitted('update:modelValue')?.[0]).toEqual(['hello']);
+
+      const clearBtn = wrapper.find('.app-search-input__clear');
+      expect(clearBtn.exists()).toBe(true);
+      await clearBtn.trigger('click');
+      expect(wrapper.emitted('update:modelValue')?.[1]).toEqual(['']);
+      expect(wrapper.emitted('clear')).toHaveLength(1);
+    });
+
+    it('hides clear button when empty or disabled and shows spinner when loading', async () => {
+      const wrapper = await mountSuspended(AppSearchInput, {
+        props: { modelValue: '', loading: true, disabled: true }
+      });
+
+      expect(wrapper.find('.app-search-input--disabled').exists()).toBe(true);
+      expect(wrapper.find('.app-search-input__clear').exists()).toBe(false);
+      expect(wrapper.find('.app-search-input__icon--spin').exists()).toBe(true);
     });
   });
 });
