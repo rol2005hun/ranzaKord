@@ -1388,17 +1388,27 @@ html[data-theme='future']:root {
     }
 
     &__track {
+      position: relative;
       border-radius: 12px;
       border-bottom: 1px solid rgba(255, 255, 255, 0.035);
       transition:
-        background-color 0.18s var(--future-ease),
-        box-shadow 0.18s var(--future-ease),
-        transform 0.18s var(--future-ease);
+        background-color 0.2s var(--future-ease),
+        border-color 0.2s var(--future-ease),
+        box-shadow 0.2s var(--future-ease),
+        transform 0.2s var(--future-ease);
 
       &:hover {
-        background-color: rgba(255, 255, 255, 0.055);
-        box-shadow: inset 3px 0 0 var(--color-primary);
-        transform: translateX(3px);
+        z-index: 1;
+        background-color: rgba(255, 255, 255, 0.08);
+        border-bottom-color: transparent;
+        box-shadow:
+          0 8px 24px rgba(0, 0, 0, 0.36),
+          inset 0 1px 0 rgba(255, 255, 255, 0.09);
+        transform: translateY(-1px);
+      }
+
+      &--playing {
+        background-color: color-mix(in srgb, var(--color-primary) 10%, rgba(255, 255, 255, 0.02));
       }
     }
 
