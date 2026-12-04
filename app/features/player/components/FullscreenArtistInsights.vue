@@ -183,7 +183,7 @@ onUnmounted(() => {
               <img
                 v-if="item.thumbnailUrl"
                 :src="item.thumbnailUrl"
-                :alt="item.name"
+                alt=""
                 referrerpolicy="no-referrer" />
               <span v-else>{{ idx + 1 }}</span>
             </button>
@@ -301,7 +301,7 @@ onUnmounted(() => {
                   <img
                     v-if="activeArtist.thumbnailUrl"
                     :src="activeArtist.thumbnailUrl"
-                    :alt="activeArtist.name"
+                    alt=""
                     referrerpolicy="no-referrer" />
                   <AppIcon v-else name="ph:microphone-stage-fill" />
                 </div>
@@ -480,7 +480,7 @@ onUnmounted(() => {
                 <img
                   v-if="song.thumbnailUrl"
                   :src="song.thumbnailUrl"
-                  :alt="song.title"
+                  alt=""
                   class="artist-insight-card__track-thumb"
                   referrerpolicy="no-referrer" />
                 <div class="artist-insight-card__track-meta">
@@ -518,7 +518,7 @@ onUnmounted(() => {
                   <img
                     v-if="album.thumbnailUrl"
                     :src="album.thumbnailUrl"
-                    :alt="album.title"
+                    alt=""
                     referrerpolicy="no-referrer" />
                   <AppIcon v-else name="ph:vinyl-record" />
                 </div>
