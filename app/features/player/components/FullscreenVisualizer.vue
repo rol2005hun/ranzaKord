@@ -1345,7 +1345,7 @@ function scrollToInsights() {
     gap: 1.5rem;
     pointer-events: auto;
     width: calc(100% - 4rem);
-    max-width: 1200px;
+    max-width: 960px;
     margin: 0 auto;
     position: relative;
     z-index: 10;
@@ -1420,7 +1420,7 @@ function scrollToInsights() {
     align-items: center;
     justify-content: center;
     gap: 0.5rem;
-    flex: 0 1 560px;
+    flex: 0 1 380px;
     width: 100%;
 
     @media (max-width: 768px) {
