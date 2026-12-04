@@ -21,17 +21,9 @@ const isDesktopTauri = computed(
     !/Android|iPhone|iPad|iPod/i.test(navigator.userAgent)
 );
 
-const isMoreMenuOpen = ref(false);
 const isNativeFullscreen = ref(false);
 const isScrollHintVisible = ref(false);
 let scrollHintTimer: number | null = null;
-const moreMenuBtnRef = ref<HTMLElement | null>(null);
-const extraControlsRef = ref<HTMLElement | null>(null);
-
-onClickOutside(moreMenuBtnRef, (event: Event) => {
-  if (extraControlsRef.value?.contains(event.target as Node)) return;
-  isMoreMenuOpen.value = false;
-});
 const playlistsStore = usePlaylistsStore();
 const { connect: connectVisualizer } = useAudioVisualizer();
 const { drawVisualizer } = useCanvasVisualizer();
@@ -890,50 +882,34 @@ function scrollToInsights() {
           </div>
 
           <div class="fullscreen-visualizer__right-controls">
-            <div class="fullscreen-visualizer__more-wrapper">
-              <button
-                ref="moreMenuBtnRef"
-                class="fullscreen-visualizer__action-btn"
-                :class="{ 'fullscreen-visualizer__action-btn--active': isMoreMenuOpen }"
-                :data-tooltip="$t('core.actions.more')"
-                :aria-label="$t('core.actions.more')"
-                @click.stop="isMoreMenuOpen = !isMoreMenuOpen">
-                <AppIcon name="ph:dots-three-vertical-bold" />
-              </button>
-              <div
-                ref="extraControlsRef"
-                class="fullscreen-visualizer__extra-controls"
-                :class="{ 'is-open': isMoreMenuOpen }">
-                <button
-                  v-if="isDesktopTauri"
-                  class="fullscreen-visualizer__action-btn"
-                  :data-tooltip="$t('core.miniPlayer')"
-                  :aria-label="$t('core.miniPlayer')"
-                  @click.stop="layoutStore.toggleMiniPlayer()">
-                  <AppIcon name="ph:picture-in-picture-fill" />
-                </button>
-                <SleepTimerButton />
-                <button
-                  class="fullscreen-visualizer__action-btn"
-                  :class="{ 'fullscreen-visualizer__action-btn--active': player.isKaraoke.value }"
-                  :data-tooltip="$t('player.karaokeMode')"
-                  :aria-label="$t('player.karaokeMode')"
-                  @click.stop="player.toggleKaraoke()">
-                  <AppIcon name="ph:magic-wand" />
-                </button>
-                <button
-                  class="fullscreen-visualizer__action-btn"
-                  :class="{
-                    'fullscreen-visualizer__action-btn--active':
-                      isLyricsActive || layoutStore.isMobileLyricsOpen
-                  }"
-                  :data-tooltip="$t('player.lyrics')"
-                  :aria-label="$t('player.lyrics')"
-                  @click.stop="toggleLyrics()">
-                  <AppIcon name="ph:microphone-stage" />
-                </button>
-              </div>
-            </div>
+            <button
+              v-if="isDesktopTauri"
+              class="fullscreen-visualizer__action-btn"
+              :data-tooltip="$t('core.miniPlayer')"
+              :aria-label="$t('core.miniPlayer')"
+              @click.stop="layoutStore.toggleMiniPlayer()">
+              <AppIcon name="ph:picture-in-picture-fill" />
+            </button>
+            <SleepTimerButton />
+            <button
+              class="fullscreen-visualizer__action-btn"
+              :class="{ 'fullscreen-visualizer__action-btn--active': player.isKaraoke.value }"
+              :data-tooltip="$t('player.karaokeMode')"
+              :aria-label="$t('player.karaokeMode')"
+              @click.stop="player.toggleKaraoke()">
+              <AppIcon name="ph:magic-wand" />
+            </button>
+            <button
+              class="fullscreen-visualizer__action-btn"
+              :class="{
+                'fullscreen-visualizer__action-btn--active':
+                  isLyricsActive || layoutStore.isMobileLyricsOpen
+              }"
+              :data-tooltip="$t('player.lyrics')"
+              :aria-label="$t('player.lyrics')"
+              @click.stop="toggleLyrics()">
+              <AppIcon name="ph:microphone-stage" />
+            </button>
 
             <div class="fullscreen-visualizer__volume">
               <button
@@ -1634,7 +1610,7 @@ function scrollToInsights() {
     display: flex;
     align-items: center;
     justify-content: flex-end;
-    gap: 1rem;
+    gap: 0.5rem;
     flex: 1 1 0;
     min-width: 0;
 
@@ -1642,6 +1618,8 @@ function scrollToInsights() {
       justify-content: center;
       width: 100%;
       flex: none;
+      flex-wrap: wrap;
+      gap: 0.375rem;
     }
   }
 
@@ -1649,65 +1627,6 @@ function scrollToInsights() {
     display: flex;
     align-items: center;
     gap: 0.5rem;
-  }
-
-  &__more-wrapper {
-    position: relative;
-    display: flex;
-    align-items: center;
-  }
-
-  &__extra-controls {
-    display: none;
-
-    &.is-open {
-      display: grid;
-      grid-template-columns: repeat(2, 36px);
-      grid-auto-rows: 36px;
-      place-items: center;
-      gap: var(--space-2);
-      position: absolute;
-      bottom: calc(100% + var(--space-4));
-      left: 50%;
-      transform: translateX(-50%);
-      padding: var(--space-3);
-      background: rgba(20, 20, 24, 0.92);
-      backdrop-filter: blur(16px);
-      -webkit-backdrop-filter: blur(16px);
-      border: 1px solid rgba(255, 255, 255, 0.1);
-      border-radius: var(--radius-lg);
-      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5);
-      z-index: 20;
-    }
-
-    .fullscreen-visualizer__action-btn,
-    :deep(.sleep-timer__btn) {
-      width: 36px;
-      height: 36px;
-      border-radius: var(--radius-full);
-      font-size: 20px;
-      color: rgba(255, 255, 255, 0.7);
-      transform: none;
-
-      &:hover:not(:disabled) {
-        color: white;
-        background-color: rgba(255, 255, 255, 0.1);
-        transform: none;
-      }
-    }
-
-    .fullscreen-visualizer__action-btn--active,
-    :deep(.sleep-timer__btn--active) {
-      color: var(--color-primary);
-
-      &:hover:not(:disabled) {
-        color: var(--color-primary);
-      }
-
-      &::after {
-        bottom: 3px;
-      }
-    }
   }
 
   &__slider {
