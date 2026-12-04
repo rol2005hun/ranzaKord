@@ -409,15 +409,6 @@ onClickOutside(moreMenuBtnRef, (e) => {
               </button>
             </AppTooltip>
             <SleepTimerButton />
-            <AppTooltip :text="$t('player.fullscreenVisualizer')">
-              <button
-                class="player-bar__btn"
-                :class="{ 'player-bar__btn--active': layoutStore.isFullscreenVisualizer }"
-                :aria-label="$t('player.fullscreenVisualizer')"
-                @click="layoutStore.toggleFullscreenVisualizer()">
-                <AppIcon name="ph:monitor-play-bold" />
-              </button>
-            </AppTooltip>
             <AppTooltip :text="$t('player.karaokeMode')">
               <button
                 class="player-bar__btn"
@@ -474,6 +465,16 @@ onClickOutside(moreMenuBtnRef, (e) => {
             @input="onVolumeInput" />
           <AppSkeleton v-else height="4px" width="100px" class="player-bar__slider--volume" />
         </div>
+
+        <AppTooltip :text="$t('player.fullscreenVisualizer')">
+          <button
+            class="player-bar__btn player-bar__fullscreen-btn"
+            :class="{ 'player-bar__btn--active': layoutStore.isFullscreenVisualizer }"
+            :aria-label="$t('player.fullscreenVisualizer')"
+            @click="layoutStore.toggleFullscreenVisualizer()">
+            <AppIcon name="ph:corners-out-bold" />
+          </button>
+        </AppTooltip>
       </div>
     </aside>
 
