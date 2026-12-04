@@ -56,9 +56,21 @@ export default defineEventHandler(
           }>;
         };
       }>;
+      menu?: {
+        items?: Array<{
+          text?: { toString?: () => string };
+          endpoint?: {
+            payload?: { browseId?: string };
+          };
+        }>;
+      };
     };
 
-    const parseItem = (rawItem: unknown, forceType?: SearchResultType): SearchResult | null => {
+    const parseItem = (
+      rawItem: unknown,
+      forceType?: SearchResultType,
+      fallbackArtist?: { name: string; id?: string }
+    ): SearchResult | null => {
       const item = rawItem as YTItem;
       const id =
         item.id ||
@@ -207,6 +219,31 @@ export default defineEventHandler(
         }
       }
 
+      if (!artistId && item.menu?.items) {
+        for (const menuItem of item.menu.items) {
+          const menuText = menuItem.text?.toString?.().toLowerCase() || '';
+          const browseId = menuItem.endpoint?.payload?.browseId;
+          if (
+            browseId &&
+            browseId.startsWith('UC') &&
+            (menuText.includes('artist') || menuText.includes('előadó'))
+          ) {
+            artistId = browseId;
+            break;
+          }
+        }
+      }
+
+      if (!artistName && fallbackArtist?.name) {
+        artistName = fallbackArtist.name;
+        if (!artistId && fallbackArtist.id) {
+          artistId = fallbackArtist.id;
+        }
+        if (artists.length === 0) {
+          artists = [{ name: artistName, id: artistId }];
+        }
+      }
+
       let thumbnail = '';
       const thumbs =
         item.thumbnails ||
@@ -328,6 +365,18 @@ export default defineEventHandler(
             (section as unknown as { title?: { toString: () => string } }).title
               ?.toString()
               ?.toLowerCase() || '';
+          const cardSection = section as unknown as {
+            type?: string;
+            title?: { toString: () => string };
+            on_tap?: { payload?: { browseId?: string } };
+          };
+          const cardBrowseId = cardSection.on_tap?.payload?.browseId;
+          const fallbackArtist =
+            cardSection.type === 'MusicCardShelf' &&
+            cardSection.title?.toString() &&
+            cardBrowseId?.startsWith('UC')
+              ? { name: cardSection.title.toString(), id: cardBrowseId }
+              : undefined;
           if (!('contents' in section) || !Array.isArray(section.contents)) continue;
 
           for (const item of section.contents) {
@@ -341,7 +390,7 @@ export default defineEventHandler(
             else if (sectionTitle.includes('playlist') || sectionTitle.includes('lejátszási lista'))
               forcedType = 'playlist';
 
-            const parsed = parseItem(item, forcedType);
+            const parsed = parseItem(item, forcedType, fallbackArtist);
             if (parsed) {
               if (sectionTitle.includes('top result') || sectionTitle.includes('legjobb találat')) {
                 if (!response.topResult) response.topResult = parsed;
