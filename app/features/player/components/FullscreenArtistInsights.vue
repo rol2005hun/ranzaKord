@@ -435,9 +435,24 @@ onUnmounted(() => {
                   </button>
                 </div>
               </div>
-              <p v-else class="artist-insight-card__empty">
-                {{ $t('player.artistInsights.noConcerts') }}
-              </p>
+              <div v-else class="artist-insight-card__concerts-empty">
+                <p class="artist-insight-card__empty">
+                  {{ $t('player.artistInsights.noConcerts') }}
+                </p>
+                <div class="artist-insight-card__links">
+                  <button
+                    type="button"
+                    class="artist-insight-card__link-chip"
+                    @click="
+                      openExternal(
+                        `https://www.bandsintown.com/search?query=${encodeURIComponent(activeArtist.name)}`
+                      )
+                    ">
+                    <span>{{ $t('player.artistInsights.searchConcerts') }}</span>
+                    <AppIcon name="ph:arrow-square-out" />
+                  </button>
+                </div>
+              </div>
             </div>
           </div>
 
@@ -908,6 +923,13 @@ onUnmounted(() => {
     display: flex;
     flex-direction: column;
     gap: 0.65rem;
+  }
+
+  &__concerts-empty {
+    display: flex;
+    flex-direction: column;
+    gap: 0.9rem;
+    flex: 1;
   }
 
   &__concert {

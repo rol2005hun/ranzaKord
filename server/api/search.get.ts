@@ -148,7 +148,10 @@ export default defineEventHandler(
       }
 
       if (artistName) {
-        artistName = artistName.replace(/,([^\s])/g, ', $1');
+        artistName = artistName.replace(/,([^\s])/g, ', $1').trim();
+        if (/^\d+:\d{2}(?::\d{2})?$/.test(artistName)) {
+          artistName = '';
+        }
       }
 
       let artistId: string | undefined = undefined;
@@ -186,17 +189,20 @@ export default defineEventHandler(
           const rawText = item.flex_columns[1].title.runs
             .map((r: { text?: string }) => r.text || '')
             .join('');
-          const parts = rawText.split('•').map((s: string) => s.trim());
-          const firstPart = parts[0];
-          const secondPart = parts[1];
-          if (
-            parts.length > 1 &&
-            firstPart &&
-            (firstPart.toLowerCase() === 'song' || firstPart.toLowerCase() === 'zene')
-          ) {
-            artistName = secondPart || '';
-          } else if (parts.length > 0 && firstPart) {
-            artistName = firstPart;
+          const parts = rawText
+            .split('•')
+            .map((s: string) => s.trim())
+            .filter(
+              (s: string) =>
+                Boolean(s) &&
+                !/^\d+:\d{2}(?::\d{2})?$/.test(s) &&
+                !/^(song|zene|dal|video|videó|single|ep|album|playlist|lejátszási lista)$/i.test(
+                  s
+                ) &&
+                !/(plays|views|megtekintés|lejátszás|feliratkozó|subscribers)/i.test(s)
+            );
+          if (parts.length > 0 && parts[0]) {
+            artistName = parts[0];
           }
         }
       }
