@@ -596,7 +596,7 @@ function onVolumeInput(event: Event) {
   z-index: var(--z-player);
   display: grid;
   grid-template-areas: 'left center right';
-  grid-template-columns: 1fr 2fr 1fr;
+  grid-template-columns: minmax(140px, 1fr) minmax(240px, 1.5fr) auto;
   align-items: center;
   gap: var(--space-4);
   padding: 0 var(--space-6);
@@ -634,7 +634,14 @@ function onVolumeInput(event: Event) {
     align-items: center;
     justify-content: flex-end;
     min-width: 0;
-    gap: var(--space-2);
+    gap: var(--space-1);
+
+    .player-bar__btn,
+    :deep(.sleep-timer__btn) {
+      width: 30px;
+      height: 30px;
+      font-size: 18px;
+    }
   }
 
   &__volume {
@@ -956,12 +963,23 @@ function onVolumeInput(event: Event) {
     gap: var(--space-3);
     padding: 0 var(--space-4);
 
+    &__controls {
+      gap: var(--space-2);
+    }
+
     &__right {
-      gap: var(--space-1);
+      gap: 2px;
+
+      .player-bar__btn,
+      :deep(.sleep-timer__btn) {
+        width: 28px;
+        height: 28px;
+        font-size: 16px;
+      }
     }
 
     &__slider--volume {
-      width: 68px;
+      width: 56px;
     }
   }
 
@@ -969,7 +987,7 @@ function onVolumeInput(event: Event) {
     grid-template-areas:
       'left controls right'
       'progress progress progress';
-    grid-template-columns: 1fr auto 1fr;
+    grid-template-columns: minmax(0, 1fr) auto auto;
     grid-template-rows: auto auto;
     gap: var(--space-2);
     padding: var(--space-2) var(--space-3);
@@ -1002,11 +1020,24 @@ function onVolumeInput(event: Event) {
     }
 
     &__right {
-      gap: var(--space-1);
+      gap: 2px;
+
+      .player-bar__btn,
+      :deep(.sleep-timer__btn) {
+        width: 26px;
+        height: 26px;
+        font-size: 15px;
+      }
     }
 
     &__slider--volume {
-      width: 80px;
+      width: 48px;
+    }
+
+    @media (max-width: 680px) {
+      &__slider--volume {
+        display: none;
+      }
     }
 
     &__artwork {
