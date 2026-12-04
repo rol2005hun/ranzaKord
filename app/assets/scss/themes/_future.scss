@@ -147,12 +147,8 @@ html[data-theme='future']:root {
 
   .music-layout {
     background: transparent;
-    padding: 0 0 calc(104px + var(--safe-area-bottom)) 0;
+    padding: 0 0 calc(var(--player-height, 88px) + var(--safe-area-bottom)) 0;
     gap: 0;
-
-    @media (max-width: 860px) {
-      padding: 0 0 calc(var(--player-height, 88px) + var(--safe-area-bottom)) 0;
-    }
 
     &__content {
       background: linear-gradient(180deg, rgba(10, 13, 22, 0.72) 0%, rgba(5, 6, 10, 0.92) 100%);
@@ -596,23 +592,24 @@ html[data-theme='future']:root {
   }
 
   .player-bar {
-    left: 12px;
-    right: 12px;
-    bottom: 12px;
+    left: 0;
+    right: 0;
+    bottom: 0;
     max-width: none;
-    border-radius: 1.5rem;
-    background: rgba(9, 12, 21, 0.82);
+    border-radius: 0;
+    background: rgba(9, 12, 21, 0.86);
     backdrop-filter: blur(28px) saturate(1.6);
     -webkit-backdrop-filter: blur(28px) saturate(1.6);
-    border: 1px solid rgba(255, 255, 255, 0.12);
-    box-shadow: var(--future-shadow-elevated);
+    border: none;
+    border-top: 1px solid rgba(255, 255, 255, 0.1);
+    box-shadow: 0 -14px 40px rgba(0, 0, 0, 0.55);
 
     @media (min-width: 861px) {
       grid-template-areas: 'left center right';
       grid-template-columns: minmax(0, 1fr) minmax(320px, 46%) minmax(0, 1fr);
       gap: 1rem;
       padding: 0.6rem 1.5rem;
-      height: 82px;
+      height: var(--player-height, 88px);
     }
 
     @media (min-width: 861px) and (max-width: 1200px) {
@@ -623,16 +620,6 @@ html[data-theme='future']:root {
       .player-bar__slider--volume {
         width: 72px;
       }
-    }
-
-    @media (max-width: 860px) {
-      left: 0;
-      right: 0;
-      bottom: 0;
-      border-radius: 1.25rem 1.25rem 0 0;
-      border-left: none;
-      border-right: none;
-      border-bottom: none;
     }
 
     &__left {
