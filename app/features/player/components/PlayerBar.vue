@@ -1061,11 +1061,11 @@ function onVolumeInput(event: Event) {
     align-items: center;
     align-content: space-evenly;
     justify-content: space-between;
-    gap: var(--space-2);
+    gap: var(--space-3);
     padding: var(--space-3);
-    padding-bottom: env(safe-area-inset-bottom, 12px);
+    padding-bottom: calc(20px + env(safe-area-inset-bottom, 0px));
     height: auto !important;
-    min-height: 140px !important;
+    min-height: 156px !important;
 
     &__left {
       width: 100%;
