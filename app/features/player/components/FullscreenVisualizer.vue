@@ -264,8 +264,6 @@ watch(
     if (track) {
       if (layoutStore.fullscreenBackgroundMode === 'musicvideo') {
         fetchMusicVideo(track);
-      } else {
-        musicVideoUrl.value = null;
       }
     } else {
       musicVideoUrl.value = null;

@@ -8,7 +8,9 @@ const isLoading = ref<boolean>(false);
 const isNotFound = ref<boolean>(false);
 const lastTrackKey = ref<string>('');
 const videoCache = new Map<string, string>();
+const notFoundCache = new Set<string>();
 const pendingPreloads = new Map<string, Promise<string | null>>();
+let activeRequestId = 0;
 
 function getTrackKey(track: MusicVideoTrackInput): string {
   if (track.videoId) {
@@ -47,12 +49,14 @@ export function useMusicVideo() {
     if (!track.title && !artistName) return;
 
     const key = getTrackKey(track);
-    if (videoCache.has(key) || pendingPreloads.has(key)) return;
+    if (videoCache.has(key) || notFoundCache.has(key) || pendingPreloads.has(key)) return;
 
     const promise = requestVideoUrl(track)
       .then((url) => {
         if (url) {
           videoCache.set(key, url);
+        } else {
+          notFoundCache.add(key);
         }
         return url;
       })
@@ -70,6 +74,7 @@ export function useMusicVideo() {
     const key = getTrackKey(track);
 
     if (key === lastTrackKey.value && (musicVideoUrl.value || isNotFound.value)) {
+      isLoading.value = false;
       return;
     }
 
@@ -84,46 +89,65 @@ export function useMusicVideo() {
       return;
     }
 
+    if (notFoundCache.has(key)) {
+      isNotFound.value = true;
+      isLoading.value = false;
+      return;
+    }
+
+    const requestId = ++activeRequestId;
     isLoading.value = true;
 
     try {
       if (!track.title && !artistName && !track.videoId) {
+        notFoundCache.add(key);
         isNotFound.value = true;
         return;
       }
 
-      let streamUrl: string | null = null;
-      const pending = pendingPreloads.get(key);
-      if (pending) {
-        streamUrl = await pending;
-      } else {
-        streamUrl = await requestVideoUrl(track);
-        if (streamUrl) {
-          videoCache.set(key, streamUrl);
-        }
+      let pending = pendingPreloads.get(key);
+      if (!pending) {
+        pending = requestVideoUrl(track)
+          .then((url) => {
+            if (url) {
+              videoCache.set(key, url);
+            } else {
+              notFoundCache.add(key);
+            }
+            return url;
+          })
+          .catch(() => null)
+          .finally(() => {
+            pendingPreloads.delete(key);
+          });
+        pendingPreloads.set(key, pending);
       }
 
-      if (lastTrackKey.value !== key) return;
+      const streamUrl = await pending;
+      if (requestId !== activeRequestId || lastTrackKey.value !== key) return;
 
       if (streamUrl) {
         musicVideoUrl.value = streamUrl;
       } else {
+        notFoundCache.add(key);
         isNotFound.value = true;
       }
     } catch {
-      if (lastTrackKey.value === key) {
+      if (requestId === activeRequestId && lastTrackKey.value === key) {
         isNotFound.value = true;
       }
     } finally {
-      if (lastTrackKey.value === key) {
+      if (requestId === activeRequestId) {
         isLoading.value = false;
       }
     }
   }
 
   function resetMusicVideo(): void {
+    activeRequestId++;
     if (lastTrackKey.value) {
       videoCache.delete(lastTrackKey.value);
+      notFoundCache.delete(lastTrackKey.value);
     }
     musicVideoUrl.value = null;
     isNotFound.value = false;
@@ -132,7 +156,9 @@ export function useMusicVideo() {
   }
 
   function clearVideoCache(): void {
+    activeRequestId++;
     videoCache.clear();
+    notFoundCache.clear();
     pendingPreloads.clear();
   }
 

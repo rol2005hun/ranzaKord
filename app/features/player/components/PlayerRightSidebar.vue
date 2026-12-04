@@ -153,8 +153,6 @@ watch(
       fetchLyrics(track);
       if (layoutStore.sidebarBackgroundMode === 'musicvideo') {
         fetchMusicVideo(track);
-      } else {
-        musicVideoUrl.value = null;
       }
     } else {
       musicVideoUrl.value = null;
