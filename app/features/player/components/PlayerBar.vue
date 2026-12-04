@@ -596,7 +596,7 @@ function onVolumeInput(event: Event) {
   z-index: var(--z-player);
   display: grid;
   grid-template-areas: 'left center right';
-  grid-template-columns: minmax(140px, 1fr) minmax(240px, 1.5fr) auto;
+  grid-template-columns: minmax(0, 1fr) minmax(280px, 1.5fr) minmax(0, 1fr);
   align-items: center;
   gap: var(--space-4);
   padding: 0 var(--space-6);
@@ -959,7 +959,8 @@ function onVolumeInput(event: Event) {
     display: none;
   }
 
-  @media (max-width: 1120px) {
+  @media (max-width: 1200px) {
+    grid-template-columns: minmax(140px, 1fr) minmax(240px, 1.5fr) auto;
     gap: var(--space-3);
     padding: 0 var(--space-4);
 
