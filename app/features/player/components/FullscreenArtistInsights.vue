@@ -1,4 +1,8 @@
 <script setup lang="ts">
+import { openUrl } from '@tauri-apps/plugin-opener';
+
+import { isTauriApp } from '@/utils/tauri';
+
 import type { ArtistInsight } from '@/features/player/types/artistInsights.types';
 import type { SearchResult } from '@/features/search/types/search.types';
 
@@ -82,7 +86,11 @@ function playTopTrack(songs: SearchResult[], index: number): void {
   player.playQueue(queue, index, true);
 }
 
-function openExternal(url: string): void {
+async function openExternal(url: string): Promise<void> {
+  if (isTauriApp()) {
+    await openUrl(url).catch(() => {});
+    return;
+  }
   if (typeof window !== 'undefined') {
     window.open(url, '_blank', 'noopener,noreferrer');
   }
