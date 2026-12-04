@@ -482,7 +482,7 @@ async function resolveCandidate(
     }
     streamRes.body?.cancel();
 
-    if (format.content_length && format.content_length > 1048576 && candidate.client !== 'IOS') {
+    if (format.content_length && format.content_length > 1048576) {
       const testRange2: ByteRange = { start: 1048576, end: 1049600 };
       const { res: streamRes2 } = await fetchYouTubeStream(
         candidateUrl,
@@ -537,14 +537,15 @@ async function discoverStream(
   event: H3Event,
   vid: string,
   streamType: string,
-  debugInfo: Record<string, string>
+  debugInfo: Record<string, string>,
+  excludedClients?: Set<ClientType>
 ): Promise<CachedStream | null> {
   const innertube = await createInnertube(true);
   const isTvOAuth = Boolean(innertube.session.logged_in && innertube.session.oauth?.oauth2_tokens);
   const webInnertube = await createInnertube(false, true);
   const cleanInnertube = await createInnertube(false, false);
 
-  const allSpecs: CandidateSpec[] =
+  const rawSpecs: CandidateSpec[] =
     streamType === 'video'
       ? [
           { client: 'VISIONOS', useAuth: false },
@@ -568,6 +569,7 @@ async function discoverStream(
           { client: 'ANDROID_VR', useAuth: false },
           ...(isTvOAuth ? [{ client: 'TV' as ClientType, useAuth: true }] : [])
         ];
+  const allSpecs = rawSpecs.filter((s) => !excludedClients?.has(s.client));
 
   const discoveryStart = Date.now();
 
@@ -756,18 +758,27 @@ export default defineEventHandler(async (event) => {
   }
 
   const debugInfo: Record<string, string> = {};
+  const excludedClients = new Set<ClientType>();
 
-  let discoveryPromise = inFlightDiscovery.get(cacheKey);
-  if (!discoveryPromise) {
-    discoveryPromise = discoverStream(event, vid, streamType, debugInfo);
-    inFlightDiscovery.set(cacheKey, discoveryPromise);
-  }
+  for (let attempt = 0; attempt < 2; attempt++) {
+    let discoveryPromise = attempt === 0 ? inFlightDiscovery.get(cacheKey) : undefined;
+    if (!discoveryPromise) {
+      discoveryPromise = discoverStream(event, vid, streamType, debugInfo, excludedClients);
+      if (attempt === 0) {
+        inFlightDiscovery.set(cacheKey, discoveryPromise);
+      }
+    }
 
-  const discovered = await discoveryPromise.finally(() => {
-    inFlightDiscovery.delete(cacheKey);
-  });
+    const discovered = await discoveryPromise.finally(() => {
+      if (attempt === 0) {
+        inFlightDiscovery.delete(cacheKey);
+      }
+    });
 
-  if (discovered) {
+    if (!discovered) {
+      break;
+    }
+
     streamCache.set(cacheKey, discovered);
 
     const validRange = getValidRange(parsedRange, discovered.contentLength, discovered.client);
@@ -800,6 +811,7 @@ export default defineEventHandler(async (event) => {
     }
 
     streamCache.delete(cacheKey);
+    excludedClients.add(discovered.client);
     debugInfo[discovered.client] = `Stream fetch failed: ${statusText || 'unknown error'}`;
   }
 
