@@ -72,7 +72,8 @@ function closeDropdown() {
     <div class="app-navbar__left">
       <button
         class="app-navbar__mobile-menu"
-        :aria-label="$t('playlists.title')"
+        :aria-label="$t('core.nav.menu')"
+        :data-tooltip="$t('core.nav.menu')"
         data-tooltip-position="bottom"
         @click="emit('open-playlists')">
         <AppIcon name="ph:list" />
