@@ -23,6 +23,8 @@ const isDesktopTauri = computed(
 
 const isMoreMenuOpen = ref(false);
 const isNativeFullscreen = ref(false);
+const isScrollHintVisible = ref(false);
+let scrollHintTimer: number | null = null;
 const moreMenuBtnRef = ref<HTMLElement | null>(null);
 const extraControlsRef = ref<HTMLElement | null>(null);
 
@@ -432,6 +434,10 @@ onUnmounted(() => {
     ro.disconnect();
     ro = null;
   }
+  if (scrollHintTimer !== null) {
+    window.clearTimeout(scrollHintTimer);
+    scrollHintTimer = null;
+  }
   document.removeEventListener('fullscreenchange', onFullscreenChange);
   window.removeEventListener('keydown', onKeyDown);
   exitNativeFullscreen().catch(() => {});
@@ -500,6 +506,35 @@ function closeFullscreen() {
   layoutStore.toggleFullscreenVisualizer();
 }
 
+function showScrollHintBriefly() {
+  if (containerRef.value && containerRef.value.scrollTop > 40) {
+    isScrollHintVisible.value = false;
+    return;
+  }
+  isScrollHintVisible.value = true;
+  if (scrollHintTimer !== null) {
+    window.clearTimeout(scrollHintTimer);
+  }
+  scrollHintTimer = window.setTimeout(() => {
+    isScrollHintVisible.value = false;
+    scrollHintTimer = null;
+  }, 2500);
+}
+
+function pauseScrollHintHide() {
+  if (scrollHintTimer !== null) {
+    window.clearTimeout(scrollHintTimer);
+    scrollHintTimer = null;
+  }
+}
+
+function onVisualizerScroll() {
+  if (containerRef.value && containerRef.value.scrollTop > 40) {
+    isScrollHintVisible.value = false;
+    pauseScrollHintHide();
+  }
+}
+
 function scrollToInsights() {
   if (!containerRef.value) return;
   containerRef.value.scrollTo({
@@ -516,7 +551,10 @@ function scrollToInsights() {
       ref="containerRef"
       class="fullscreen-visualizer"
       role="region"
-      :aria-label="$t('player.fullscreenVisualizer')">
+      :aria-label="$t('player.fullscreenVisualizer')"
+      @mousemove.passive="showScrollHintBriefly"
+      @touchstart.passive="showScrollHintBriefly"
+      @scroll.passive="onVisualizerScroll">
       <div class="fullscreen-visualizer__backdrop" aria-hidden="true">
         <img
           v-if="player.currentTrack.value?.thumbnailUrl"
@@ -914,6 +952,9 @@ function scrollToInsights() {
           v-if="player.currentTrack.value && (artistInsights.length > 0 || isArtistInsightsLoading)"
           type="button"
           class="fullscreen-visualizer__scroll-hint"
+          :class="{ 'fullscreen-visualizer__scroll-hint--visible': isScrollHintVisible }"
+          @mouseenter="pauseScrollHintHide"
+          @mouseleave="showScrollHintBriefly"
           @click="scrollToInsights">
           <span>{{ $t('player.artistInsights.scrollHint') }}</span>
           <AppIcon name="ph:caret-down-bold" />
@@ -1173,7 +1214,7 @@ function scrollToInsights() {
   }
 
   &__scroll-hint {
-    pointer-events: auto;
+    pointer-events: none;
     position: absolute;
     right: 2rem;
     bottom: 2.25rem;
@@ -1190,10 +1231,19 @@ function scrollToInsights() {
     font-weight: 600;
     cursor: pointer;
     z-index: 12;
+    opacity: 0;
+    transform: translateY(10px);
     transition:
+      opacity 0.45s cubic-bezier(0.22, 1, 0.36, 1),
+      transform 0.45s cubic-bezier(0.22, 1, 0.36, 1),
       color 0.2s,
-      background 0.2s,
-      transform 0.2s;
+      background 0.2s;
+
+    &--visible {
+      opacity: 1;
+      transform: translateY(0);
+      pointer-events: auto;
+    }
 
     &:hover {
       color: white;
