@@ -284,7 +284,22 @@ watch(
       isVideoReady.value = false;
       fetchMusicVideo(player.currentTrack.value);
     }
-  }
+  },
+  { immediate: true }
+);
+
+watch(
+  () => layoutStore.isFullscreenVisualizer,
+  (isOpen) => {
+    if (
+      isOpen &&
+      layoutStore.fullscreenBackgroundMode === 'musicvideo' &&
+      player.currentTrack.value
+    ) {
+      fetchMusicVideo(player.currentTrack.value);
+    }
+  },
+  { immediate: true }
 );
 
 watch(
