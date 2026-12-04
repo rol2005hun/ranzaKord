@@ -12,13 +12,45 @@ export function useFullscreenArtistInsights() {
   const player = usePlayer();
   const layoutStore = useLayoutStore();
   const { customFetch } = useApi();
+  const { locale } = useI18n();
 
   const insights = ref<ArtistInsight[]>([]);
   const isLoading = ref(false);
   let activeFetchToken = 0;
 
-  async function fetchArtistInsight(id: string | undefined, name: string): Promise<ArtistInsight> {
-    const cacheKey = `${id || ''}::${name.toLowerCase()}`;
+  async function translateBio(
+    text: string,
+    targetLang: string
+  ): Promise<{ description: string; originalDescription?: string; isTranslated: boolean }> {
+    try {
+      const res = await customFetch<{ translatedText: string; detectedLang?: string }>(
+        '/api/player/translate',
+        {
+          method: 'POST',
+          body: { text, targetLang }
+        }
+      );
+      const translated = res?.translatedText?.trim();
+      const sameLang = res?.detectedLang?.toLowerCase() === targetLang.toLowerCase();
+      if (translated && !sameLang && translated !== text.trim()) {
+        return {
+          description: translated,
+          originalDescription: text,
+          isTranslated: true
+        };
+      }
+    } catch {
+      void 0;
+    }
+    return { description: text, isTranslated: false };
+  }
+
+  async function fetchArtistInsight(
+    id: string | undefined,
+    name: string,
+    targetLang: string
+  ): Promise<ArtistInsight> {
+    const cacheKey = `${id || ''}::${name.toLowerCase()}::${targetLang}`;
     const cached = insightCache.get(cacheKey);
     if (cached) return cached;
 
@@ -35,7 +67,18 @@ export function useFullscreenArtistInsights() {
 
     const rawDesc = detail?.description?.trim();
     const cleanDesc = rawDesc && !/^n\/?a$/i.test(rawDesc) ? rawDesc : '';
-    const description = cleanDesc || extras?.bio?.trim() || undefined;
+    const rawBio = cleanDesc || extras?.bio?.trim() || undefined;
+
+    let description = rawBio;
+    let originalDescription: string | undefined;
+    let isTranslated = false;
+
+    if (rawBio) {
+      const translated = await translateBio(rawBio, targetLang);
+      description = translated.description;
+      originalDescription = translated.originalDescription;
+      isTranslated = translated.isTranslated;
+    }
 
     const insight: ArtistInsight = {
       id: detail?.id || id || name,
@@ -43,6 +86,8 @@ export function useFullscreenArtistInsights() {
       thumbnailUrl: detail?.thumbnailUrl || '',
       bannerUrl: detail?.bannerUrl,
       description,
+      originalDescription,
+      isTranslated,
       origin: extras?.origin,
       activeYears: extras?.activeYears,
       genres: extras?.genres || [],
@@ -68,11 +113,12 @@ export function useFullscreenArtistInsights() {
       return;
     }
 
+    const targetLang = locale.value || 'en';
     const token = ++activeFetchToken;
     isLoading.value = true;
 
     insights.value = artists.map((artist) => {
-      const cacheKey = `${artist.id || ''}::${artist.name.toLowerCase()}`;
+      const cacheKey = `${artist.id || ''}::${artist.name.toLowerCase()}::${targetLang}`;
       const cached = insightCache.get(cacheKey);
       if (cached) return { ...cached, isLoading: false };
       return {
@@ -91,7 +137,7 @@ export function useFullscreenArtistInsights() {
     try {
       await Promise.all(
         artists.map(async (artist, idx) => {
-          const result = await fetchArtistInsight(artist.id, artist.name);
+          const result = await fetchArtistInsight(artist.id, artist.name, targetLang);
           if (token !== activeFetchToken) return;
           const next = [...insights.value];
           next[idx] = { ...result, isLoading: false };
@@ -106,7 +152,11 @@ export function useFullscreenArtistInsights() {
   }
 
   watch(
-    [() => player.currentTrack.value?.videoId, () => layoutStore.isFullscreenVisualizer],
+    [
+      () => player.currentTrack.value?.videoId,
+      () => layoutStore.isFullscreenVisualizer,
+      () => locale.value
+    ],
     ([videoId, isOpen]) => {
       if (!isOpen || !videoId) {
         if (!videoId) insights.value = [];

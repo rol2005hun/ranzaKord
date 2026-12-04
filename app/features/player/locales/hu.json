@@ -89,6 +89,9 @@
     "discography": "Albumok és kiadványok",
     "externalLinks": "További információk",
     "previousArtist": "Előző előadó",
-    "nextArtist": "Következő előadó"
+    "nextArtist": "Következő előadó",
+    "autoTranslated": "Automatikusan fordítva",
+    "showOriginalBio": "Eredeti megjelenítése",
+    "showTranslatedBio": "Fordítás megjelenítése"
   }
 }

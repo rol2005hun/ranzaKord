@@ -89,6 +89,9 @@
     "discography": "Albums & Releases",
     "externalLinks": "Learn more",
     "previousArtist": "Previous artist",
-    "nextArtist": "Next artist"
+    "nextArtist": "Next artist",
+    "autoTranslated": "Automatically translated",
+    "showOriginalBio": "Show original",
+    "showTranslatedBio": "Show translation"
   }
 }

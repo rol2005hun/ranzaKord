@@ -31,6 +31,8 @@ export interface ArtistInsight {
   thumbnailUrl: string;
   bannerUrl?: string;
   description?: string;
+  originalDescription?: string;
+  isTranslated?: boolean;
   origin?: string;
   activeYears?: string;
   genres: string[];

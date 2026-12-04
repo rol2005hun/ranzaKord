@@ -22,7 +22,17 @@ const playerStore = usePlayerStore();
 const { locale, t } = useI18n();
 const rootRef = ref<HTMLElement | null>(null);
 const activeArtistIndex = ref(0);
+const showOriginalBio = ref<Record<string, boolean>>({});
 let observer: IntersectionObserver | null = null;
+
+function isShowingOriginal(artist: ArtistInsight): boolean {
+  return Boolean(showOriginalBio.value[`${artist.id}-${artist.name}`]);
+}
+
+function toggleOriginalBio(artist: ArtistInsight): void {
+  const key = `${artist.id}-${artist.name}`;
+  showOriginalBio.value[key] = !showOriginalBio.value[key];
+}
 
 const activeArtist = computed(() => props.artists[activeArtistIndex.value] ?? props.artists[0]);
 
@@ -339,11 +349,34 @@ onUnmounted(() => {
                 <span>{{ $t('player.artistInsights.about') }}</span>
               </h4>
               <p v-if="activeArtist.description" class="artist-insight-card__bio">
-                {{ activeArtist.description }}
+                {{
+                  isShowingOriginal(activeArtist) && activeArtist.originalDescription
+                    ? activeArtist.originalDescription
+                    : activeArtist.description
+                }}
               </p>
               <p v-else class="artist-insight-card__empty">
                 {{ $t('player.artistInsights.noBio') }}
               </p>
+
+              <div
+                v-if="activeArtist.isTranslated && activeArtist.originalDescription"
+                class="artist-insight-card__translation-bar">
+                <span class="artist-insight-card__translation-badge">
+                  <AppIcon name="ph:translate" />
+                  {{ $t('player.artistInsights.autoTranslated') }}
+                </span>
+                <button
+                  type="button"
+                  class="artist-insight-card__translation-toggle"
+                  @click="toggleOriginalBio(activeArtist)">
+                  {{
+                    isShowingOriginal(activeArtist)
+                      ? $t('player.artistInsights.showTranslatedBio')
+                      : $t('player.artistInsights.showOriginalBio')
+                  }}
+                </button>
+              </div>
 
               <div v-if="activeArtist.externalLinks.length > 0" class="artist-insight-card__links">
                 <button
@@ -804,6 +837,39 @@ onUnmounted(() => {
     line-height: 1.65;
     color: rgba(255, 255, 255, 0.8);
     white-space: pre-line;
+  }
+
+  &__translation-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    flex-wrap: wrap;
+    padding-top: 0.25rem;
+  }
+
+  &__translation-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    font-size: 0.75rem;
+    color: rgba(255, 255, 255, 0.55);
+  }
+
+  &__translation-toggle {
+    background: transparent;
+    border: none;
+    padding: 0;
+    color: var(--color-primary);
+    font-size: 0.78rem;
+    font-weight: 600;
+    cursor: pointer;
+    text-decoration: underline;
+    text-underline-offset: 2px;
+
+    &:hover {
+      opacity: 0.85;
+    }
   }
 
   &__empty {
