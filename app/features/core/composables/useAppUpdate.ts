@@ -6,6 +6,8 @@ import type { GithubRelease, GithubReleaseAsset } from '@/features/updater/types
 const GITHUB_REPO = 'rol2005hun/ranzaKord';
 const APK_ASSET_SUFFIX = '.apk';
 
+let pendingNativeUpdate: Awaited<ReturnType<typeof check>> = null;
+
 function parseVersion(v: string) {
   const [main = '', pre] = v.replace(/^v/, '').split('-');
   const [maj = 0, min = 0, pat = 0] = main.split('.').map(Number);
@@ -161,7 +163,7 @@ export function useAppUpdate() {
     }
   }
 
-  async function downloadInBackground(update: Awaited<ReturnType<typeof check>>) {
+  async function downloadInBackground(update: Awaited<ReturnType<typeof check>>): Promise<void> {
     if (!update) return;
     try {
       store.patch({ downloading: true, error: null, readyToInstall: false });
@@ -180,12 +182,15 @@ export function useAppUpdate() {
             break;
         }
       });
+      pendingNativeUpdate = null;
+      store.patch({ downloading: false, readyToInstall: true });
+      await relaunch();
     } catch (e) {
-      store.patch({ error: String(e), downloading: false, readyToInstall: false });
+      store.patch({ error: String(e), downloading: false });
     }
   }
 
-  async function checkForUpdates() {
+  async function checkForUpdates(): Promise<void> {
     if (!isTauri || store.hasChecked) return;
     store.hasChecked = true;
     store.patch({ error: null });
@@ -193,6 +198,7 @@ export function useAppUpdate() {
     try {
       const update = await check();
       if (update) {
+        pendingNativeUpdate = update;
         const currentVersion = config.public.appVersion as string;
         const isMandatory = isMajorOrMinorBump(update.version, currentVersion);
         store.patch({
@@ -207,11 +213,12 @@ export function useAppUpdate() {
         showModal.value = true;
       }
     } catch {
+      pendingNativeUpdate = null;
       await checkViaGithub();
     }
   }
 
-  async function applyUpdate() {
+  async function applyUpdate(): Promise<void> {
     if (!isTauri || !store.info.readyToInstall) return;
     try {
       await relaunch();
@@ -220,7 +227,7 @@ export function useAppUpdate() {
     }
   }
 
-  async function installUpdate() {
+  async function installUpdate(): Promise<void> {
     if (!isTauri && store.info.readyToInstall) {
       navigator.serviceWorker.getRegistration().then((reg) => {
         reg?.waiting?.postMessage({ type: 'SKIP_WAITING' });
@@ -235,8 +242,8 @@ export function useAppUpdate() {
     }
     if (!store.info.downloading) {
       try {
-        const update = await check();
-        downloadInBackground(update);
+        const update = pendingNativeUpdate ?? (await check());
+        await downloadInBackground(update);
       } catch (e) {
         store.patch({ error: String(e) });
       }

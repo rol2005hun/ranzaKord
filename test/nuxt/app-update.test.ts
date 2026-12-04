@@ -3,6 +3,7 @@ import { setActivePinia, createPinia } from 'pinia';
 import { useAppUpdate } from '../../app/features/core/composables/useAppUpdate';
 import { useUpdaterStore } from '../../app/features/updater/stores/useUpdaterStore';
 import { check } from '@tauri-apps/plugin-updater';
+import { relaunch } from '@tauri-apps/plugin-process';
 
 import { useRuntimeConfig } from '#imports';
 
@@ -128,6 +129,50 @@ describe('useAppUpdate', () => {
 
       const store = useUpdaterStore();
       expect(store.info.available).toBe(false);
+    });
+  });
+
+  describe('native Tauri updater', () => {
+    it('detects native update, downloads with progress, and relaunches', async () => {
+      const downloadAndInstall = vi.fn(
+        async (
+          onEvent?: (
+            event:
+              | { event: 'Started'; data: { contentLength?: number } }
+              | { event: 'Progress'; data: { chunkLength: number } }
+              | { event: 'Finished' }
+          ) => void
+        ) => {
+          onEvent?.({ event: 'Started', data: { contentLength: 1000 } });
+          onEvent?.({ event: 'Progress', data: { chunkLength: 600 } });
+          onEvent?.({ event: 'Progress', data: { chunkLength: 400 } });
+          onEvent?.({ event: 'Finished' });
+        }
+      );
+
+      vi.mocked(check).mockResolvedValue({
+        version: '0.2.2-alpha.1',
+        body: '### Added\n- Future theme',
+        date: '2026-12-05T00:00:00Z',
+        downloadAndInstall
+      } as unknown as Awaited<ReturnType<typeof check>>);
+
+      const { checkForUpdates, installUpdate } = useAppUpdate();
+      await checkForUpdates();
+
+      const store = useUpdaterStore();
+      expect(store.info.available).toBe(true);
+      expect(store.info.version).toBe('0.2.2-alpha.1');
+      expect(store.info.externalDownloadUrl).toBeNull();
+      expect(store.info.body).toContain('Future theme');
+
+      await installUpdate();
+
+      expect(downloadAndInstall).toHaveBeenCalledTimes(1);
+      expect(store.info.total).toBe(1000);
+      expect(store.info.progress).toBe(1000);
+      expect(store.info.readyToInstall).toBe(true);
+      expect(relaunch).toHaveBeenCalledTimes(1);
     });
   });
 });
