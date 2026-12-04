@@ -12,6 +12,7 @@ const layoutStore = useLayoutStore();
 const { lyricsData, isLoading: lyricsLoading, fetchLyrics, getActiveLine } = useLyrics();
 
 const isHydrated = ref(false);
+const isNativeFullscreen = ref(false);
 
 const isTauri = computed(
   () => isHydrated.value && typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window
@@ -38,6 +39,9 @@ const displayDuration = computed(() => (isHydrated.value ? player.durationSecond
 
 onMounted(() => {
   isHydrated.value = true;
+  void syncNativeFullscreen();
+  window.addEventListener('resize', syncNativeFullscreen);
+  document.addEventListener('fullscreenchange', syncNativeFullscreen);
   onNuxtReady(() => {
     if (audioEl1.value && audioEl2.value) {
       player.bindAudio(audioEl1.value, audioEl2.value);
@@ -175,6 +179,43 @@ function onSeekChange(event: Event) {
   isDraggingSeek.value = false;
   const input = event.target as HTMLInputElement;
   player.seek(parseFloat(input.value));
+}
+
+onBeforeUnmount(() => {
+  window.removeEventListener('resize', syncNativeFullscreen);
+  document.removeEventListener('fullscreenchange', syncNativeFullscreen);
+});
+
+async function syncNativeFullscreen(): Promise<void> {
+  if (isDesktopTauri.value) {
+    try {
+      const { getCurrentWindow } = await import('@tauri-apps/api/window');
+      isNativeFullscreen.value = await getCurrentWindow().isFullscreen();
+    } catch {
+      isNativeFullscreen.value = false;
+    }
+    return;
+  }
+  isNativeFullscreen.value = Boolean(document.fullscreenElement);
+}
+
+async function toggleNativeFullscreen(): Promise<void> {
+  if (isDesktopTauri.value) {
+    const { getCurrentWindow } = await import('@tauri-apps/api/window');
+    const appWindow = getCurrentWindow();
+    const next = !(await appWindow.isFullscreen());
+    await appWindow.setFullscreen(next);
+    isNativeFullscreen.value = next;
+    return;
+  }
+
+  if (document.fullscreenElement) {
+    await document.exitFullscreen();
+    isNativeFullscreen.value = false;
+  } else if (document.documentElement.requestFullscreen) {
+    await document.documentElement.requestFullscreen();
+    isNativeFullscreen.value = true;
+  }
 }
 
 function onVolumeInput(event: Event) {
@@ -468,11 +509,24 @@ onClickOutside(moreMenuBtnRef, (e) => {
 
         <AppTooltip :text="$t('player.fullscreenVisualizer')">
           <button
-            class="player-bar__btn player-bar__fullscreen-btn"
+            class="player-bar__btn"
             :class="{ 'player-bar__btn--active': layoutStore.isFullscreenVisualizer }"
             :aria-label="$t('player.fullscreenVisualizer')"
             @click="layoutStore.toggleFullscreenVisualizer()">
-            <AppIcon name="ph:corners-out-bold" />
+            <AppIcon name="ph:monitor-play-bold" />
+          </button>
+        </AppTooltip>
+
+        <AppTooltip
+          :text="$t(isNativeFullscreen ? 'player.exitFullscreen' : 'player.enterFullscreen')">
+          <button
+            class="player-bar__btn player-bar__fullscreen-btn"
+            :class="{ 'player-bar__btn--active': isNativeFullscreen }"
+            :aria-label="
+              $t(isNativeFullscreen ? 'player.exitFullscreen' : 'player.enterFullscreen')
+            "
+            @click="toggleNativeFullscreen()">
+            <AppIcon :name="isNativeFullscreen ? 'ph:corners-in-bold' : 'ph:corners-out-bold'" />
           </button>
         </AppTooltip>
       </div>
