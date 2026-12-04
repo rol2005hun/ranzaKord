@@ -445,15 +445,22 @@ html[data-theme='future']:root {
     }
 
     &__tabs {
+      flex: 1;
       background: rgba(255, 255, 255, 0.04);
       border: 1px solid rgba(255, 255, 255, 0.07);
       border-radius: 11px;
       padding: 3px;
       gap: 3px;
+
+      > * {
+        flex: 1;
+        display: flex;
+      }
     }
 
     &__tab {
       flex: 1;
+      width: 100%;
       border-radius: 8px;
       padding: 6px;
       font-size: 1.1rem;
@@ -603,7 +610,7 @@ html[data-theme='future']:root {
       grid-template-columns: minmax(0, 1fr) minmax(280px, 440px) minmax(0, 1fr);
       grid-template-rows: auto 1fr;
       align-items: center;
-      padding: 0 var(--space-5) 6px;
+      padding: 0 var(--space-6) 8px;
       gap: 2px var(--space-4);
       height: var(--player-height, 88px);
 
@@ -614,8 +621,8 @@ html[data-theme='future']:root {
       .player-bar__progress {
         grid-area: progress;
         width: auto;
-        margin: 0 calc(var(--space-5) * -1);
-        padding: 5px var(--space-5) 0;
+        margin: 0 calc(var(--space-6) * -1);
+        padding: 4px var(--space-6) 0;
         gap: var(--space-3);
       }
 
@@ -729,7 +736,7 @@ html[data-theme='future']:root {
     padding: 0 0 var(--space-10);
 
     &__section {
-      padding: 0 var(--space-7);
+      padding: 0 var(--space-8);
       margin-bottom: var(--space-8);
 
       @media (max-width: 768px) {
@@ -742,7 +749,7 @@ html[data-theme='future']:root {
       border: none;
       border-bottom: 1px solid rgba(255, 255, 255, 0.08);
       border-radius: 0;
-      padding: 2.25rem var(--space-7) 2.5rem;
+      padding: 2.5rem var(--space-8) 2.75rem;
       margin-bottom: var(--space-8);
       grid-template-columns: 390px minmax(0, 1fr);
       gap: var(--space-8);
@@ -1369,9 +1376,7 @@ html[data-theme='future']:root {
   }
 
   .modal {
-    background: linear-gradient(165deg, rgba(16, 20, 33, 0.95) 0%, rgba(8, 10, 18, 0.98) 100%);
-    backdrop-filter: blur(30px) saturate(1.5);
-    -webkit-backdrop-filter: blur(30px) saturate(1.5);
+    background: linear-gradient(165deg, rgba(16, 20, 33, 0.96) 0%, rgba(8, 10, 18, 0.99) 100%);
     border: 1px solid var(--future-glass-border-strong);
     border-radius: 24px;
     box-shadow: var(--future-shadow-elevated);

@@ -19,6 +19,7 @@ const emit = defineEmits<{
 }>();
 
 const isMounted = ref(false);
+let isScrollLocked = false;
 
 onMounted(() => {
   isMounted.value = true;
@@ -40,18 +41,24 @@ function handleKeydown(event: KeyboardEvent): void {
   }
 }
 
+function releaseScrollLock(): void {
+  if (!import.meta.client || props.modelValue || !isScrollLocked) return;
+  document.body.classList.remove('has-open-modal');
+  isScrollLocked = false;
+}
+
 watch(
   () => props.modelValue,
   (isOpen: boolean) => {
     if (!import.meta.client) return;
     if (isOpen) {
+      isScrollLocked = true;
       document.addEventListener('keydown', handleKeydown);
       document.body.style.overflow = 'hidden';
       document.body.classList.add('has-open-modal');
     } else {
       document.removeEventListener('keydown', handleKeydown);
       document.body.style.overflow = '';
-      document.body.classList.remove('has-open-modal');
     }
   },
   { immediate: true }
@@ -62,12 +69,13 @@ onUnmounted(() => {
   document.removeEventListener('keydown', handleKeydown);
   document.body.style.overflow = '';
   document.body.classList.remove('has-open-modal');
+  isScrollLocked = false;
 });
 </script>
 
 <template>
   <Teleport v-if="isMounted" to="body">
-    <Transition name="modal">
+    <Transition name="modal" @after-leave="releaseScrollLock">
       <div v-if="props.modelValue" class="modal-overlay" @click.self="handleOverlayClick">
         <div
           class="modal"
@@ -205,26 +213,37 @@ onUnmounted(() => {
   }
 }
 
-.modal-enter-active,
-.modal-leave-active {
-  transition: background-color var(--transition-base);
+.modal-enter-active {
+  transition: opacity 240ms cubic-bezier(0.16, 1, 0.3, 1);
+  will-change: opacity;
 }
 
-.modal-enter-active .modal,
+.modal-leave-active {
+  transition: opacity 200ms cubic-bezier(0.4, 0, 1, 1);
+  will-change: opacity;
+  pointer-events: none;
+}
+
+.modal-enter-active .modal {
+  transition: transform 240ms cubic-bezier(0.16, 1, 0.3, 1);
+  will-change: transform;
+}
+
 .modal-leave-active .modal {
-  transition: transform var(--transition-base);
+  transition: transform 200ms cubic-bezier(0.4, 0, 1, 1);
+  will-change: transform;
 }
 
 .modal-enter-from,
 .modal-leave-to {
-  background-color: transparent;
+  opacity: 0;
 }
 
 .modal-enter-from .modal {
-  transform: scale(0.95) translateY(0.5rem);
+  transform: translate3d(0, 10px, 0) scale(0.96);
 }
 
 .modal-leave-to .modal {
-  transform: scale(0.95) translateY(0.5rem);
+  transform: translate3d(0, 8px, 0) scale(0.96);
 }
 </style>
