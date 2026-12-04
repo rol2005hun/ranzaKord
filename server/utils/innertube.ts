@@ -145,6 +145,12 @@ export function resetAnonymousInnertube(): void {
   lastCachedCookies = undefined;
 }
 
+export function resetAllInnertube(): void {
+  resetAnonymousInnertube();
+  authenticatedInstance = null;
+  lastAuthCheck = 0;
+}
+
 export async function createInnertube(withAuth = false, withCookie = true): Promise<Innertube> {
   Platform.shim.eval = evaluateScript;
 
@@ -246,8 +252,8 @@ export async function createInnertube(withAuth = false, withCookie = true): Prom
             cache: new SafeCache(),
             retrieve_player: true,
             cookie: cookies,
-            po_token: poToken,
-            visitor_data: visitorData,
+            po_token: hasPo ? poToken : undefined,
+            visitor_data: hasPo ? visitorData : undefined,
             generate_session_locally: hasPo
           });
         } catch {

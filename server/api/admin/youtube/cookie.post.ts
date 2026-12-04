@@ -1,5 +1,5 @@
 import { SystemConfig } from '../../../models/SystemConfig';
-import { resetAnonymousInnertube } from '../../../utils/innertube';
+import { resetAllInnertube } from '../../../utils/innertube';
 import { assertDeveloperSession } from '../../../utils/session';
 
 interface CookiePayload {
@@ -93,7 +93,7 @@ export default defineEventHandler(async (event) => {
     );
   }
 
-  resetAnonymousInnertube();
+  resetAllInnertube();
 
   return {
     success: true,

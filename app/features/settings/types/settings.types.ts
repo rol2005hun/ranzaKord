@@ -21,6 +21,15 @@ export interface YouTubeStatusResponse {
   deviceAuth: YouTubeDeviceAuthStatus;
 }
 
+export type YouTubeConfigKey = 'cookies' | 'poToken' | 'visitorData' | 'oauth';
+
+export interface YouTubeStatusCardItem {
+  key: YouTubeConfigKey;
+  icon: string;
+  labelKey: string;
+  isConfigured: boolean;
+}
+
 export interface YouTubeDeviceCodeResponse {
   status: string;
   userCode?: string;

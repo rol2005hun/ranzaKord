@@ -141,7 +141,10 @@
       "oauth": "Google Fiók",
       "active": "Beállítva",
       "missing": "Nincs beállítva",
-      "refresh": "Állapot frissítése"
+      "refresh": "Állapot frissítése",
+      "delete": "Rekord törlése",
+      "deleted": "Rekord sikeresen törölve az adatbázisból.",
+      "deleteError": "Nem sikerült törölni a rekordot."
     },
     "cookie": {
       "title": "Sütik (Cookies) megadása",
