@@ -87,6 +87,8 @@
     "topTracks": "Popular Tracks",
     "playsUnit": "plays",
     "discography": "Albums & Releases",
-    "externalLinks": "Learn more"
+    "externalLinks": "Learn more",
+    "previousArtist": "Previous artist",
+    "nextArtist": "Next artist"
   }
 }

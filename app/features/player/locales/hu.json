@@ -87,6 +87,8 @@
     "topTracks": "Népszerű dalok",
     "playsUnit": "lejátszás",
     "discography": "Albumok és kiadványok",
-    "externalLinks": "További információk"
+    "externalLinks": "További információk",
+    "previousArtist": "Előző előadó",
+    "nextArtist": "Következő előadó"
   }
 }

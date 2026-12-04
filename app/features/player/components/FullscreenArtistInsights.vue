@@ -17,7 +17,27 @@ const player = usePlayer();
 const playerStore = usePlayerStore();
 const { locale, t } = useI18n();
 const rootRef = ref<HTMLElement | null>(null);
+const activeArtistIndex = ref(0);
 let observer: IntersectionObserver | null = null;
+
+const activeArtist = computed(() => props.artists[activeArtistIndex.value] ?? props.artists[0]);
+
+function prevArtist(): void {
+  if (props.artists.length <= 1) return;
+  activeArtistIndex.value =
+    (activeArtistIndex.value - 1 + props.artists.length) % props.artists.length;
+}
+
+function nextArtist(): void {
+  if (props.artists.length <= 1) return;
+  activeArtistIndex.value = (activeArtistIndex.value + 1) % props.artists.length;
+}
+
+function selectArtist(index: number): void {
+  if (index >= 0 && index < props.artists.length) {
+    activeArtistIndex.value = index;
+  }
+}
 
 function formatPlays(plays?: string): string {
   if (!plays) return '';
@@ -94,7 +114,14 @@ function setupObserver(): void {
 }
 
 watch(
-  () => [props.artists, props.loading],
+  () => props.artists,
+  () => {
+    activeArtistIndex.value = 0;
+  }
+);
+
+watch(
+  () => [props.artists, props.loading, activeArtistIndex.value],
   () => {
     nextTick(() => {
       setupObserver();
@@ -118,25 +145,72 @@ onUnmounted(() => {
 <template>
   <section ref="rootRef" class="artist-insights">
     <div class="artist-insights__inner">
-      <h2 class="artist-insights__heading" data-reveal>
-        {{ $t('player.artistInsights.sectionTitle') }}
-      </h2>
+      <div class="artist-insights__top-row" data-reveal>
+        <h2 class="artist-insights__heading">
+          {{ $t('player.artistInsights.sectionTitle') }}
+        </h2>
+
+        <div v-if="artists.length > 1" class="artist-insights__switcher">
+          <div class="artist-insights__dots">
+            <button
+              v-for="(item, idx) in artists"
+              :key="`dot-${item.id}-${item.name}`"
+              type="button"
+              class="artist-insights__dot"
+              :class="{ 'artist-insights__dot--active': idx === activeArtistIndex }"
+              :aria-label="item.name"
+              :data-tooltip="item.name"
+              data-tooltip-position="top"
+              @click="selectArtist(idx)">
+              <img
+                v-if="item.thumbnailUrl"
+                :src="item.thumbnailUrl"
+                :alt="item.name"
+                referrerpolicy="no-referrer" />
+              <span v-else>{{ idx + 1 }}</span>
+            </button>
+          </div>
+
+          <span class="artist-insights__counter">
+            {{ activeArtistIndex + 1 }} / {{ artists.length }}
+          </span>
+
+          <div class="artist-insights__arrows">
+            <button
+              type="button"
+              class="artist-insights__arrow-btn"
+              :aria-label="$t('player.artistInsights.previousArtist')"
+              :data-tooltip="$t('player.artistInsights.previousArtist')"
+              data-tooltip-position="top"
+              @click="prevArtist">
+              <AppIcon name="ph:caret-left-bold" />
+            </button>
+            <button
+              type="button"
+              class="artist-insights__arrow-btn"
+              :aria-label="$t('player.artistInsights.nextArtist')"
+              :data-tooltip="$t('player.artistInsights.nextArtist')"
+              data-tooltip-position="top"
+              @click="nextArtist">
+              <AppIcon name="ph:caret-right-bold" />
+            </button>
+          </div>
+        </div>
+      </div>
 
       <div v-if="loading && artists.length === 0" class="artist-insights__loading">
         <AppSpinner size="lg" />
       </div>
 
-      <div v-else class="artist-insights__list">
+      <Transition v-else-if="activeArtist" name="artist-switch" mode="out-in">
         <article
-          v-for="(artist, artistIdx) in artists"
-          :key="`${artist.id}-${artist.name}`"
-          class="artist-insight-card"
-          data-reveal
-          :style="{ '--reveal-delay': `${artistIdx * 100}ms` }">
+          :key="`${activeArtist.id}-${activeArtist.name}`"
+          class="artist-insight-card is-revealed"
+          data-reveal>
           <div class="artist-insight-card__header">
             <img
-              v-if="artist.bannerUrl || artist.thumbnailUrl"
-              :src="artist.bannerUrl || artist.thumbnailUrl"
+              v-if="activeArtist.bannerUrl || activeArtist.thumbnailUrl"
+              :src="activeArtist.bannerUrl || activeArtist.thumbnailUrl"
               alt=""
               aria-hidden="true"
               class="artist-insight-card__banner" />
@@ -144,27 +218,27 @@ onUnmounted(() => {
               <div class="artist-insight-card__identity">
                 <div class="artist-insight-card__avatar">
                   <img
-                    v-if="artist.thumbnailUrl"
-                    :src="artist.thumbnailUrl"
-                    :alt="artist.name"
+                    v-if="activeArtist.thumbnailUrl"
+                    :src="activeArtist.thumbnailUrl"
+                    :alt="activeArtist.name"
                     referrerpolicy="no-referrer" />
                   <AppIcon v-else name="ph:microphone-stage-fill" />
                 </div>
                 <div class="artist-insight-card__meta">
-                  <h3 class="artist-insight-card__name">{{ artist.name }}</h3>
+                  <h3 class="artist-insight-card__name">{{ activeArtist.name }}</h3>
                   <div class="artist-insight-card__facts">
-                    <span v-if="artist.origin" class="artist-insight-card__fact">
+                    <span v-if="activeArtist.origin" class="artist-insight-card__fact">
                       <AppIcon name="ph:map-pin-fill" />
-                      {{ $t('player.artistInsights.origin') }}: {{ artist.origin }}
+                      {{ $t('player.artistInsights.origin') }}: {{ activeArtist.origin }}
                     </span>
-                    <span v-if="artist.activeYears" class="artist-insight-card__fact">
+                    <span v-if="activeArtist.activeYears" class="artist-insight-card__fact">
                       <AppIcon name="ph:calendar-blank-fill" />
-                      {{ $t('player.artistInsights.activeYears') }}: {{ artist.activeYears }}
+                      {{ $t('player.artistInsights.activeYears') }}: {{ activeArtist.activeYears }}
                     </span>
                   </div>
-                  <div v-if="artist.genres.length > 0" class="artist-insight-card__genres">
+                  <div v-if="activeArtist.genres.length > 0" class="artist-insight-card__genres">
                     <span
-                      v-for="genre in artist.genres"
+                      v-for="genre in activeArtist.genres"
                       :key="genre"
                       class="artist-insight-card__genre">
                       {{ genre }}
@@ -174,8 +248,8 @@ onUnmounted(() => {
               </div>
 
               <NuxtLink
-                v-if="artist.id"
-                :to="`/artist/${encodeURIComponent(artist.id)}`"
+                v-if="activeArtist.id"
+                :to="`/artist/${encodeURIComponent(activeArtist.id)}`"
                 class="artist-insight-card__profile-btn"
                 @click="emit('navigate')">
                 <span>{{ $t('player.artistInsights.openArtistPage') }}</span>
@@ -185,21 +259,24 @@ onUnmounted(() => {
           </div>
 
           <div class="artist-insight-card__grid">
-            <div class="artist-insight-card__panel" data-reveal style="--reveal-delay: 80ms">
+            <div
+              class="artist-insight-card__panel is-revealed"
+              data-reveal
+              style="--reveal-delay: 80ms">
               <h4 class="artist-insight-card__panel-title">
                 <AppIcon name="ph:info-fill" />
                 <span>{{ $t('player.artistInsights.about') }}</span>
               </h4>
-              <p v-if="artist.description" class="artist-insight-card__bio">
-                {{ artist.description }}
+              <p v-if="activeArtist.description" class="artist-insight-card__bio">
+                {{ activeArtist.description }}
               </p>
               <p v-else class="artist-insight-card__empty">
                 {{ $t('player.artistInsights.noBio') }}
               </p>
 
-              <div v-if="artist.externalLinks.length > 0" class="artist-insight-card__links">
+              <div v-if="activeArtist.externalLinks.length > 0" class="artist-insight-card__links">
                 <button
-                  v-for="link in artist.externalLinks"
+                  v-for="link in activeArtist.externalLinks"
                   :key="link.url"
                   type="button"
                   class="artist-insight-card__link-chip"
@@ -210,15 +287,18 @@ onUnmounted(() => {
               </div>
             </div>
 
-            <div class="artist-insight-card__panel" data-reveal style="--reveal-delay: 160ms">
+            <div
+              class="artist-insight-card__panel is-revealed"
+              data-reveal
+              style="--reveal-delay: 160ms">
               <h4 class="artist-insight-card__panel-title">
                 <AppIcon name="ph:ticket-fill" />
                 <span>{{ $t('player.artistInsights.concerts') }}</span>
               </h4>
 
-              <div v-if="artist.concerts.length > 0" class="artist-insight-card__concerts">
+              <div v-if="activeArtist.concerts.length > 0" class="artist-insight-card__concerts">
                 <div
-                  v-for="concert in artist.concerts"
+                  v-for="concert in activeArtist.concerts"
                   :key="concert.id"
                   class="artist-insight-card__concert">
                   <div class="artist-insight-card__concert-date">
@@ -258,8 +338,8 @@ onUnmounted(() => {
           </div>
 
           <div
-            v-if="artist.topSongs.length > 0"
-            class="artist-insight-card__section"
+            v-if="activeArtist.topSongs.length > 0"
+            class="artist-insight-card__section is-revealed"
             data-reveal
             style="--reveal-delay: 200ms">
             <h4 class="artist-insight-card__panel-title">
@@ -268,12 +348,12 @@ onUnmounted(() => {
             </h4>
             <div class="artist-insight-card__tracks">
               <button
-                v-for="(song, idx) in artist.topSongs"
+                v-for="(song, idx) in activeArtist.topSongs"
                 :key="song.id"
                 type="button"
                 class="artist-insight-card__track"
                 :class="{ 'artist-insight-card__track--active': isTrackActive(song) }"
-                @click.stop="playTopTrack(artist.topSongs, idx)">
+                @click.stop="playTopTrack(activeArtist.topSongs, idx)">
                 <span class="artist-insight-card__track-index">
                   <AppPlayingIndicator v-if="isTrackActive(song)" />
                   <template v-else>{{ idx + 1 }}</template>
@@ -300,8 +380,8 @@ onUnmounted(() => {
           </div>
 
           <div
-            v-if="artist.albums.length > 0"
-            class="artist-insight-card__section"
+            v-if="activeArtist.albums.length > 0"
+            class="artist-insight-card__section is-revealed"
             data-reveal
             style="--reveal-delay: 240ms">
             <h4 class="artist-insight-card__panel-title">
@@ -310,7 +390,7 @@ onUnmounted(() => {
             </h4>
             <div class="artist-insight-card__albums">
               <NuxtLink
-                v-for="album in artist.albums"
+                v-for="album in activeArtist.albums"
                 :key="album.id"
                 :to="`/album/${encodeURIComponent(album.id)}`"
                 class="artist-insight-card__album"
@@ -328,7 +408,7 @@ onUnmounted(() => {
             </div>
           </div>
         </article>
-      </div>
+      </Transition>
     </div>
   </section>
 </template>
@@ -357,12 +437,103 @@ onUnmounted(() => {
     gap: 2rem;
   }
 
+  &__top-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    flex-wrap: wrap;
+  }
+
   &__heading {
     font-size: 1.75rem;
     font-weight: 800;
     color: white;
     margin: 0;
     letter-spacing: -0.02em;
+  }
+
+  &__switcher {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+  }
+
+  &__dots {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+  }
+
+  &__dot {
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    padding: 0;
+    border: 2px solid rgba(255, 255, 255, 0.2);
+    background: rgba(255, 255, 255, 0.08);
+    color: rgba(255, 255, 255, 0.8);
+    font-size: 0.75rem;
+    font-weight: 700;
+    overflow: hidden;
+    cursor: pointer;
+    opacity: 0.55;
+    transition:
+      opacity 0.2s,
+      transform 0.2s,
+      border-color 0.2s;
+
+    img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+
+    &:hover {
+      opacity: 0.9;
+      transform: scale(1.06);
+    }
+
+    &--active {
+      opacity: 1;
+      border-color: var(--color-primary);
+      transform: scale(1.1);
+    }
+  }
+
+  &__counter {
+    font-size: 0.85rem;
+    font-weight: 700;
+    color: rgba(255, 255, 255, 0.75);
+    min-width: 2.5rem;
+    text-align: center;
+  }
+
+  &__arrows {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+  }
+
+  &__arrow-btn {
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    background: rgba(255, 255, 255, 0.08);
+    color: white;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition:
+      background 0.2s,
+      transform 0.2s;
+
+    &:hover {
+      background: rgba(255, 255, 255, 0.2);
+      transform: scale(1.05);
+    }
   }
 
   &__loading {
@@ -838,5 +1009,22 @@ onUnmounted(() => {
       padding: 0 1.25rem;
     }
   }
+}
+
+.artist-switch-enter-active,
+.artist-switch-leave-active {
+  transition:
+    opacity 0.25s ease,
+    transform 0.25s ease;
+}
+
+.artist-switch-enter-from {
+  opacity: 0;
+  transform: translateY(10px);
+}
+
+.artist-switch-leave-to {
+  opacity: 0;
+  transform: translateY(-10px);
 }
 </style>
