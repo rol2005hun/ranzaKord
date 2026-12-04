@@ -45,28 +45,33 @@ interface MusicBrainzSearchResponse {
   artists?: MusicBrainzArtistItem[];
 }
 
-interface RapidApiEventVenue {
+interface TrackerArtist {
+  id: number;
+  name?: string;
+  on_tour?: boolean;
+}
+
+interface TrackerSearchResponse {
+  artists?: TrackerArtist[];
+}
+
+interface TrackerEvent {
+  id: number;
+  title?: string | null;
+  starts_at?: string;
+  venue_id?: number;
+}
+
+interface TrackerVenue {
+  id: number;
   name?: string;
   city?: string;
   country?: string;
 }
 
-interface RapidApiEventLink {
-  link?: string;
-}
-
-interface RapidApiEventItem {
-  event_id?: string;
-  name?: string;
-  link?: string;
-  start_time?: string;
-  venue?: RapidApiEventVenue;
-  ticket_links?: RapidApiEventLink[];
-  info_links?: RapidApiEventLink[];
-}
-
-interface RapidApiEventsResponse {
-  data?: RapidApiEventItem[];
+interface TrackerArtistEventsResponse {
+  events?: TrackerEvent[];
+  venues?: TrackerVenue[];
 }
 
 const DISAMBIGUATION_RE =
@@ -149,6 +154,65 @@ async function fetchWikipediaBio(cleanName: string): Promise<{ bio?: string; url
   return {};
 }
 
+async function fetchConcertsFromTracker(
+  cleanName: string,
+  rapidapiKey: string
+): Promise<ArtistConcert[]> {
+  if (!rapidapiKey) return [];
+  const headers = {
+    Accept: 'application/json',
+    'x-rapidapi-key': rapidapiKey,
+    'x-rapidapi-host': 'concerts-artists-events-tracker.p.rapidapi.com'
+  };
+
+  const searchRes = await fetch(
+    `https://concerts-artists-events-tracker.p.rapidapi.com/search?keyword=${encodeURIComponent(cleanName)}`,
+    {
+      signal: AbortSignal.timeout(4000),
+      headers
+    }
+  );
+  if (!searchRes.ok) return [];
+  const searchData = (await searchRes.json()) as TrackerSearchResponse;
+  const artists = searchData.artists || [];
+  if (artists.length === 0) return [];
+
+  const normalizedTarget = cleanName.toLowerCase();
+  const matched =
+    artists.find((a) => (a.name || '').trim().toLowerCase() === normalizedTarget) || artists[0];
+  if (!matched?.id) return [];
+
+  const eventsRes = await fetch(
+    `https://concerts-artists-events-tracker.p.rapidapi.com/artist/events?artist_id=${matched.id}`,
+    {
+      signal: AbortSignal.timeout(4000),
+      headers
+    }
+  );
+  if (!eventsRes.ok) return [];
+  const eventsData = (await eventsRes.json()) as TrackerArtistEventsResponse;
+  const venueMap = new Map<number, TrackerVenue>();
+  for (const v of eventsData.venues || []) {
+    venueMap.set(v.id, v);
+  }
+
+  const concerts: ArtistConcert[] = [];
+  for (const ev of (eventsData.events || []).slice(0, 6)) {
+    if (!ev.starts_at) continue;
+    const venue = ev.venue_id ? venueMap.get(ev.venue_id) : undefined;
+    concerts.push({
+      id: String(ev.id),
+      title: ev.title || venue?.name || cleanName,
+      datetime: ev.starts_at,
+      venueName: venue?.name || '',
+      city: venue?.city || '',
+      country: venue?.country || '',
+      url: `https://www.bandsintown.com/e/${ev.id}`
+    });
+  }
+  return concerts;
+}
+
 export default defineCachedEventHandler(
   async (event): Promise<ArtistExtrasResponse> => {
     const query = getQuery(event);
@@ -167,24 +231,6 @@ export default defineCachedEventHandler(
     const config = useRuntimeConfig(event);
     const rapidapiKey = (config.rapidapiKey || process.env.NUXT_RAPIDAPI_KEY || '').trim();
 
-    const concertsPromise: Promise<RapidApiEventItem[] | null> = rapidapiKey
-      ? fetch(
-          `https://real-time-events-search.p.rapidapi.com/search-events?query=${encodeURIComponent(`${cleanName} concert`)}&is_virtual=false`,
-          {
-            signal: AbortSignal.timeout(4000),
-            headers: {
-              Accept: 'application/json',
-              'x-rapidapi-key': rapidapiKey,
-              'x-rapidapi-host': 'real-time-events-search.p.rapidapi.com'
-            }
-          }
-        ).then(async (res) => {
-          if (!res.ok) return null;
-          const json = (await res.json()) as RapidApiEventsResponse;
-          return Array.isArray(json.data) ? json.data : null;
-        })
-      : Promise.resolve(null);
-
     const [wikiResult, mbResult, concertsResult] = await Promise.allSettled([
       fetchWikipediaBio(cleanName),
       fetch(`https://musicbrainz.org/ws/2/artist/?query=artist:"${encodedName}"&fmt=json&limit=1`, {
@@ -197,7 +243,7 @@ export default defineCachedEventHandler(
         if (!res.ok) return null;
         return (await res.json()) as MusicBrainzSearchResponse;
       }),
-      concertsPromise
+      fetchConcertsFromTracker(cleanName, rapidapiKey)
     ]);
 
     let bio: string | undefined;
@@ -234,22 +280,8 @@ export default defineCachedEventHandler(
       }
     }
 
-    const concerts: ArtistConcert[] = [];
-    if (concertsResult.status === 'fulfilled' && concertsResult.value) {
-      for (const item of concertsResult.value.slice(0, 6)) {
-        if (!item.start_time || !item.link) continue;
-        concerts.push({
-          id: String(item.event_id || `${item.start_time}-${item.venue?.name || ''}`),
-          title: item.name || item.venue?.name || cleanName,
-          datetime: item.start_time.replace(' ', 'T'),
-          venueName: item.venue?.name || '',
-          city: item.venue?.city || '',
-          country: item.venue?.country || '',
-          url: item.link,
-          offersUrl: item.ticket_links?.[0]?.link || item.info_links?.[0]?.link
-        });
-      }
-    }
+    const concerts: ArtistConcert[] =
+      concertsResult.status === 'fulfilled' ? concertsResult.value : [];
 
     return {
       bio,
@@ -262,7 +294,7 @@ export default defineCachedEventHandler(
   },
   {
     maxAge: 60 * 60,
-    name: 'artist-extras-v3',
+    name: 'artist-extras-v4',
     getKey: (event) => {
       const query = getQuery(event);
       return String(query['name'] || '')
