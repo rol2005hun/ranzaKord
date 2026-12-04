@@ -1008,24 +1008,11 @@ function scrollToInsights() {
   overflow-y: auto;
   overflow-x: hidden;
   scroll-behavior: smooth;
-  scrollbar-width: auto;
+  scrollbar-width: none;
   --bass-scale: 1;
 
   &::-webkit-scrollbar {
-    width: 6px;
-  }
-
-  &::-webkit-scrollbar-track {
-    background: transparent;
-  }
-
-  &::-webkit-scrollbar-thumb {
-    background: rgba(255, 255, 255, 0.18);
-    border-radius: 9999px;
-
-    &:hover {
-      background: rgba(255, 255, 255, 0.35);
-    }
+    display: none;
   }
 
   &__backdrop {
