@@ -12,6 +12,8 @@ export default defineNuxtPlugin(() => {
   const player = usePlayer();
   const playerStore = usePlayerStore();
 
+  let unlistenControl: (() => void) | null = null;
+
   listen<TaskbarMediaAction>('taskbar-media-control', (event) => {
     if (event.payload === 'shuffle') {
       player.toggleShuffle();
@@ -26,7 +28,16 @@ export default defineNuxtPlugin(() => {
     } else if (event.payload === 'repeat') {
       player.toggleRepeat();
     }
-  }).catch(() => {});
+  })
+    .then((unlisten) => {
+      unlistenControl = unlisten;
+    })
+    .catch(() => {});
+
+  window.addEventListener('beforeunload', () => {
+    unlistenControl?.();
+    unlistenControl = null;
+  });
 
   watch(
     [

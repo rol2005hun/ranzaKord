@@ -51,11 +51,16 @@ export default defineNuxtPlugin(async (nuxtApp) => {
   };
 
   // Register the official Tauri deep link listener (Mac, Android, iOS, Windows with single-instance)
+  let unlistenOpenUrl: (() => void) | null = null;
   try {
-    await onOpenUrl((urls: string[]) => {
+    unlistenOpenUrl = await onOpenUrl((urls: string[]) => {
       for (const url of urls) {
         processUrl(url);
       }
+    });
+    window.addEventListener('beforeunload', () => {
+      unlistenOpenUrl?.();
+      unlistenOpenUrl = null;
     });
   } catch (e) {
     console.error('[DEEP_LINK] Failed to register onOpenUrl listener:', e);

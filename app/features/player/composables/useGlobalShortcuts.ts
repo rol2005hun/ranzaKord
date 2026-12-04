@@ -88,9 +88,11 @@ export function useGlobalShortcuts() {
 
   onMounted(() => {
     registerShortcuts();
+    window.addEventListener('beforeunload', cleanupShortcuts);
   });
 
   onBeforeUnmount(() => {
+    window.removeEventListener('beforeunload', cleanupShortcuts);
     cleanupShortcuts();
   });
 
