@@ -110,7 +110,6 @@ html[data-theme='future']:root {
         hsl(calc(var(--color-primary-h) + 52) 85% 55% / 0.1) 0%,
         transparent 70%
       );
-    background-attachment: fixed;
   }
 
   h1,
@@ -197,9 +196,7 @@ html[data-theme='future']:root {
   }
 
   .app-sidebar {
-    background: rgba(6, 8, 13, 0.94);
-    backdrop-filter: blur(26px) saturate(1.4);
-    -webkit-backdrop-filter: blur(26px) saturate(1.4);
+    background: #06080d;
     border-right: 1px solid rgba(255, 255, 255, 0.065);
     border-radius: 0;
     box-shadow: none;
@@ -286,9 +283,7 @@ html[data-theme='future']:root {
   .app-navbar {
     height: 4rem;
     padding: 0 var(--space-6);
-    background: linear-gradient(180deg, rgba(6, 8, 14, 0.9) 0%, rgba(6, 8, 14, 0.62) 100%);
-    backdrop-filter: blur(24px) saturate(1.4);
-    -webkit-backdrop-filter: blur(24px) saturate(1.4);
+    background: linear-gradient(180deg, #070910 0%, rgba(7, 9, 16, 0.94) 100%);
     border-bottom: 1px solid rgba(255, 255, 255, 0.055);
     border-radius: 0;
 
@@ -386,28 +381,24 @@ html[data-theme='future']:root {
     &__field {
       height: 38px;
       padding: 0 40px 0 40px;
-      background: rgba(9, 12, 22, 0.55);
-      backdrop-filter: blur(14px);
-      -webkit-backdrop-filter: blur(14px);
+      background: rgba(11, 15, 26, 0.84);
       border: 1px solid rgba(255, 255, 255, 0.1);
       border-radius: 11px;
       font-size: 0.875rem;
       transition:
-        background 0.22s var(--future-ease),
-        border-color 0.22s var(--future-ease),
-        box-shadow 0.22s var(--future-ease);
+        background-color 0.2s var(--future-ease),
+        border-color 0.2s var(--future-ease),
+        box-shadow 0.2s var(--future-ease);
 
       &:hover:not(:disabled) {
-        background: rgba(14, 18, 32, 0.72);
+        background: rgba(16, 21, 36, 0.92);
         border-color: rgba(255, 255, 255, 0.18);
       }
 
       &:focus {
-        background: rgba(13, 17, 29, 0.96);
+        background: rgba(13, 17, 29, 0.98);
         border-color: var(--color-primary);
-        box-shadow:
-          0 0 0 3px var(--color-ring),
-          0 12px 30px rgba(0, 0, 0, 0.5);
+        box-shadow: 0 0 0 3px var(--color-ring);
       }
     }
 
@@ -434,9 +425,7 @@ html[data-theme='future']:root {
   }
 
   .right-sidebar {
-    background: rgba(7, 9, 15, 0.94);
-    backdrop-filter: blur(26px) saturate(1.4);
-    -webkit-backdrop-filter: blur(26px) saturate(1.4);
+    background: #07090f;
     border-left: 1px solid rgba(255, 255, 255, 0.065);
     border-radius: 0;
     box-shadow: none;
@@ -565,28 +554,24 @@ html[data-theme='future']:root {
       font-weight: 600;
       letter-spacing: -0.02em;
       line-height: 1.4;
-      opacity: 0.32;
-      filter: blur(0.5px);
+      opacity: 0.34;
       transform: scale(0.97);
+      transform-origin: left center;
       transition:
-        opacity 0.32s var(--future-ease),
-        filter 0.32s var(--future-ease),
-        transform 0.38s var(--future-ease),
-        color 0.25s var(--future-ease),
-        text-shadow 0.32s var(--future-ease);
+        opacity 0.28s var(--future-ease),
+        transform 0.32s var(--future-ease),
+        color 0.22s var(--future-ease);
 
       &:hover {
         opacity: 0.88;
-        filter: none;
         color: var(--color-text-primary);
       }
 
       &--active {
         opacity: 1;
-        filter: none;
-        transform: scale(1.04);
+        transform: scale(1.03);
         color: #ffffff;
-        text-shadow: 0 0 24px var(--color-primary-glow);
+        text-shadow: 0 0 20px var(--color-primary-glow);
       }
     }
   }
@@ -597,12 +582,10 @@ html[data-theme='future']:root {
     bottom: 0;
     max-width: none;
     border-radius: 0;
-    background: rgba(9, 12, 21, 0.86);
-    backdrop-filter: blur(28px) saturate(1.6);
-    -webkit-backdrop-filter: blur(28px) saturate(1.6);
+    background: linear-gradient(180deg, rgba(11, 15, 25, 0.96) 0%, rgba(6, 8, 15, 0.99) 100%);
     border: none;
     border-top: 1px solid rgba(255, 255, 255, 0.1);
-    box-shadow: 0 -14px 40px rgba(0, 0, 0, 0.55);
+    box-shadow: 0 -10px 30px rgba(0, 0, 0, 0.5);
 
     @media (min-width: 861px) {
       grid-template-areas: 'left center right';
@@ -867,10 +850,8 @@ html[data-theme='future']:root {
         content: '';
         position: absolute;
         inset: 0;
-        background-image: radial-gradient(rgba(255, 255, 255, 0.065) 1px, transparent 1px);
+        background-image: radial-gradient(rgba(255, 255, 255, 0.045) 1px, transparent 1px);
         background-size: 24px 24px;
-        mask-image: linear-gradient(90deg, rgba(0, 0, 0, 0.85) 0%, transparent 72%);
-        -webkit-mask-image: linear-gradient(90deg, rgba(0, 0, 0, 0.85) 0%, transparent 72%);
         pointer-events: none;
       }
 
@@ -959,13 +940,11 @@ html[data-theme='future']:root {
     &__recommended-card {
       padding: 16px 18px;
       border-radius: 22px;
-      background: rgba(10, 14, 24, 0.78);
-      backdrop-filter: blur(24px) saturate(1.45);
-      -webkit-backdrop-filter: blur(24px) saturate(1.45);
+      background: rgba(11, 15, 26, 0.9);
       border: 1px solid rgba(255, 255, 255, 0.13);
       box-shadow:
-        0 20px 44px rgba(0, 0, 0, 0.5),
-        inset 0 1px 0 rgba(255, 255, 255, 0.14);
+        0 16px 36px rgba(0, 0, 0, 0.45),
+        inset 0 1px 0 rgba(255, 255, 255, 0.12);
 
       .top-result-card__inner {
         flex-direction: row;
@@ -1062,22 +1041,18 @@ html[data-theme='future']:root {
         background: var(--future-card-bg);
         border: 1px solid var(--future-glass-border);
         box-shadow: var(--future-shadow-card);
+        contain: layout paint style;
         transition:
-          background 0.25s var(--future-ease),
-          transform 0.25s var(--future-ease),
-          border-color 0.25s var(--future-ease),
-          box-shadow 0.25s var(--future-ease);
+          transform 0.22s var(--future-ease),
+          border-color 0.22s var(--future-ease);
 
         &:hover {
           background: var(--future-card-bg-hover);
           border-color: color-mix(in srgb, var(--color-primary) 48%, rgba(255, 255, 255, 0.16));
-          transform: translateY(-3px);
-          box-shadow:
-            0 16px 34px rgba(0, 0, 0, 0.5),
-            0 0 24px color-mix(in srgb, var(--color-primary) 16%, transparent);
+          transform: translate3d(0, -3px, 0);
 
           .home-mix-card__img {
-            transform: scale(1.08);
+            transform: scale3d(1.06, 1.06, 1);
           }
         }
       }
@@ -1096,7 +1071,7 @@ html[data-theme='future']:root {
         border-right: 2px solid var(--mix-accent, var(--color-primary));
 
         img {
-          transition: transform 0.4s var(--future-ease);
+          transition: transform 0.3s var(--future-ease);
         }
       }
 
@@ -1149,20 +1124,17 @@ html[data-theme='future']:root {
         background: #0a0d16;
         border: 1px solid rgba(255, 255, 255, 0.1);
         box-shadow: var(--future-shadow-card);
+        contain: layout paint style;
         transition:
-          transform 0.28s var(--future-ease),
-          border-color 0.28s var(--future-ease),
-          box-shadow 0.28s var(--future-ease);
+          transform 0.24s var(--future-ease),
+          border-color 0.24s var(--future-ease);
 
         &:hover {
           border-color: color-mix(in srgb, var(--color-primary) 50%, rgba(255, 255, 255, 0.2));
-          transform: translateY(-5px);
-          box-shadow:
-            0 22px 44px rgba(0, 0, 0, 0.56),
-            0 0 28px color-mix(in srgb, var(--color-primary) 18%, transparent);
+          transform: translate3d(0, -4px, 0);
 
           .home-radio-card__img {
-            transform: scale(1.07);
+            transform: scale3d(1.06, 1.06, 1);
           }
         }
       }
@@ -1195,7 +1167,7 @@ html[data-theme='future']:root {
         }
 
         img {
-          transition: transform 0.45s var(--future-ease);
+          transition: transform 0.32s var(--future-ease);
         }
       }
 
@@ -1204,9 +1176,9 @@ html[data-theme='future']:root {
         top: 12px;
         left: 12px;
         padding: 4px 10px;
-        background: rgba(5, 7, 14, 0.68);
-        backdrop-filter: blur(12px);
-        -webkit-backdrop-filter: blur(12px);
+        background: rgba(5, 7, 14, 0.84);
+        backdrop-filter: none;
+        -webkit-backdrop-filter: none;
         border: 1px solid
           color-mix(
             in srgb,
@@ -1251,11 +1223,10 @@ html[data-theme='future']:root {
       width: 34px;
       height: 34px;
       border-radius: 10px;
-      background: rgba(255, 255, 255, 0.045);
+      background: rgba(255, 255, 255, 0.055);
       border: 1px solid rgba(255, 255, 255, 0.1);
-      backdrop-filter: blur(12px);
       transition:
-        background 0.2s var(--future-ease),
+        background-color 0.2s var(--future-ease),
         border-color 0.2s var(--future-ease),
         transform 0.2s var(--future-ease);
 
@@ -1273,23 +1244,22 @@ html[data-theme='future']:root {
     border-radius: 18px;
     padding: 8px;
     box-shadow: none;
+    contain: layout paint style;
     transition:
-      background 0.24s var(--future-ease),
-      border-color 0.24s var(--future-ease),
-      transform 0.24s var(--future-ease),
-      box-shadow 0.24s var(--future-ease);
+      background-color 0.22s var(--future-ease),
+      border-color 0.22s var(--future-ease),
+      transform 0.22s var(--future-ease);
 
     &:hover {
-      background: rgba(255, 255, 255, 0.055);
-      border-color: rgba(255, 255, 255, 0.09);
-      transform: translateY(-4px);
-      box-shadow: 0 16px 34px rgba(0, 0, 0, 0.44);
+      background: rgba(255, 255, 255, 0.06);
+      border-color: rgba(255, 255, 255, 0.1);
+      transform: translate3d(0, -4px, 0);
     }
 
     &__artwork {
       border-radius: 15px;
       border: 1px solid rgba(255, 255, 255, 0.1);
-      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.5);
+      box-shadow: 0 10px 22px rgba(0, 0, 0, 0.45);
     }
 
     &__info {
@@ -1308,8 +1278,8 @@ html[data-theme='future']:root {
 
     &__play-btn {
       box-shadow:
-        0 8px 22px rgba(0, 0, 0, 0.5),
-        0 0 18px var(--color-primary-glow);
+        0 8px 20px rgba(0, 0, 0, 0.48),
+        0 0 16px var(--color-primary-glow);
     }
   }
 
@@ -1319,18 +1289,13 @@ html[data-theme='future']:root {
     border-radius: 20px;
     box-shadow: var(--future-shadow-card);
     transition:
-      background 0.25s var(--future-ease),
-      border-color 0.25s var(--future-ease),
-      transform 0.25s var(--future-ease),
-      box-shadow 0.25s var(--future-ease);
+      border-color 0.22s var(--future-ease),
+      transform 0.22s var(--future-ease);
 
     &:hover {
       background: var(--future-card-bg-hover);
       border-color: color-mix(in srgb, var(--color-primary) 42%, rgba(255, 255, 255, 0.14));
-      transform: translateY(-3px);
-      box-shadow:
-        0 18px 38px rgba(0, 0, 0, 0.48),
-        0 0 26px color-mix(in srgb, var(--color-primary) 16%, transparent);
+      transform: translate3d(0, -3px, 0);
     }
 
     &__play-btn {
@@ -1471,7 +1436,6 @@ html[data-theme='future']:root {
     &--secondary {
       background: rgba(255, 255, 255, 0.055);
       border: 1px solid rgba(255, 255, 255, 0.11);
-      backdrop-filter: blur(12px);
 
       &:hover:not(:disabled) {
         background: rgba(255, 255, 255, 0.1);
@@ -1595,9 +1559,7 @@ html[data-theme='future']:root {
   .tooltip {
     font-family: var(--future-font-mono);
     font-size: 11px;
-    background: rgba(12, 16, 28, 0.96);
-    backdrop-filter: blur(18px) saturate(1.4);
-    -webkit-backdrop-filter: blur(18px) saturate(1.4);
+    background: rgba(12, 16, 28, 0.97);
     border: 1px solid rgba(255, 255, 255, 0.14);
     border-radius: 8px;
     box-shadow: 0 10px 28px rgba(0, 0, 0, 0.54);
