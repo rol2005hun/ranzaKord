@@ -398,22 +398,25 @@ async function resolveCandidate(
       const isMp4B = (b.mime_type || '').includes('mp4') ? 1 : 0;
       const isAvc1A = (a.mime_type || '').includes('avc1') ? 1 : 0;
       const isAvc1B = (b.mime_type || '').includes('avc1') ? 1 : 0;
+      const brA = a.bitrate || a.average_bitrate || 0;
+      const brB = b.bitrate || b.average_bitrate || 0;
 
-      const getScore = (h: number, isMp4: number, isAvc1: number): number => {
+      const getScore = (h: number, isMp4: number, isAvc1: number, br: number): number => {
         let base = h;
-        if (h === 1080) {
+        if (h === 1440) {
+          base = 3500;
+        } else if (h === 1080) {
+          base = 3200;
+        } else if (h > 1440) {
           base = 3000;
-        } else if (h === 1440) {
-          base = 2500;
         } else if (h === 720) {
           base = 2000;
-        } else if (h > 1440) {
-          base = 1500;
         }
-        return base + isMp4 * 50 + isAvc1 * 100;
+        const bitrateBonus = Math.min(br / 100_000, 40);
+        return base + isMp4 * 50 + isAvc1 * 100 + bitrateBonus;
       };
 
-      return getScore(hB, isMp4B, isAvc1B) - getScore(hA, isMp4A, isAvc1A);
+      return getScore(hB, isMp4B, isAvc1B, brB) - getScore(hA, isMp4A, isAvc1A, brA);
     });
     candidateFormats.push(...videoFormats);
   } else {
@@ -600,12 +603,17 @@ async function discoverStream(
     specs: CandidateSpec[],
     poToken?: string
   ): Promise<DiscoveryCandidateResult | null> => {
+    const resolvedCandidates: DiscoveryCandidateResult[] = [];
     try {
       return await Promise.any(
         specs.map(async (spec) => {
           const candidateResult = await trySpec(spec, poToken);
           if (!candidateResult) {
             throw new Error(`No stream from ${spec.client}`);
+          }
+          resolvedCandidates.push(candidateResult);
+          if (streamType === 'video' && (candidateResult.cached.height || 0) < 1080) {
+            throw new Error(`Low resolution video from ${spec.client}`);
           }
           recordStreamStat(event, {
             videoId: vid,
@@ -620,6 +628,22 @@ async function discoverStream(
         })
       );
     } catch {
+      if (resolvedCandidates.length > 0) {
+        resolvedCandidates.sort((a, b) => (b.cached.height || 0) - (a.cached.height || 0));
+        const best = resolvedCandidates[0];
+        if (best) {
+          recordStreamStat(event, {
+            videoId: vid,
+            client: best.client,
+            durationMs: best.durationMs,
+            status: 'resolved',
+            isDeciphered: best.isDeciphered,
+            formatsCount: best.formatsCount,
+            contentLength: best.cached.contentLength
+          });
+          return best;
+        }
+      }
       return null;
     }
   };
