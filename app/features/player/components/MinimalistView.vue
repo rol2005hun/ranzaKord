@@ -762,29 +762,24 @@ function scrollToInsights() {
               <div class="minimalist-view__title" :title="player.currentTrack.value.title">
                 {{ player.currentTrack.value.title }}
               </div>
-              <div class="minimalist-view__artist-row">
-                <AppTrackArtists
-                  :track="player.currentTrack.value"
-                  class="minimalist-view__artist"
-                  @click.capture="closeMinimalistView" />
-                <div class="minimalist-view__track-actions">
-                  <button
-                    ref="playlistBtnRef"
-                    class="minimalist-view__action-btn"
-                    :data-tooltip="
-                      isInAnyPlaylist ? $t('playlists.inPlaylist') : $t('playlists.addToPlaylist')
-                    "
-                    :aria-label="$t('playlists.addToPlaylist')"
-                    @click.stop="layoutStore.toggleAddToPlaylist()">
-                    <AppIcon
-                      v-if="isInAnyPlaylist"
-                      name="ph:check-circle-fill"
-                      class="text-success" />
-                    <AppIcon v-else name="ph:plus-circle" />
-                  </button>
-                  <OfflineDownloadButton :track="player.currentTrack.value" size="sm" />
-                </div>
-              </div>
+              <AppTrackArtists
+                :track="player.currentTrack.value"
+                class="minimalist-view__artist"
+                @click.capture="closeMinimalistView" />
+            </div>
+            <div class="minimalist-view__track-actions">
+              <button
+                ref="playlistBtnRef"
+                class="minimalist-view__action-btn"
+                :data-tooltip="
+                  isInAnyPlaylist ? $t('playlists.inPlaylist') : $t('playlists.addToPlaylist')
+                "
+                :aria-label="$t('playlists.addToPlaylist')"
+                @click.stop="layoutStore.toggleAddToPlaylist()">
+                <AppIcon v-if="isInAnyPlaylist" name="ph:check-circle-fill" class="text-success" />
+                <AppIcon v-else name="ph:plus-circle" />
+              </button>
+              <OfflineDownloadButton :track="player.currentTrack.value" size="sm" />
             </div>
           </div>
           <div v-else class="minimalist-view__info"></div>
@@ -1601,7 +1596,7 @@ function scrollToInsights() {
   &__track-actions {
     display: inline-flex;
     align-items: center;
-    gap: 0.125rem;
+    gap: 0.35rem;
     flex-shrink: 0;
   }
 
