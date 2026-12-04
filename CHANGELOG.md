@@ -5,23 +5,40 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [0.2.1-alpha.1] - 2026-11-30
+## [0.2.1-alpha.1] - 2026-12-04
 
 ### Added
 
-- **Tauri Waiting & Redesigned OAuth Callback**: Added a dedicated Tauri browser sign-in waiting view on the login page and redesigned the external OAuth callback page with glassmorphic visuals, floating orbs, success animation, and a browser tab close fallback hint.
+- **Future Theme**: Introduced the new modern dark glass theme (`Future` / `Jövő`) featuring an editorial full-bleed hero, horizontal Daily Mix cards, portrait Radio posters, frameless artwork cards, a flush Spotify-layout player bar, and GPU-optimized animations.
+- **Auto-Updater (Tauri & PWA)**: Implemented automatic update checking, release notes modal, and in-app updates for both Tauri desktop and PWA clients.
+- **Windows Taskbar Media Controls**: Added native Windows taskbar thumbnail buttons (Play/Pause, Previous, Next, Shuffle, Repeat, and animated loading spinner) in the Tauri desktop app.
+- **Minimalist View Artist Insights & Concerts**: Added a scroll-reveal artist insights view inside Minimalist View with auto-translated Wikipedia bios (with original-text toggle), multi-artist switcher, top tracks with active playback indicators, progressive skeletons, and upcoming concert dates.
+- **MiniPlayer Volume & Pin Controls**: Added a volume slider, always-on-top pin toggle, and smooth lag-free fade transitions to the desktop MiniPlayer.
+- **Minimalist View & Fullscreen Improvements**: Renamed Fullscreen Visualizer to Minimalist View, separated Minimalist View and native fullscreen buttons in the player bar, added a visualizer style dropdown selector, and added automatic visualizer fallback when no music video is available.
+- **Tauri Titlebar & History Navigation**: Added back/forward navigation buttons in the navbar, dynamic page titles with icons/avatars in the Tauri titlebar, maximized default window startup, and neutral window controls with red close hover.
+- **YouTube DB Config Management**: Added per-record delete buttons (`Cookies`, `PO Token`, `Visitor Data`, `Google Account`) directly in the YouTube & Server status panel with immediate Innertube cache reset.
+- **Artist & Album Page Enhancements**: Added a slidable artist discography album carousel and track thumbnails, play counts, and offline download actions on album pages.
+- **Annual Wrapped & Leaderboard**: Expanded Wrapped stats with an overview and community leaderboard, automatically enabled every January with previous year's data.
+- **Global Unified Tooltip System**: Added a unified custom `<AppGlobalTooltip>` / `<AppTooltip>` system across all icon controls and buttons, replacing native browser tooltips.
+- **Tauri Waiting & Redesigned OAuth Callback**: Added a dedicated Tauri browser sign-in waiting view on the login page, redesigned the external OAuth callback page, and persisted cached user state for offline startup.
 - **Paused Discord Rich Presence**: Added a paused Discord RPC status featuring a pause badge icon and current/total playback position indicator (`⏸ mm:ss / mm:ss`).
-- **Compact Desktop Player Controls**: Grouped extra player bar controls (MiniPlayer, Sleep Timer, Visualizer, Karaoke, Lyrics) into the popover menu positioned on the left side of the volume slider on desktop as well.
 
 ### Changed
 
-- **Discord RPC Latency**: Moved Discord IPC calls to a dedicated non-blocking Rust worker thread and removed the 2-second frontend throttle on track changes, play/pause, and seek events.
-- **Login Page Styling**: Updated the login logo to match the split-color `ranzaKord` branding and fixed layout overflow/responsiveness on smaller windows.
-- **Download Button Tooltip**: Replaced the native `title` attribute on `DownloadButton` with `<AppTooltip>` for consistent tooltip styling.
+- **Parallel Stream Resolution & Video Quality**: Race all YouTube stream clients in parallel with per-candidate latency metrics and prioritize 1080p/1440p higher-bitrate streams for music videos.
+- **Unified Search Input Component**: Extracted duplicate search bars from the navbar, playlist, album, and artist pages into a single shared `<AppSearchInput>` component.
+- **Inline Player Controls & Responsive Layout**: Removed the three-dot extra menu to expose player bar actions inline, centered playback controls on wide screens, vertically centered track actions in Minimalist View, and improved narrow/mobile responsive stacking.
+- **Smooth Global Modal Animations**: Upgraded modal open and close transitions across all themes to continuous GPU-composited `opacity` and `transform` animations without layout reflow stutter.
+- **Non-Blocking Discord RPC & Faster Navigation**: Moved Discord IPC to a dedicated non-blocking Rust worker thread, preloaded app route chunks, and deferred client auth fetches until after hydration.
+- **Settings & Dependencies**: Refined the About card layout, localized roadmap status badges, updated login branding/responsiveness, and upgraded project dependencies including Tauri 2.13 crates.
 
 ### Fixed
 
-- **MiniPlayer Titlebar & Corners**: Hid the main desktop titlebar while in MiniPlayer mode so it no longer overlaps the MiniPlayer header, and removed extra `border-radius` causing corner bleed artifacts.
+- **Playlist In-Page Search Re-render**: Prevented searching or sorting inside a playlist from unmounting the header, buttons, and search bar or flashing the full-page skeleton while refetching tracks.
+- **Streaming & Innertube Reliability**: Fixed iOS 1MB range validation with 403 multi-client retries, prevented music video loading states from getting stuck, avoided passing orphaned `visitorData` without a matching `poToken`, and cleared all cached Innertube instances on credential updates or deletions.
+- **Search, Artist & Album Fixes**: Fixed missing artist profile images, YouTube channel fallback resolution, track durations misparsed as artist names, stale artist album cache, Nitro cache key path length limits, and horizontal title overflow.
+- **Theme, Equalizer & Tooltip Fixes**: Centered equalizer slider thumbs in Christmas and World Cup 2026 themes, prevented home slider card hover clipping, dismissed tooltips on touch tap/click, and fixed MiniPlayer titlebar overlap and corner artifacts.
+- **Tauri & Accessibility Fixes**: Fixed global titlebar offset, window resize listener, fullscreen permissions, reload listener/shortcut cleanup, external link opening via Tauri opener plugin, unique overlay landmarks, and tooltip contrast checks.
 
 ## [0.2.0-alpha.2] - 2026-11-20
 
