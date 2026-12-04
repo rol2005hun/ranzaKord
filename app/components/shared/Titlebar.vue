@@ -41,11 +41,13 @@ watch(
 );
 
 let titleObserver: MutationObserver | null = null;
-let unlistenResize: (() => void) | null = null;
+let resizeHandler: (() => void) | null = null;
 
 function cleanupTitlebarListeners(): void {
-  unlistenResize?.();
-  unlistenResize = null;
+  if (resizeHandler) {
+    window.removeEventListener('resize', resizeHandler);
+    resizeHandler = null;
+  }
 }
 
 function syncPageTitle(): void {
@@ -93,8 +95,10 @@ onMounted(async () => {
       };
       await syncWindowState();
 
-      unlistenResize = await appWindow.onResized(syncWindowState);
-      window.addEventListener('beforeunload', cleanupTitlebarListeners);
+      resizeHandler = () => {
+        void syncWindowState();
+      };
+      window.addEventListener('resize', resizeHandler);
     }
   } catch (err) {
     console.error('Failed to init titlebar:', err);
@@ -103,7 +107,6 @@ onMounted(async () => {
 
 onBeforeUnmount(() => {
   titleObserver?.disconnect();
-  window.removeEventListener('beforeunload', cleanupTitlebarListeners);
   cleanupTitlebarListeners();
 });
 
