@@ -3,15 +3,47 @@ const { currentUser, logout, isAuthenticated } = useAuth();
 const { updateInfo, showUpdateModal } = useAppUpdate();
 const { isOffline } = useNetworkStatus();
 const { isStandalone, isInstalled } = usePwaInstall();
+const { primeTitlebarMeta } = useTitlebarMeta();
 const layoutStore = useLayoutStore();
+const router = useRouter();
+const route = useRoute();
 
 const isDropdownOpen = ref(false);
 const isTauri = ref(false);
 const showDownloadModal = ref(false);
+const canGoBack = ref(false);
+const canGoForward = ref(false);
+
+function syncHistoryState() {
+  if (!import.meta.client) return;
+  const state = window.history.state as { back?: string | null; forward?: string | null } | null;
+  canGoBack.value = Boolean(state?.back);
+  canGoForward.value = Boolean(state?.forward);
+}
+
+function goBack() {
+  if (canGoBack.value) {
+    router.back();
+  }
+}
+
+function goForward() {
+  if (canGoForward.value) {
+    router.forward();
+  }
+}
 
 onMounted(() => {
   isTauri.value = isTauriApp();
+  syncHistoryState();
 });
+
+watch(
+  () => route.fullPath,
+  () => {
+    window.setTimeout(syncHistoryState, 0);
+  }
+);
 
 watch(
   () => updateInfo.value.available,
@@ -40,10 +72,34 @@ function closeDropdown() {
     <div class="app-navbar__left">
       <button
         class="app-navbar__mobile-menu"
-        :aria-label="$t('playlists.title')"
+        :aria-label="$t('core.nav.menu')"
+        :data-tooltip="$t('core.nav.menu')"
+        data-tooltip-position="bottom"
         @click="emit('open-playlists')">
         <AppIcon name="ph:list" />
       </button>
+      <div v-if="isTauri" class="app-navbar__history">
+        <button
+          type="button"
+          class="app-navbar__history-btn"
+          :disabled="!canGoBack"
+          :aria-label="$t('core.actions.back')"
+          :data-tooltip="$t('core.actions.back')"
+          data-tooltip-position="bottom"
+          @click="goBack">
+          <AppIcon name="ph:caret-left-bold" />
+        </button>
+        <button
+          type="button"
+          class="app-navbar__history-btn"
+          :disabled="!canGoForward"
+          :aria-label="$t('core.actions.forward')"
+          :data-tooltip="$t('core.actions.forward')"
+          data-tooltip-position="bottom"
+          @click="goForward">
+          <AppIcon name="ph:caret-right-bold" />
+        </button>
+      </div>
       <SearchBar :disabled="isOffline" />
     </div>
 
@@ -51,7 +107,8 @@ function closeDropdown() {
       <button
         v-if="updateInfo.available"
         class="app-navbar__update-btn"
-        :title="$t('updater.updateAvailable')"
+        :aria-label="$t('updater.updateAvailable')"
+        data-tooltip-position="bottom"
         @click="showUpdateModal = true">
         <AppIcon name="ph:download-simple" />
         <span class="app-navbar__update-text">{{ $t('updater.updateAvailable') }}</span>
@@ -62,7 +119,7 @@ function closeDropdown() {
         type="button"
         class="app-navbar__download-btn"
         :aria-label="$t('core.nav.downloadApp')"
-        :title="$t('core.nav.downloadApp')"
+        data-tooltip-position="bottom"
         @click="showDownloadModal = true">
         <AppIcon name="ph:download-simple-bold" />
         <span class="app-navbar__download-text">{{ $t('core.nav.downloadApp') }}</span>
@@ -73,6 +130,7 @@ function closeDropdown() {
           <button
             class="app-navbar__avatar"
             :aria-label="$t('auth.profile')"
+            data-tooltip-position="bottom"
             @click="toggleDropdown">
             <img
               v-if="currentUser.picture"
@@ -85,7 +143,8 @@ function closeDropdown() {
           <div
             v-if="currentUser.roles?.includes('ranzaKreator')"
             class="app-navbar__dev-badge"
-            title="ranzaKreator">
+            data-tooltip="ranzaKreator"
+            data-tooltip-position="bottom">
             <AppIcon name="ph:code-bold" />
           </div>
         </div>
@@ -100,7 +159,17 @@ function closeDropdown() {
             v-if="currentUser?.sub"
             :to="`/user/${currentUser.sub}`"
             class="app-navbar__dropdown-item"
-            @click="closeDropdown">
+            @click="
+              () => {
+                primeTitlebarMeta(`/user/${currentUser!.sub}`, {
+                  title: currentUser?.name,
+                  image: currentUser?.picture || undefined,
+                  icon: 'ph:user-circle',
+                  rounded: true
+                });
+                closeDropdown();
+              }
+            ">
             <AppIcon name="ph:user" class="app-navbar__dropdown-icon" />
             <span class="app-navbar__dropdown-label">{{ $t('auth.profile') }}</span>
           </NuxtLink>
@@ -160,6 +229,38 @@ function closeDropdown() {
     align-items: center;
     max-width: 600px;
     min-width: 0;
+  }
+
+  &__history {
+    display: flex;
+    align-items: center;
+    gap: var(--space-1);
+    margin-right: var(--space-3);
+    flex-shrink: 0;
+  }
+
+  &__history-btn {
+    width: 2rem;
+    height: 2rem;
+    border-radius: var(--radius-full);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background-color: var(--color-surface-hover);
+    border: 1px solid var(--color-border);
+    color: var(--color-text-primary);
+    cursor: pointer;
+    font-size: var(--text-sm);
+    transition: all var(--transition-fast);
+
+    &:hover:not(:disabled) {
+      background-color: var(--color-border);
+    }
+
+    &:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+    }
   }
 
   &__right {

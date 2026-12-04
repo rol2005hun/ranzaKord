@@ -63,7 +63,11 @@ const { toasts, remove } = useToast();
               </svg>
             </div>
             <span class="toast__message">{{ toast.message }}</span>
-            <button type="button" class="toast__close" aria-label="Close" @click="remove(toast.id)">
+            <button
+              type="button"
+              class="toast__close"
+              :aria-label="$t('core.actions.close')"
+              @click="remove(toast.id)">
               <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
                 <path
                   d="M12 4L4 12M4 4L12 12"

@@ -86,12 +86,22 @@ async function toggle(playlistId: string) {
 
 <template>
   <Teleport to="body">
-    <div ref="popupRef" class="add-playlist-popup" :style="style" @click.stop>
+    <div
+      ref="popupRef"
+      class="add-playlist-popup"
+      role="region"
+      :aria-label="$t('playlists.addToPlaylist')"
+      :style="style"
+      @click.stop>
       <div class="add-playlist-popup__header">
         <span class="add-playlist-popup__title">
           {{ $t('playlists.addToPlaylist') }}
         </span>
-        <button class="add-playlist-popup__close" @click="emit('close')">
+        <button
+          type="button"
+          class="add-playlist-popup__close"
+          :aria-label="$t('core.actions.close')"
+          @click="emit('close')">
           <AppIcon name="ph:x" />
         </button>
       </div>

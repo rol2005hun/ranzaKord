@@ -69,27 +69,35 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="home-slider" :class="`home-slider--${variant}`">
-    <button
-      v-show="canScrollLeft"
-      type="button"
-      class="home-slider__btn home-slider__btn--left"
-      :aria-label="$t('home.scrollLeft')"
-      @click="scroll('left')">
-      <AppIcon name="ph:caret-left-bold" />
-    </button>
+    <div v-if="$slots.header || canScrollLeft || canScrollRight" class="home-slider__header">
+      <div class="home-slider__header-content">
+        <slot name="header" />
+      </div>
+      <div v-if="canScrollLeft || canScrollRight" class="home-slider__controls">
+        <button
+          type="button"
+          class="home-slider__btn"
+          :disabled="!canScrollLeft"
+          :aria-label="$t('home.scrollLeft')"
+          :data-tooltip="$t('home.scrollLeft')"
+          @click="scroll('left')">
+          <AppIcon name="ph:caret-left-bold" />
+        </button>
+        <button
+          type="button"
+          class="home-slider__btn"
+          :disabled="!canScrollRight"
+          :aria-label="$t('home.scrollRight')"
+          :data-tooltip="$t('home.scrollRight')"
+          @click="scroll('right')">
+          <AppIcon name="ph:caret-right-bold" />
+        </button>
+      </div>
+    </div>
 
     <div ref="trackRef" class="home-slider__track">
       <slot />
     </div>
-
-    <button
-      v-show="canScrollRight"
-      type="button"
-      class="home-slider__btn home-slider__btn--right"
-      :aria-label="$t('home.scrollRight')"
-      @click="scroll('right')">
-      <AppIcon name="ph:caret-right-bold" />
-    </button>
   </div>
 </template>
 
@@ -105,7 +113,8 @@ onBeforeUnmount(() => {
     scroll-behavior: smooth;
     scroll-snap-type: x mandatory;
     scrollbar-width: none;
-    padding: var(--space-2) 0 var(--space-4);
+    padding: var(--space-2) 0;
+    margin-top: calc(var(--space-2) * -1);
 
     &::-webkit-scrollbar {
       display: none;
@@ -133,45 +142,49 @@ onBeforeUnmount(() => {
     }
   }
 
+  &__header {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: var(--space-4);
+    margin-bottom: var(--space-3);
+  }
+
+  &__header-content {
+    min-width: 0;
+  }
+
+  &__controls {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    flex-shrink: 0;
+  }
+
   &__btn {
-    position: absolute;
-    top: calc(50% - var(--space-2));
-    transform: translateY(-50%);
-    z-index: 10;
-    width: 40px;
-    height: 40px;
-    border-radius: var(--radius-full);
-    background: rgba(18, 18, 18, 0.88);
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
     border: 1px solid var(--color-border);
-    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.6);
+    background: var(--color-surface);
     color: var(--color-text-primary);
     display: flex;
     align-items: center;
     justify-content: center;
     cursor: pointer;
-    font-size: var(--text-lg);
-    opacity: 0.9;
     transition:
-      background var(--transition-fast),
-      transform var(--transition-fast),
-      color var(--transition-fast),
-      box-shadow var(--transition-fast),
-      opacity var(--transition-fast);
+      background-color 0.2s,
+      border-color 0.2s,
+      opacity 0.2s;
 
-    &:hover {
-      opacity: 1;
+    &:hover:not(:disabled) {
       background: var(--color-surface-hover);
-      color: var(--color-primary);
-      transform: translateY(-50%) scale(1.12);
-      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.7);
+      border-color: var(--color-border-hover);
     }
 
-    &--left {
-      left: calc(var(--space-2) * -1);
-    }
-
-    &--right {
-      right: calc(var(--space-2) * -1);
+    &:disabled {
+      opacity: 0.35;
+      cursor: default;
     }
   }
 }
@@ -192,10 +205,6 @@ onBeforeUnmount(() => {
       :deep(.home-dashboard__skeleton) {
         width: 135px;
       }
-    }
-
-    &__btn {
-      display: none;
     }
   }
 }

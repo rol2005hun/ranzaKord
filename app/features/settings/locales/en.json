@@ -141,7 +141,10 @@
       "oauth": "Google Account",
       "active": "Configured",
       "missing": "Not configured",
-      "refresh": "Refresh status"
+      "refresh": "Refresh status",
+      "delete": "Delete record",
+      "deleted": "Record successfully deleted from database.",
+      "deleteError": "Failed to delete record."
     },
     "cookie": {
       "title": "Enter Cookies",

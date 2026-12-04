@@ -70,7 +70,6 @@
     border-radius: 50% !important;
     width: 16px !important;
     height: 16px !important;
-    margin-top: -6px !important;
   }
 
   input[type='range']::-moz-range-thumb,
@@ -91,6 +90,11 @@
     --thumb-offset-y: -6px;
     --thumb-width: 16px;
     --thumb-radius: 8px;
+  }
+
+  .eq-slider {
+    --thumb-offset-x: -7px !important;
+    --thumb-offset-y: 0px !important;
   }
 
   .player-bar {

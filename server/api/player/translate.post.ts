@@ -29,7 +29,8 @@ export default defineEventHandler(async (event) => {
         .map((x: unknown[]) => x[0] as string)
         .filter(Boolean)
         .join('');
-      return { translatedText };
+      const detectedLang = typeof response[2] === 'string' ? response[2] : undefined;
+      return { translatedText, detectedLang };
     }
 
     throw new Error('Invalid translation response format');

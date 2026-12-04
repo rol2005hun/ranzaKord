@@ -84,5 +84,16 @@ describe('Theme Module', () => {
       // Default color for 'dark' is #7430e8, which is HSL 262 80% 55%
       expect(style.getPropertyValue('--color-primary-h')).toBe('262');
     });
+
+    it('supports the future theme option and default color', () => {
+      const store = useThemeStore();
+      const { setTheme, themes, currentCustomPalette } = useTheme();
+
+      expect(themes.some((option) => option.id === 'future')).toBe(true);
+      setTheme('future');
+      expect(store.themeId).toBe('future');
+      expect(document.documentElement.getAttribute('data-theme')).toBe('future');
+      expect(currentCustomPalette.value?.primary.hex).toBe(store.DEFAULT_THEME_COLORS['future']);
+    });
   });
 });

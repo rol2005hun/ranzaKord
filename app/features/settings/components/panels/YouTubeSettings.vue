@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import type {
+  YouTubeConfigKey,
   YouTubeDeviceCodeResponse,
+  YouTubeStatusCardItem,
   YouTubeStatusResponse
 } from '@/features/settings/types/settings.types';
 
@@ -12,6 +14,34 @@ const isSavingCookie = ref(false);
 
 const statusData = ref<YouTubeStatusResponse | null>(null);
 const isLoadingStatus = ref(true);
+const deletingKey = ref<YouTubeConfigKey | null>(null);
+
+const statusCards = computed<YouTubeStatusCardItem[]>(() => [
+  {
+    key: 'cookies',
+    icon: 'ph:cookie-duotone',
+    labelKey: 'settings.youtube.status.cookies',
+    isConfigured: Boolean(statusData.value?.hasCookies)
+  },
+  {
+    key: 'poToken',
+    icon: 'ph:shield-check-duotone',
+    labelKey: 'settings.youtube.status.poToken',
+    isConfigured: Boolean(statusData.value?.hasPoToken)
+  },
+  {
+    key: 'visitorData',
+    icon: 'ph:identification-card-duotone',
+    labelKey: 'settings.youtube.status.visitorData',
+    isConfigured: Boolean(statusData.value?.hasVisitorData)
+  },
+  {
+    key: 'oauth',
+    icon: 'ph:user-circle-gear-duotone',
+    labelKey: 'settings.youtube.status.oauth',
+    isConfigured: Boolean(statusData.value?.hasOauth)
+  }
+]);
 
 const isGeneratingCode = ref(false);
 const isDisconnecting = ref(false);
@@ -123,6 +153,27 @@ async function onDisconnectOauth(): Promise<void> {
   }
 }
 
+async function onDeleteConfig(key: YouTubeConfigKey): Promise<void> {
+  if (deletingKey.value) return;
+  deletingKey.value = key;
+  try {
+    await $fetch(useApiUrl(`/api/admin/youtube/config?key=${encodeURIComponent(key)}`), {
+      method: 'DELETE'
+    });
+    if (key === 'oauth') {
+      isAuthSuccess.value = false;
+      isAuthPending.value = false;
+      deviceCode.value = '';
+    }
+    toast.success(t('settings.youtube.status.deleted'));
+    await fetchStatus();
+  } catch {
+    toast.danger(t('settings.youtube.status.deleteError'));
+  } finally {
+    deletingKey.value = null;
+  }
+}
+
 async function copyCode(): Promise<void> {
   if (!deviceCode.value) return;
   try {
@@ -165,13 +216,13 @@ onBeforeUnmount(() => {
       </div>
 
       <div class="status-grid">
-        <div class="status-card">
+        <div v-for="card in statusCards" :key="card.key" class="status-card">
           <div class="status-card__left">
             <div class="status-card__icon-box">
-              <AppIcon name="ph:cookie-duotone" />
+              <AppIcon :name="card.icon" />
             </div>
             <div class="status-card__text">
-              <span class="status-card__label">{{ t('settings.youtube.status.cookies') }}</span>
+              <span class="status-card__label">{{ t(card.labelKey) }}</span>
             </div>
           </div>
           <div class="status-card__badge-wrap">
@@ -180,114 +231,32 @@ onBeforeUnmount(() => {
               width="80px"
               height="24px"
               border-radius="var(--radius-full)" />
-            <AppBadge
-              v-else
-              :variant="statusData.hasCookies ? 'success' : 'warning'"
-              size="sm"
-              class="status-card__badge">
-              <AppIcon
-                :name="statusData.hasCookies ? 'ph:check-circle-bold' : 'ph:warning-circle-bold'" />
-              {{
-                statusData.hasCookies
-                  ? t('settings.youtube.status.active')
-                  : t('settings.youtube.status.missing')
-              }}
-            </AppBadge>
-          </div>
-        </div>
-
-        <div class="status-card">
-          <div class="status-card__left">
-            <div class="status-card__icon-box">
-              <AppIcon name="ph:shield-check-duotone" />
-            </div>
-            <div class="status-card__text">
-              <span class="status-card__label">{{ t('settings.youtube.status.poToken') }}</span>
-            </div>
-          </div>
-          <div class="status-card__badge-wrap">
-            <AppSkeleton
-              v-if="!statusData"
-              width="80px"
-              height="24px"
-              border-radius="var(--radius-full)" />
-            <AppBadge
-              v-else
-              :variant="statusData.hasPoToken ? 'success' : 'warning'"
-              size="sm"
-              class="status-card__badge">
-              <AppIcon
-                :name="statusData.hasPoToken ? 'ph:check-circle-bold' : 'ph:warning-circle-bold'" />
-              {{
-                statusData.hasPoToken
-                  ? t('settings.youtube.status.active')
-                  : t('settings.youtube.status.missing')
-              }}
-            </AppBadge>
-          </div>
-        </div>
-
-        <div class="status-card">
-          <div class="status-card__left">
-            <div class="status-card__icon-box">
-              <AppIcon name="ph:identification-card-duotone" />
-            </div>
-            <div class="status-card__text">
-              <span class="status-card__label">{{ t('settings.youtube.status.visitorData') }}</span>
-            </div>
-          </div>
-          <div class="status-card__badge-wrap">
-            <AppSkeleton
-              v-if="!statusData"
-              width="80px"
-              height="24px"
-              border-radius="var(--radius-full)" />
-            <AppBadge
-              v-else
-              :variant="statusData.hasVisitorData ? 'success' : 'warning'"
-              size="sm"
-              class="status-card__badge">
-              <AppIcon
-                :name="
-                  statusData.hasVisitorData ? 'ph:check-circle-bold' : 'ph:warning-circle-bold'
-                " />
-              {{
-                statusData.hasVisitorData
-                  ? t('settings.youtube.status.active')
-                  : t('settings.youtube.status.missing')
-              }}
-            </AppBadge>
-          </div>
-        </div>
-
-        <div class="status-card">
-          <div class="status-card__left">
-            <div class="status-card__icon-box">
-              <AppIcon name="ph:user-circle-gear-duotone" />
-            </div>
-            <div class="status-card__text">
-              <span class="status-card__label">{{ t('settings.youtube.status.oauth') }}</span>
-            </div>
-          </div>
-          <div class="status-card__badge-wrap">
-            <AppSkeleton
-              v-if="!statusData"
-              width="80px"
-              height="24px"
-              border-radius="var(--radius-full)" />
-            <AppBadge
-              v-else
-              :variant="statusData.hasOauth ? 'success' : 'warning'"
-              size="sm"
-              class="status-card__badge">
-              <AppIcon
-                :name="statusData.hasOauth ? 'ph:check-circle-bold' : 'ph:warning-circle-bold'" />
-              {{
-                statusData.hasOauth
-                  ? t('settings.youtube.status.active')
-                  : t('settings.youtube.status.missing')
-              }}
-            </AppBadge>
+            <template v-else>
+              <AppBadge
+                :variant="card.isConfigured ? 'success' : 'warning'"
+                size="sm"
+                class="status-card__badge">
+                <AppIcon
+                  :name="card.isConfigured ? 'ph:check-circle-bold' : 'ph:warning-circle-bold'" />
+                {{
+                  card.isConfigured
+                    ? t('settings.youtube.status.active')
+                    : t('settings.youtube.status.missing')
+                }}
+              </AppBadge>
+              <button
+                v-if="card.isConfigured"
+                type="button"
+                class="status-card__delete-btn"
+                :data-test="`delete-config-${card.key}`"
+                :aria-label="t('settings.youtube.status.delete')"
+                :data-tooltip="t('settings.youtube.status.delete')"
+                :disabled="deletingKey !== null"
+                @click="onDeleteConfig(card.key)">
+                <AppSpinner v-if="deletingKey === card.key" size="sm" />
+                <AppIcon v-else name="ph:trash-bold" />
+              </button>
+            </template>
           </div>
         </div>
       </div>
@@ -550,12 +519,46 @@ onBeforeUnmount(() => {
   }
 
   &__badge-wrap {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
     flex-shrink: 0;
   }
 
   &__badge {
     gap: var(--space-1);
     white-space: nowrap;
+  }
+
+  &__delete-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    padding: 0;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    background: transparent;
+    color: var(--color-text-secondary);
+    cursor: pointer;
+    font-size: var(--text-sm);
+    flex-shrink: 0;
+    transition:
+      color var(--transition-fast),
+      background-color var(--transition-fast),
+      border-color var(--transition-fast);
+
+    &:hover:not(:disabled) {
+      color: var(--color-danger);
+      background: var(--color-danger-light);
+      border-color: color-mix(in srgb, var(--color-danger) 40%, transparent);
+    }
+
+    &:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
   }
 }
 

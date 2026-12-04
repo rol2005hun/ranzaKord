@@ -13,7 +13,7 @@ mockNuxtImport('useI18n', () => {
 
 const NuxtLinkStub = {
   name: 'NuxtLink',
-  template: '<a><slot/></a>',
+  template: '<a :href="to"><slot/></a>',
   props: ['to']
 };
 
@@ -44,7 +44,7 @@ describe('TopResultCard', () => {
     );
     expect(wrapper.text()).toContain('Test Title');
     expect(wrapper.text()).toContain('artist');
-    expect(wrapper.findComponent({ name: 'NuxtLink' }).props('to')).toBe('/artist/123');
+    expect(wrapper.find('a').attributes('href')).toBe('/artist/123');
   });
 
   it('renders album correctly', () => {
@@ -59,9 +59,9 @@ describe('TopResultCard', () => {
 
     expect(wrapper.text()).toContain('Test Title');
     expect(wrapper.text()).toContain('album');
-    const links = wrapper.findAllComponents({ name: 'NuxtLink' });
-    expect(links[0]?.props('to')).toBe('/album/123');
-    expect(links[1]?.props('to')).toBe('/artist/a1');
+    const links = wrapper.findAll('a');
+    expect(links[0]?.attributes('href')).toBe('/album/123');
+    expect(links[1]?.attributes('href')).toBe('/artist/a1');
   });
 
   it('renders song correctly and handles play', async () => {

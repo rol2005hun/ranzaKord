@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { retryImageOnError } from '@/utils/imageRetry';
+
 interface Props {
   isLoading?: boolean;
   isError?: boolean;
@@ -52,9 +54,16 @@ watch(
   }
 );
 
-function handleImageError(): void {
-  hasImageError.value = true;
-  emit('image-error');
+function handleImageError(payload?: string | Event): void {
+  if (!payload || typeof payload === 'string') {
+    hasImageError.value = true;
+    emit('image-error');
+    return;
+  }
+  retryImageOnError(payload, () => {
+    hasImageError.value = true;
+    emit('image-error');
+  });
 }
 
 const optimizedBgUrl = computed(() => {
@@ -168,6 +177,8 @@ onMounted(() => {
                 format="webp"
                 loading="eager"
                 fetchpriority="high"
+                referrerpolicy="no-referrer"
+                data-managed-retry="true"
                 preload
                 @error="handleImageError" />
               <slot v-else name="fallback-icon">
@@ -400,10 +411,11 @@ onMounted(() => {
     display: flex;
     flex-direction: column;
     position: relative;
+    padding-bottom: var(--space-8);
     --tracklist-sticky-top: 64px;
 
     @container (max-width: 768px) {
-      padding: 0 0 var(--space-2);
+      padding: 0 0 var(--space-6);
     }
   }
 

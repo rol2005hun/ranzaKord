@@ -7,6 +7,7 @@
 @use 'themes/walker';
 @use 'themes/wc2026';
 @use 'themes/christmas';
+@use 'themes/future';
 
 :root {
   --titlebar-height: 0px;
@@ -14,6 +15,7 @@
   --safe-area-bottom: env(safe-area-inset-bottom, 0px);
 }
 
+html.is-tauri,
 .is-tauri {
   --titlebar-height: 40px;
 

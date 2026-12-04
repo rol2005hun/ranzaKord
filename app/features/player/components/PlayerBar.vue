@@ -12,6 +12,7 @@ const layoutStore = useLayoutStore();
 const { lyricsData, isLoading: lyricsLoading, fetchLyrics, getActiveLine } = useLyrics();
 
 const isHydrated = ref(false);
+const isNativeFullscreen = ref(false);
 
 const isTauri = computed(
   () => isHydrated.value && typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window
@@ -38,6 +39,9 @@ const displayDuration = computed(() => (isHydrated.value ? player.durationSecond
 
 onMounted(() => {
   isHydrated.value = true;
+  void syncNativeFullscreen();
+  window.addEventListener('resize', syncNativeFullscreen);
+  document.addEventListener('fullscreenchange', syncNativeFullscreen);
   onNuxtReady(() => {
     if (audioEl1.value && audioEl2.value) {
       player.bindAudio(audioEl1.value, audioEl2.value);
@@ -177,19 +181,47 @@ function onSeekChange(event: Event) {
   player.seek(parseFloat(input.value));
 }
 
+onBeforeUnmount(() => {
+  window.removeEventListener('resize', syncNativeFullscreen);
+  document.removeEventListener('fullscreenchange', syncNativeFullscreen);
+});
+
+async function syncNativeFullscreen(): Promise<void> {
+  if (isDesktopTauri.value) {
+    try {
+      const { getCurrentWindow } = await import('@tauri-apps/api/window');
+      isNativeFullscreen.value = await getCurrentWindow().isFullscreen();
+    } catch {
+      isNativeFullscreen.value = false;
+    }
+    return;
+  }
+  isNativeFullscreen.value = Boolean(document.fullscreenElement);
+}
+
+async function toggleNativeFullscreen(): Promise<void> {
+  if (isDesktopTauri.value) {
+    const { getCurrentWindow } = await import('@tauri-apps/api/window');
+    const appWindow = getCurrentWindow();
+    const next = !(await appWindow.isFullscreen());
+    await appWindow.setFullscreen(next);
+    isNativeFullscreen.value = next;
+    return;
+  }
+
+  if (document.fullscreenElement) {
+    await document.exitFullscreen();
+    isNativeFullscreen.value = false;
+  } else if (document.documentElement.requestFullscreen) {
+    await document.documentElement.requestFullscreen();
+    isNativeFullscreen.value = true;
+  }
+}
+
 function onVolumeInput(event: Event) {
   const input = event.target as HTMLInputElement;
   player.setVolume(parseFloat(input.value));
 }
-
-const isMoreMenuOpen = ref(false);
-const moreMenuBtnRef = ref<HTMLElement | null>(null);
-const extraControlsRef = ref<HTMLElement | null>(null);
-
-onClickOutside(moreMenuBtnRef, (e) => {
-  if (extraControlsRef.value?.contains(e.target as Node)) return;
-  isMoreMenuOpen.value = false;
-});
 </script>
 
 <template>
@@ -384,63 +416,36 @@ onClickOutside(moreMenuBtnRef, (e) => {
       </div>
 
       <div class="player-bar__right">
-        <div class="player-bar__more-wrapper">
-          <AppTooltip :text="$t('core.actions.more')">
-            <button
-              ref="moreMenuBtnRef"
-              class="player-bar__btn player-bar__more-btn"
-              :class="{ 'player-bar__btn--active': isMoreMenuOpen }"
-              :aria-label="$t('core.actions.more')"
-              @click="isMoreMenuOpen = !isMoreMenuOpen">
-              <AppIcon name="ph:dots-three-vertical-bold" />
-            </button>
-          </AppTooltip>
-
-          <div
-            ref="extraControlsRef"
-            class="player-bar__extra-controls"
-            :class="{ 'is-open': isMoreMenuOpen }">
-            <AppTooltip v-if="isDesktopTauri" :text="$t('core.miniPlayer')">
-              <button
-                class="player-bar__btn"
-                :aria-label="$t('core.miniPlayer')"
-                @click="layoutStore.toggleMiniPlayer()">
-                <AppIcon name="ph:picture-in-picture-fill" />
-              </button>
-            </AppTooltip>
-            <SleepTimerButton />
-            <AppTooltip :text="$t('player.fullscreenVisualizer')">
-              <button
-                class="player-bar__btn"
-                :class="{ 'player-bar__btn--active': layoutStore.isFullscreenVisualizer }"
-                :aria-label="$t('player.fullscreenVisualizer')"
-                @click="layoutStore.toggleFullscreenVisualizer()">
-                <AppIcon name="ph:monitor-play-bold" />
-              </button>
-            </AppTooltip>
-            <AppTooltip :text="$t('player.karaokeMode')">
-              <button
-                class="player-bar__btn"
-                :class="{ 'player-bar__btn--active': isHydrated ? player.isKaraoke.value : false }"
-                :aria-label="$t('player.karaokeMode')"
-                @click="player.toggleKaraoke()">
-                <AppIcon name="ph:magic-wand" />
-              </button>
-            </AppTooltip>
-            <AppTooltip :text="$t('player.lyrics')">
-              <button
-                id="player-lyrics-btn"
-                class="player-bar__btn player-bar__btn--lyrics"
-                :class="{
-                  'player-bar__btn--active': isLyricsActive || layoutStore.isMobileLyricsOpen
-                }"
-                :aria-label="$t('player.lyrics')"
-                @click="toggleLyrics">
-                <AppIcon name="ph:microphone-stage" />
-              </button>
-            </AppTooltip>
-          </div>
-        </div>
+        <AppTooltip v-if="isDesktopTauri" :text="$t('core.miniPlayer')">
+          <button
+            class="player-bar__btn"
+            :aria-label="$t('core.miniPlayer')"
+            @click="layoutStore.toggleMiniPlayer()">
+            <AppIcon name="ph:picture-in-picture-fill" />
+          </button>
+        </AppTooltip>
+        <SleepTimerButton />
+        <AppTooltip :text="$t('player.karaokeMode')">
+          <button
+            class="player-bar__btn"
+            :class="{ 'player-bar__btn--active': isHydrated ? player.isKaraoke.value : false }"
+            :aria-label="$t('player.karaokeMode')"
+            @click="player.toggleKaraoke()">
+            <AppIcon name="ph:magic-wand" />
+          </button>
+        </AppTooltip>
+        <AppTooltip :text="$t('player.lyrics')">
+          <button
+            id="player-lyrics-btn"
+            class="player-bar__btn player-bar__btn--lyrics"
+            :class="{
+              'player-bar__btn--active': isLyricsActive || layoutStore.isMobileLyricsOpen
+            }"
+            :aria-label="$t('player.lyrics')"
+            @click="toggleLyrics">
+            <AppIcon name="ph:microphone-stage" />
+          </button>
+        </AppTooltip>
 
         <div class="player-bar__volume">
           <AppTooltip :text="$t('player.mute')">
@@ -474,6 +479,29 @@ onClickOutside(moreMenuBtnRef, (e) => {
             @input="onVolumeInput" />
           <AppSkeleton v-else height="4px" width="100px" class="player-bar__slider--volume" />
         </div>
+
+        <AppTooltip :text="$t('player.minimalistView')">
+          <button
+            class="player-bar__btn"
+            :class="{ 'player-bar__btn--active': layoutStore.isMinimalistView }"
+            :aria-label="$t('player.minimalistView')"
+            @click="layoutStore.toggleMinimalistView()">
+            <AppIcon name="ph:monitor-play-bold" />
+          </button>
+        </AppTooltip>
+
+        <AppTooltip
+          :text="$t(isNativeFullscreen ? 'player.exitFullscreen' : 'player.enterFullscreen')">
+          <button
+            class="player-bar__btn player-bar__fullscreen-btn"
+            :class="{ 'player-bar__btn--active': isNativeFullscreen }"
+            :aria-label="
+              $t(isNativeFullscreen ? 'player.exitFullscreen' : 'player.enterFullscreen')
+            "
+            @click="toggleNativeFullscreen()">
+            <AppIcon :name="isNativeFullscreen ? 'ph:corners-in-bold' : 'ph:corners-out-bold'" />
+          </button>
+        </AppTooltip>
       </div>
     </aside>
 
@@ -546,7 +574,7 @@ onClickOutside(moreMenuBtnRef, (e) => {
     </Teleport>
 
     <AddToPlaylistPopup
-      v-if="!layoutStore.isFullscreenVisualizer && layoutStore.isAddToPlaylistOpen && displayTrack"
+      v-if="!layoutStore.isMinimalistView && layoutStore.isAddToPlaylistOpen && displayTrack"
       :track="{
         videoId: displayTrack?.videoId || '',
         title: displayTrack?.title || '',
@@ -568,7 +596,7 @@ onClickOutside(moreMenuBtnRef, (e) => {
   z-index: var(--z-player);
   display: grid;
   grid-template-areas: 'left center right';
-  grid-template-columns: 1fr 2fr 1fr;
+  grid-template-columns: minmax(0, 1fr) minmax(280px, 1.5fr) minmax(0, 1fr);
   align-items: center;
   gap: var(--space-4);
   padding: 0 var(--space-6);
@@ -606,33 +634,13 @@ onClickOutside(moreMenuBtnRef, (e) => {
     align-items: center;
     justify-content: flex-end;
     min-width: 0;
-    gap: var(--space-3);
-  }
+    gap: var(--space-1);
 
-  &__more-wrapper {
-    position: relative;
-    display: flex;
-    align-items: center;
-  }
-
-  &__extra-controls {
-    display: none;
-
-    &.is-open {
-      display: grid;
-      grid-template-columns: repeat(2, 1fr);
-      place-items: center;
-      position: absolute;
-      bottom: calc(100% + var(--space-4));
-      left: 50%;
-      transform: translateX(-50%);
-      background: var(--color-surface-raised);
-      border: 1px solid var(--color-border);
-      border-radius: var(--radius-lg);
-      padding: var(--space-3);
-      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5);
-      z-index: 1000;
-      gap: var(--space-4);
+    .player-bar__btn,
+    :deep(.sleep-timer__btn) {
+      width: 30px;
+      height: 30px;
+      font-size: 18px;
     }
   }
 
@@ -951,16 +959,42 @@ onClickOutside(moreMenuBtnRef, (e) => {
     display: none;
   }
 
-  @media (max-width: 800px) {
+  @media (max-width: 1200px) {
+    grid-template-columns: minmax(140px, 1fr) minmax(240px, 1.5fr) auto;
+    gap: var(--space-3);
+    padding: 0 var(--space-4);
+
+    &__controls {
+      gap: var(--space-2);
+    }
+
+    &__right {
+      gap: 2px;
+
+      .player-bar__btn,
+      :deep(.sleep-timer__btn) {
+        width: 28px;
+        height: 28px;
+        font-size: 16px;
+      }
+    }
+
+    &__slider--volume {
+      width: 56px;
+    }
+  }
+
+  @media (max-width: 860px) {
     grid-template-areas:
-      'left controls right'
-      'progress progress progress';
-    grid-template-columns: 1fr auto 1fr;
-    grid-template-rows: auto auto;
-    gap: var(--space-2);
-    padding: var(--space-2) var(--space-3);
+      'left right'
+      'controls controls'
+      'progress progress';
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-rows: auto auto auto;
+    gap: var(--space-1) var(--space-3);
+    padding: var(--space-2) var(--space-4);
     height: auto;
-    min-height: 80px;
+    min-height: var(--player-height, 90px);
 
     &__center {
       display: contents;
@@ -968,31 +1002,39 @@ onClickOutside(moreMenuBtnRef, (e) => {
 
     &__controls {
       grid-area: controls;
-      gap: var(--space-2);
+      justify-content: center;
+      gap: var(--space-3);
 
       .player-bar__btn {
-        width: 24px;
-        height: 24px;
+        width: 28px;
+        height: 28px;
         font-size: var(--text-base);
       }
       .player-bar__btn--play {
-        width: 32px;
-        height: 32px;
+        width: 34px;
+        height: 34px;
         font-size: var(--text-lg);
       }
     }
 
     &__progress {
       grid-area: progress;
-      margin-top: 4px;
+      margin-top: 2px;
     }
 
     &__right {
-      gap: var(--space-1);
+      gap: 2px;
+
+      .player-bar__btn,
+      :deep(.sleep-timer__btn) {
+        width: 28px;
+        height: 28px;
+        font-size: 16px;
+      }
     }
 
     &__slider--volume {
-      width: 80px;
+      width: 56px;
     }
 
     &__artwork {
@@ -1020,18 +1062,28 @@ onClickOutside(moreMenuBtnRef, (e) => {
     align-items: center;
     align-content: space-evenly;
     justify-content: space-between;
-    gap: var(--space-2);
+    gap: var(--space-3);
     padding: var(--space-3);
-    padding-bottom: env(safe-area-inset-bottom, 12px);
-    height: 140px !important;
-    min-height: 140px !important;
+    padding-bottom: calc(20px + env(safe-area-inset-bottom, 0px));
+    height: auto !important;
+    min-height: 156px !important;
 
     &__left {
-      width: auto;
-      flex: 1;
+      width: 100%;
+      flex: 1 1 100%;
       position: relative;
       order: 1;
-      min-width: 0; /* Important for flex child truncation */
+      min-width: 0;
+    }
+
+    &__track-trigger {
+      flex: 1;
+      min-width: 0;
+    }
+
+    &__actions {
+      margin-left: auto;
+      flex-shrink: 0;
     }
 
     &__info {
@@ -1043,7 +1095,7 @@ onClickOutside(moreMenuBtnRef, (e) => {
       display: flex;
       flex-direction: column;
       width: 100%;
-      order: 3;
+      order: 2;
       margin-top: var(--space-1);
     }
 
@@ -1054,10 +1106,12 @@ onClickOutside(moreMenuBtnRef, (e) => {
     }
 
     &__right {
-      width: auto;
-      flex-shrink: 0;
+      width: 100%;
+      flex: 1 1 100%;
+      flex-wrap: wrap;
+      justify-content: center;
       gap: var(--space-1);
-      order: 2;
+      order: 3;
     }
 
     &__volume {
@@ -1066,7 +1120,7 @@ onClickOutside(moreMenuBtnRef, (e) => {
 
     &__progress {
       position: absolute;
-      top: -1px; /* Align to absolute top edge */
+      top: -1px;
       left: 0;
       width: 100%;
       margin: 0;
@@ -1093,22 +1147,19 @@ onClickOutside(moreMenuBtnRef, (e) => {
     }
 
     .player-bar__btn {
-      width: 32px;
-      height: 32px;
-      font-size: var(--text-xl);
+      width: 30px;
+      height: 30px;
+      font-size: var(--text-lg);
     }
     .player-bar__btn--play {
-      width: 44px;
-      height: 44px;
-      font-size: var(--text-2xl);
+      width: 40px;
+      height: 40px;
+      font-size: var(--text-xl);
     }
     &__slider--volume {
-      width: 50px;
+      display: block;
+      width: 64px;
     }
-  }
-
-  &__more-btn {
-    display: flex;
   }
 }
 

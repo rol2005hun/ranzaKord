@@ -16,6 +16,7 @@ mockNuxtImport('$fetch', () => fetchMock);
 describe('Auth Module', () => {
   beforeEach(() => {
     setActivePinia(createPinia());
+    localStorage.clear();
     vi.resetAllMocks();
 
     // Mock document.cookie
@@ -129,6 +130,22 @@ describe('Auth Module', () => {
       await fetchUser();
 
       expect(setUserSpy).toHaveBeenCalledWith(null);
+    });
+
+    it('fetchUser restores cached user from localStorage when offline', async () => {
+      localStorage.setItem(
+        'ranzakord_cached_user',
+        JSON.stringify({ sub: '2', name: 'Offline User', email: 'a@b.c', hasAccess: true })
+      );
+      Object.defineProperty(navigator, 'onLine', { value: false, configurable: true });
+      const store = useAuthStore();
+      const { fetchUser } = useAuth();
+
+      await fetchUser();
+
+      expect(fetchMock).not.toHaveBeenCalled();
+      expect(store.user?.sub).toBe('2');
+      Object.defineProperty(navigator, 'onLine', { value: true, configurable: true });
     });
   });
 });

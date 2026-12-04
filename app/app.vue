@@ -87,11 +87,7 @@ onMounted(() => {
   initNetworkListener();
 });
 
-const isTauriDesktop = ref(
-  typeof window !== 'undefined' &&
-    isTauriApp() &&
-    !/android|ios|iphone|ipad/i.test(navigator.userAgent)
-);
+const isTauriDesktop = ref(false);
 
 watch(
   () => playerStore.isAudioReactiveLyrics,
@@ -107,7 +103,8 @@ useHead(() => ({
   htmlAttrs: {
     'data-theme': themeId.value,
     style: htmlInlineStyle.value,
-    lang: locale.value
+    lang: locale.value,
+    class: isTauriDesktop.value ? 'is-tauri' : undefined
   },
   bodyAttrs: {
     class: playerStore.isAudioReactiveLyrics ? 'audio-reactive-lyrics' : ''
@@ -140,18 +137,21 @@ onMounted(async () => {
       <AppTitlebar v-if="isTauriDesktop && !layoutStore.isMiniPlayer" />
     </ClientOnly>
     <NuxtRouteAnnouncer />
-    <NuxtLayout>
-      <NuxtPage />
-    </NuxtLayout>
+    <div v-show="!layoutStore.isMiniPlayer">
+      <NuxtLayout>
+        <NuxtPage />
+      </NuxtLayout>
+    </div>
     <AppToast />
     <ClientOnly>
+      <AppGlobalTooltip />
       <AppUpdateModal v-model="showUpdateModal" />
       <SettingsModal />
       <AppSnowEffect v-if="themeId === 'christmas'" />
     </ClientOnly>
 
     <Teleport to="body">
-      <FullscreenVisualizer v-if="layoutStore.isFullscreenVisualizer" />
+      <MinimalistView v-if="layoutStore.isMinimalistView" />
       <ClientOnly>
         <MiniPlayer />
       </ClientOnly>

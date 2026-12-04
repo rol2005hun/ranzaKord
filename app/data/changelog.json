@@ -1,5 +1,39 @@
 [
   {
+    "version": "v0.2.2-alpha.1",
+    "date": "2026-12-04",
+    "changes": {
+      "en": [
+        "New modern Future theme featuring an editorial hero, horizontal Daily Mix cards, portrait Radio posters, a sleek Spotify-style player bar, and GPU-optimized animations",
+        "Auto-updater for Tauri desktop and PWA clients with release notes modal and one-click updates",
+        "Windows taskbar media controls (Play/Pause, Previous, Next, Shuffle, Repeat, and loading state) in the desktop app",
+        "Minimalist View (formerly Fullscreen Visualizer) with scroll-reveal Artist Insights, auto-translated bios, upcoming concerts, visualizer style selector, and automatic music video fallback",
+        "Upgraded MiniPlayer with volume slider, always-on-top pin toggle, and smooth lag-free fade transitions",
+        "Parallel YouTube stream client racing, 1080p/1440p music video prioritization, and improved iOS/403 fallback handling",
+        "Tauri titlebar now displays the current page title and icon/avatar alongside navbar back/forward history buttons",
+        "YouTube & Server settings panel now supports deleting individual DB config records (Cookies, PO Token, Visitor Data, Google Account) with instant cache reset",
+        "Slidable artist discography album carousel, enhanced album pages with thumbnails/play counts/downloads, and annual Wrapped overview with community leaderboard",
+        "Unified reusable search input across navbar, playlist, album, and artist pages, plus smooth global modal open/close animations and unified custom tooltips",
+        "Inline desktop player bar controls, faster route preloading, offline startup user caching, and automatic remote image retry",
+        "Fixed playlist in-page search resetting to full-page skeleton, equalizer thumb centering in seasonal themes, stale rapid-toggle Discord RPC states, and various search/artist bugs"
+      ],
+      "hu": [
+        "Új, modern Jövő (Future) téma újratervezett kezdőlappal, vízszintes Napi mix kártyákkal, álló poszteres rádiókkal, Spotify-stílusú alsó lejátszósávval és GPU-optimalizált animációkkal",
+        "Automatikus frissítéskezelő a Tauri asztali és PWA kliensekhez változáslistával és egykattintásos frissítéssel",
+        "Windows tálca előnézeti médiavezérlők (Lejátszás/Szünet, Előző, Következő, Keverés, Ismétlés és töltésjelző) az asztali alkalmazásban",
+        "Minimalista nézet (korábban teljes képernyős vizualizáló) legörgethető Előadói információkkal, automatikus életrajz-fordítással, közelgő koncertekkel, vizualizáció-választóval és automatikus videóklip tartalékkal",
+        "Fejlesztett MiniPlayer hangerőszabályzóval, rögzítés (pin) gombbal és sima, akadásmentes fade animációval",
+        "Párhuzamos YouTube stream kliens-versenyeztetés, 1080p/1440p videóklip priorizálás és megbízhatóbb iOS/403 hibakezelés",
+        "Aktuális oldal címe és ikonja/avatárja a Tauri címsorban, valamint vissza/előre navigációs gombok a felső sávban",
+        "Adatbázis rekordok (Sütik, PO Token, Visitor Data, Google Fiók) közvetlen törlése a YouTube & Szerver állapotkártyákról azonnali cache ürítéssel",
+        "Lapozható diszkográfia album-karusszel az előadói oldalakon, bővített album nézet és közösségi ranglistával frissített éves Wrapped összesítő",
+        "Egységesített, újrafelhasználható keresőmező minden oldalon, folyamatos globális modál nyitási/zárási animációk és egységes egyedi tooltipek",
+        "Közvetlen asztali lejátszósáv gombok, gyorsabb oldaltöltés előtöltéssel, offline indítási gyorsítótár és automatikus kép-újrapróbálás",
+        "Javítva a lejátszási listán belüli keresés teljes újratöltődése, az equalizer pöttyök központosítása, gyors váltáskori Discord RPC hibák és számos keresési/előadói hiba"
+      ]
+    }
+  },
+  {
     "version": "v0.2.1-alpha.1",
     "date": "2026-11-30",
     "changes": {

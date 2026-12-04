@@ -110,6 +110,7 @@ export default defineNuxtConfig({
     ranzakonnectClientId: '',
     ranzakonnectClientSecret: '',
     imgurClientId: '',
+    rapidapiKey: '',
     public: {
       baseUrl: process.env.NUXT_PUBLIC_BASE_URL || '',
       siteUrl: process.env.NUXT_SITE_URL || 'https://kord.ranzak.dev',
@@ -282,6 +283,25 @@ export default defineNuxtConfig({
             : 'localhost') ||
           'localhost',
         port: 5183
+      }
+    }
+  },
+
+  hooks: {
+    'vite:extendConfig'(config) {
+      const viteConfig = config as {
+        css?: Record<string, unknown>;
+        dev?: { sourcemap?: boolean | { css?: boolean } };
+      };
+      if (viteConfig.css && 'devSourcemap' in viteConfig.css) {
+        const devSourcemap = Boolean(viteConfig.css.devSourcemap);
+        delete viteConfig.css.devSourcemap;
+        viteConfig.dev ??= {};
+        if (typeof viteConfig.dev.sourcemap !== 'object') {
+          viteConfig.dev.sourcemap = { css: devSourcemap };
+        } else {
+          viteConfig.dev.sourcemap.css ??= devSourcemap;
+        }
       }
     }
   }

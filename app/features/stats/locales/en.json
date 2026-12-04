@@ -11,6 +11,54 @@
   "clearConfirm": "Are you sure you want to clear your listening history? This cannot be undone.",
   "empty": "No listening history yet. Start playing some music to see your stats!",
   "openWrapped": "✨ Open Wrapped",
+  "leaderboardTitle": "Community Leaderboard",
+  "rankBadge": "#{rank} of {total}",
+  "topPercentBadge": "Top {percent}%",
+  "youTag": "You",
+  "metrics": {
+    "totalPlays": "Total Plays",
+    "uniqueTracks": "Unique Tracks",
+    "uniqueArtists": "Unique Artists",
+    "loyaltyRate": "Completion Rate",
+    "peakMonth": "Peak Month",
+    "communityRank": "Community Rank"
+  },
+  "personas": {
+    "explorer": {
+      "title": "The Sonic Explorer",
+      "desc": "Always discovering fresh artists and expanding your horizons."
+    },
+    "loyalist": {
+      "title": "The Repeat Loyalist",
+      "desc": "When you find a banger, it stays on loop all year."
+    },
+    "marathon": {
+      "title": "The Marathon Listener",
+      "desc": "Music isn't background noise for you — it's a lifestyle."
+    },
+    "skipper": {
+      "title": "The Vibe Curator",
+      "desc": "Zero patience for mid tracks — only peak vibes allowed."
+    },
+    "connoisseur": {
+      "title": "The Sound Connoisseur",
+      "desc": "Balanced taste with a refined ear for quality tracks."
+    }
+  },
+  "months": [
+    "January",
+    "February",
+    "March",
+    "April",
+    "May",
+    "June",
+    "July",
+    "August",
+    "September",
+    "October",
+    "November",
+    "December"
+  ],
   "wrapped": {
     "intro": {
       "eyebrow": "Your Year in Music",
@@ -22,6 +70,20 @@
       "hours": "{n} hours",
       "minutes": "{n} minutes",
       "suffix": "of pure music"
+    },
+    "overview": {
+      "eyebrow": "Your Listening DNA",
+      "title": "The Numbers Behind Your Year",
+      "personaLabel": "Your Listener Archetype"
+    },
+    "community": {
+      "eyebrow": "Among All Listeners",
+      "title": "Where You Stand",
+      "rankSummary": "Rank #{rank} out of {total} listeners",
+      "youVsAvg": "You vs. Community Average",
+      "you": "You",
+      "average": "Average",
+      "leaderboard": "Top Listeners"
     },
     "topArtist": {
       "eyebrow": "Your #1 Most Played Artist",

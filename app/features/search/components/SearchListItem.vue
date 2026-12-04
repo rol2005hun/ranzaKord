@@ -20,10 +20,18 @@ const isCurrentlyPlaying = computed(
   () => props.track.type === 'song' && playerStore.currentTrack?.videoId === props.track.id
 );
 const isPlaying = computed(() => isCurrentlyPlaying.value && playerStore.isPlaying);
+const fallbackIcon = computed(() => {
+  if (props.track.type === 'profile') return 'ph:user-fill';
+  if (props.track.type === 'artist') return 'ph:microphone-stage';
+  if (props.track.type === 'album') return 'ph:vinyl-record';
+  return 'ph:music-notes-simple';
+});
 
 const emit = defineEmits<{
   (e: 'click'): void;
 }>();
+
+const { primeTitlebarMeta } = useTitlebarMeta();
 
 function onClick() {
   emit('click');
@@ -38,13 +46,43 @@ function onClick() {
       durationSeconds: props.track.durationSeconds || 0
     });
   } else if (props.track.type === 'artist') {
-    router.push(`/artist/${props.track.id}`);
+    const path = `/artist/${props.track.id}`;
+    primeTitlebarMeta(path, {
+      title: props.track.title,
+      image: props.track.thumbnailUrl || undefined,
+      icon: 'ph:microphone-stage',
+      rounded: true
+    });
+    router.push(path);
   } else if (props.track.type === 'album') {
-    router.push(`/album/${props.track.id}`);
+    const path = `/album/${props.track.id}`;
+    primeTitlebarMeta(path, {
+      title: props.track.artist
+        ? `${props.track.artist} - ${props.track.title}`
+        : props.track.title,
+      image: props.track.thumbnailUrl || undefined,
+      icon: 'ph:vinyl-record',
+      rounded: false
+    });
+    router.push(path);
   } else if (props.track.type === 'playlist') {
-    router.push(`/playlist/${props.track.id}`);
+    const path = `/playlist/${props.track.id}`;
+    primeTitlebarMeta(path, {
+      title: props.track.title,
+      image: props.track.thumbnailUrl || undefined,
+      icon: 'ph:music-notes-fill',
+      rounded: false
+    });
+    router.push(path);
   } else if (props.track.type === 'profile') {
-    router.push(`/user/${props.track.id}`);
+    const path = `/user/${props.track.id}`;
+    primeTitlebarMeta(path, {
+      title: props.track.title,
+      image: props.track.thumbnailUrl || undefined,
+      icon: 'ph:user-circle',
+      rounded: true
+    });
+    router.push(path);
   }
 }
 
@@ -76,8 +114,9 @@ function resolveArtists(track: SearchResult): { name: string; id?: string }[] {
   <div
     class="search-list-item"
     :class="{
-      'search-list-item--artist': track.type === 'artist',
-      'search-list-item--active': isCurrentlyPlaying
+      'search-list-item--artist': track.type === 'artist' || track.type === 'profile',
+      'search-list-item--active': isCurrentlyPlaying,
+      'search-list-item--menu-open': showAddToPlaylist
     }"
     @click="onClick">
     <div class="search-list-item__thumb">
@@ -88,7 +127,7 @@ function resolveArtists(track: SearchResult): { name: string; id?: string }[] {
         referrerpolicy="no-referrer"
         loading="lazy"
         decoding="async" />
-      <AppIcon v-else name="ph:music-notes-simple" />
+      <AppIcon v-else :name="fallbackIcon" />
       <div
         v-if="track.type === 'song'"
         class="search-list-item__overlay"
@@ -178,6 +217,7 @@ function resolveArtists(track: SearchResult): { name: string; id?: string }[] {
             </template>
           </template>
         </span>
+        <span v-else-if="track.type === 'profile'">{{ $t('search.badges.profile') }}</span>
         <span v-else-if="track.type === 'playlist'">
           Playlist
           <template v-if="track.artistId || track.artist">
@@ -233,6 +273,8 @@ function resolveArtists(track: SearchResult): { name: string; id?: string }[] {
   display: flex;
   align-items: center;
   gap: var(--space-4);
+  min-width: 0;
+  width: 100%;
   padding: var(--space-2) var(--space-4);
   border-radius: var(--radius-md);
   cursor: pointer;
@@ -255,6 +297,12 @@ function resolveArtists(track: SearchResult): { name: string; id?: string }[] {
     width: 48px;
     height: 48px;
     border-radius: var(--radius-sm);
+    background-color: var(--color-surface-raised);
+    color: var(--color-text-secondary);
+    font-size: 1.4rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
     overflow: hidden;
     flex-shrink: 0;
 
@@ -310,15 +358,16 @@ function resolveArtists(track: SearchResult): { name: string; id?: string }[] {
   }
 
   &__actions {
-    display: flex;
+    display: none;
     align-items: center;
     gap: var(--space-2);
-    opacity: 0;
-    transition: opacity var(--transition-fast);
+    flex-shrink: 0;
   }
 
-  &:hover &__actions {
-    opacity: 1;
+  &:hover &__actions,
+  &:focus-within &__actions,
+  &--menu-open &__actions {
+    display: flex;
   }
 
   &__action {
@@ -344,9 +393,9 @@ function resolveArtists(track: SearchResult): { name: string; id?: string }[] {
   }
 }
 
-@media (max-width: 768px) {
+@media (hover: none), (max-width: 1024px) {
   .search-list-item__actions {
-    opacity: 1;
+    display: flex;
   }
 }
 

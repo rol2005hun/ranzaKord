@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import type { SearchInputExpose } from '@/types';
 import type { SearchResult } from '../types/search.types';
 
 interface Props {
@@ -31,8 +32,26 @@ const {
 const { playTrack } = usePlayer();
 const playerStore = usePlayerStore();
 
+const { setTitlebarMeta, primeTitlebarMeta, getPrimedTitlebarMeta } = useTitlebarMeta();
+const route = useRoute();
+const primedArtistMeta = computed(() => getPrimedTitlebarMeta(route.path));
+
+watchEffect(() => {
+  setTitlebarMeta({
+    image:
+      artist.value?.thumbnailUrl ||
+      allSongs.value[0]?.thumbnailUrl ||
+      primedArtistMeta.value?.image ||
+      undefined,
+    icon: 'ph:microphone-stage',
+    rounded: true
+  });
+});
+
 useHead({
-  title: computed(() => artist.value?.name || t('search.artist.titleFallback'))
+  title: computed(
+    () => artist.value?.name || primedArtistMeta.value?.title || t('search.artist.titleFallback')
+  )
 });
 
 function onShuffleArtist() {
@@ -57,6 +76,12 @@ function onShuffleArtist() {
 }
 
 function onNavigateAlbum(album: SearchResult) {
+  primeTitlebarMeta(`/album/${album.id}`, {
+    title: album.artist ? `${album.artist} - ${album.title}` : album.title,
+    image: album.thumbnailUrl || undefined,
+    icon: 'ph:vinyl-record',
+    rounded: false
+  });
   router.push(`/album/${album.id}`);
 }
 
@@ -101,14 +126,11 @@ const filteredMappedAllSongs = computed(() => {
   );
 });
 
-function focusSearch() {
+const searchInputRef = ref<SearchInputExpose | null>(null);
+
+function focusSearch(): void {
   setTimeout(() => {
-    const searchInput = document.querySelector(
-      '.artist-page__search-input'
-    ) as HTMLInputElement | null;
-    if (searchInput) {
-      searchInput.focus();
-    }
+    searchInputRef.value?.focus();
   }, 100);
 }
 </script>
@@ -125,7 +147,7 @@ function focusSearch() {
         :is-loading="status === 'pending'"
         :title="artist?.name || ''"
         :badge="t('search.artist.badge')"
-        :image-url="artist?.thumbnailUrl || ''"
+        :image-url="artist?.thumbnailUrl || allSongs[0]?.thumbnailUrl || ''"
         :rounded-image="true"
         :is-list-playing="isArtistPlaying"
         :is-list-loading="isArtistLoading"
@@ -139,43 +161,35 @@ function focusSearch() {
         </template>
 
         <template #center-header>
-          <div v-if="artist && !isEmpty" class="artist-page__search-bar">
-            <AppIcon name="ph:magnifying-glass" class="artist-page__search-icon" />
-            <input
-              id="artist-search-input"
-              v-model="searchQuery"
-              type="text"
-              :placeholder="t('search.localPlaceholder')"
-              :aria-label="t('search.localPlaceholder')"
-              class="artist-page__search-input" />
-            <div class="artist-page__search-actions">
-              <button
-                v-if="searchQuery"
-                class="artist-page__search-clear"
-                :aria-label="t('search.clear')"
-                @click="searchQuery = ''">
-                <AppIcon name="ph:x" />
-              </button>
-            </div>
-          </div>
+          <AppSearchInput
+            v-if="artist && !isEmpty"
+            id="artist-search-input"
+            ref="searchInputRef"
+            v-model="searchQuery"
+            class="artist-page__search-bar"
+            :placeholder="t('search.localPlaceholder')"
+            :aria-label="t('search.localPlaceholder')" />
         </template>
 
         <template #actions>
           <button
             class="artist-page__action-btn artist-page__action-btn--mobile-search"
-            :title="t('search.localPlaceholder')"
+            :aria-label="t('search.localPlaceholder')"
+            :data-tooltip="t('search.localPlaceholder')"
             @click="focusSearch">
             <AppIcon name="ph:magnifying-glass" />
           </button>
           <button
             class="artist-page__action-btn"
-            :title="t('player.shuffle')"
+            :aria-label="t('player.shuffle')"
+            :data-tooltip="t('player.shuffle')"
             @click="onShuffleArtist">
             <AppIcon name="ph:shuffle" />
           </button>
           <button
             class="artist-page__action-btn"
-            :title="t('player.offlineDownload')"
+            :aria-label="t('player.offlineDownload')"
+            :data-tooltip="t('player.offlineDownload')"
             @click="() => {}">
             <AppIcon name="ph:download-simple" />
           </button>
@@ -371,82 +385,8 @@ function focusSearch() {
   }
 
   &__search-bar {
-    position: relative;
-    display: flex;
-    align-items: center;
-    width: 100%;
     max-width: 400px;
     z-index: 10;
-  }
-
-  &__search-icon {
-    position: absolute;
-    left: var(--space-4);
-    color: var(--color-text-secondary);
-    font-size: var(--text-lg);
-    pointer-events: none;
-    z-index: 2;
-  }
-
-  &__search-input {
-    width: 100%;
-    padding: var(--space-3) 2.5rem var(--space-3) calc(var(--space-4) + 1.5rem + var(--space-2));
-    background: color-mix(in srgb, var(--color-surface-raised) 80%, transparent);
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-full);
-    color: var(--color-text-primary);
-    font-size: var(--text-base);
-    font-family: var(--font-sans);
-    outline: none;
-    transition:
-      border-color var(--transition-fast),
-      box-shadow var(--transition-fast),
-      background-color var(--transition-fast);
-
-    &::placeholder {
-      color: var(--color-text-secondary);
-    }
-
-    &:focus {
-      border-color: var(--color-border-focus);
-      box-shadow: 0 0 0 3px var(--color-ring);
-      background: var(--color-surface);
-    }
-
-    &::-webkit-search-cancel-button {
-      display: none;
-    }
-  }
-
-  &__search-actions {
-    position: absolute;
-    right: var(--space-2);
-    display: flex;
-    align-items: center;
-    gap: var(--space-2);
-    z-index: 2;
-  }
-
-  &__search-clear {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    width: 28px;
-    height: 28px;
-    border: none;
-    background: var(--color-surface-hover);
-    color: var(--color-text-secondary);
-    cursor: pointer;
-    border-radius: var(--radius-full);
-    font-size: var(--text-sm);
-    transition:
-      color var(--transition-fast),
-      background var(--transition-fast);
-
-    &:hover {
-      color: var(--color-text-primary);
-      background: var(--color-surface-raised);
-    }
   }
 
   &__action-btn {

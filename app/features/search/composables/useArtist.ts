@@ -1,6 +1,11 @@
 import { isTrackByArtist } from '@/utils/artist';
 
-import type { ArtistDetail, SearchResult, PaginatedSongs } from '../types/search.types';
+import type {
+  AlbumDetail,
+  ArtistDetail,
+  SearchResult,
+  PaginatedSongs
+} from '../types/search.types';
 import type { Track } from '@/features/player/types/player.types';
 import type { TrackListItem } from '@/components/shared/TrackList.vue';
 
@@ -89,35 +94,59 @@ export function useArtist(id: string) {
     })
   );
 
-  async function loadSongs() {
-    if (isLoadingSongs.value && hasLoadedInitialSongs.value) return;
+  async function loadSongs(isRetry = false) {
+    if (!isRetry && isLoadingSongs.value && hasLoadedInitialSongs.value) return;
     if (!artist.value?.name && !continuation.value) {
       isLoadingSongs.value = false;
       hasLoadedInitialSongs.value = true;
       return;
     }
     isLoadingSongs.value = true;
+    let willRetry = false;
     try {
+      const resolvedArtistId = artist.value?.id || id;
       const data = await $fetch<PaginatedSongs>('/api/artist/songs', {
         headers,
         query: {
+          artistId: resolvedArtistId,
           q: artist.value?.name,
           continuation: continuation.value || undefined
         }
       });
       if (data.items) {
         const newItems = data.items.filter((item) => {
-          if (allSongs.value.some((existing) => existing.id === item.id)) return false;
-          return isTrackByArtist(item, id, artist.value?.name);
+          const itemKey =
+            item.durationSeconds && item.durationSeconds > 0
+              ? `${item.title.trim().toLowerCase()}|${item.durationSeconds}`
+              : `${item.title.trim().toLowerCase()}|${item.artist.trim().toLowerCase()}`;
+          if (
+            allSongs.value.some((existing) => {
+              if (existing.id === item.id) return true;
+              const existingKey =
+                existing.durationSeconds && existing.durationSeconds > 0
+                  ? `${existing.title.trim().toLowerCase()}|${existing.durationSeconds}`
+                  : `${existing.title.trim().toLowerCase()}|${existing.artist.trim().toLowerCase()}`;
+              return existingKey === itemKey;
+            })
+          ) {
+            return false;
+          }
+          return isTrackByArtist(item, resolvedArtistId, artist.value?.name);
         });
         allSongs.value.push(...newItems);
 
         if (newItems.length === 0 && data.continuation && retryCount.value < 3) {
           continuation.value = data.continuation;
           retryCount.value++;
+          willRetry = true;
           setTimeout(() => {
-            loadSongs();
+            loadSongs(true);
           }, 50);
+          return;
+        }
+        if (newItems.length === 0 && retryCount.value >= 3) {
+          continuation.value = null;
+          retryCount.value = 0;
           return;
         }
         retryCount.value = 0;
@@ -126,8 +155,10 @@ export function useArtist(id: string) {
     } catch {
       void 0;
     } finally {
-      isLoadingSongs.value = false;
-      hasLoadedInitialSongs.value = true;
+      if (!willRetry) {
+        isLoadingSongs.value = false;
+        hasLoadedInitialSongs.value = true;
+      }
     }
   }
 
@@ -190,16 +221,26 @@ export function useArtist(id: string) {
     playQueue(tracksToPlay, resolvedIndex >= 0 ? resolvedIndex : index);
   }
 
-  function onPlayAlbumSong(result: SearchResult) {
-    playTrack({
-      videoId: result.id,
-      title: result.title,
-      artist: result.artist,
-      artists: result.artists,
-      artistId: result.artistId,
-      thumbnailUrl: result.thumbnailUrl,
-      durationSeconds: result.durationSeconds || 0
-    });
+  async function onPlayAlbumSong(result: SearchResult) {
+    try {
+      const album = await $fetch<AlbumDetail>('/api/album', {
+        headers,
+        query: { id: result.id }
+      });
+      if (!album.tracks || album.tracks.length === 0) return;
+      const tracksToPlay: Track[] = album.tracks.map((t: SearchResult) => ({
+        videoId: t.id,
+        title: t.title,
+        artist: t.artist || album.artist,
+        artists: t.artists,
+        artistId: t.artistId || id,
+        thumbnailUrl: t.thumbnailUrl || album.thumbnailUrl,
+        durationSeconds: t.durationSeconds || 0
+      }));
+      playQueue(tracksToPlay, 0);
+    } catch {
+      void 0;
+    }
   }
 
   function onScroll(event: Event) {

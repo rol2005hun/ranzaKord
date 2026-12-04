@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
 import type { ComponentPublicInstance } from 'vue';
+import type { SearchInputExpose } from '@/types';
 import type { PlaylistDetail, PlaylistTrack } from '@/features/playlists/types/playlists.types';
 import type { TrackListItem } from '@/components/shared/TrackList.vue';
 import type { Track } from '@/features/player/types/player.types';
@@ -81,7 +82,12 @@ const isError = computed(() => {
     Boolean(error?.value) || status.value === 'error' || (status.value === 'success' && !data.value)
   );
 });
-const isLoading = computed(() => status.value === 'pending' || status.value === 'idle');
+const isLoading = computed(
+  () => (status.value === 'pending' || status.value === 'idle') && playlist.value?.id !== id.value
+);
+const isRefetchingTracks = computed(
+  () => status.value === 'pending' && playlist.value?.id === id.value
+);
 
 const trackCount = computed(() => playlist.value?.trackCount ?? 0);
 
@@ -97,7 +103,7 @@ async function fetchChunk(offset: number, limit: number): Promise<PlaylistTrack[
   return result?.tracks ?? [];
 }
 
-const { virtualTracks, visibleItems, totalHeight, offsetY, onScroll, containerRef } =
+const { virtualTracks, visibleItems, totalHeight, offsetY, onScroll, containerRef, scrollTop } =
   useVirtualPlaylist({
     trackCount,
     fetchChunk,
@@ -125,7 +131,8 @@ function setContainerRef(el: Element | ComponentPublicInstance | null) {
   containerRef.value = el as HTMLElement | null;
 }
 
-watch(debouncedSearch, () => {
+watch([debouncedSearch, sortBy, sortOrder], () => {
+  scrollTop.value = 0;
   if (containerRef.value) {
     const scrollArea = containerRef.value.closest('.music-page__scroll-area');
     if (scrollArea) {
@@ -134,7 +141,9 @@ watch(debouncedSearch, () => {
   }
 });
 
-function focusSearch() {
+const searchInputRef = ref<SearchInputExpose | null>(null);
+
+function focusSearch(): void {
   if (containerRef.value) {
     const scrollArea = containerRef.value.closest('.music-page__scroll-area');
     if (scrollArea) {
@@ -142,17 +151,26 @@ function focusSearch() {
     }
   }
   setTimeout(() => {
-    const searchInput = document.querySelector(
-      '.playlist-page__search-input'
-    ) as HTMLInputElement | null;
-    if (searchInput) {
-      searchInput.focus();
-    }
+    searchInputRef.value?.focus();
   }, 100);
 }
 
+const { setTitlebarMeta } = useTitlebarMeta();
+
+watchEffect(() => {
+  const cachedPlaylist = store.playlists?.find((p) => p.id === id.value);
+  setTitlebarMeta({
+    image: playlist.value?.imageUrl || cachedPlaylist?.imageUrl || undefined,
+    icon: 'ph:music-notes-fill',
+    rounded: false
+  });
+});
+
 useHead({
-  title: computed(() => playlist.value?.name || 'Playlist')
+  title: computed(
+    () =>
+      playlist.value?.name || store.playlists?.find((p) => p.id === id.value)?.name || 'Playlist'
+  )
 });
 
 const isReorderable = computed(() => !debouncedSearch.value && !sortBy.value);
@@ -412,6 +430,10 @@ const hasCoverError = ref(false);
 
 watch(id, () => {
   hasCoverError.value = false;
+  searchQuery.value = '';
+  debouncedSearch.value = '';
+  sortBy.value = '';
+  sortOrder.value = 'asc';
 });
 
 const coverImageUrl = computed(() => {
@@ -492,30 +514,14 @@ const showStickyMobileMenu = ref(false);
       </template>
 
       <template #center-header>
-        <div class="playlist-page__search-bar">
-          <AppIcon
-            v-if="status === 'pending' && playlist"
-            name="ph:spinner-gap"
-            class="playlist-page__search-icon spin" />
-          <AppIcon v-else name="ph:magnifying-glass" class="playlist-page__search-icon" />
-          <input
-            id="playlist-search-input"
-            v-model="searchQuery"
-            type="text"
-            :placeholder="$t('search.localPlaceholder')"
-            :aria-label="$t('search.localPlaceholder')"
-            class="playlist-page__search-input" />
-
-          <div class="playlist-page__search-actions">
-            <button
-              v-if="searchQuery"
-              class="playlist-page__search-clear"
-              :aria-label="$t('search.clear')"
-              @click="searchQuery = ''">
-              <AppIcon name="ph:x" />
-            </button>
-          </div>
-        </div>
+        <AppSearchInput
+          id="playlist-search-input"
+          ref="searchInputRef"
+          v-model="searchQuery"
+          class="playlist-page__search-bar"
+          :loading="isRefetchingTracks"
+          :placeholder="$t('search.localPlaceholder')"
+          :aria-label="$t('search.localPlaceholder')" />
       </template>
 
       <template #sticky-subtitle>
@@ -526,14 +532,14 @@ const showStickyMobileMenu = ref(false);
         <div class="playlist-page__actions-desktop">
           <button
             class="playlist-page__action-btn"
-            :title="$t('search.placeholder')"
+            :data-tooltip="$t('search.placeholder')"
             :aria-label="$t('search.placeholder')"
             @click="focusSearch">
             <AppIcon name="ph:magnifying-glass" />
           </button>
           <button
             class="playlist-page__action-btn"
-            :title="$t('playlists.editPlaylist')"
+            :data-tooltip="$t('playlists.editPlaylist')"
             :aria-label="$t('playlists.editPlaylist')"
             @click="showEditModal = true">
             <AppIcon name="ph:pencil-simple" />
@@ -541,14 +547,14 @@ const showStickyMobileMenu = ref(false);
           <button
             v-if="isOwner"
             class="playlist-page__action-btn"
-            :title="$t('playlists.collaborators')"
+            :data-tooltip="$t('playlists.collaborators')"
             :aria-label="$t('playlists.collaborators')"
             @click="showCollaboratorModal = true">
             <AppIcon name="ph:users" />
           </button>
           <button
             class="playlist-page__action-btn playlist-page__action-btn--danger"
-            :title="$t('playlists.deletePlaylist')"
+            :data-tooltip="$t('playlists.deletePlaylist')"
             :aria-label="$t('playlists.deletePlaylist')"
             :disabled="isDeleting"
             @click="showDeleteConfirm = true">
@@ -558,7 +564,7 @@ const showStickyMobileMenu = ref(false);
         <div class="playlist-page__actions-mobile">
           <button
             class="playlist-page__action-btn"
-            :title="$t('search.placeholder')"
+            :data-tooltip="$t('search.placeholder')"
             :aria-label="$t('search.placeholder')"
             @click="focusSearch">
             <AppIcon name="ph:magnifying-glass" />
@@ -566,7 +572,7 @@ const showStickyMobileMenu = ref(false);
           <div class="playlist-page__more-container">
             <button
               class="playlist-page__action-btn"
-              :title="$t('core.actions.more')"
+              :data-tooltip="$t('core.actions.more')"
               :aria-label="$t('core.actions.more')"
               @click="showStickyMobileMenu = !showStickyMobileMenu">
               <AppIcon name="ph:dots-three-vertical-bold" />
@@ -618,7 +624,7 @@ const showStickyMobileMenu = ref(false);
             <button
               class="playlist-page__action-btn"
               :class="{ 'playlist-page__action-btn--downloading': isDownloadingPlaylist }"
-              :title="$t('offline.downloadPlaylist')"
+              :data-tooltip="$t('offline.downloadPlaylist')"
               :aria-label="$t('offline.downloadPlaylist')"
               :disabled="isDownloadingPlaylist"
               @click="downloadPlaylist">
@@ -654,7 +660,7 @@ const showStickyMobileMenu = ref(false);
           </div>
           <button
             class="playlist-page__action-btn"
-            :title="$t('playlists.editPlaylist')"
+            :data-tooltip="$t('playlists.editPlaylist')"
             :aria-label="$t('playlists.editPlaylist')"
             @click="showEditModal = true">
             <AppIcon name="ph:pencil-simple" />
@@ -662,14 +668,14 @@ const showStickyMobileMenu = ref(false);
           <button
             v-if="isOwner"
             class="playlist-page__action-btn"
-            :title="$t('playlists.collaborators')"
+            :data-tooltip="$t('playlists.collaborators')"
             :aria-label="$t('playlists.collaborators')"
             @click="showCollaboratorModal = true">
             <AppIcon name="ph:users" />
           </button>
           <button
             class="playlist-page__action-btn playlist-page__action-btn--danger"
-            :title="$t('playlists.deletePlaylist')"
+            :data-tooltip="$t('playlists.deletePlaylist')"
             :aria-label="$t('playlists.deletePlaylist')"
             :disabled="isDeleting"
             @click="showDeleteConfirm = true">
@@ -680,7 +686,7 @@ const showStickyMobileMenu = ref(false);
           <div class="playlist-page__more-container">
             <button
               class="playlist-page__action-btn playlist-page__action-btn--more"
-              :title="$t('core.actions.more')"
+              :data-tooltip="$t('core.actions.more')"
               :aria-label="$t('core.actions.more')"
               @click="showMobileMenu = !showMobileMenu">
               <AppIcon name="ph:dots-three-vertical-bold" />
@@ -773,12 +779,25 @@ const showStickyMobileMenu = ref(false);
           </div>
         </template>
         <template v-else>
-          <div v-if="trackCount === 0 && debouncedSearch" class="music-page__empty">
+          <div v-if="isRefetchingTracks && trackCount === 0" class="playlist-page__tracks-skeleton">
+            <AppTrackList
+              :is-loading="true"
+              :columns="['index', 'title', 'date', 'time', 'download', 'action']"
+              :show-thumbnails="true" />
+          </div>
+
+          <div
+            v-else-if="trackCount === 0 && debouncedSearch && !isRefetchingTracks"
+            class="music-page__empty">
             <AppIcon name="ph:magnifying-glass" class="music-page__empty-icon" size="4rem" />
             <p>{{ $t('search.page.noResultsQuery', { query: debouncedSearch }) }}</p>
           </div>
 
-          <div v-else :ref="setContainerRef">
+          <div
+            v-else
+            :ref="setContainerRef"
+            class="playlist-page__tracks"
+            :class="{ 'playlist-page__tracks--loading': isRefetchingTracks }">
             <ClientOnly>
               <AppTrackList
                 :virtual="true"
@@ -1059,81 +1078,16 @@ const showStickyMobileMenu = ref(false);
   }
 
   &__search-bar {
-    position: relative;
-    display: flex;
-    align-items: center;
-    width: 100%;
     max-width: 400px;
     z-index: 10;
   }
 
-  &__search-icon {
-    position: absolute;
-    left: var(--space-4);
-    color: var(--color-text-secondary);
-    font-size: var(--text-lg);
-    pointer-events: none;
-    z-index: 2;
-  }
+  &__tracks {
+    transition: opacity var(--transition-fast);
 
-  &__search-input {
-    width: 100%;
-    padding: var(--space-3) 2.5rem var(--space-3) calc(var(--space-4) + 1.5rem + var(--space-2));
-    background: color-mix(in srgb, var(--color-surface-raised) 80%, transparent);
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-full);
-    color: var(--color-text-primary);
-    font-size: var(--text-base);
-    font-family: var(--font-sans);
-    outline: none;
-    transition:
-      border-color var(--transition-fast),
-      box-shadow var(--transition-fast),
-      background-color var(--transition-fast);
-
-    &::placeholder {
-      color: var(--color-text-secondary);
-    }
-
-    &:focus {
-      border-color: var(--color-border-focus);
-      box-shadow: 0 0 0 3px var(--color-ring);
-      background: var(--color-surface);
-    }
-
-    &::-webkit-search-cancel-button {
-      display: none;
-    }
-  }
-
-  &__search-actions {
-    position: absolute;
-    right: var(--space-2);
-    display: flex;
-    align-items: center;
-    gap: var(--space-2);
-    z-index: 2;
-  }
-
-  &__search-clear {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    width: 28px;
-    height: 28px;
-    border: none;
-    background: var(--color-surface-hover);
-    color: var(--color-text-secondary);
-    cursor: pointer;
-    border-radius: var(--radius-full);
-    font-size: var(--text-sm);
-    transition:
-      color var(--transition-fast),
-      background var(--transition-fast);
-
-    &:hover {
-      color: var(--color-text-primary);
-      background: var(--color-surface-raised);
+    &--loading {
+      opacity: 0.45;
+      pointer-events: none;
     }
   }
 

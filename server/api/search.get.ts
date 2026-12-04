@@ -56,9 +56,21 @@ export default defineEventHandler(
           }>;
         };
       }>;
+      menu?: {
+        items?: Array<{
+          text?: { toString?: () => string };
+          endpoint?: {
+            payload?: { browseId?: string };
+          };
+        }>;
+      };
     };
 
-    const parseItem = (rawItem: unknown, forceType?: SearchResultType): SearchResult | null => {
+    const parseItem = (
+      rawItem: unknown,
+      forceType?: SearchResultType,
+      fallbackArtist?: { name: string; id?: string }
+    ): SearchResult | null => {
       const item = rawItem as YTItem;
       const id =
         item.id ||
@@ -148,7 +160,10 @@ export default defineEventHandler(
       }
 
       if (artistName) {
-        artistName = artistName.replace(/,([^\s])/g, ', $1');
+        artistName = artistName.replace(/,([^\s])/g, ', $1').trim();
+        if (/^\d+:\d{2}(?::\d{2})?$/.test(artistName)) {
+          artistName = '';
+        }
       }
 
       let artistId: string | undefined = undefined;
@@ -186,25 +201,58 @@ export default defineEventHandler(
           const rawText = item.flex_columns[1].title.runs
             .map((r: { text?: string }) => r.text || '')
             .join('');
-          const parts = rawText.split('•').map((s: string) => s.trim());
-          const firstPart = parts[0];
-          const secondPart = parts[1];
-          if (
-            parts.length > 1 &&
-            firstPart &&
-            (firstPart.toLowerCase() === 'song' || firstPart.toLowerCase() === 'zene')
-          ) {
-            artistName = secondPart || '';
-          } else if (parts.length > 0 && firstPart) {
-            artistName = firstPart;
+          const parts = rawText
+            .split('•')
+            .map((s: string) => s.trim())
+            .filter(
+              (s: string) =>
+                Boolean(s) &&
+                !/^\d+:\d{2}(?::\d{2})?$/.test(s) &&
+                !/^(song|zene|dal|video|videó|single|ep|album|playlist|lejátszási lista)$/i.test(
+                  s
+                ) &&
+                !/(plays|views|megtekintés|lejátszás|feliratkozó|subscribers)/i.test(s)
+            );
+          if (parts.length > 0 && parts[0]) {
+            artistName = parts[0];
           }
         }
       }
 
+      if (!artistId && item.menu?.items) {
+        for (const menuItem of item.menu.items) {
+          const menuText = menuItem.text?.toString?.().toLowerCase() || '';
+          const browseId = menuItem.endpoint?.payload?.browseId;
+          if (
+            browseId &&
+            browseId.startsWith('UC') &&
+            (menuText.includes('artist') || menuText.includes('előadó'))
+          ) {
+            artistId = browseId;
+            break;
+          }
+        }
+      }
+
+      if (!artistName && fallbackArtist?.name) {
+        artistName = fallbackArtist.name;
+        if (!artistId && fallbackArtist.id) {
+          artistId = fallbackArtist.id;
+        }
+        if (artists.length === 0) {
+          artists = [{ name: artistName, id: artistId }];
+        }
+      }
+
       let thumbnail = '';
-      const thumbs = item.thumbnails || item.thumbnail?.contents;
+      const thumbs =
+        item.thumbnails ||
+        item.thumbnail?.contents ||
+        (item.thumbnail as { thumbnails?: Array<{ url: string; width?: number }> } | undefined)
+          ?.thumbnails;
       if (Array.isArray(thumbs) && thumbs.length > 0) {
-        thumbnail = thumbs.sort((a, b) => (b.width || 0) - (a.width || 0))[0]?.url || '';
+        const rawUrl = [...thumbs].sort((a, b) => (b.width || 0) - (a.width || 0))[0]?.url || '';
+        thumbnail = rawUrl.startsWith('//') ? `https:${rawUrl}` : rawUrl;
       }
 
       let duration = 0;
@@ -317,6 +365,18 @@ export default defineEventHandler(
             (section as unknown as { title?: { toString: () => string } }).title
               ?.toString()
               ?.toLowerCase() || '';
+          const cardSection = section as unknown as {
+            type?: string;
+            title?: { toString: () => string };
+            on_tap?: { payload?: { browseId?: string } };
+          };
+          const cardBrowseId = cardSection.on_tap?.payload?.browseId;
+          const fallbackArtist =
+            cardSection.type === 'MusicCardShelf' &&
+            cardSection.title?.toString() &&
+            cardBrowseId?.startsWith('UC')
+              ? { name: cardSection.title.toString(), id: cardBrowseId }
+              : undefined;
           if (!('contents' in section) || !Array.isArray(section.contents)) continue;
 
           for (const item of section.contents) {
@@ -330,7 +390,7 @@ export default defineEventHandler(
             else if (sectionTitle.includes('playlist') || sectionTitle.includes('lejátszási lista'))
               forcedType = 'playlist';
 
-            const parsed = parseItem(item, forcedType);
+            const parsed = parseItem(item, forcedType, fallbackArtist);
             if (parsed) {
               if (sectionTitle.includes('top result') || sectionTitle.includes('legjobb találat')) {
                 if (!response.topResult) response.topResult = parsed;

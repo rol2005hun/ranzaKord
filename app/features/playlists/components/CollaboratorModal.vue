@@ -149,6 +149,7 @@ const removeCollaborator = async (sub: string) => {
             variant="ghost"
             size="sm"
             class="collaborator-modal__remove-btn"
+            :aria-label="$t('core.actions.remove')"
             @click="removeCollaborator(user.sub)">
             <AppIcon name="ph:trash" />
           </AppButton>

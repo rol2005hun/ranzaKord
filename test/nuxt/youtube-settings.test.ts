@@ -113,4 +113,40 @@ describe('YouTubeSettings.vue', () => {
     expect(wrapper.text()).toContain('settings.youtube.device.start');
     expect(wrapper.text()).not.toContain('settings.youtube.device.disconnect');
   });
+
+  it('renders delete buttons only for configured status records and deletes selected record', async () => {
+    const wrapper = await mountComponent({
+      hasCookies: false,
+      hasPoToken: false,
+      hasVisitorData: true,
+      hasOauth: false,
+      deviceAuth: { status: 'idle' }
+    });
+
+    expect(wrapper.find('[data-test="delete-config-cookies"]').exists()).toBe(false);
+    expect(wrapper.find('[data-test="delete-config-poToken"]').exists()).toBe(false);
+    expect(wrapper.find('[data-test="delete-config-oauth"]').exists()).toBe(false);
+
+    const visitorDeleteBtn = wrapper.find('[data-test="delete-config-visitorData"]');
+    expect(visitorDeleteBtn.exists()).toBe(true);
+
+    mockFetch
+      .mockResolvedValueOnce({ success: true, deletedKey: 'visitorData' })
+      .mockResolvedValueOnce({
+        hasCookies: false,
+        hasPoToken: false,
+        hasVisitorData: false,
+        hasOauth: false,
+        deviceAuth: { status: 'idle' }
+      });
+
+    await visitorDeleteBtn.trigger('click');
+    await flushPromises();
+
+    expect(mockFetch).toHaveBeenCalledWith(
+      expect.stringContaining('/api/admin/youtube/config?key=visitorData'),
+      { method: 'DELETE' }
+    );
+    expect(wrapper.find('[data-test="delete-config-visitorData"]').exists()).toBe(false);
+  });
 });

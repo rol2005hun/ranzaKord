@@ -1,15 +1,18 @@
-import type { SearchResult } from '../../../app/features/search/types/search.types';
+import { createHash } from 'node:crypto';
 import { Parser } from 'youtubei.js';
+
+import type { SearchResult } from '../../../app/features/search/types/search.types';
 
 export default defineCachedEventHandler(
   async (event) => {
     const query = getQuery(event);
     const q = query['q'] as string | undefined;
+    const artistId = query['artistId'] as string | undefined;
     const continuation = query['continuation'] as string | undefined;
 
     const { t } = useServerTranslation(event);
 
-    if (!q && !continuation) {
+    if (!q && !artistId && !continuation) {
       throw createError({ statusCode: 400, message: t('search.errors.missingQuery') });
     }
 
@@ -32,6 +35,12 @@ export default defineCachedEventHandler(
       thumbnails?: Array<{ url: string; width?: number }>;
       thumbnail?: { contents?: Array<{ url: string; width?: number }> };
       duration?: { seconds?: number } | number;
+      fixed_columns?: Array<{
+        title?: {
+          toString?: () => string;
+          runs?: Array<{ text?: string }>;
+        };
+      }>;
       flex_columns?: Array<{
         title?: {
           toString?: () => string;
@@ -150,27 +159,41 @@ export default defineCachedEventHandler(
         duration = item.duration;
       }
 
+      const parseDurationText = (raw: string): number => {
+        const match = raw.match(/\b(\d+:)?(\d+):(\d{2})\b/);
+        if (!match) return 0;
+        const parts = match[0].split(':').map((p) => parseInt(p, 10));
+        if (parts.length === 2) {
+          return (parts[0] || 0) * 60 + (parts[1] || 0);
+        }
+        if (parts.length === 3) {
+          return (parts[0] || 0) * 3600 + (parts[1] || 0) * 60 + (parts[2] || 0);
+        }
+        return 0;
+      };
+
       let plays = '';
-      if (item.flex_columns) {
-        for (const col of item.flex_columns) {
-          const text =
-            col.title?.runs?.[0]?.text ||
-            (typeof col.title?.toString === 'function' ? col.title.toString() : '');
+      const columns = [...(item.flex_columns || []), ...(item.fixed_columns || [])];
+      for (const col of columns) {
+        const fullText =
+          col.title?.runs?.map((r: { text?: string }) => r.text || '').join('') ||
+          (typeof col.title?.toString === 'function' ? col.title.toString() : '');
+        const segments = fullText
+          .split('•')
+          .map((s: string) => s.trim())
+          .filter(Boolean);
+
+        for (const seg of segments) {
           if (
-            text.toLowerCase().includes('play') ||
-            text.toLowerCase().includes('megtekintés') ||
-            text.match(/^\d+[KMB]\s/)
+            seg.toLowerCase().includes('play') ||
+            seg.toLowerCase().includes('megtekintés') ||
+            seg.match(/^\d+[KMB]\s/)
           ) {
-            plays = text;
-          } else if (text.match(/^\d+:\d+/)) {
-            const parts = text.split(':');
-            if (parts.length === 2) {
-              duration = parseInt(parts[0] || '0') * 60 + parseInt(parts[1] || '0');
-            } else if (parts.length === 3) {
-              duration =
-                parseInt(parts[0] || '0') * 3600 +
-                parseInt(parts[1] || '0') * 60 +
-                parseInt(parts[2] || '0');
+            plays = seg;
+          } else if (!duration) {
+            const parsedDur = parseDurationText(seg);
+            if (parsedDur > 0) {
+              duration = parsedDur;
             }
           }
         }
@@ -190,6 +213,18 @@ export default defineCachedEventHandler(
     };
 
     const items: SearchResult[] = [];
+    const seenKeys = new Set<string>();
+    const pushUnique = (item: SearchResult | null) => {
+      if (!item) return;
+      const key =
+        item.durationSeconds && item.durationSeconds > 0
+          ? `${item.title.trim().toLowerCase()}|${item.durationSeconds}`
+          : `${item.title.trim().toLowerCase()}|${item.artist.trim().toLowerCase()}`;
+      if (seenKeys.has(item.id) || seenKeys.has(key)) return;
+      seenKeys.add(item.id);
+      seenKeys.add(key);
+      items.push(item);
+    };
     let nextContinuation: string | undefined = undefined;
 
     try {
@@ -209,33 +244,45 @@ export default defineCachedEventHandler(
         const contents = parsed.continuation_contents as ContinuationContents | undefined;
         if (contents?.contents) {
           for (const item of contents.contents) {
-            const s = parseItem(item);
-            if (s) {
-              items.push(s);
-            }
+            pushUnique(parseItem(item));
           }
         }
         nextContinuation = contents?.continuation || undefined;
-      } else if (q) {
-        type ShelfItem = {
-          type: string;
-          contents?: unknown[];
-          continuation?: string;
-        };
-
-        const results = await innertube.music.search(q.trim(), { type: 'song' });
-        const shelf = results.contents?.find((c) => (c as ShelfItem).type === 'MusicShelf') as
-          ShelfItem | undefined;
-
-        if (shelf?.contents) {
-          for (const item of shelf.contents) {
-            const s = parseItem(item);
-            if (s) {
-              items.push(s);
+      } else {
+        if (artistId && artistId.startsWith('UC')) {
+          try {
+            const artist = await innertube.music.getArtist(artistId);
+            if (typeof artist.getAllSongs === 'function') {
+              const allSongsShelf = await artist.getAllSongs();
+              if (allSongsShelf?.contents && Array.isArray(allSongsShelf.contents)) {
+                for (const item of allSongsShelf.contents) {
+                  pushUnique(parseItem(item));
+                }
+              }
             }
+          } catch {
+            void 0;
           }
         }
-        nextContinuation = shelf?.continuation || undefined;
+
+        if (items.length === 0 && q) {
+          type ShelfItem = {
+            type: string;
+            contents?: unknown[];
+            continuation?: string;
+          };
+
+          const results = await innertube.music.search(q.trim(), { type: 'song' });
+          const shelf = results.contents?.find((c) => (c as ShelfItem).type === 'MusicShelf') as
+            ShelfItem | undefined;
+
+          if (shelf?.contents) {
+            for (const item of shelf.contents) {
+              pushUnique(parseItem(item));
+            }
+          }
+          nextContinuation = shelf?.continuation || undefined;
+        }
       }
 
       return {
@@ -255,7 +302,8 @@ export default defineCachedEventHandler(
     name: 'artist-songs',
     getKey: (event) => {
       const query = getQuery(event);
-      return `${query['q'] || 'none'}-${query['continuation'] || 'none'}`;
+      const rawKey = `${query['artistId'] || 'none'}-${query['q'] || 'none'}-${query['continuation'] || 'none'}`;
+      return createHash('sha256').update(rawKey).digest('hex').slice(0, 32);
     }
   }
 );

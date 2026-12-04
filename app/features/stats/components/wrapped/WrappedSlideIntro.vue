@@ -1,4 +1,8 @@
-<script setup lang="ts"></script>
+<script setup lang="ts">
+import { useStatsStore } from '../../stores/useStatsStore';
+
+const statsStore = useStatsStore();
+</script>
 
 <template>
   <div class="slide-intro">
@@ -18,7 +22,9 @@
         </div>
       </div>
       <p class="slide-intro__eyebrow">{{ $t('stats.wrapped.intro.eyebrow') }}</p>
-      <h1 class="slide-intro__title">{{ $t('stats.wrapped.intro.title') }}</h1>
+      <h1 class="slide-intro__title">
+        {{ $t('stats.wrapped.intro.title') }} {{ statsStore.year }}
+      </h1>
       <p class="slide-intro__subtitle">{{ $t('stats.wrapped.intro.subtitle') }}</p>
     </div>
   </div>

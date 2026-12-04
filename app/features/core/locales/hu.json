@@ -44,15 +44,24 @@
   },
   "miniPlayer": "Mini lejátszó",
   "exitMiniPlayer": "Kilépés a mini lejátszóból",
+  "pinMiniPlayer": "Mindig felül",
+  "unpinMiniPlayer": "Kitűzés feloldása",
   "actions": {
     "cancel": "Mégsem",
     "stop": "Leállít",
     "save": "Mentés",
     "close": "Bezárás",
     "back": "Vissza",
+    "forward": "Előre",
     "settings": "Beállítások",
     "more": "Továbbiak",
-    "confirm": "Megerősítés"
+    "confirm": "Megerősítés",
+    "remove": "Eltávolítás",
+    "minimize": "Kis méret",
+    "maximize": "Teljes méret",
+    "restore": "Előző méret",
+    "scrollLeft": "Görgetés balra",
+    "scrollRight": "Görgetés jobbra"
   },
   "musicDetail": {
     "titleColumn": "Cím",

@@ -1,9 +1,29 @@
 <script setup lang="ts">
 import { useMusicVideo } from '@/features/player/composables/useMusicVideo';
+import { useSponsorBlock } from '@/features/player/composables/useSponsorBlock';
 
 import type { LyricLine } from '../types/sidebar.types';
+
+import OfflineDownloadButton from '@/features/offline/components/DownloadButton.vue';
+import FullscreenArtistInsights from '@/features/player/components/FullscreenArtistInsights.vue';
+
 const player = usePlayer();
+const playerStore = usePlayerStore();
 const layoutStore = useLayoutStore();
+const { segments: sponsorSegments } = useSponsorBlock();
+const { insights: artistInsights, isLoading: isArtistInsightsLoading } =
+  useFullscreenArtistInsights();
+
+const isDesktopTauri = computed(
+  () =>
+    typeof window !== 'undefined' &&
+    '__TAURI_INTERNALS__' in window &&
+    !/Android|iPhone|iPad|iPod/i.test(navigator.userAgent)
+);
+
+const isNativeFullscreen = ref(false);
+const isScrollHintVisible = ref(false);
+let scrollHintTimer: number | null = null;
 const playlistsStore = usePlaylistsStore();
 const { connect: connectVisualizer } = useAudioVisualizer();
 const { drawVisualizer } = useCanvasVisualizer();
@@ -234,10 +254,8 @@ watch(
       musicVideoRef.value.load();
     }
     if (track) {
-      if (layoutStore.fullscreenBackgroundMode === 'musicvideo') {
+      if (layoutStore.minimalistBackgroundMode === 'musicvideo') {
         fetchMusicVideo(track);
-      } else {
-        musicVideoUrl.value = null;
       }
     } else {
       musicVideoUrl.value = null;
@@ -250,13 +268,28 @@ watch(musicVideoUrl, () => {
 });
 
 watch(
-  () => layoutStore.fullscreenBackgroundMode,
+  () => layoutStore.minimalistBackgroundMode,
   (mode) => {
     if (mode === 'musicvideo' && player.currentTrack.value) {
       isVideoReady.value = false;
       fetchMusicVideo(player.currentTrack.value);
     }
-  }
+  },
+  { immediate: true }
+);
+
+watch(
+  () => layoutStore.isMinimalistView,
+  (isOpen) => {
+    if (
+      isOpen &&
+      layoutStore.minimalistBackgroundMode === 'musicvideo' &&
+      player.currentTrack.value
+    ) {
+      fetchMusicVideo(player.currentTrack.value);
+    }
+  },
+  { immediate: true }
 );
 
 watch(
@@ -287,7 +320,10 @@ watch(
   }
 );
 
-const isMusicVideoMode = computed(() => layoutStore.fullscreenBackgroundMode === 'musicvideo');
+const isMusicVideoMode = computed(() => layoutStore.minimalistBackgroundMode === 'musicvideo');
+const shouldShowMusicVideo = computed(
+  () => isMusicVideoMode.value && Boolean(musicVideoUrl.value) && isVideoReady.value
+);
 
 function getPlaylistBtnAnchor() {
   if (window.innerWidth <= 768 && mobilePlaylistBtnRef.value) {
@@ -333,8 +369,8 @@ function handleResize() {
 }
 
 function drawFrame() {
-  if (!layoutStore.isFullscreenVisualizer) return;
-  if (isMusicVideoMode.value) {
+  if (!layoutStore.isMinimalistView) return;
+  if (shouldShowMusicVideo.value) {
     animId = requestAnimationFrame(drawFrame);
     return;
   }
@@ -393,6 +429,8 @@ onMounted(() => {
   if (containerRef.value) {
     ro.observe(containerRef.value);
   }
+  document.addEventListener('fullscreenchange', onFullscreenChange);
+  window.addEventListener('keydown', onKeyDown);
   animId = requestAnimationFrame(drawFrame);
 });
 
@@ -404,6 +442,13 @@ onUnmounted(() => {
     ro.disconnect();
     ro = null;
   }
+  if (scrollHintTimer !== null) {
+    window.clearTimeout(scrollHintTimer);
+    scrollHintTimer = null;
+  }
+  document.removeEventListener('fullscreenchange', onFullscreenChange);
+  window.removeEventListener('keydown', onKeyDown);
+  exitNativeFullscreen().catch(() => {});
 });
 
 watch(
@@ -416,157 +461,245 @@ watch(
   }
 );
 
-function closeFullscreen() {
-  layoutStore.toggleFullscreenVisualizer();
+function onFullscreenChange() {
+  if (!isDesktopTauri.value) {
+    isNativeFullscreen.value = Boolean(document.fullscreenElement);
+  }
 }
 
-function getStyleIcon(style: string) {
-  switch (style) {
-    case 'circle':
-      return 'ph:circle';
-    case 'bars':
-      return 'ph:chart-bar';
-    case 'wave':
-      return 'ph:wave-sine';
-    case 'particles':
-      return 'ph:sparkle';
-    default:
-      return 'ph:paint-brush';
+function onKeyDown(event: KeyboardEvent) {
+  if (event.key === 'Escape' && isNativeFullscreen.value && layoutStore.isMinimalistView) {
+    exitNativeFullscreen().catch(() => {});
   }
+}
+
+async function toggleNativeFullscreen(): Promise<void> {
+  if (isDesktopTauri.value) {
+    const { getCurrentWindow } = await import('@tauri-apps/api/window');
+    const appWindow = getCurrentWindow();
+    const next = !(await appWindow.isFullscreen());
+    await appWindow.setFullscreen(next);
+    isNativeFullscreen.value = next;
+    return;
+  }
+
+  if (document.fullscreenElement) {
+    await document.exitFullscreen();
+    isNativeFullscreen.value = false;
+  } else if (containerRef.value?.requestFullscreen) {
+    await containerRef.value.requestFullscreen();
+    isNativeFullscreen.value = true;
+  }
+}
+
+async function exitNativeFullscreen(): Promise<void> {
+  if (isDesktopTauri.value) {
+    const { getCurrentWindow } = await import('@tauri-apps/api/window');
+    const appWindow = getCurrentWindow();
+    if (await appWindow.isFullscreen()) {
+      await appWindow.setFullscreen(false);
+    }
+    isNativeFullscreen.value = false;
+    return;
+  }
+
+  if (document.fullscreenElement) {
+    await document.exitFullscreen();
+  }
+  isNativeFullscreen.value = false;
+}
+
+function closeMinimalistView() {
+  exitNativeFullscreen().catch(() => {});
+  layoutStore.toggleMinimalistView();
+}
+
+function showScrollHintBriefly() {
+  if (containerRef.value && containerRef.value.scrollTop > 40) {
+    isScrollHintVisible.value = false;
+    return;
+  }
+  isScrollHintVisible.value = true;
+  if (scrollHintTimer !== null) {
+    window.clearTimeout(scrollHintTimer);
+  }
+  scrollHintTimer = window.setTimeout(() => {
+    isScrollHintVisible.value = false;
+    scrollHintTimer = null;
+  }, 2500);
+}
+
+function pauseScrollHintHide() {
+  if (scrollHintTimer !== null) {
+    window.clearTimeout(scrollHintTimer);
+    scrollHintTimer = null;
+  }
+}
+
+function onVisualizerScroll() {
+  if (containerRef.value && containerRef.value.scrollTop > 40) {
+    isScrollHintVisible.value = false;
+    pauseScrollHintHide();
+  }
+}
+
+function scrollToInsights() {
+  if (!containerRef.value) return;
+  containerRef.value.scrollTo({
+    top: containerRef.value.clientHeight,
+    behavior: 'smooth'
+  });
 }
 </script>
 
 <template>
   <Transition name="fade">
-    <div v-if="layoutStore.isFullscreenVisualizer" ref="containerRef" class="fullscreen-visualizer">
-      <img
-        v-if="player.currentTrack.value?.thumbnailUrl"
-        :src="player.currentTrack.value.thumbnailUrl"
-        class="fullscreen-visualizer__bg"
-        alt=""
-        width="1920"
-        height="1080"
-        fetchpriority="high" />
-      <video
-        v-if="isMusicVideoMode && musicVideoUrl"
-        ref="musicVideoRef"
-        :key="musicVideoUrl"
-        :src="musicVideoUrl"
-        class="fullscreen-visualizer__music-video"
-        :class="{ 'fullscreen-visualizer__music-video--ready': isVideoReady }"
-        loop
-        muted
-        playsinline
-        preload="auto"
-        @loadedmetadata="onVideoLoadedMetadata"
-        @canplay="onVideoCanPlay"
-        @playing="onVideoPlaying"
-        @error="onVideoError" />
-      <div
-        v-if="isMusicVideoMode && (isMusicVideoLoading || (musicVideoUrl && !isVideoReady))"
-        class="fullscreen-visualizer__music-video-loading">
-        <AppSpinner size="lg" />
+    <div
+      v-if="layoutStore.isMinimalistView"
+      ref="containerRef"
+      class="minimalist-view"
+      role="region"
+      :aria-label="$t('player.minimalistView')"
+      @mousemove.passive="showScrollHintBriefly"
+      @touchstart.passive="showScrollHintBriefly"
+      @scroll.passive="onVisualizerScroll">
+      <div class="minimalist-view__backdrop" aria-hidden="true">
+        <img
+          v-if="player.currentTrack.value?.thumbnailUrl"
+          :src="player.currentTrack.value.thumbnailUrl"
+          class="minimalist-view__bg"
+          alt=""
+          aria-hidden="true"
+          width="1920"
+          height="1080"
+          fetchpriority="high" />
+        <video
+          v-if="isMusicVideoMode && musicVideoUrl"
+          ref="musicVideoRef"
+          :key="musicVideoUrl"
+          :src="musicVideoUrl"
+          class="minimalist-view__music-video"
+          :class="{ 'minimalist-view__music-video--ready': isVideoReady }"
+          aria-hidden="true"
+          loop
+          muted
+          playsinline
+          preload="auto"
+          @loadedmetadata="onVideoLoadedMetadata"
+          @canplay="onVideoCanPlay"
+          @playing="onVideoPlaying"
+          @error="onVideoError" />
+        <div
+          v-if="isMusicVideoMode && (isMusicVideoLoading || (musicVideoUrl && !isVideoReady))"
+          class="minimalist-view__music-video-loading">
+          <AppSpinner size="lg" />
+        </div>
+        <canvas
+          v-show="!shouldShowMusicVideo"
+          ref="canvasRef"
+          class="minimalist-view__canvas"
+          aria-hidden="true"></canvas>
       </div>
-      <canvas
-        v-show="!isMusicVideoMode"
-        ref="canvasRef"
-        class="fullscreen-visualizer__canvas"></canvas>
 
-      <div class="fullscreen-visualizer__overlay">
-        <!-- Controls (Top Right) -->
-        <div class="fullscreen-visualizer__controls">
-          <div class="fullscreen-visualizer__style-selector">
+      <div class="minimalist-view__overlay">
+        <div class="minimalist-view__top-bar">
+          <div class="minimalist-view__top-left">
             <button
-              :class="{
-                'fullscreen-visualizer__style-btn': true,
-                'fullscreen-visualizer__style-btn--active': !isMusicVideoMode
-              }"
-              :title="$t('player.backgroundModeVisualizer')"
-              @click="layoutStore.setFullscreenBackgroundMode('visualizer')">
-              <AppIcon name="ph:waveform-bold" />
+              v-if="isLyricsActive || layoutStore.isMobileLyricsOpen"
+              class="minimalist-view__translate-btn"
+              :class="{ 'minimalist-view__translate-btn--active': translatedLanguage }"
+              :disabled="isTranslating || !lyricsData"
+              :data-tooltip="
+                translatedLanguage ? $t('player.showOriginal') : $t('player.translateToHu')
+              "
+              data-tooltip-position="bottom"
+              :aria-label="
+                translatedLanguage ? $t('player.showOriginal') : $t('player.translateToHu')
+              "
+              @click.stop="translatedLanguage ? resetTranslation() : translateLyrics('hu')">
+              <AppSpinner v-if="isTranslating" size="sm" />
+              <AppIcon v-else :name="translatedLanguage ? 'ph:arrow-u-up-left' : 'ph:translate'" />
             </button>
-            <button
-              :class="{
-                'fullscreen-visualizer__style-btn': true,
-                'fullscreen-visualizer__style-btn--active': isMusicVideoMode
-              }"
-              :title="$t('player.backgroundModeMusicVideo')"
-              @click="layoutStore.setFullscreenBackgroundMode('musicvideo')">
-              <AppIcon name="ph:film-slate-bold" />
-            </button>
-            <template v-if="!isMusicVideoMode">
-              <button
-                v-for="style in ['circle', 'bars', 'wave', 'particles'] as const"
-                :key="style"
-                class="fullscreen-visualizer__style-btn"
-                :class="{
-                  'fullscreen-visualizer__style-btn--active': layoutStore.visualizerStyle === style
-                }"
-                :title="$t(`player.visualizerStyles.${style}`)"
-                @click="layoutStore.setVisualizerStyle(style)">
-                <AppIcon :name="getStyleIcon(style)" />
-              </button>
-            </template>
           </div>
 
-          <!-- Close button -->
-          <button
-            class="fullscreen-visualizer__close"
-            :aria-label="$t('player.closeVisualizer')"
-            @click="closeFullscreen">
-            <AppIcon name="ph:x-bold" />
-          </button>
+          <div class="minimalist-view__controls">
+            <BackgroundModeSelector
+              :model-value="layoutStore.minimalistBackgroundMode"
+              @update:model-value="layoutStore.setMinimalistBackgroundMode" />
+
+            <button
+              type="button"
+              class="minimalist-view__close"
+              :data-tooltip="
+                isNativeFullscreen ? $t('player.exitFullscreen') : $t('player.enterFullscreen')
+              "
+              data-tooltip-position="bottom"
+              :aria-label="
+                isNativeFullscreen ? $t('player.exitFullscreen') : $t('player.enterFullscreen')
+              "
+              @click="toggleNativeFullscreen">
+              <AppIcon :name="isNativeFullscreen ? 'ph:corners-in-bold' : 'ph:corners-out-bold'" />
+            </button>
+
+            <button
+              class="minimalist-view__close"
+              :data-tooltip="$t('player.closeMinimalistView')"
+              data-tooltip-position="bottom"
+              :aria-label="$t('player.closeMinimalistView')"
+              @click="closeMinimalistView">
+              <AppIcon name="ph:x-bold" />
+            </button>
+          </div>
         </div>
 
-        <!-- Fullscreen Lyrics -->
         <div
           v-if="isLyricsActive || isMobileLyricsActive"
-          class="fullscreen-visualizer__lyrics-container">
+          class="minimalist-view__lyrics-container">
           <div
             v-if="
               lyricsLoading ||
               (player.currentTrack.value &&
                 lyricsData?.trackId !== player.currentTrack.value.videoId)
             "
-            class="fullscreen-visualizer__lyrics-loading">
+            class="minimalist-view__lyrics-loading">
             <AppSpinner size="lg" />
           </div>
           <div
             v-else-if="hasSyncedLyrics"
             ref="lyricsListRef"
-            class="fullscreen-visualizer__lyrics-list"
+            class="minimalist-view__lyrics-list"
             tabindex="0"
             role="region"
-            :aria-label="$t('player.lyrics')"
+            :aria-label="`${$t('player.minimalistView')} — ${$t('player.lyrics')}`"
             @scroll.passive="onLyricsScroll">
             <p
               v-for="(line, idx) in syncedLines"
               :key="idx"
               :data-line="idx"
-              class="fullscreen-visualizer__lyric-line"
-              :class="{ 'fullscreen-visualizer__lyric-line--active': idx === activeLineIndex }"
+              class="minimalist-view__lyric-line"
+              :class="{ 'minimalist-view__lyric-line--active': idx === activeLineIndex }"
               @click.stop="player.seek(line.time)">
-              <span class="fullscreen-visualizer__lyric-text">{{ line.text }}</span>
-              <span v-if="line.translatedText" class="fullscreen-visualizer__lyric-translated">
+              <span class="minimalist-view__lyric-text">{{ line.text }}</span>
+              <span v-if="line.translatedText" class="minimalist-view__lyric-translated">
                 {{ line.translatedText }}
               </span>
             </p>
           </div>
-          <div v-else-if="plainLyrics" class="fullscreen-visualizer__lyrics-plain">
-            <p class="fullscreen-visualizer__unsync-badge">
+          <div v-else-if="plainLyrics" class="minimalist-view__lyrics-plain">
+            <p class="minimalist-view__unsync-badge">
               <AppIcon name="ph:warning" />
               {{ $t('player.lyricsNotSynced') }}
             </p>
-            <p class="fullscreen-visualizer__plain-text">{{ plainLyrics }}</p>
-            <p v-if="lyricsData?.translatedPlain" class="fullscreen-visualizer__plain-translated">
+            <p class="minimalist-view__plain-text">{{ plainLyrics }}</p>
+            <p v-if="lyricsData?.translatedPlain" class="minimalist-view__plain-translated">
               {{ lyricsData.translatedPlain }}
             </p>
           </div>
-          <div v-else-if="!player.currentTrack.value" class="fullscreen-visualizer__lyrics-empty">
+          <div v-else-if="!player.currentTrack.value" class="minimalist-view__lyrics-empty">
             <AppIcon name="ph:music-notes-duotone" />
             <p>{{ $t('player.noTrack') }}</p>
           </div>
-          <div v-else class="fullscreen-visualizer__lyrics-empty">
+          <div v-else class="minimalist-view__lyrics-empty">
             <AppIcon name="ph:file-x-duotone" />
             <p>{{ $t('player.lyricsNotFound') }}</p>
           </div>
@@ -575,60 +708,31 @@ function getStyleIcon(style: string) {
         <!-- Mobile Track Info (Centered on screen) -->
         <div
           v-if="player.currentTrack.value && !(isLyricsActive || isMobileLyricsActive)"
-          class="fullscreen-visualizer__mobile-info">
+          class="minimalist-view__mobile-info">
           <img
             v-if="player.currentTrack.value.thumbnailUrl"
             :src="player.currentTrack.value.thumbnailUrl"
-            class="fullscreen-visualizer__thumbnail"
+            class="minimalist-view__thumbnail"
             alt="Thumbnail"
             width="180"
             height="180"
             fetchpriority="high" />
-          <div class="fullscreen-visualizer__text">
-            <div class="fullscreen-visualizer__title" :title="player.currentTrack.value.title">
+          <div class="minimalist-view__text">
+            <div class="minimalist-view__title" :title="player.currentTrack.value.title">
               {{ player.currentTrack.value.title }}
             </div>
-            <div class="fullscreen-visualizer__artist-row">
+            <div class="minimalist-view__artist-row">
               <AppTrackArtists
                 :track="player.currentTrack.value"
-                class="fullscreen-visualizer__artist"
-                @click.capture="closeFullscreen" />
-              <button
-                ref="mobilePlaylistBtnRef"
-                class="fullscreen-visualizer__action-btn"
-                :aria-label="$t('playlists.addToPlaylist')"
-                @click.stop="layoutStore.toggleAddToPlaylist()">
-                <AppIcon v-if="isInAnyPlaylist" name="ph:check-circle-fill" class="text-success" />
-                <AppIcon v-else name="ph:plus-circle" />
-              </button>
-            </div>
-          </div>
-        </div>
-
-        <!-- Bottom Bar -->
-        <div class="fullscreen-visualizer__bottom-bar">
-          <!-- Track Info -->
-          <div v-if="player.currentTrack.value" class="fullscreen-visualizer__info">
-            <img
-              v-if="player.currentTrack.value.thumbnailUrl"
-              :src="player.currentTrack.value.thumbnailUrl"
-              class="fullscreen-visualizer__thumbnail"
-              alt="Thumbnail"
-              width="180"
-              height="180"
-              fetchpriority="high" />
-            <div class="fullscreen-visualizer__text">
-              <div class="fullscreen-visualizer__title" :title="player.currentTrack.value.title">
-                {{ player.currentTrack.value.title }}
-              </div>
-              <div class="fullscreen-visualizer__artist-row">
-                <AppTrackArtists
-                  :track="player.currentTrack.value"
-                  class="fullscreen-visualizer__artist"
-                  @click.capture="closeFullscreen" />
+                class="minimalist-view__artist"
+                @click.capture="closeMinimalistView" />
+              <div class="minimalist-view__track-actions">
                 <button
-                  ref="playlistBtnRef"
-                  class="fullscreen-visualizer__action-btn"
+                  ref="mobilePlaylistBtnRef"
+                  class="minimalist-view__action-btn"
+                  :data-tooltip="
+                    isInAnyPlaylist ? $t('playlists.inPlaylist') : $t('playlists.addToPlaylist')
+                  "
                   :aria-label="$t('playlists.addToPlaylist')"
                   @click.stop="layoutStore.toggleAddToPlaylist()">
                   <AppIcon
@@ -637,51 +741,93 @@ function getStyleIcon(style: string) {
                     class="text-success" />
                   <AppIcon v-else name="ph:plus-circle" />
                 </button>
+                <OfflineDownloadButton :track="player.currentTrack.value" size="sm" />
               </div>
             </div>
           </div>
-          <div v-else class="fullscreen-visualizer__info"></div>
+        </div>
+
+        <div class="minimalist-view__bottom-bar">
+          <!-- Track Info -->
+          <div v-if="player.currentTrack.value" class="minimalist-view__info">
+            <img
+              v-if="player.currentTrack.value.thumbnailUrl"
+              :src="player.currentTrack.value.thumbnailUrl"
+              class="minimalist-view__thumbnail"
+              alt="Thumbnail"
+              width="180"
+              height="180"
+              fetchpriority="high" />
+            <div class="minimalist-view__text">
+              <div class="minimalist-view__title" :title="player.currentTrack.value.title">
+                {{ player.currentTrack.value.title }}
+              </div>
+              <AppTrackArtists
+                :track="player.currentTrack.value"
+                class="minimalist-view__artist"
+                @click.capture="closeMinimalistView" />
+            </div>
+            <div class="minimalist-view__track-actions">
+              <button
+                ref="playlistBtnRef"
+                class="minimalist-view__action-btn"
+                :data-tooltip="
+                  isInAnyPlaylist ? $t('playlists.inPlaylist') : $t('playlists.addToPlaylist')
+                "
+                :aria-label="$t('playlists.addToPlaylist')"
+                @click.stop="layoutStore.toggleAddToPlaylist()">
+                <AppIcon v-if="isInAnyPlaylist" name="ph:check-circle-fill" class="text-success" />
+                <AppIcon v-else name="ph:plus-circle" />
+              </button>
+              <OfflineDownloadButton :track="player.currentTrack.value" size="sm" />
+            </div>
+          </div>
+          <div v-else class="minimalist-view__info"></div>
 
           <!-- Playback Controls -->
-          <div class="fullscreen-visualizer__playback">
-            <div class="fullscreen-visualizer__playback-buttons">
+          <div class="minimalist-view__playback">
+            <div class="minimalist-view__playback-buttons">
               <button
-                class="fullscreen-visualizer__action-btn"
+                class="minimalist-view__action-btn"
                 :class="{
-                  'fullscreen-visualizer__action-btn--active':
-                    player.playbackOrder.value === 'random'
+                  'minimalist-view__action-btn--active': player.playbackOrder.value === 'random'
                 }"
+                :data-tooltip="$t('player.shuffle')"
                 :aria-label="$t('player.shuffle')"
                 @click.stop="player.toggleShuffle()">
                 <AppIcon name="ph:shuffle" />
               </button>
               <button
-                class="fullscreen-visualizer__playback-btn"
+                class="minimalist-view__playback-btn"
                 :disabled="!player.currentTrack.value"
+                :data-tooltip="$t('player.prev')"
                 :aria-label="$t('player.prev')"
                 @click.stop="player.playPrev()">
                 <AppIcon name="ph:skip-back-fill" />
               </button>
               <button
-                class="fullscreen-visualizer__playback-btn fullscreen-visualizer__playback-btn--play"
+                class="minimalist-view__playback-btn minimalist-view__playback-btn--play"
                 :disabled="!player.currentTrack.value"
+                :data-tooltip="player.isPlaying.value ? $t('player.pause') : $t('player.play')"
                 :aria-label="player.isPlaying.value ? $t('player.pause') : $t('player.play')"
                 @click.stop="player.togglePlay()">
-                <AppSpinner v-if="player.isLoading.value" size="md" />
+                <AppSpinner v-if="player.isLoading.value" size="sm" />
                 <AppIcon v-else :name="player.isPlaying.value ? 'ph:pause-fill' : 'ph:play-fill'" />
               </button>
               <button
-                class="fullscreen-visualizer__playback-btn"
+                class="minimalist-view__playback-btn"
                 :disabled="!player.currentTrack.value"
+                :data-tooltip="$t('player.next')"
                 :aria-label="$t('player.next')"
                 @click.stop="player.playNext()">
                 <AppIcon name="ph:skip-forward-fill" />
               </button>
               <button
-                class="fullscreen-visualizer__action-btn"
+                class="minimalist-view__action-btn"
                 :class="{
-                  'fullscreen-visualizer__action-btn--active': player.repeatMode.value !== 'off'
+                  'minimalist-view__action-btn--active': player.repeatMode.value !== 'off'
                 }"
+                :data-tooltip="$t('player.repeat')"
                 :aria-label="$t('player.repeat')"
                 @click.stop="player.toggleRepeat()">
                 <AppIcon
@@ -689,98 +835,135 @@ function getStyleIcon(style: string) {
               </button>
             </div>
 
-            <div class="fullscreen-visualizer__progress">
-              <span class="fullscreen-visualizer__time">
+            <div class="minimalist-view__progress">
+              <span class="minimalist-view__time">
                 {{ formatTime(player.currentTimeSeconds.value) }}
               </span>
-              <input
-                v-if="player.currentTrack.value"
-                class="fullscreen-visualizer__slider fullscreen-visualizer__slider--seek"
-                type="range"
-                min="0"
-                :max="player.durationSeconds.value || 1"
-                :value="player.currentTimeSeconds.value"
-                step="any"
-                :aria-label="$t('player.seek')"
-                :style="{
-                  '--progress':
-                    (player.currentTimeSeconds.value / (player.durationSeconds.value || 1)) * 100 +
-                    '%',
-                  '--progress-ratio':
-                    player.currentTimeSeconds.value / (player.durationSeconds.value || 1)
-                }"
-                @input="onSeekInput" />
-              <AppSkeleton v-else height="4px" class="fullscreen-visualizer__slider--seek" />
-              <span class="fullscreen-visualizer__time">
+              <div class="minimalist-view__slider-wrap">
+                <input
+                  v-if="player.currentTrack.value"
+                  class="minimalist-view__slider minimalist-view__slider--seek"
+                  type="range"
+                  min="0"
+                  :max="player.durationSeconds.value || 1"
+                  :value="player.currentTimeSeconds.value"
+                  step="any"
+                  :aria-label="$t('player.seek')"
+                  :style="{
+                    '--progress':
+                      (player.currentTimeSeconds.value / (player.durationSeconds.value || 1)) *
+                        100 +
+                      '%',
+                    '--progress-ratio':
+                      player.currentTimeSeconds.value / (player.durationSeconds.value || 1)
+                  }"
+                  @input="onSeekInput" />
+                <div
+                  v-if="
+                    playerStore.sponsorBlockEnabled &&
+                    player.durationSeconds.value > 0 &&
+                    sponsorSegments.length > 0
+                  "
+                  class="minimalist-view__sponsor-segments">
+                  <div
+                    v-for="(seg, idx) in sponsorSegments"
+                    :key="idx"
+                    class="minimalist-view__sponsor-segment"
+                    :style="{
+                      left: `${(seg[0] / player.durationSeconds.value) * 100}%`,
+                      width: `${((seg[1] - seg[0]) / player.durationSeconds.value) * 100}%`
+                    }" />
+                </div>
+                <AppSkeleton
+                  v-if="!player.currentTrack.value"
+                  height="4px"
+                  class="minimalist-view__slider--seek" />
+              </div>
+              <span class="minimalist-view__time">
                 {{ formatTime(player.durationSeconds.value) }}
               </span>
             </div>
           </div>
 
-          <!-- Right Controls -->
-          <div class="fullscreen-visualizer__right-controls">
+          <div class="minimalist-view__right-controls">
+            <button
+              v-if="isDesktopTauri"
+              class="minimalist-view__action-btn"
+              :data-tooltip="$t('core.miniPlayer')"
+              :aria-label="$t('core.miniPlayer')"
+              @click.stop="layoutStore.toggleMiniPlayer()">
+              <AppIcon name="ph:picture-in-picture-fill" />
+            </button>
             <SleepTimerButton />
             <button
-              class="fullscreen-visualizer__action-btn"
-              :class="{ 'fullscreen-visualizer__action-btn--active': player.isKaraoke.value }"
+              class="minimalist-view__action-btn"
+              :class="{ 'minimalist-view__action-btn--active': player.isKaraoke.value }"
+              :data-tooltip="$t('player.karaokeMode')"
               :aria-label="$t('player.karaokeMode')"
               @click.stop="player.toggleKaraoke()">
               <AppIcon name="ph:magic-wand" />
             </button>
             <button
-              class="fullscreen-visualizer__action-btn"
+              class="minimalist-view__action-btn"
               :class="{
-                'fullscreen-visualizer__action-btn--active':
+                'minimalist-view__action-btn--active':
                   isLyricsActive || layoutStore.isMobileLyricsOpen
               }"
+              :data-tooltip="$t('player.lyrics')"
               :aria-label="$t('player.lyrics')"
               @click.stop="toggleLyrics()">
               <AppIcon name="ph:microphone-stage" />
             </button>
 
-            <button
-              v-if="(isLyricsActive || layoutStore.isMobileLyricsOpen) && lyricsData"
-              class="fullscreen-visualizer__action-btn"
-              :class="{ 'fullscreen-visualizer__action-btn--active': translatedLanguage }"
-              :disabled="isTranslating"
-              :aria-label="
-                translatedLanguage ? $t('player.showOriginal') : $t('player.translateToHu')
-              "
-              @click.stop="translatedLanguage ? resetTranslation() : translateLyrics('hu')">
-              <AppSpinner v-if="isTranslating" size="sm" />
-              <AppIcon v-else :name="translatedLanguage ? 'ph:arrow-u-up-left' : 'ph:translate'" />
-            </button>
-
-            <button
-              class="fullscreen-visualizer__action-btn"
-              :aria-label="$t('player.mute')"
-              @click.stop="toggleMute()">
-              <AppIcon :name="volumeIcon" />
-            </button>
-            <input
-              v-if="player.currentTrack.value"
-              class="fullscreen-visualizer__slider"
-              type="range"
-              min="0"
-              max="1"
-              :value="player.volume.value"
-              step="0.01"
-              :aria-label="$t('player.volume')"
-              :style="{
-                '--progress': player.volume.value * 100 + '%',
-                '--progress-ratio': player.volume.value
-              }"
-              @input.stop="onVolumeInput" />
+            <div class="minimalist-view__volume">
+              <button
+                class="minimalist-view__action-btn"
+                :data-tooltip="$t('player.mute')"
+                :aria-label="$t('player.mute')"
+                @click.stop="toggleMute()">
+                <AppIcon :name="volumeIcon" />
+              </button>
+              <input
+                v-if="player.currentTrack.value"
+                class="minimalist-view__slider"
+                type="range"
+                min="0"
+                max="1"
+                :value="player.volume.value"
+                step="0.01"
+                :aria-label="$t('player.volume')"
+                :style="{
+                  '--progress': player.volume.value * 100 + '%',
+                  '--progress-ratio': player.volume.value
+                }"
+                @input.stop="onVolumeInput" />
+            </div>
           </div>
         </div>
+
+        <button
+          v-if="player.currentTrack.value && (artistInsights.length > 0 || isArtistInsightsLoading)"
+          type="button"
+          class="minimalist-view__scroll-hint"
+          :class="{ 'minimalist-view__scroll-hint--visible': isScrollHintVisible }"
+          @mouseenter="pauseScrollHintHide"
+          @mouseleave="showScrollHintBriefly"
+          @click="scrollToInsights">
+          <span>{{ $t('player.artistInsights.scrollHint') }}</span>
+          <AppIcon name="ph:caret-down-bold" />
+        </button>
       </div>
+
+      <FullscreenArtistInsights
+        v-if="player.currentTrack.value"
+        :artists="artistInsights"
+        :loading="isArtistInsightsLoading"
+        @navigate="closeMinimalistView" />
     </div>
   </Transition>
   <AddToPlaylistPopup
     v-if="
-      layoutStore.isFullscreenVisualizer &&
-      layoutStore.isAddToPlaylistOpen &&
-      player.currentTrack.value
+      layoutStore.isMinimalistView && layoutStore.isAddToPlaylistOpen && player.currentTrack.value
     "
     :track="{
       videoId: player.currentTrack.value?.videoId || '',
@@ -794,16 +977,29 @@ function getStyleIcon(style: string) {
 </template>
 
 <style scoped lang="scss">
-.fullscreen-visualizer {
+.minimalist-view {
   position: fixed;
   inset: 0;
   z-index: 9999;
   background-color: var(--color-bg);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  overflow: hidden;
+  display: block;
+  overflow-y: auto;
+  overflow-x: hidden;
+  scroll-behavior: smooth;
+  scrollbar-width: none;
   --bass-scale: 1;
+
+  &::-webkit-scrollbar {
+    display: none;
+  }
+
+  &__backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+    overflow: hidden;
+  }
 
   &__bg {
     position: absolute;
@@ -863,7 +1059,7 @@ function getStyleIcon(style: string) {
   }
 
   &__lyric-line {
-    font-size: 3rem;
+    font-size: 2.5rem;
     font-weight: 800;
     color: rgba(255, 255, 255, 0.65);
     text-align: center;
@@ -895,7 +1091,7 @@ function getStyleIcon(style: string) {
 
   &__lyric-translated {
     display: block;
-    font-size: 1.75rem;
+    font-size: 1.4rem;
     font-weight: 600;
     color: var(--color-primary);
     margin-top: 0.35rem;
@@ -982,8 +1178,11 @@ function getStyleIcon(style: string) {
   }
 
   &__overlay {
-    position: absolute;
-    inset: 0;
+    position: relative;
+    width: 100%;
+    height: 100dvh;
+    min-height: 100dvh;
+    box-sizing: border-box;
     z-index: 2;
     background: linear-gradient(
       to top,
@@ -1010,55 +1209,119 @@ function getStyleIcon(style: string) {
     }
   }
 
+  &__scroll-hint {
+    pointer-events: none;
+    position: absolute;
+    right: 2rem;
+    bottom: 2.25rem;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0.4rem 0.9rem;
+    border-radius: 9999px;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    background: rgba(0, 0, 0, 0.45);
+    backdrop-filter: blur(10px);
+    color: rgba(255, 255, 255, 0.82);
+    font-size: 0.78rem;
+    font-weight: 600;
+    cursor: pointer;
+    z-index: 12;
+    opacity: 0;
+    transform: translateY(10px);
+    transition:
+      opacity 0.45s cubic-bezier(0.22, 1, 0.36, 1),
+      transform 0.45s cubic-bezier(0.22, 1, 0.36, 1),
+      color 0.2s,
+      background 0.2s;
+
+    &--visible {
+      opacity: 1;
+      transform: translateY(0);
+      pointer-events: auto;
+    }
+
+    &:hover {
+      color: white;
+      background: rgba(255, 255, 255, 0.16);
+      transform: translateY(2px);
+    }
+
+    @media (max-width: 1720px) {
+      bottom: 8.25rem;
+    }
+
+    @media (max-width: 960px) {
+      bottom: 10.5rem;
+    }
+
+    @media (max-width: 768px) {
+      right: 1rem;
+      bottom: 12.5rem;
+      padding: 0.35rem 0.75rem;
+      font-size: 0.72rem;
+    }
+  }
+
+  &__top-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    position: relative;
+    z-index: 10;
+  }
+
+  &__top-left {
+    pointer-events: auto;
+    display: flex;
+    align-items: center;
+  }
+
+  &__translate-btn {
+    background: rgba(255, 255, 255, 0.1);
+    border: none;
+    color: white;
+    width: 48px;
+    height: 48px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 22px;
+    cursor: pointer;
+    backdrop-filter: blur(8px);
+    transition:
+      background 0.2s,
+      color 0.2s,
+      box-shadow 0.2s;
+
+    &:hover:not(:disabled) {
+      background: rgba(255, 255, 255, 0.2);
+    }
+
+    &:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+    }
+
+    &--active {
+      background: rgba(var(--color-primary-h), var(--color-primary-s), 50%, 0.8);
+      box-shadow: 0 0 12px rgba(var(--color-primary-h), var(--color-primary-s), 50%, 0.5);
+
+      &:hover:not(:disabled) {
+        background: rgba(var(--color-primary-h), var(--color-primary-s), 50%, 1);
+      }
+    }
+  }
+
   &__controls {
     pointer-events: auto;
-    align-self: flex-end;
     display: flex;
     align-items: center;
     gap: 1.5rem;
     position: relative;
     z-index: 10;
-  }
-
-  &__style-selector {
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-    background: rgba(0, 0, 0, 0.4);
-    backdrop-filter: blur(8px);
-    padding: 0.5rem;
-    border-radius: 2rem;
-    border: 1px solid rgba(255, 255, 255, 0.1);
-  }
-
-  &__style-btn {
-    background: transparent;
-    border: none;
-    color: rgba(255, 255, 255, 0.6);
-    width: 40px;
-    height: 40px;
-    border-radius: 50%;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-size: 20px;
-    cursor: pointer;
-    transition: all 0.2s;
-
-    &:hover {
-      color: white;
-      background: rgba(255, 255, 255, 0.1);
-    }
-
-    &--active {
-      color: white;
-      background: rgba(var(--color-primary-h), var(--color-primary-s), 50%, 0.8);
-      box-shadow: 0 0 12px rgba(var(--color-primary-h), var(--color-primary-s), 50%, 0.5);
-
-      &:hover {
-        background: rgba(var(--color-primary-h), var(--color-primary-s), 50%, 1);
-      }
-    }
   }
 
   &__close {
@@ -1082,12 +1345,15 @@ function getStyleIcon(style: string) {
   }
 
   &__bottom-bar {
-    display: flex;
+    display: grid;
+    grid-template-areas: 'info playback right';
+    grid-template-columns: minmax(180px, 1fr) minmax(260px, 380px) auto;
     align-items: center;
-    justify-content: space-between;
+    gap: 1rem;
     pointer-events: auto;
-    width: auto;
-    margin: 0 4rem;
+    width: calc(100% - 4rem);
+    max-width: 960px;
+    margin: 0 auto;
     position: relative;
     z-index: 10;
 
@@ -1095,18 +1361,34 @@ function getStyleIcon(style: string) {
     backdrop-filter: blur(16px);
     -webkit-backdrop-filter: blur(16px);
     border: 1px solid rgba(255, 255, 255, 0.08);
-    border-radius: 100px;
-    padding: 0.75rem 3rem;
+    border-radius: 1.5rem;
+    padding: 0.6rem 1.5rem;
+
+    @media (max-width: 1120px) {
+      width: calc(100% - 2.5rem);
+      padding: 0.6rem 1.25rem;
+      gap: 0.75rem;
+    }
+
+    @media (max-width: 960px) {
+      grid-template-areas:
+        'info right'
+        'playback playback';
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 0.75rem 1rem;
+      padding: 0.85rem 1.25rem;
+    }
 
     @media (max-width: 768px) {
+      display: flex;
       flex-direction: column;
-      gap: 1.25rem;
+      gap: 1rem;
       align-items: center;
       text-align: center;
       margin: 0 1rem;
+      width: auto;
       border-radius: 2rem;
       padding: 1.25rem;
-      width: auto;
     }
   }
 
@@ -1120,11 +1402,12 @@ function getStyleIcon(style: string) {
       align-items: center;
       text-align: center;
       position: absolute;
-      top: 50%;
+      top: calc(50% - 3.25rem);
       left: 50%;
       transform: translate(-50%, -50%);
       z-index: 10;
       width: auto;
+      max-width: calc(100% - 2rem);
       pointer-events: auto;
 
       background: rgba(0, 0, 0, 0.35);
@@ -1137,11 +1420,11 @@ function getStyleIcon(style: string) {
   }
 
   &__info {
+    grid-area: info;
     display: flex;
     align-items: center;
-    gap: 1.5rem;
-    flex: 1;
-    min-width: 0; /* Enable truncation for children */
+    gap: 1rem;
+    min-width: 0;
 
     @media (max-width: 768px) {
       display: none;
@@ -1156,16 +1439,21 @@ function getStyleIcon(style: string) {
   }
 
   &__playback {
+    grid-area: playback;
     display: flex;
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: 1rem;
-    flex: 1;
+    gap: 0.5rem;
     width: 100%;
 
+    @media (max-width: 960px) {
+      justify-self: center;
+      max-width: 440px;
+    }
+
     @media (max-width: 768px) {
-      flex: none;
+      max-width: none;
     }
   }
 
@@ -1173,7 +1461,7 @@ function getStyleIcon(style: string) {
     display: flex;
     align-items: center;
     justify-content: center;
-    gap: 1.5rem;
+    gap: 1.25rem;
 
     @media (max-width: 768px) {
       gap: 1rem;
@@ -1183,24 +1471,50 @@ function getStyleIcon(style: string) {
   &__progress {
     display: flex;
     align-items: center;
-    gap: 1rem;
+    gap: 0.75rem;
     width: 100%;
-    padding: 0 1rem;
   }
 
   &__time {
-    font-size: var(--text-sm);
+    font-size: var(--text-xs);
     color: var(--color-text-secondary);
     font-variant-numeric: tabular-nums;
-    min-width: 45px;
+    min-width: 36px;
     text-align: center;
+  }
+
+  &__slider-wrap {
+    position: relative;
+    flex: 1;
+    display: flex;
+    align-items: center;
+  }
+
+  &__sponsor-segments {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 50%;
+    height: 4px;
+    transform: translateY(-50%);
+    pointer-events: none;
+    border-radius: var(--radius-full);
+    overflow: hidden;
+  }
+
+  &__sponsor-segment {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    background: rgba(0, 210, 130, 0.55);
+    border-radius: 2px;
   }
 
   &__playback-btn {
     background: transparent;
     border: none;
     color: rgba(255, 255, 255, 0.8);
-    font-size: 24px;
+    font-size: 20px;
     cursor: pointer;
     display: flex;
     align-items: center;
@@ -1218,9 +1532,9 @@ function getStyleIcon(style: string) {
     }
 
     &--play {
-      font-size: 28px;
-      width: 48px;
-      height: 48px;
+      font-size: 22px;
+      width: 40px;
+      height: 40px;
       background: white;
       color: black;
       --spinner-color: black;
@@ -1241,11 +1555,11 @@ function getStyleIcon(style: string) {
   }
 
   &__thumbnail {
-    width: 80px;
-    height: 80px;
+    width: 56px;
+    height: 56px;
     border-radius: var(--radius-md);
     object-fit: cover;
-    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.4);
     flex-shrink: 0;
 
     @media (max-width: 768px) {
@@ -1259,8 +1573,8 @@ function getStyleIcon(style: string) {
   &__text {
     display: flex;
     flex-direction: column;
-    gap: 0.25rem;
-    min-width: 0; /* Enable text truncation */
+    gap: 0.15rem;
+    min-width: 0;
 
     @media (max-width: 768px) {
       align-items: center;
@@ -1272,18 +1586,25 @@ function getStyleIcon(style: string) {
   &__artist-row {
     display: flex;
     align-items: center;
-    gap: 0.5rem;
+    gap: 0.45rem;
 
     @media (max-width: 768px) {
       justify-content: center;
     }
   }
 
+  &__track-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    flex-shrink: 0;
+  }
+
   &__action-btn {
     background: transparent;
     border: none;
     color: rgba(255, 255, 255, 0.6);
-    font-size: 24px;
+    font-size: 20px;
     cursor: pointer;
     display: flex;
     align-items: center;
@@ -1291,9 +1612,14 @@ function getStyleIcon(style: string) {
     transition: all 0.2s;
     padding: 0;
 
-    &:hover {
+    &:hover:not(:disabled) {
       color: white;
       transform: scale(1.1);
+    }
+
+    &:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
     }
 
     &--active {
@@ -1317,17 +1643,30 @@ function getStyleIcon(style: string) {
   }
 
   &__right-controls {
+    grid-area: right;
     display: flex;
     align-items: center;
     justify-content: flex-end;
-    gap: 1.5rem;
-    flex: 1;
+    gap: 0.5rem;
+    min-width: 0;
+
+    @media (max-width: 1120px) {
+      gap: 0.25rem;
+    }
 
     @media (max-width: 768px) {
       justify-content: center;
       width: 100%;
       flex: none;
+      flex-wrap: wrap;
+      gap: 0.375rem;
     }
+  }
+
+  &__volume {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
   }
 
   &__slider {
@@ -1343,6 +1682,10 @@ function getStyleIcon(style: string) {
     border-radius: var(--radius-full);
     outline: none;
     cursor: pointer;
+
+    @media (max-width: 1120px) {
+      width: 72px;
+    }
 
     &--seek {
       width: 100%;
@@ -1401,7 +1744,7 @@ function getStyleIcon(style: string) {
   }
 
   &__title {
-    font-size: 2rem;
+    font-size: 1.05rem;
     font-weight: 700;
     color: white;
     text-shadow: 0 2px 8px rgba(0, 0, 0, 0.5);
@@ -1419,7 +1762,7 @@ function getStyleIcon(style: string) {
   }
 
   &__artist {
-    font-size: 1.25rem;
+    font-size: 0.85rem;
     color: rgba(255, 255, 255, 0.8);
     text-shadow: 0 2px 4px rgba(0, 0, 0, 0.5);
     white-space: nowrap;

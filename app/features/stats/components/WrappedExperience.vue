@@ -1,9 +1,17 @@
 <script setup lang="ts">
-import type { TopTrackAggregated, TopArtistAggregated, WrappedSlideId } from '../types/stats.types';
+import type {
+  StatsCommunity,
+  StatsOverview,
+  TopArtistAggregated,
+  TopTrackAggregated,
+  WrappedSlideId
+} from '../types/stats.types';
 import type { SearchResult } from '../../search/types/search.types';
 
 import WrappedSlideIntro from './wrapped/WrappedSlideIntro.vue';
 import WrappedSlideTotalTime from './wrapped/WrappedSlideTotalTime.vue';
+import WrappedSlideOverview from './wrapped/WrappedSlideOverview.vue';
+import WrappedSlideCommunity from './wrapped/WrappedSlideCommunity.vue';
 import WrappedSlideTopArtist from './wrapped/WrappedSlideTopArtist.vue';
 import WrappedSlideTopArtists from './wrapped/WrappedSlideTopArtists.vue';
 import WrappedSlideTopTrack from './wrapped/WrappedSlideTopTrack.vue';
@@ -14,6 +22,8 @@ interface Props {
   topTracks: TopTrackAggregated[];
   topArtists: TopArtistAggregated[];
   totalListeningSeconds: number;
+  overview: StatsOverview;
+  community: StatsCommunity;
 }
 
 const props = defineProps<Props>();
@@ -24,6 +34,8 @@ const { playQueue } = usePlayer();
 const slideIds: WrappedSlideId[] = [
   'intro',
   'total-time',
+  'overview',
+  'community',
   'top-artist',
   'top-artists',
   'top-track',
@@ -161,12 +173,32 @@ const slideTransitionName = computed(() =>
       aria-modal="true"
       @touchstart.passive="onTouchStart"
       @touchend.passive="onTouchEnd">
+      <div class="wrapped-experience__progress" aria-hidden="true">
+        <button
+          v-for="(slide, idx) in slideIds"
+          :key="slide"
+          type="button"
+          class="wrapped-experience__segment"
+          :class="{
+            'wrapped-experience__segment--done': idx < currentIndex,
+            'wrapped-experience__segment--active': idx === currentIndex
+          }"
+          @click="goTo(idx, idx > currentIndex ? 'next' : 'prev')" />
+      </div>
+
       <Transition :name="slideTransitionName">
         <div :key="currentSlide" class="wrapped-experience__slide">
           <WrappedSlideIntro v-if="currentSlide === 'intro'" />
           <WrappedSlideTotalTime
             v-else-if="currentSlide === 'total-time'"
             :total-seconds="totalListeningSeconds" />
+          <WrappedSlideOverview
+            v-else-if="currentSlide === 'overview'"
+            :overview="props.overview" />
+          <WrappedSlideCommunity
+            v-else-if="currentSlide === 'community'"
+            :community="props.community"
+            :user-listen-seconds="totalListeningSeconds" />
           <WrappedSlideTopArtist
             v-else-if="currentSlide === 'top-artist' && topArtist"
             :artist="topArtist"
@@ -189,7 +221,9 @@ const slideTransitionName = computed(() =>
       <button
         id="wrapped-close-x"
         class="wrapped-experience__close"
-        :title="$t('stats.wrapped.close')"
+        :aria-label="$t('stats.wrapped.close')"
+        :data-tooltip="$t('stats.wrapped.close')"
+        data-tooltip-position="bottom"
         @click="close">
         <AppIcon name="ph:x-bold" />
       </button>
@@ -199,7 +233,8 @@ const slideTransitionName = computed(() =>
           id="wrapped-prev-btn"
           class="wrapped-experience__nav-btn"
           :disabled="currentIndex === 0"
-          :title="$t('stats.wrapped.prev')"
+          :aria-label="$t('stats.wrapped.prev')"
+          :data-tooltip="$t('stats.wrapped.prev')"
           @click="prev">
           <AppIcon name="ph:caret-left-bold" />
         </button>
@@ -218,7 +253,8 @@ const slideTransitionName = computed(() =>
           id="wrapped-next-btn"
           class="wrapped-experience__nav-btn"
           :disabled="currentIndex === slideIds.length - 1"
-          :title="$t('stats.wrapped.next')"
+          :aria-label="$t('stats.wrapped.next')"
+          :data-tooltip="$t('stats.wrapped.next')"
           @click="next">
           <AppIcon name="ph:caret-right-bold" />
         </button>
@@ -230,11 +266,46 @@ const slideTransitionName = computed(() =>
 <style scoped lang="scss">
 .wrapped-experience {
   position: fixed;
-  inset: 0;
+  top: var(--titlebar-height, 0px);
+  right: 0;
+  bottom: 0;
+  left: 0;
   z-index: 1000;
   display: flex;
   flex-direction: column;
   background: #000;
+
+  &__progress {
+    position: absolute;
+    top: calc(var(--space-3) + var(--safe-area-top, 0px));
+    left: var(--space-4);
+    right: calc(var(--space-4) + 52px);
+    display: flex;
+    gap: 6px;
+    z-index: 20;
+  }
+
+  &__segment {
+    flex: 1;
+    height: 4px;
+    padding: 0;
+    border: none;
+    border-radius: var(--radius-full);
+    background: rgba(255, 255, 255, 0.2);
+    cursor: pointer;
+    overflow: hidden;
+    position: relative;
+    transition: background-color 0.25s ease;
+
+    &--done {
+      background: rgba(255, 255, 255, 0.85);
+    }
+
+    &--active {
+      background: var(--color-primary);
+      box-shadow: 0 0 10px hsla(var(--color-primary-h), 85%, 60%, 0.7);
+    }
+  }
 
   &__slide {
     flex: 1;

@@ -54,7 +54,8 @@ describe('AppearanceSettings.vue', () => {
       ocean: '#1db954',
       rose: '#1db954',
       walker: '#1db954',
-      christmas: '#1db954'
+      christmas: '#1db954',
+      future: '#2cb5fb'
     };
 
     await nextTick();

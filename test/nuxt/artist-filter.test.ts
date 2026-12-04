@@ -52,4 +52,22 @@ describe('isTrackByArtist', () => {
     expect(isTrackByArtist({ artist: 'Belano, Other Artist' }, artistId, artistName)).toBe(true);
     expect(isTrackByArtist({ artist: 'Other feat. Belano' }, artistId, artistName)).toBe(true);
   });
+
+  it('matches by artist name when targetArtistId is a name instead of a channel ID', () => {
+    expect(
+      isTrackByArtist({ artistId: 'UCrealChannelId', artist: 'Dzsúdló' }, 'Dzsúdló', 'Dzsúdló')
+    ).toBe(true);
+    expect(
+      isTrackByArtist({ artistId: 'UCrealChannelId', artist: 'Someone Else' }, 'Dzsúdló', 'Dzsúdló')
+    ).toBe(false);
+  });
+
+  it('matches by artist name when targetArtistId is a name instead of a channel ID', () => {
+    expect(
+      isTrackByArtist({ artistId: 'UCrealChannelId', artist: 'Dzsúdló' }, 'Dzsúdló', 'Dzsúdló')
+    ).toBe(true);
+    expect(
+      isTrackByArtist({ artistId: 'UCrealChannelId', artist: 'Someone Else' }, 'Dzsúdló', 'Dzsúdló')
+    ).toBe(false);
+  });
 });

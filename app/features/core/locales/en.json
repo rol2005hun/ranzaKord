@@ -44,15 +44,24 @@
   },
   "miniPlayer": "Mini Player",
   "exitMiniPlayer": "Exit Mini Player",
+  "pinMiniPlayer": "Always on top",
+  "unpinMiniPlayer": "Unpin from top",
   "actions": {
     "cancel": "Cancel",
     "stop": "Stop",
     "save": "Save",
     "close": "Close",
     "back": "Back",
+    "forward": "Forward",
     "settings": "Settings",
     "more": "More",
-    "confirm": "Confirm"
+    "confirm": "Confirm",
+    "remove": "Remove",
+    "minimize": "Minimize",
+    "maximize": "Maximize",
+    "restore": "Restore",
+    "scrollLeft": "Scroll left",
+    "scrollRight": "Scroll right"
   },
   "musicDetail": {
     "titleColumn": "Title",

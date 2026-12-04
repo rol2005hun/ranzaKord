@@ -1,31 +1,113 @@
 <script setup lang="ts">
-import { ref, onMounted } from 'vue';
+const nuxtApp = useNuxtApp();
+const route = useRoute();
+const { titlebarMeta } = useTitlebarMeta();
 
 const isTauriApp = typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
 const isMobile =
   typeof window !== 'undefined' && /android|ios|iphone|ipad/i.test(navigator.userAgent);
 const isMaximized = ref(false);
+const isWindowFullscreen = ref(false);
+const pageTitle = ref('');
+const imageFailed = ref(false);
+
+const routeIcon = computed(() => {
+  const path = route.path;
+  if (path === '/') return 'ph:house-fill';
+  if (path.startsWith('/search')) return 'ph:magnifying-glass';
+  if (path.startsWith('/offline')) return 'ph:wifi-slash';
+  if (path.startsWith('/stream-stats')) return 'ph:chart-line-up';
+  if (path.startsWith('/stats')) return 'ph:chart-bar-fill';
+  if (path.startsWith('/login')) return 'ph:sign-in';
+  if (path.startsWith('/unauthorized')) return 'ph:lock-key';
+  if (path.startsWith('/playlist/')) return 'ph:music-notes-fill';
+  if (path.startsWith('/album/')) return 'ph:vinyl-record';
+  if (path.startsWith('/artist/')) return 'ph:microphone-stage';
+  if (path.startsWith('/user/')) return 'ph:user-circle';
+  return '';
+});
+
+const activeMeta = computed(() =>
+  titlebarMeta.value.routePath === route.path ? titlebarMeta.value : {}
+);
+const resolvedImage = computed(() => (imageFailed.value ? '' : activeMeta.value.image || ''));
+const resolvedIcon = computed(() => activeMeta.value.icon || routeIcon.value);
+
+watch(
+  () => activeMeta.value.image,
+  () => {
+    imageFailed.value = false;
+  }
+);
+
+let titleObserver: MutationObserver | null = null;
+let resizeHandler: (() => void) | null = null;
+
+function cleanupTitlebarListeners(): void {
+  if (resizeHandler) {
+    window.removeEventListener('resize', resizeHandler);
+    resizeHandler = null;
+  }
+}
+
+function syncPageTitle(): void {
+  if (typeof document === 'undefined') return;
+  const appName =
+    (nuxtApp.$i18n as { t?: (key: string) => string } | undefined)?.t?.('core.appName') ||
+    'ranzaKord';
+  const raw = document.title.trim();
+  const suffixPattern = new RegExp(`\\s*[-|•]\\s*${appName}$`, 'i');
+  const cleaned = raw.replace(suffixPattern, '').trim();
+  pageTitle.value = cleaned && cleaned.toLowerCase() !== appName.toLowerCase() ? cleaned : '';
+}
+
+watch(
+  () => route.fullPath,
+  () => {
+    imageFailed.value = false;
+    nextTick(syncPageTitle);
+  }
+);
 
 onMounted(async () => {
-  if (typeof window !== 'undefined') {
-    // static titlebar removed
+  syncPageTitle();
+
+  if (typeof MutationObserver !== 'undefined') {
+    const titleEl = document.querySelector('title');
+    if (titleEl) {
+      titleObserver = new MutationObserver(syncPageTitle);
+      titleObserver.observe(titleEl, { childList: true, characterData: true, subtree: true });
+    }
   }
 
   try {
     if (isTauriApp && !isMobile) {
       const { getCurrentWindow } = await import('@tauri-apps/api/window');
       const appWindow = getCurrentWindow();
-      isMaximized.value = await appWindow.isMaximized();
-      localStorage.setItem('window-maximized', String(isMaximized.value));
-
-      appWindow.onResized(async () => {
+      const syncWindowState = async () => {
         isMaximized.value = await appWindow.isMaximized();
+        isWindowFullscreen.value = await appWindow.isFullscreen();
         localStorage.setItem('window-maximized', String(isMaximized.value));
-      });
+        document.documentElement.style.setProperty(
+          '--titlebar-height',
+          isWindowFullscreen.value ? '0px' : '32px'
+        );
+      };
+      await syncWindowState();
+
+      resizeHandler = () => {
+        void syncWindowState();
+      };
+      window.addEventListener('resize', resizeHandler);
     }
   } catch (err) {
     console.error('Failed to init titlebar:', err);
   }
+});
+
+onBeforeUnmount(() => {
+  titleObserver?.disconnect();
+  cleanupTitlebarListeners();
 });
 
 async function minimize() {
@@ -48,24 +130,59 @@ async function close() {
 </script>
 
 <template>
-  <div v-if="isTauriApp && !isMobile" class="titlebar" role="region" aria-label="Window Titlebar">
-    <div class="titlebar-left" data-tauri-drag-region @dblclick="toggleMaximize">
+  <div
+    v-if="isTauriApp && !isMobile && !isWindowFullscreen"
+    class="titlebar"
+    role="region"
+    aria-label="Window Titlebar">
+    <div class="titlebar-left" data-tauri-drag-region>
       <img src="/logo.webp" alt="Logo" class="titlebar-icon" />
       <span class="titlebar-title">{{ $t('core.appName') }}</span>
     </div>
 
-    <div class="titlebar-middle" data-tauri-drag-region @dblclick="toggleMaximize"></div>
+    <div class="titlebar-middle" data-tauri-drag-region>
+      <span v-if="pageTitle" class="titlebar-page-title">
+        <img
+          v-if="resolvedImage"
+          :src="resolvedImage"
+          alt=""
+          referrerpolicy="no-referrer"
+          class="titlebar-page-avatar"
+          :class="{ 'titlebar-page-avatar--rounded': activeMeta.rounded }"
+          @error="imageFailed = true" />
+        <AppIcon v-else-if="resolvedIcon" :name="resolvedIcon" class="titlebar-page-icon" />
+        <span class="titlebar-page-text">{{ pageTitle }}</span>
+      </span>
+    </div>
 
     <div class="titlebar-right">
-      <div class="titlebar-button" @click="minimize">
+      <button
+        type="button"
+        class="titlebar-button"
+        :aria-label="$t('core.actions.minimize')"
+        :data-tooltip="$t('core.actions.minimize')"
+        data-tooltip-position="bottom"
+        @click="minimize">
         <AppIcon name="ph:minus" />
-      </div>
-      <div class="titlebar-button" @click="toggleMaximize">
+      </button>
+      <button
+        type="button"
+        class="titlebar-button"
+        :aria-label="isMaximized ? $t('core.actions.restore') : $t('core.actions.maximize')"
+        :data-tooltip="isMaximized ? $t('core.actions.restore') : $t('core.actions.maximize')"
+        data-tooltip-position="bottom"
+        @click="toggleMaximize">
         <AppIcon :name="isMaximized ? 'ph:copy' : 'ph:square'" />
-      </div>
-      <div class="titlebar-button titlebar-button--close" @click="close">
+      </button>
+      <button
+        type="button"
+        class="titlebar-button titlebar-button--close"
+        :aria-label="$t('core.actions.close')"
+        :data-tooltip="$t('core.actions.close')"
+        data-tooltip-position="bottom"
+        @click="close">
         <AppIcon name="ph:x" />
-      </div>
+      </button>
     </div>
   </div>
 </template>
@@ -110,6 +227,47 @@ async function close() {
 .titlebar-middle {
   flex: 1;
   height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+}
+
+.titlebar-page-title {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: calc(100% - 320px);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--color-text-secondary);
+  pointer-events: none;
+}
+
+.titlebar-page-avatar {
+  width: 16px;
+  height: 16px;
+  border-radius: 3px;
+  object-fit: cover;
+  flex-shrink: 0;
+
+  &--rounded {
+    border-radius: 50%;
+  }
+}
+
+.titlebar-page-icon {
+  font-size: 14px;
+  flex-shrink: 0;
+}
+
+.titlebar-page-text {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .titlebar-right {
@@ -123,6 +281,9 @@ async function close() {
   align-items: center;
   width: 46px;
   height: 100%;
+  border: none;
+  background: transparent;
+  padding: 0;
   color: var(--color-text-secondary);
   transition: background 0.1s;
   cursor: default;

@@ -7,7 +7,15 @@ const themeStore = useThemeStore();
 const layoutStore = useLayoutStore();
 const { t, locale } = useI18n({ useScope: 'global' });
 
-const THEME_OPTIONS: ThemeId[] = ['dark', 'light', 'ocean', 'rose', 'walker', 'christmas'];
+const THEME_OPTIONS: ThemeId[] = [
+  'dark',
+  'light',
+  'ocean',
+  'rose',
+  'walker',
+  'christmas',
+  'future'
+];
 
 const getThemeIcon = (theme: ThemeId) => {
   switch (theme) {
@@ -23,6 +31,8 @@ const getThemeIcon = (theme: ThemeId) => {
       return 'ph:headphones-bold';
     case 'christmas':
       return 'ph:snowflake-bold';
+    case 'future':
+      return 'ph:sparkle-bold';
     default:
       return 'ph:palette-fill';
   }

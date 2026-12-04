@@ -398,22 +398,25 @@ async function resolveCandidate(
       const isMp4B = (b.mime_type || '').includes('mp4') ? 1 : 0;
       const isAvc1A = (a.mime_type || '').includes('avc1') ? 1 : 0;
       const isAvc1B = (b.mime_type || '').includes('avc1') ? 1 : 0;
+      const brA = a.bitrate || a.average_bitrate || 0;
+      const brB = b.bitrate || b.average_bitrate || 0;
 
-      const getScore = (h: number, isMp4: number, isAvc1: number): number => {
+      const getScore = (h: number, isMp4: number, isAvc1: number, br: number): number => {
         let base = h;
-        if (h === 1080) {
+        if (h === 1440) {
+          base = 3500;
+        } else if (h === 1080) {
+          base = 3200;
+        } else if (h > 1440) {
           base = 3000;
-        } else if (h === 1440) {
-          base = 2500;
         } else if (h === 720) {
           base = 2000;
-        } else if (h > 1440) {
-          base = 1500;
         }
-        return base + isMp4 * 50 + isAvc1 * 100;
+        const bitrateBonus = Math.min(br / 100_000, 40);
+        return base + isMp4 * 50 + isAvc1 * 100 + bitrateBonus;
       };
 
-      return getScore(hB, isMp4B, isAvc1B) - getScore(hA, isMp4A, isAvc1A);
+      return getScore(hB, isMp4B, isAvc1B, brB) - getScore(hA, isMp4A, isAvc1A, brA);
     });
     candidateFormats.push(...videoFormats);
   } else {
@@ -479,7 +482,7 @@ async function resolveCandidate(
     }
     streamRes.body?.cancel();
 
-    if (format.content_length && format.content_length > 1048576 && candidate.client !== 'IOS') {
+    if (format.content_length && format.content_length > 1048576) {
       const testRange2: ByteRange = { start: 1048576, end: 1049600 };
       const { res: streamRes2 } = await fetchYouTubeStream(
         candidateUrl,
@@ -534,21 +537,21 @@ async function discoverStream(
   event: H3Event,
   vid: string,
   streamType: string,
-  debugInfo: Record<string, string>
+  debugInfo: Record<string, string>,
+  excludedClients?: Set<ClientType>
 ): Promise<CachedStream | null> {
   const innertube = await createInnertube(true);
   const isTvOAuth = Boolean(innertube.session.logged_in && innertube.session.oauth?.oauth2_tokens);
   const webInnertube = await createInnertube(false, true);
   const cleanInnertube = await createInnertube(false, false);
 
-  const primarySpec: CandidateSpec = { client: 'VISIONOS', useAuth: false };
-  const secondarySpec: CandidateSpec = { client: 'IOS', useAuth: false };
-
-  const fallbackSpecs: CandidateSpec[] =
+  const rawSpecs: CandidateSpec[] =
     streamType === 'video'
       ? [
-          { client: 'YTMUSIC', useAuth: false },
+          { client: 'VISIONOS', useAuth: false },
+          { client: 'IOS', useAuth: false },
           { client: 'ANDROID', useAuth: false },
+          { client: 'YTMUSIC', useAuth: false },
           { client: 'MWEB', useAuth: false },
           { client: 'WEB', useAuth: false },
           { client: 'TV_SIMPLY' as ClientType, useAuth: false },
@@ -556,14 +559,17 @@ async function discoverStream(
           ...(isTvOAuth ? [{ client: 'TV' as ClientType, useAuth: true }] : [])
         ]
       : [
+          { client: 'VISIONOS', useAuth: false },
+          { client: 'IOS', useAuth: false },
+          { client: 'ANDROID', useAuth: false },
           { client: 'MWEB', useAuth: false },
           { client: 'YTMUSIC', useAuth: false },
           { client: 'WEB', useAuth: false },
           { client: 'TV_SIMPLY' as ClientType, useAuth: false },
-          { client: 'ANDROID', useAuth: false },
           { client: 'ANDROID_VR', useAuth: false },
           ...(isTvOAuth ? [{ client: 'TV' as ClientType, useAuth: true }] : [])
         ];
+  const allSpecs = rawSpecs.filter((s) => !excludedClients?.has(s.client));
 
   const discoveryStart = Date.now();
 
@@ -595,36 +601,76 @@ async function discoverStream(
     }
   };
 
-  let result = await trySpec(primarySpec);
-
-  if (!result) {
-    result = await trySpec(secondarySpec);
-  }
-
-  if (!result) {
-    for (const spec of fallbackSpecs) {
-      result = await trySpec(spec);
-      if (result) break;
+  const raceSpecs = async (
+    specs: CandidateSpec[],
+    poToken?: string
+  ): Promise<DiscoveryCandidateResult | null> => {
+    const resolvedCandidates: DiscoveryCandidateResult[] = [];
+    try {
+      return await Promise.any(
+        specs.map(async (spec) => {
+          const candidateResult = await trySpec(spec, poToken);
+          if (!candidateResult) {
+            throw new Error(`No stream from ${spec.client}`);
+          }
+          resolvedCandidates.push(candidateResult);
+          if (streamType === 'video' && (candidateResult.cached.height || 0) < 1080) {
+            throw new Error(`Low resolution video from ${spec.client}`);
+          }
+          recordStreamStat(event, {
+            videoId: vid,
+            client: candidateResult.client,
+            durationMs: candidateResult.durationMs,
+            status: 'resolved',
+            isDeciphered: candidateResult.isDeciphered,
+            formatsCount: candidateResult.formatsCount,
+            contentLength: candidateResult.cached.contentLength
+          });
+          return candidateResult;
+        })
+      );
+    } catch {
+      if (resolvedCandidates.length > 0) {
+        resolvedCandidates.sort((a, b) => (b.cached.height || 0) - (a.cached.height || 0));
+        const best = resolvedCandidates[0];
+        if (best) {
+          recordStreamStat(event, {
+            videoId: vid,
+            client: best.client,
+            durationMs: best.durationMs,
+            status: 'resolved',
+            isDeciphered: best.isDeciphered,
+            formatsCount: best.formatsCount,
+            contentLength: best.cached.contentLength
+          });
+          return best;
+        }
+      }
+      return null;
     }
-  }
+  };
+
+  let result = await raceSpecs(allSpecs);
 
   if (!result) {
     const poData = await mintPoTokenForVideo(vid);
     if (poData?.poToken) {
-      result = await trySpec(primarySpec, poData.poToken);
+      result = await trySpec({ client: 'VISIONOS', useAuth: false }, poData.poToken);
+      if (result) {
+        recordStreamStat(event, {
+          videoId: vid,
+          client: result.client,
+          durationMs: result.durationMs,
+          status: 'resolved',
+          isDeciphered: result.isDeciphered,
+          formatsCount: result.formatsCount,
+          contentLength: result.cached.contentLength
+        });
+      }
     }
   }
 
   if (result) {
-    recordStreamStat(event, {
-      videoId: vid,
-      client: result.client,
-      durationMs: result.durationMs,
-      status: 'resolved',
-      isDeciphered: result.isDeciphered,
-      formatsCount: result.formatsCount,
-      contentLength: result.cached.contentLength
-    });
     return result.cached;
   }
 
@@ -712,18 +758,27 @@ export default defineEventHandler(async (event) => {
   }
 
   const debugInfo: Record<string, string> = {};
+  const excludedClients = new Set<ClientType>();
 
-  let discoveryPromise = inFlightDiscovery.get(cacheKey);
-  if (!discoveryPromise) {
-    discoveryPromise = discoverStream(event, vid, streamType, debugInfo);
-    inFlightDiscovery.set(cacheKey, discoveryPromise);
-  }
+  for (let attempt = 0; attempt < 2; attempt++) {
+    let discoveryPromise = attempt === 0 ? inFlightDiscovery.get(cacheKey) : undefined;
+    if (!discoveryPromise) {
+      discoveryPromise = discoverStream(event, vid, streamType, debugInfo, excludedClients);
+      if (attempt === 0) {
+        inFlightDiscovery.set(cacheKey, discoveryPromise);
+      }
+    }
 
-  const discovered = await discoveryPromise.finally(() => {
-    inFlightDiscovery.delete(cacheKey);
-  });
+    const discovered = await discoveryPromise.finally(() => {
+      if (attempt === 0) {
+        inFlightDiscovery.delete(cacheKey);
+      }
+    });
 
-  if (discovered) {
+    if (!discovered) {
+      break;
+    }
+
     streamCache.set(cacheKey, discovered);
 
     const validRange = getValidRange(parsedRange, discovered.contentLength, discovered.client);
@@ -756,6 +811,7 @@ export default defineEventHandler(async (event) => {
     }
 
     streamCache.delete(cacheKey);
+    excludedClients.add(discovered.client);
     debugInfo[discovered.client] = `Stream fetch failed: ${statusText || 'unknown error'}`;
   }
 
