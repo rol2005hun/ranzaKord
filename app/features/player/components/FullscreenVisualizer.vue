@@ -1252,9 +1252,13 @@ function scrollToInsights() {
       bottom: 8.25rem;
     }
 
+    @media (max-width: 960px) {
+      bottom: 10.5rem;
+    }
+
     @media (max-width: 768px) {
       right: 1rem;
-      bottom: 7.5rem;
+      bottom: 12.5rem;
       padding: 0.35rem 0.75rem;
       font-size: 0.72rem;
     }
@@ -1399,11 +1403,12 @@ function scrollToInsights() {
       align-items: center;
       text-align: center;
       position: absolute;
-      top: 50%;
+      top: calc(50% - 3.25rem);
       left: 50%;
       transform: translate(-50%, -50%);
       z-index: 10;
       width: auto;
+      max-width: calc(100% - 2rem);
       pointer-events: auto;
 
       background: rgba(0, 0, 0, 0.35);
