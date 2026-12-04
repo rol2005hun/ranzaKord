@@ -815,7 +815,7 @@ function scrollToInsights() {
                 :data-tooltip="player.isPlaying.value ? $t('player.pause') : $t('player.play')"
                 :aria-label="player.isPlaying.value ? $t('player.pause') : $t('player.play')"
                 @click.stop="player.togglePlay()">
-                <AppSpinner v-if="player.isLoading.value" size="md" />
+                <AppSpinner v-if="player.isLoading.value" size="sm" />
                 <AppIcon v-else :name="player.isPlaying.value ? 'ph:pause-fill' : 'ph:play-fill'" />
               </button>
               <button
