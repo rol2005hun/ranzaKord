@@ -192,7 +192,7 @@ export function usePlayer() {
     try {
       if (
         layoutStore.sidebarBackgroundMode === 'musicvideo' ||
-        layoutStore.fullscreenBackgroundMode === 'musicvideo'
+        layoutStore.minimalistBackgroundMode === 'musicvideo'
       ) {
         preloadMusicVideo(track).catch(() => {});
       }

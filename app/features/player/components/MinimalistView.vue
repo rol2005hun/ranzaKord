@@ -254,7 +254,7 @@ watch(
       musicVideoRef.value.load();
     }
     if (track) {
-      if (layoutStore.fullscreenBackgroundMode === 'musicvideo') {
+      if (layoutStore.minimalistBackgroundMode === 'musicvideo') {
         fetchMusicVideo(track);
       }
     } else {
@@ -268,7 +268,7 @@ watch(musicVideoUrl, () => {
 });
 
 watch(
-  () => layoutStore.fullscreenBackgroundMode,
+  () => layoutStore.minimalistBackgroundMode,
   (mode) => {
     if (mode === 'musicvideo' && player.currentTrack.value) {
       isVideoReady.value = false;
@@ -279,11 +279,11 @@ watch(
 );
 
 watch(
-  () => layoutStore.isFullscreenVisualizer,
+  () => layoutStore.isMinimalistView,
   (isOpen) => {
     if (
       isOpen &&
-      layoutStore.fullscreenBackgroundMode === 'musicvideo' &&
+      layoutStore.minimalistBackgroundMode === 'musicvideo' &&
       player.currentTrack.value
     ) {
       fetchMusicVideo(player.currentTrack.value);
@@ -320,7 +320,7 @@ watch(
   }
 );
 
-const isMusicVideoMode = computed(() => layoutStore.fullscreenBackgroundMode === 'musicvideo');
+const isMusicVideoMode = computed(() => layoutStore.minimalistBackgroundMode === 'musicvideo');
 const shouldShowMusicVideo = computed(
   () => isMusicVideoMode.value && Boolean(musicVideoUrl.value) && isVideoReady.value
 );
@@ -369,7 +369,7 @@ function handleResize() {
 }
 
 function drawFrame() {
-  if (!layoutStore.isFullscreenVisualizer) return;
+  if (!layoutStore.isMinimalistView) return;
   if (shouldShowMusicVideo.value) {
     animId = requestAnimationFrame(drawFrame);
     return;
@@ -468,7 +468,7 @@ function onFullscreenChange() {
 }
 
 function onKeyDown(event: KeyboardEvent) {
-  if (event.key === 'Escape' && isNativeFullscreen.value && layoutStore.isFullscreenVisualizer) {
+  if (event.key === 'Escape' && isNativeFullscreen.value && layoutStore.isMinimalistView) {
     exitNativeFullscreen().catch(() => {});
   }
 }
@@ -509,9 +509,9 @@ async function exitNativeFullscreen(): Promise<void> {
   isNativeFullscreen.value = false;
 }
 
-function closeFullscreen() {
+function closeMinimalistView() {
   exitNativeFullscreen().catch(() => {});
-  layoutStore.toggleFullscreenVisualizer();
+  layoutStore.toggleMinimalistView();
 }
 
 function showScrollHintBriefly() {
@@ -555,19 +555,19 @@ function scrollToInsights() {
 <template>
   <Transition name="fade">
     <div
-      v-if="layoutStore.isFullscreenVisualizer"
+      v-if="layoutStore.isMinimalistView"
       ref="containerRef"
-      class="fullscreen-visualizer"
+      class="minimalist-view"
       role="region"
-      :aria-label="$t('player.fullscreenVisualizer')"
+      :aria-label="$t('player.minimalistView')"
       @mousemove.passive="showScrollHintBriefly"
       @touchstart.passive="showScrollHintBriefly"
       @scroll.passive="onVisualizerScroll">
-      <div class="fullscreen-visualizer__backdrop" aria-hidden="true">
+      <div class="minimalist-view__backdrop" aria-hidden="true">
         <img
           v-if="player.currentTrack.value?.thumbnailUrl"
           :src="player.currentTrack.value.thumbnailUrl"
-          class="fullscreen-visualizer__bg"
+          class="minimalist-view__bg"
           alt=""
           aria-hidden="true"
           width="1920"
@@ -578,8 +578,8 @@ function scrollToInsights() {
           ref="musicVideoRef"
           :key="musicVideoUrl"
           :src="musicVideoUrl"
-          class="fullscreen-visualizer__music-video"
-          :class="{ 'fullscreen-visualizer__music-video--ready': isVideoReady }"
+          class="minimalist-view__music-video"
+          :class="{ 'minimalist-view__music-video--ready': isVideoReady }"
           aria-hidden="true"
           loop
           muted
@@ -591,23 +591,23 @@ function scrollToInsights() {
           @error="onVideoError" />
         <div
           v-if="isMusicVideoMode && (isMusicVideoLoading || (musicVideoUrl && !isVideoReady))"
-          class="fullscreen-visualizer__music-video-loading">
+          class="minimalist-view__music-video-loading">
           <AppSpinner size="lg" />
         </div>
         <canvas
           v-show="!shouldShowMusicVideo"
           ref="canvasRef"
-          class="fullscreen-visualizer__canvas"
+          class="minimalist-view__canvas"
           aria-hidden="true"></canvas>
       </div>
 
-      <div class="fullscreen-visualizer__overlay">
-        <div class="fullscreen-visualizer__top-bar">
-          <div class="fullscreen-visualizer__top-left">
+      <div class="minimalist-view__overlay">
+        <div class="minimalist-view__top-bar">
+          <div class="minimalist-view__top-left">
             <button
               v-if="isLyricsActive || layoutStore.isMobileLyricsOpen"
-              class="fullscreen-visualizer__translate-btn"
-              :class="{ 'fullscreen-visualizer__translate-btn--active': translatedLanguage }"
+              class="minimalist-view__translate-btn"
+              :class="{ 'minimalist-view__translate-btn--active': translatedLanguage }"
               :disabled="isTranslating || !lyricsData"
               :data-tooltip="
                 translatedLanguage ? $t('player.showOriginal') : $t('player.translateToHu')
@@ -622,14 +622,14 @@ function scrollToInsights() {
             </button>
           </div>
 
-          <div class="fullscreen-visualizer__controls">
+          <div class="minimalist-view__controls">
             <BackgroundModeSelector
-              :model-value="layoutStore.fullscreenBackgroundMode"
-              @update:model-value="layoutStore.setFullscreenBackgroundMode" />
+              :model-value="layoutStore.minimalistBackgroundMode"
+              @update:model-value="layoutStore.setMinimalistBackgroundMode" />
 
             <button
               type="button"
-              class="fullscreen-visualizer__close"
+              class="minimalist-view__close"
               :data-tooltip="
                 isNativeFullscreen ? $t('player.exitFullscreen') : $t('player.enterFullscreen')
               "
@@ -642,11 +642,11 @@ function scrollToInsights() {
             </button>
 
             <button
-              class="fullscreen-visualizer__close"
-              :data-tooltip="$t('player.closeVisualizer')"
+              class="minimalist-view__close"
+              :data-tooltip="$t('player.closeMinimalistView')"
               data-tooltip-position="bottom"
-              :aria-label="$t('player.closeVisualizer')"
-              @click="closeFullscreen">
+              :aria-label="$t('player.closeMinimalistView')"
+              @click="closeMinimalistView">
               <AppIcon name="ph:x-bold" />
             </button>
           </div>
@@ -654,52 +654,52 @@ function scrollToInsights() {
 
         <div
           v-if="isLyricsActive || isMobileLyricsActive"
-          class="fullscreen-visualizer__lyrics-container">
+          class="minimalist-view__lyrics-container">
           <div
             v-if="
               lyricsLoading ||
               (player.currentTrack.value &&
                 lyricsData?.trackId !== player.currentTrack.value.videoId)
             "
-            class="fullscreen-visualizer__lyrics-loading">
+            class="minimalist-view__lyrics-loading">
             <AppSpinner size="lg" />
           </div>
           <div
             v-else-if="hasSyncedLyrics"
             ref="lyricsListRef"
-            class="fullscreen-visualizer__lyrics-list"
+            class="minimalist-view__lyrics-list"
             tabindex="0"
             role="region"
-            :aria-label="`${$t('player.fullscreenVisualizer')} — ${$t('player.lyrics')}`"
+            :aria-label="`${$t('player.minimalistView')} — ${$t('player.lyrics')}`"
             @scroll.passive="onLyricsScroll">
             <p
               v-for="(line, idx) in syncedLines"
               :key="idx"
               :data-line="idx"
-              class="fullscreen-visualizer__lyric-line"
-              :class="{ 'fullscreen-visualizer__lyric-line--active': idx === activeLineIndex }"
+              class="minimalist-view__lyric-line"
+              :class="{ 'minimalist-view__lyric-line--active': idx === activeLineIndex }"
               @click.stop="player.seek(line.time)">
-              <span class="fullscreen-visualizer__lyric-text">{{ line.text }}</span>
-              <span v-if="line.translatedText" class="fullscreen-visualizer__lyric-translated">
+              <span class="minimalist-view__lyric-text">{{ line.text }}</span>
+              <span v-if="line.translatedText" class="minimalist-view__lyric-translated">
                 {{ line.translatedText }}
               </span>
             </p>
           </div>
-          <div v-else-if="plainLyrics" class="fullscreen-visualizer__lyrics-plain">
-            <p class="fullscreen-visualizer__unsync-badge">
+          <div v-else-if="plainLyrics" class="minimalist-view__lyrics-plain">
+            <p class="minimalist-view__unsync-badge">
               <AppIcon name="ph:warning" />
               {{ $t('player.lyricsNotSynced') }}
             </p>
-            <p class="fullscreen-visualizer__plain-text">{{ plainLyrics }}</p>
-            <p v-if="lyricsData?.translatedPlain" class="fullscreen-visualizer__plain-translated">
+            <p class="minimalist-view__plain-text">{{ plainLyrics }}</p>
+            <p v-if="lyricsData?.translatedPlain" class="minimalist-view__plain-translated">
               {{ lyricsData.translatedPlain }}
             </p>
           </div>
-          <div v-else-if="!player.currentTrack.value" class="fullscreen-visualizer__lyrics-empty">
+          <div v-else-if="!player.currentTrack.value" class="minimalist-view__lyrics-empty">
             <AppIcon name="ph:music-notes-duotone" />
             <p>{{ $t('player.noTrack') }}</p>
           </div>
-          <div v-else class="fullscreen-visualizer__lyrics-empty">
+          <div v-else class="minimalist-view__lyrics-empty">
             <AppIcon name="ph:file-x-duotone" />
             <p>{{ $t('player.lyricsNotFound') }}</p>
           </div>
@@ -708,28 +708,28 @@ function scrollToInsights() {
         <!-- Mobile Track Info (Centered on screen) -->
         <div
           v-if="player.currentTrack.value && !(isLyricsActive || isMobileLyricsActive)"
-          class="fullscreen-visualizer__mobile-info">
+          class="minimalist-view__mobile-info">
           <img
             v-if="player.currentTrack.value.thumbnailUrl"
             :src="player.currentTrack.value.thumbnailUrl"
-            class="fullscreen-visualizer__thumbnail"
+            class="minimalist-view__thumbnail"
             alt="Thumbnail"
             width="180"
             height="180"
             fetchpriority="high" />
-          <div class="fullscreen-visualizer__text">
-            <div class="fullscreen-visualizer__title" :title="player.currentTrack.value.title">
+          <div class="minimalist-view__text">
+            <div class="minimalist-view__title" :title="player.currentTrack.value.title">
               {{ player.currentTrack.value.title }}
             </div>
-            <div class="fullscreen-visualizer__artist-row">
+            <div class="minimalist-view__artist-row">
               <AppTrackArtists
                 :track="player.currentTrack.value"
-                class="fullscreen-visualizer__artist"
-                @click.capture="closeFullscreen" />
-              <div class="fullscreen-visualizer__track-actions">
+                class="minimalist-view__artist"
+                @click.capture="closeMinimalistView" />
+              <div class="minimalist-view__track-actions">
                 <button
                   ref="mobilePlaylistBtnRef"
-                  class="fullscreen-visualizer__action-btn"
+                  class="minimalist-view__action-btn"
                   :data-tooltip="
                     isInAnyPlaylist ? $t('playlists.inPlaylist') : $t('playlists.addToPlaylist')
                   "
@@ -747,30 +747,30 @@ function scrollToInsights() {
           </div>
         </div>
 
-        <div class="fullscreen-visualizer__bottom-bar">
+        <div class="minimalist-view__bottom-bar">
           <!-- Track Info -->
-          <div v-if="player.currentTrack.value" class="fullscreen-visualizer__info">
+          <div v-if="player.currentTrack.value" class="minimalist-view__info">
             <img
               v-if="player.currentTrack.value.thumbnailUrl"
               :src="player.currentTrack.value.thumbnailUrl"
-              class="fullscreen-visualizer__thumbnail"
+              class="minimalist-view__thumbnail"
               alt="Thumbnail"
               width="180"
               height="180"
               fetchpriority="high" />
-            <div class="fullscreen-visualizer__text">
-              <div class="fullscreen-visualizer__title" :title="player.currentTrack.value.title">
+            <div class="minimalist-view__text">
+              <div class="minimalist-view__title" :title="player.currentTrack.value.title">
                 {{ player.currentTrack.value.title }}
               </div>
-              <div class="fullscreen-visualizer__artist-row">
+              <div class="minimalist-view__artist-row">
                 <AppTrackArtists
                   :track="player.currentTrack.value"
-                  class="fullscreen-visualizer__artist"
-                  @click.capture="closeFullscreen" />
-                <div class="fullscreen-visualizer__track-actions">
+                  class="minimalist-view__artist"
+                  @click.capture="closeMinimalistView" />
+                <div class="minimalist-view__track-actions">
                   <button
                     ref="playlistBtnRef"
-                    class="fullscreen-visualizer__action-btn"
+                    class="minimalist-view__action-btn"
                     :data-tooltip="
                       isInAnyPlaylist ? $t('playlists.inPlaylist') : $t('playlists.addToPlaylist')
                     "
@@ -787,16 +787,15 @@ function scrollToInsights() {
               </div>
             </div>
           </div>
-          <div v-else class="fullscreen-visualizer__info"></div>
+          <div v-else class="minimalist-view__info"></div>
 
           <!-- Playback Controls -->
-          <div class="fullscreen-visualizer__playback">
-            <div class="fullscreen-visualizer__playback-buttons">
+          <div class="minimalist-view__playback">
+            <div class="minimalist-view__playback-buttons">
               <button
-                class="fullscreen-visualizer__action-btn"
+                class="minimalist-view__action-btn"
                 :class="{
-                  'fullscreen-visualizer__action-btn--active':
-                    player.playbackOrder.value === 'random'
+                  'minimalist-view__action-btn--active': player.playbackOrder.value === 'random'
                 }"
                 :data-tooltip="$t('player.shuffle')"
                 :aria-label="$t('player.shuffle')"
@@ -804,7 +803,7 @@ function scrollToInsights() {
                 <AppIcon name="ph:shuffle" />
               </button>
               <button
-                class="fullscreen-visualizer__playback-btn"
+                class="minimalist-view__playback-btn"
                 :disabled="!player.currentTrack.value"
                 :data-tooltip="$t('player.prev')"
                 :aria-label="$t('player.prev')"
@@ -812,7 +811,7 @@ function scrollToInsights() {
                 <AppIcon name="ph:skip-back-fill" />
               </button>
               <button
-                class="fullscreen-visualizer__playback-btn fullscreen-visualizer__playback-btn--play"
+                class="minimalist-view__playback-btn minimalist-view__playback-btn--play"
                 :disabled="!player.currentTrack.value"
                 :data-tooltip="player.isPlaying.value ? $t('player.pause') : $t('player.play')"
                 :aria-label="player.isPlaying.value ? $t('player.pause') : $t('player.play')"
@@ -821,7 +820,7 @@ function scrollToInsights() {
                 <AppIcon v-else :name="player.isPlaying.value ? 'ph:pause-fill' : 'ph:play-fill'" />
               </button>
               <button
-                class="fullscreen-visualizer__playback-btn"
+                class="minimalist-view__playback-btn"
                 :disabled="!player.currentTrack.value"
                 :data-tooltip="$t('player.next')"
                 :aria-label="$t('player.next')"
@@ -829,9 +828,9 @@ function scrollToInsights() {
                 <AppIcon name="ph:skip-forward-fill" />
               </button>
               <button
-                class="fullscreen-visualizer__action-btn"
+                class="minimalist-view__action-btn"
                 :class="{
-                  'fullscreen-visualizer__action-btn--active': player.repeatMode.value !== 'off'
+                  'minimalist-view__action-btn--active': player.repeatMode.value !== 'off'
                 }"
                 :data-tooltip="$t('player.repeat')"
                 :aria-label="$t('player.repeat')"
@@ -841,14 +840,14 @@ function scrollToInsights() {
               </button>
             </div>
 
-            <div class="fullscreen-visualizer__progress">
-              <span class="fullscreen-visualizer__time">
+            <div class="minimalist-view__progress">
+              <span class="minimalist-view__time">
                 {{ formatTime(player.currentTimeSeconds.value) }}
               </span>
-              <div class="fullscreen-visualizer__slider-wrap">
+              <div class="minimalist-view__slider-wrap">
                 <input
                   v-if="player.currentTrack.value"
-                  class="fullscreen-visualizer__slider fullscreen-visualizer__slider--seek"
+                  class="minimalist-view__slider minimalist-view__slider--seek"
                   type="range"
                   min="0"
                   :max="player.durationSeconds.value || 1"
@@ -870,11 +869,11 @@ function scrollToInsights() {
                     player.durationSeconds.value > 0 &&
                     sponsorSegments.length > 0
                   "
-                  class="fullscreen-visualizer__sponsor-segments">
+                  class="minimalist-view__sponsor-segments">
                   <div
                     v-for="(seg, idx) in sponsorSegments"
                     :key="idx"
-                    class="fullscreen-visualizer__sponsor-segment"
+                    class="minimalist-view__sponsor-segment"
                     :style="{
                       left: `${(seg[0] / player.durationSeconds.value) * 100}%`,
                       width: `${((seg[1] - seg[0]) / player.durationSeconds.value) * 100}%`
@@ -883,18 +882,18 @@ function scrollToInsights() {
                 <AppSkeleton
                   v-if="!player.currentTrack.value"
                   height="4px"
-                  class="fullscreen-visualizer__slider--seek" />
+                  class="minimalist-view__slider--seek" />
               </div>
-              <span class="fullscreen-visualizer__time">
+              <span class="minimalist-view__time">
                 {{ formatTime(player.durationSeconds.value) }}
               </span>
             </div>
           </div>
 
-          <div class="fullscreen-visualizer__right-controls">
+          <div class="minimalist-view__right-controls">
             <button
               v-if="isDesktopTauri"
-              class="fullscreen-visualizer__action-btn"
+              class="minimalist-view__action-btn"
               :data-tooltip="$t('core.miniPlayer')"
               :aria-label="$t('core.miniPlayer')"
               @click.stop="layoutStore.toggleMiniPlayer()">
@@ -902,17 +901,17 @@ function scrollToInsights() {
             </button>
             <SleepTimerButton />
             <button
-              class="fullscreen-visualizer__action-btn"
-              :class="{ 'fullscreen-visualizer__action-btn--active': player.isKaraoke.value }"
+              class="minimalist-view__action-btn"
+              :class="{ 'minimalist-view__action-btn--active': player.isKaraoke.value }"
               :data-tooltip="$t('player.karaokeMode')"
               :aria-label="$t('player.karaokeMode')"
               @click.stop="player.toggleKaraoke()">
               <AppIcon name="ph:magic-wand" />
             </button>
             <button
-              class="fullscreen-visualizer__action-btn"
+              class="minimalist-view__action-btn"
               :class="{
-                'fullscreen-visualizer__action-btn--active':
+                'minimalist-view__action-btn--active':
                   isLyricsActive || layoutStore.isMobileLyricsOpen
               }"
               :data-tooltip="$t('player.lyrics')"
@@ -921,9 +920,9 @@ function scrollToInsights() {
               <AppIcon name="ph:microphone-stage" />
             </button>
 
-            <div class="fullscreen-visualizer__volume">
+            <div class="minimalist-view__volume">
               <button
-                class="fullscreen-visualizer__action-btn"
+                class="minimalist-view__action-btn"
                 :data-tooltip="$t('player.mute')"
                 :aria-label="$t('player.mute')"
                 @click.stop="toggleMute()">
@@ -931,7 +930,7 @@ function scrollToInsights() {
               </button>
               <input
                 v-if="player.currentTrack.value"
-                class="fullscreen-visualizer__slider"
+                class="minimalist-view__slider"
                 type="range"
                 min="0"
                 max="1"
@@ -950,8 +949,8 @@ function scrollToInsights() {
         <button
           v-if="player.currentTrack.value && (artistInsights.length > 0 || isArtistInsightsLoading)"
           type="button"
-          class="fullscreen-visualizer__scroll-hint"
-          :class="{ 'fullscreen-visualizer__scroll-hint--visible': isScrollHintVisible }"
+          class="minimalist-view__scroll-hint"
+          :class="{ 'minimalist-view__scroll-hint--visible': isScrollHintVisible }"
           @mouseenter="pauseScrollHintHide"
           @mouseleave="showScrollHintBriefly"
           @click="scrollToInsights">
@@ -964,14 +963,12 @@ function scrollToInsights() {
         v-if="player.currentTrack.value"
         :artists="artistInsights"
         :loading="isArtistInsightsLoading"
-        @navigate="closeFullscreen" />
+        @navigate="closeMinimalistView" />
     </div>
   </Transition>
   <AddToPlaylistPopup
     v-if="
-      layoutStore.isFullscreenVisualizer &&
-      layoutStore.isAddToPlaylistOpen &&
-      player.currentTrack.value
+      layoutStore.isMinimalistView && layoutStore.isAddToPlaylistOpen && player.currentTrack.value
     "
     :track="{
       videoId: player.currentTrack.value?.videoId || '',
@@ -985,7 +982,7 @@ function scrollToInsights() {
 </template>
 
 <style scoped lang="scss">
-.fullscreen-visualizer {
+.minimalist-view {
   position: fixed;
   inset: 0;
   z-index: 9999;

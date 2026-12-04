@@ -1,7 +1,7 @@
 import type { SidebarMode } from '@/features/player/types/sidebar.types';
 import type {
   VisualizerStyle,
-  FullscreenBackgroundMode,
+  MinimalistBackgroundMode,
   SidebarBackgroundMode
 } from '@/features/core/types/layout.types';
 
@@ -31,8 +31,8 @@ export const useLayoutStore = defineStore(
     const isSettingsOpen = ref(false);
 
     const visualizerStyle = ref<VisualizerStyle>('circle');
-    const isFullscreenVisualizer = ref(false);
-    const fullscreenBackgroundMode = ref<FullscreenBackgroundMode>('visualizer');
+    const isMinimalistView = ref(false);
+    const minimalistBackgroundMode = ref<MinimalistBackgroundMode>('visualizer');
     const sidebarBackgroundMode = ref<SidebarBackgroundMode>('visualizer');
 
     const isMobileLyricsOpen = ref(false);
@@ -80,16 +80,16 @@ export const useLayoutStore = defineStore(
       visualizerStyle.value = style;
     }
 
-    function setFullscreenBackgroundMode(mode: FullscreenBackgroundMode) {
-      fullscreenBackgroundMode.value = mode;
+    function setMinimalistBackgroundMode(mode: MinimalistBackgroundMode) {
+      minimalistBackgroundMode.value = mode;
     }
 
     function setSidebarBackgroundMode(mode: SidebarBackgroundMode) {
       sidebarBackgroundMode.value = mode;
     }
 
-    function toggleFullscreenVisualizer() {
-      isFullscreenVisualizer.value = !isFullscreenVisualizer.value;
+    function toggleMinimalistView() {
+      isMinimalistView.value = !isMinimalistView.value;
     }
 
     function toggleMobileLyrics() {
@@ -153,8 +153,8 @@ export const useLayoutStore = defineStore(
       rightSidebarWidth,
       isSettingsOpen,
       visualizerStyle,
-      isFullscreenVisualizer,
-      fullscreenBackgroundMode,
+      isMinimalistView,
+      minimalistBackgroundMode,
       sidebarBackgroundMode,
       isMobileLyricsOpen,
 
@@ -168,9 +168,9 @@ export const useLayoutStore = defineStore(
       openSettings,
       closeSettings,
       setVisualizerStyle,
-      setFullscreenBackgroundMode,
+      setMinimalistBackgroundMode,
       setSidebarBackgroundMode,
-      toggleFullscreenVisualizer,
+      toggleMinimalistView,
 
       toggleMobileLyrics,
       closeMobileLyrics,
@@ -187,7 +187,7 @@ export const useLayoutStore = defineStore(
           'isRightSidebarOpen',
           'rightSidebarMode',
           'visualizerStyle',
-          'fullscreenBackgroundMode',
+          'minimalistBackgroundMode',
           'sidebarBackgroundMode'
         ],
 

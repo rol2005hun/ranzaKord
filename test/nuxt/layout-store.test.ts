@@ -35,8 +35,8 @@ describe('useLayoutStore', () => {
     expect(store.rightSidebarMode).toBe('info');
     expect(store.isSettingsOpen).toBe(false);
     expect(store.visualizerStyle).toBe('circle');
-    expect(store.isFullscreenVisualizer).toBe(false);
-    expect(store.fullscreenBackgroundMode).toBe('visualizer');
+    expect(store.isMinimalistView).toBe(false);
+    expect(store.minimalistBackgroundMode).toBe('visualizer');
     expect(store.sidebarBackgroundMode).toBe('visualizer');
     expect(store.isMobileLyricsOpen).toBe(false);
     expect(store.isAddToPlaylistOpen).toBe(false);
@@ -101,14 +101,14 @@ describe('useLayoutStore', () => {
     store.setVisualizerStyle('bars');
     expect(store.visualizerStyle).toBe('bars');
 
-    store.setFullscreenBackgroundMode('musicvideo');
-    expect(store.fullscreenBackgroundMode).toBe('musicvideo');
+    store.setMinimalistBackgroundMode('musicvideo');
+    expect(store.minimalistBackgroundMode).toBe('musicvideo');
 
     store.setSidebarBackgroundMode('musicvideo');
     expect(store.sidebarBackgroundMode).toBe('musicvideo');
 
-    store.toggleFullscreenVisualizer();
-    expect(store.isFullscreenVisualizer).toBe(true);
+    store.toggleMinimalistView();
+    expect(store.isMinimalistView).toBe(true);
   });
 
   it('toggles and closes mobile lyrics', () => {

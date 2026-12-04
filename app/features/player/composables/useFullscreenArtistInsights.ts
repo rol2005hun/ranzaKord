@@ -103,7 +103,7 @@ export function useFullscreenArtistInsights() {
 
   async function loadForCurrentTrack(): Promise<void> {
     const track = player.currentTrack.value;
-    if (!layoutStore.isFullscreenVisualizer || !track) {
+    if (!layoutStore.isMinimalistView || !track) {
       return;
     }
 
@@ -154,7 +154,7 @@ export function useFullscreenArtistInsights() {
   watch(
     [
       () => player.currentTrack.value?.videoId,
-      () => layoutStore.isFullscreenVisualizer,
+      () => layoutStore.isMinimalistView,
       () => locale.value
     ],
     ([videoId, isOpen]) => {

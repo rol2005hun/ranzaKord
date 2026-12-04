@@ -480,12 +480,12 @@ function onVolumeInput(event: Event) {
           <AppSkeleton v-else height="4px" width="100px" class="player-bar__slider--volume" />
         </div>
 
-        <AppTooltip :text="$t('player.fullscreenVisualizer')">
+        <AppTooltip :text="$t('player.minimalistView')">
           <button
             class="player-bar__btn"
-            :class="{ 'player-bar__btn--active': layoutStore.isFullscreenVisualizer }"
-            :aria-label="$t('player.fullscreenVisualizer')"
-            @click="layoutStore.toggleFullscreenVisualizer()">
+            :class="{ 'player-bar__btn--active': layoutStore.isMinimalistView }"
+            :aria-label="$t('player.minimalistView')"
+            @click="layoutStore.toggleMinimalistView()">
             <AppIcon name="ph:monitor-play-bold" />
           </button>
         </AppTooltip>
@@ -574,7 +574,7 @@ function onVolumeInput(event: Event) {
     </Teleport>
 
     <AddToPlaylistPopup
-      v-if="!layoutStore.isFullscreenVisualizer && layoutStore.isAddToPlaylistOpen && displayTrack"
+      v-if="!layoutStore.isMinimalistView && layoutStore.isAddToPlaylistOpen && displayTrack"
       :track="{
         videoId: displayTrack?.videoId || '',
         title: displayTrack?.title || '',

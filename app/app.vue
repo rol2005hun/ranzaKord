@@ -151,7 +151,7 @@ onMounted(async () => {
     </ClientOnly>
 
     <Teleport to="body">
-      <FullscreenVisualizer v-if="layoutStore.isFullscreenVisualizer" />
+      <MinimalistView v-if="layoutStore.isMinimalistView" />
       <ClientOnly>
         <MiniPlayer />
       </ClientOnly>
