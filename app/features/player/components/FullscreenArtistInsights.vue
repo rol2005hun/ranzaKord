@@ -445,7 +445,7 @@ onUnmounted(() => {
                     class="artist-insight-card__link-chip"
                     @click="
                       openExternal(
-                        `https://www.bandsintown.com/search?query=${encodeURIComponent(activeArtist.name)}`
+                        `https://www.bandsintown.com/${encodeURIComponent(activeArtist.name)}`
                       )
                     ">
                     <span>{{ $t('player.artistInsights.searchConcerts') }}</span>
