@@ -201,6 +201,15 @@ async function close() {
   left: 0;
   right: 0;
   z-index: 99999;
+  transition:
+    opacity 0.4s cubic-bezier(0.16, 1, 0.3, 1),
+    transform 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+
+  :global(body.minimalist-controls-hidden) & {
+    opacity: 0;
+    transform: translateY(-100%);
+    pointer-events: none;
+  }
 }
 
 .titlebar-left {

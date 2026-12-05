@@ -332,6 +332,16 @@ const canAutoHideControls = computed(
 );
 const shouldHideControls = computed(() => canAutoHideControls.value && isControlsIdle.value);
 
+watch(
+  shouldHideControls,
+  (hidden) => {
+    if (import.meta.client) {
+      document.body.classList.toggle('minimalist-controls-hidden', hidden);
+    }
+  },
+  { immediate: true }
+);
+
 function getPlaylistBtnAnchor() {
   if (window.innerWidth <= 768 && mobilePlaylistBtnRef.value) {
     return mobilePlaylistBtnRef.value;
@@ -459,6 +469,7 @@ onUnmounted(() => {
   }
   document.removeEventListener('fullscreenchange', onFullscreenChange);
   window.removeEventListener('keydown', onKeyDown);
+  document.body.classList.remove('minimalist-controls-hidden');
   exitNativeFullscreen().catch(() => {});
 });
 
