@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { openUrl } from '@tauri-apps/plugin-opener';
 
+import type { ReleaseNoteBlock, ReleaseNoteSegment } from '@/features/updater/types/updater.types';
+
 const { updateInfo, installUpdate, dismissUpdate } = useAppUpdate();
 
 const props = defineProps<{
@@ -27,6 +29,53 @@ function close() {
     dismissUpdate();
   }
 }
+
+function parseInlineSegments(text: string): ReleaseNoteSegment[] {
+  const tokens = text.split(/(\*\*[^*]+\*\*|`[^`]+`)/g);
+  const segments: ReleaseNoteSegment[] = [];
+
+  for (const token of tokens) {
+    if (!token) continue;
+    if (token.startsWith('**') && token.endsWith('**') && token.length > 4) {
+      segments.push({ kind: 'bold', value: token.slice(2, -2) });
+    } else if (token.startsWith('`') && token.endsWith('`') && token.length > 2) {
+      segments.push({ kind: 'code', value: token.slice(1, -1) });
+    } else {
+      segments.push({ kind: 'text', value: token });
+    }
+  }
+
+  return segments;
+}
+
+const parsedReleaseNotes = computed<ReleaseNoteBlock[]>(() => {
+  const raw = updateInfo.value.body?.trim();
+  if (!raw) return [];
+
+  const blocks: ReleaseNoteBlock[] = [];
+  const lines = raw.split(/\r?\n/);
+
+  for (const rawLine of lines) {
+    const line = rawLine.trim();
+    if (!line) continue;
+
+    const headingMatch = line.match(/^#{1,4}\s+(.+)$/);
+    if (headingMatch?.[1]) {
+      blocks.push({ kind: 'heading', segments: parseInlineSegments(headingMatch[1].trim()) });
+      continue;
+    }
+
+    const bulletMatch = line.match(/^[-*]\s+(.+)$/);
+    if (bulletMatch?.[1]) {
+      blocks.push({ kind: 'bullet', segments: parseInlineSegments(bulletMatch[1].trim()) });
+      continue;
+    }
+
+    blocks.push({ kind: 'paragraph', segments: parseInlineSegments(line) });
+  }
+
+  return blocks;
+});
 
 async function downloadExternal() {
   const url = updateInfo.value.externalDownloadUrl;
@@ -78,7 +127,34 @@ async function downloadExternal() {
 
       <div class="update-modal__notes">
         <h4>{{ $t('updater.releaseNotes') }}:</h4>
-        <pre v-if="updateInfo.body">{{ updateInfo.body }}</pre>
+        <div v-if="parsedReleaseNotes.length" class="update-modal__notes-content">
+          <template v-for="(block, index) in parsedReleaseNotes" :key="index">
+            <h5 v-if="block.kind === 'heading'" class="update-modal__notes-heading">
+              <template v-for="(seg, sIdx) in block.segments" :key="sIdx">
+                <strong v-if="seg.kind === 'bold'">{{ seg.value }}</strong>
+                <code v-else-if="seg.kind === 'code'">{{ seg.value }}</code>
+                <span v-else>{{ seg.value }}</span>
+              </template>
+            </h5>
+            <div v-else-if="block.kind === 'bullet'" class="update-modal__notes-item">
+              <span class="update-modal__notes-bullet" />
+              <span class="update-modal__notes-text">
+                <template v-for="(seg, sIdx) in block.segments" :key="sIdx">
+                  <strong v-if="seg.kind === 'bold'">{{ seg.value }}</strong>
+                  <code v-else-if="seg.kind === 'code'">{{ seg.value }}</code>
+                  <span v-else>{{ seg.value }}</span>
+                </template>
+              </span>
+            </div>
+            <p v-else class="update-modal__notes-paragraph">
+              <template v-for="(seg, sIdx) in block.segments" :key="sIdx">
+                <strong v-if="seg.kind === 'bold'">{{ seg.value }}</strong>
+                <code v-else-if="seg.kind === 'code'">{{ seg.value }}</code>
+                <span v-else>{{ seg.value }}</span>
+              </template>
+            </p>
+          </template>
+        </div>
         <p v-else class="update-modal__notes-empty">
           {{
             $t(
@@ -281,12 +357,70 @@ async function downloadExternal() {
       color: var(--color-text-secondary);
     }
 
-    pre {
-      margin: 0;
-      font-family: inherit;
-      white-space: pre-wrap;
+    &-content {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-2);
+      max-height: 260px;
+      overflow-y: auto;
+      padding-right: var(--space-2);
       font-size: var(--text-sm);
       color: var(--color-text-primary);
+      line-height: 1.5;
+
+      code {
+        font-family: var(--font-mono, ui-monospace, monospace);
+        font-size: 0.85em;
+        padding: 1px 5px;
+        border-radius: var(--radius-sm);
+        background: var(--color-surface-raised);
+        border: 1px solid var(--color-border);
+      }
+
+      strong {
+        font-weight: var(--font-weight-semibold);
+        color: var(--color-text-primary);
+      }
+    }
+
+    &-heading {
+      margin: var(--space-2) 0 0;
+      font-size: var(--text-xs);
+      font-weight: var(--font-weight-bold);
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--color-primary);
+
+      &:first-child {
+        margin-top: 0;
+      }
+    }
+
+    &-item {
+      display: flex;
+      align-items: flex-start;
+      gap: var(--space-2);
+    }
+
+    &-bullet {
+      width: 5px;
+      height: 5px;
+      border-radius: var(--radius-full);
+      background: var(--color-primary);
+      margin-top: 0.5em;
+      flex-shrink: 0;
+      opacity: 0.85;
+    }
+
+    &-text {
+      color: var(--color-text-secondary);
+      min-width: 0;
+      word-break: break-word;
+    }
+
+    &-paragraph {
+      margin: 0;
+      color: var(--color-text-secondary);
     }
 
     &-empty {
