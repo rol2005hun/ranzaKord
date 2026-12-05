@@ -97,53 +97,139 @@ function maxAvgDuration(averages: { avgDurationMs: number }[]): number {
       </AppCard>
     </div>
 
-    <div v-else-if="!store.data" class="stream-stats__content">
+    <div v-else-if="!store.data" class="stream-stats__content" aria-hidden="true">
       <div class="stream-stats__kpis">
-        <AppCard v-for="i in 4" :key="i" class="stream-stats__kpi-card">
+        <AppCard class="stream-stats__kpi-card">
           <div class="stream-stats__kpi-inner">
-            <AppSkeleton width="48px" height="48px" border-radius="var(--radius-lg)" />
+            <div class="stream-stats__kpi-icon stream-stats__kpi-icon--total">
+              <AppIcon name="ph:waveform" />
+            </div>
             <div class="stream-stats__skeleton-kpi-text">
-              <AppSkeleton width="110px" height="14px" border-radius="var(--radius-sm)" />
-              <AppSkeleton width="60px" height="28px" border-radius="var(--radius-sm)" />
+              <div class="stream-stats__kpi-label">{{ $t('streamStats.kpi.totalRequests') }}</div>
+              <AppSkeleton width="68px" height="28px" border-radius="var(--radius-sm)" />
+            </div>
+          </div>
+        </AppCard>
+
+        <AppCard class="stream-stats__kpi-card">
+          <div class="stream-stats__kpi-inner">
+            <div class="stream-stats__kpi-icon stream-stats__kpi-icon--cache">
+              <AppIcon name="ph:lightning" />
+            </div>
+            <div class="stream-stats__skeleton-kpi-text">
+              <div class="stream-stats__kpi-label">{{ $t('streamStats.kpi.cacheHitRate') }}</div>
+              <AppSkeleton width="68px" height="28px" border-radius="var(--radius-sm)" />
+            </div>
+          </div>
+        </AppCard>
+
+        <AppCard class="stream-stats__kpi-card">
+          <div class="stream-stats__kpi-inner">
+            <div class="stream-stats__kpi-icon stream-stats__kpi-icon--speed">
+              <AppIcon name="ph:timer" />
+            </div>
+            <div class="stream-stats__skeleton-kpi-text">
+              <div class="stream-stats__kpi-label">
+                {{ $t('streamStats.kpi.avgResolutionTime') }}
+              </div>
+              <AppSkeleton width="76px" height="28px" border-radius="var(--radius-sm)" />
+            </div>
+          </div>
+        </AppCard>
+
+        <AppCard class="stream-stats__kpi-card">
+          <div class="stream-stats__kpi-inner">
+            <div class="stream-stats__kpi-icon stream-stats__kpi-icon--fastest">
+              <AppIcon name="ph:rocket-launch" />
+            </div>
+            <div class="stream-stats__skeleton-kpi-text">
+              <div class="stream-stats__kpi-label">{{ $t('streamStats.kpi.fastestClient') }}</div>
+              <AppSkeleton width="88px" height="28px" border-radius="var(--radius-sm)" />
             </div>
           </div>
         </AppCard>
       </div>
 
       <div class="stream-stats__section">
-        <AppSkeleton
-          width="260px"
-          height="24px"
-          border-radius="var(--radius-sm)"
-          class="stream-stats__skeleton-title" />
+        <h2 class="stream-stats__section-title">{{ $t('streamStats.clients.title') }}</h2>
         <AppCard>
-          <div class="stream-stats__skeleton-table">
-            <AppSkeleton width="100%" height="24px" border-radius="var(--radius-sm)" />
-            <AppSkeleton
-              v-for="i in 3"
-              :key="i"
-              width="100%"
-              height="36px"
-              border-radius="var(--radius-sm)" />
+          <div class="stream-stats__table-wrapper">
+            <table class="stream-stats__table">
+              <thead>
+                <tr>
+                  <th>{{ $t('streamStats.clients.name') }}</th>
+                  <th>{{ $t('streamStats.clients.resolvedCount') }}</th>
+                  <th>{{ $t('streamStats.clients.avgSpeed') }}</th>
+                  <th>{{ $t('streamStats.clients.minSpeed') }}</th>
+                  <th>{{ $t('streamStats.clients.maxSpeed') }}</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-for="i in 3" :key="i">
+                  <td>
+                    <AppSkeleton width="90px" height="22px" border-radius="var(--radius-sm)" />
+                  </td>
+                  <td>
+                    <AppSkeleton width="44px" height="20px" border-radius="var(--radius-sm)" />
+                  </td>
+                  <td>
+                    <AppSkeleton width="140px" height="20px" border-radius="var(--radius-sm)" />
+                  </td>
+                  <td>
+                    <AppSkeleton width="60px" height="20px" border-radius="var(--radius-sm)" />
+                  </td>
+                  <td>
+                    <AppSkeleton width="60px" height="20px" border-radius="var(--radius-sm)" />
+                  </td>
+                </tr>
+              </tbody>
+            </table>
           </div>
         </AppCard>
       </div>
 
       <div class="stream-stats__section">
-        <AppSkeleton
-          width="220px"
-          height="24px"
-          border-radius="var(--radius-sm)"
-          class="stream-stats__skeleton-title" />
+        <h2 class="stream-stats__section-title">{{ $t('streamStats.logs.title') }}</h2>
         <AppCard>
-          <div class="stream-stats__skeleton-table">
-            <AppSkeleton width="100%" height="24px" border-radius="var(--radius-sm)" />
-            <AppSkeleton
-              v-for="i in 8"
-              :key="i"
-              width="100%"
-              height="36px"
-              border-radius="var(--radius-sm)" />
+          <div class="stream-stats__table-wrapper">
+            <table class="stream-stats__table">
+              <thead>
+                <tr>
+                  <th>{{ $t('streamStats.logs.time') }}</th>
+                  <th>{{ $t('streamStats.logs.videoId') }}</th>
+                  <th>{{ $t('streamStats.logs.client') }}</th>
+                  <th>{{ $t('streamStats.logs.duration') }}</th>
+                  <th>{{ $t('streamStats.logs.status') }}</th>
+                  <th>{{ $t('streamStats.logs.deciphered') }}</th>
+                  <th>{{ $t('streamStats.logs.size') }}</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-for="i in 8" :key="i">
+                  <td>
+                    <AppSkeleton width="110px" height="20px" border-radius="var(--radius-sm)" />
+                  </td>
+                  <td>
+                    <AppSkeleton width="96px" height="20px" border-radius="var(--radius-sm)" />
+                  </td>
+                  <td>
+                    <AppSkeleton width="76px" height="22px" border-radius="var(--radius-sm)" />
+                  </td>
+                  <td>
+                    <AppSkeleton width="58px" height="20px" border-radius="var(--radius-sm)" />
+                  </td>
+                  <td>
+                    <AppSkeleton width="68px" height="22px" border-radius="var(--radius-full)" />
+                  </td>
+                  <td>
+                    <AppSkeleton width="40px" height="20px" border-radius="var(--radius-sm)" />
+                  </td>
+                  <td>
+                    <AppSkeleton width="56px" height="20px" border-radius="var(--radius-sm)" />
+                  </td>
+                </tr>
+              </tbody>
+            </table>
           </div>
         </AppCard>
       </div>
