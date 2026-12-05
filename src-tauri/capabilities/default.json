@@ -20,7 +20,6 @@
     "core:window:allow-set-resizable",
     "opener:default",
     "process:default",
-    "deep-link:default",
-    "updater:default"
+    "deep-link:default"
   ]
 }
