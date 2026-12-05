@@ -93,7 +93,7 @@ function onCardClick() {
   &:hover {
     background: var(--color-surface-hover);
     transform: translateY(-4px);
-    box-shadow: 0 12px 24px rgba(0, 0, 0, 0.3);
+    box-shadow: var(--shadow-lg);
     border-color: var(--color-primary);
 
     .home-radio-card__play-btn {
@@ -121,7 +121,7 @@ function onCardClick() {
     border-radius: var(--radius-lg);
     overflow: hidden;
     background: var(--color-surface-raised);
-    box-shadow: 0 8px 16px rgba(0, 0, 0, 0.2);
+    box-shadow: var(--shadow-md);
   }
 
   &__img {

@@ -390,7 +390,7 @@ function closeDropdown() {
     justify-content: center;
     font-size: 0.65rem;
     border: 2px solid var(--color-surface);
-    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.5);
+    box-shadow: var(--shadow-sm);
     z-index: 2;
     pointer-events: none;
   }

@@ -1053,6 +1053,7 @@ const sidebarStyle = computed(() => ({
     font-size: 1.5rem;
     font-weight: 700;
     color: var(--color-text-secondary);
+    opacity: 0.52;
     transition: all 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
     transform-origin: left center;
     cursor: pointer;
@@ -1063,10 +1064,12 @@ const sidebarStyle = computed(() => ({
 
     &:hover {
       color: var(--color-text-primary);
+      opacity: 0.85;
     }
 
     &--active {
       color: var(--color-text-primary);
+      opacity: 1;
       transform: scale(1.05);
       text-shadow: 0 0 20px color-mix(in srgb, var(--color-primary) 30%, transparent);
     }

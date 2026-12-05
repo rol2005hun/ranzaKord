@@ -501,7 +501,7 @@ function onPlayRadio(radio: RecommendedRadio) {
     align-items: center;
     gap: var(--space-2);
     padding: var(--space-3) var(--space-6);
-    background: var(--color-primary-dark, #5b21b6);
+    background: var(--color-primary);
     color: #ffffff;
     border-radius: var(--radius-full);
     text-decoration: none;
@@ -530,7 +530,7 @@ function onPlayRadio(radio: RecommendedRadio) {
 
   &__recommended-card {
     width: 100%;
-    box-shadow: 0 16px 32px rgba(0, 0, 0, 0.4);
+    box-shadow: var(--shadow-xl);
     transform: translateY(0);
     transition: transform var(--transition-normal);
 
