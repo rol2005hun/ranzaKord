@@ -32,6 +32,7 @@ export const useLayoutStore = defineStore(
 
     const visualizerStyle = ref<VisualizerStyle>('circle');
     const isMinimalistView = ref(false);
+    const isMinimalistControlsHidden = ref(false);
     const minimalistBackgroundMode = ref<MinimalistBackgroundMode>('visualizer');
     const sidebarBackgroundMode = ref<SidebarBackgroundMode>('visualizer');
 
@@ -90,6 +91,13 @@ export const useLayoutStore = defineStore(
 
     function toggleMinimalistView() {
       isMinimalistView.value = !isMinimalistView.value;
+      if (!isMinimalistView.value) {
+        isMinimalistControlsHidden.value = false;
+      }
+    }
+
+    function setMinimalistControlsHidden(hidden: boolean) {
+      isMinimalistControlsHidden.value = hidden;
     }
 
     function toggleMobileLyrics() {
@@ -154,6 +162,7 @@ export const useLayoutStore = defineStore(
       isSettingsOpen,
       visualizerStyle,
       isMinimalistView,
+      isMinimalistControlsHidden,
       minimalistBackgroundMode,
       sidebarBackgroundMode,
       isMobileLyricsOpen,
@@ -169,6 +178,7 @@ export const useLayoutStore = defineStore(
       closeSettings,
       setVisualizerStyle,
       setMinimalistBackgroundMode,
+      setMinimalistControlsHidden,
       setSidebarBackgroundMode,
       toggleMinimalistView,
 

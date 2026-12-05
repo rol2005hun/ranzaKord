@@ -1,6 +1,7 @@
 <script setup lang="ts">
 const nuxtApp = useNuxtApp();
 const route = useRoute();
+const layoutStore = useLayoutStore();
 const { titlebarMeta } = useTitlebarMeta();
 
 const isTauriApp = typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
@@ -133,6 +134,7 @@ async function close() {
   <div
     v-if="isTauriApp && !isMobile && !isWindowFullscreen"
     class="titlebar"
+    :class="{ 'titlebar--hidden': layoutStore.isMinimalistControlsHidden }"
     role="region"
     aria-label="Window Titlebar">
     <div class="titlebar-left" data-tauri-drag-region>
@@ -205,7 +207,7 @@ async function close() {
     opacity 0.4s cubic-bezier(0.16, 1, 0.3, 1),
     transform 0.4s cubic-bezier(0.16, 1, 0.3, 1);
 
-  :global(body.minimalist-controls-hidden) & {
+  &--hidden {
     opacity: 0;
     transform: translateY(-100%);
     pointer-events: none;

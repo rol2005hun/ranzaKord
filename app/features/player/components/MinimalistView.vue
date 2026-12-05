@@ -197,10 +197,15 @@ const {
 } = useMusicVideo();
 
 const isVideoReady = ref(false);
+const hasRetriedVideoError = ref(false);
 
 function onVideoError() {
   isVideoReady.value = false;
   resetMusicVideo();
+  if (!hasRetriedVideoError.value && isMusicVideoMode.value && player.currentTrack.value) {
+    hasRetriedVideoError.value = true;
+    fetchMusicVideo(player.currentTrack.value);
+  }
 }
 const musicVideoRef = ref<HTMLVideoElement | null>(null);
 
@@ -251,6 +256,7 @@ watch(
   () => player.currentTrack.value,
   (track) => {
     isVideoReady.value = false;
+    hasRetriedVideoError.value = false;
     if (musicVideoRef.value) {
       musicVideoRef.value.pause();
       musicVideoRef.value.removeAttribute('src');
@@ -335,9 +341,7 @@ const shouldHideControls = computed(() => canAutoHideControls.value && isControl
 watch(
   shouldHideControls,
   (hidden) => {
-    if (import.meta.client) {
-      document.body.classList.toggle('minimalist-controls-hidden', hidden);
-    }
+    layoutStore.setMinimalistControlsHidden(hidden);
   },
   { immediate: true }
 );
@@ -448,6 +452,12 @@ onMounted(() => {
   }
   document.addEventListener('fullscreenchange', onFullscreenChange);
   window.addEventListener('keydown', onKeyDown);
+  window.addEventListener('mousemove', onUserActivity, { passive: true });
+  window.addEventListener('mousedown', onUserActivity, { passive: true });
+  window.addEventListener('keydown', onUserActivity, { passive: true });
+  if (musicVideoRef.value && musicVideoRef.value.readyState >= 3) {
+    isVideoReady.value = true;
+  }
   animId = requestAnimationFrame(drawFrame);
 });
 
@@ -469,7 +479,10 @@ onUnmounted(() => {
   }
   document.removeEventListener('fullscreenchange', onFullscreenChange);
   window.removeEventListener('keydown', onKeyDown);
-  document.body.classList.remove('minimalist-controls-hidden');
+  window.removeEventListener('mousemove', onUserActivity);
+  window.removeEventListener('mousedown', onUserActivity);
+  window.removeEventListener('keydown', onUserActivity);
+  layoutStore.setMinimalistControlsHidden(false);
   exitNativeFullscreen().catch(() => {});
 });
 
