@@ -437,7 +437,7 @@ onMounted(() => {
 
     &-bg {
       position: absolute;
-      inset: 0 0 -1px 0;
+      inset: 0;
       backdrop-filter: blur(12px);
       -webkit-backdrop-filter: blur(12px);
       background-color: color-mix(in srgb, var(--color-bg) 85%, transparent);

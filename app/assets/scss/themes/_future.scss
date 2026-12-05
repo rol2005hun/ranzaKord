@@ -1329,6 +1329,8 @@ html[data-theme='future']:root {
       font-family: var(--future-font-mono);
       background-color: rgba(8, 11, 19, 0.97);
       border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+      padding: 14px var(--space-6);
+      line-height: 1;
       letter-spacing: 0.12em;
       font-size: 0.68rem;
     }

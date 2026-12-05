@@ -620,6 +620,7 @@ onMounted(() => {
     color: var(--color-text-secondary);
     font-size: var(--text-xs);
     font-weight: var(--font-weight-semibold);
+    line-height: 1;
     border-bottom: 1px solid var(--color-border);
     text-transform: uppercase;
     letter-spacing: 0.08em;
