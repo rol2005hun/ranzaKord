@@ -1319,7 +1319,7 @@ function scrollToInsights() {
     pointer-events: auto;
     display: flex;
     align-items: center;
-    gap: 1.5rem;
+    gap: 0.65rem;
     position: relative;
     z-index: 10;
   }
