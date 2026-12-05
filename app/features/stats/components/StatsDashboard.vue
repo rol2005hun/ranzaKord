@@ -107,8 +107,64 @@ function playTrack(index: number) {
 
     <template #tracks>
       <div class="stats-dashboard">
-        <div v-if="statsStore.isLoading" class="stats-dashboard__loading">
-          <AppSpinner size="lg" />
+        <div
+          v-if="statsStore.isLoading"
+          class="stats-dashboard__content stats-dashboard__skeleton"
+          aria-hidden="true">
+          <section class="stats-bento">
+            <div
+              v-for="card in 4"
+              :key="card"
+              class="stats-bento__card"
+              :class="{ 'stats-bento__card--accent': card === 1 }">
+              <AppSkeleton width="22px" height="22px" border-radius="var(--radius-full)" />
+              <AppSkeleton width="55%" height="24px" />
+              <AppSkeleton width="70%" height="12px" />
+            </div>
+          </section>
+
+          <section class="stats-section stats-section--artists">
+            <div class="stats-section__skeleton-title">
+              <AppSkeleton width="150px" height="24px" />
+            </div>
+            <div class="stats-list">
+              <div v-for="item in 6" :key="item" class="stats-artist stats-artist--skeleton">
+                <AppSkeleton width="28px" height="18px" />
+                <AppSkeleton
+                  class="stats-artist__skeleton-avatar"
+                  width="40px"
+                  height="40px"
+                  border-radius="var(--radius-full)" />
+                <div class="stats-artist__info">
+                  <AppSkeleton width="62%" height="16px" />
+                  <AppSkeleton width="38%" height="13px" />
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <section class="stats-section stats-section--tracks">
+            <div class="stats-section__skeleton-title">
+              <AppSkeleton width="150px" height="24px" />
+            </div>
+            <div class="stats-list">
+              <div v-for="item in 8" :key="item" class="stats-track stats-track--skeleton">
+                <div class="stats-track__rank-wrapper">
+                  <AppSkeleton width="28px" height="18px" />
+                </div>
+                <AppSkeleton
+                  class="stats-track__skeleton-cover"
+                  width="40px"
+                  height="40px"
+                  border-radius="var(--radius-md)" />
+                <div class="stats-track__info">
+                  <AppSkeleton width="52%" height="16px" />
+                  <AppSkeleton width="34%" height="13px" />
+                </div>
+                <AppSkeleton width="64px" height="14px" />
+              </div>
+            </div>
+          </section>
         </div>
 
         <div v-else-if="statsStore.topTracks.length === 0" class="stats-dashboard__empty">
@@ -393,7 +449,6 @@ function playTrack(index: number) {
     padding: 0 var(--space-4) var(--space-8);
   }
 
-  &__loading,
   &__empty {
     display: flex;
     flex-direction: column;
@@ -711,6 +766,40 @@ function playTrack(index: number) {
 
 .stats-section--community {
   grid-column: 1 / -1;
+}
+
+.stats-section__skeleton-title {
+  margin-bottom: var(--space-4);
+}
+
+.stats-artist {
+  &--skeleton {
+    cursor: default;
+    gap: var(--space-3);
+
+    &:hover {
+      background: rgba(255, 255, 255, 0.02);
+    }
+  }
+
+  &__skeleton-avatar {
+    flex-shrink: 0;
+  }
+}
+
+.stats-track {
+  &--skeleton {
+    cursor: default;
+    gap: var(--space-3);
+
+    &:hover {
+      background: rgba(255, 255, 255, 0.02);
+    }
+  }
+
+  &__skeleton-cover {
+    flex-shrink: 0;
+  }
 }
 
 .stats-leader {
