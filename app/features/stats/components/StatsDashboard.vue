@@ -19,25 +19,32 @@ watch(
   async (artists) => {
     if (!artists || artists.length === 0) return;
 
-    const top10 = artists.slice(0, 10);
-    const fetchImages = async () => {
-      for (const artist of top10) {
-        if (artistImages.value[artist.name]) continue;
+    const top10 = artists.slice(0, 10).filter((artist) => !artistImages.value[artist.name]);
+    if (top10.length === 0) return;
+
+    const results = await Promise.all(
+      top10.map(async (artist) => {
         try {
           const data = await $fetch<SearchResult[]>(
-            `/api/search?q=${encodeURIComponent(artist.name)}&type=artist`
+            useApiUrl(`/api/search?q=${encodeURIComponent(artist.name)}&type=artist`)
           );
-          if (Array.isArray(data) && data.length > 0 && data[0]) {
-            artistImages.value[artist.name] = data[0].thumbnailUrl;
+          if (Array.isArray(data) && data.length > 0 && data[0]?.thumbnailUrl) {
+            return [artist.name, data[0].thumbnailUrl] as const;
           }
-          // Delay to prevent rate limiting
-          await new Promise((resolve) => setTimeout(resolve, 500));
         } catch {
-          // Ignore fetch errors
+          void 0;
         }
+        return null;
+      })
+    );
+
+    const nextImages = { ...artistImages.value };
+    for (const entry of results) {
+      if (entry) {
+        nextImages[entry[0]] = entry[1];
       }
-    };
-    fetchImages();
+    }
+    artistImages.value = nextImages;
   },
   { immediate: true }
 );
@@ -160,7 +167,7 @@ function playTrack(index: number) {
                   class="stats-artist__image"
                   width="40"
                   height="40"
-                  loading="lazy" />
+                  loading="eager" />
                 <div v-else class="stats-artist__image stats-artist__image--placeholder">
                   <AppIcon name="ph:microphone-stage-fill" />
                 </div>
