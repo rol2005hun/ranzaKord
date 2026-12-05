@@ -3,8 +3,18 @@ export default defineNuxtRouteMiddleware((to) => {
 
   const publicRoutes = ['/login', '/auth/save-token', '/unauthorized'];
 
-  // Ignore internal Nuxt paths (e.g. __nuxt_hints)
   if (to.path.startsWith('/__nuxt')) return;
+
+  if (import.meta.client && !authStore.isAuthenticated) {
+    const hasStoredToken = Boolean(
+      localStorage.getItem('auth_token') ||
+      sessionStorage.getItem('auth_token') ||
+      localStorage.getItem('ranzakord_demo_session')
+    );
+    if (hasStoredToken) {
+      authStore.restoreCachedUser();
+    }
+  }
 
   if (!authStore.isAuthenticated && !publicRoutes.includes(to.path)) {
     return navigateTo('/login');

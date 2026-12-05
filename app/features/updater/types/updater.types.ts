@@ -29,3 +29,17 @@ export interface GithubRelease {
   html_url: string;
   assets: GithubReleaseAsset[];
 }
+
+export type ReleaseNoteSegmentKind = 'text' | 'bold' | 'code';
+
+export interface ReleaseNoteSegment {
+  kind: ReleaseNoteSegmentKind;
+  value: string;
+}
+
+export type ReleaseNoteBlockKind = 'heading' | 'bullet' | 'paragraph';
+
+export interface ReleaseNoteBlock {
+  kind: ReleaseNoteBlockKind;
+  segments: ReleaseNoteSegment[];
+}
