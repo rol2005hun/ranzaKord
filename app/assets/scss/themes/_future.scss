@@ -536,16 +536,10 @@ html[data-theme='future']:root {
     }
 
     &__lyrics-list {
-      padding: var(--space-6) var(--space-5) 50vh;
+      padding: var(--space-5) var(--space-5) 50vh;
       gap: 15px;
-      mask-image: linear-gradient(to bottom, transparent 0%, #000 9%, #000 86%, transparent 100%);
-      -webkit-mask-image: linear-gradient(
-        to bottom,
-        transparent 0%,
-        #000 9%,
-        #000 86%,
-        transparent 100%
-      );
+      mask-image: linear-gradient(to bottom, #000 0%, #000 88%, transparent 100%);
+      -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 88%, transparent 100%);
     }
 
     &__lyric-line {
@@ -554,7 +548,7 @@ html[data-theme='future']:root {
       font-weight: 600;
       letter-spacing: -0.02em;
       line-height: 1.4;
-      opacity: 0.34;
+      opacity: 0.48;
       transform: scale(0.97);
       transform-origin: left center;
       transition:
@@ -1319,9 +1313,7 @@ html[data-theme='future']:root {
     }
 
     &__sticky-bar-bg {
-      background: rgba(9, 12, 20, 0.82);
-      backdrop-filter: blur(24px) saturate(1.4);
-      -webkit-backdrop-filter: blur(24px) saturate(1.4);
+      background: rgba(8, 11, 19, 0.97);
       border-bottom: 1px solid rgba(255, 255, 255, 0.06);
     }
 
@@ -1335,9 +1327,7 @@ html[data-theme='future']:root {
   .app-track-list {
     &__header {
       font-family: var(--future-font-mono);
-      background-color: rgba(8, 11, 19, 0.82);
-      backdrop-filter: blur(18px);
-      -webkit-backdrop-filter: blur(18px);
+      background-color: rgba(8, 11, 19, 0.97);
       border-bottom: 1px solid rgba(255, 255, 255, 0.06);
       letter-spacing: 0.12em;
       font-size: 0.68rem;
