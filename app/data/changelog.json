@@ -1,5 +1,27 @@
 [
   {
+    "version": "v0.2.2-alpha.3",
+    "date": "2026-12-05",
+    "changes": {
+      "en": [
+        "Refined Light, Ocean, and Rose themes with softer eye-friendly surfaces, balanced text contrast, neutral borders, and theme-aware card shadows",
+        "Fixed settings sync reverting theme selection and turning adaptive theme back on when customizing theme colors",
+        "Minimalist View now smoothly auto-hides all controls after idle inactivity across visualizer, ambient, and music video modes (even with lyrics open)",
+        "Added skeleton loading states with static labels and headers for ranzaKord Wrapped and Stream Stats, plus parallel artist image loading in Wrapped",
+        "Fixed Future theme sticky tracklist headers, top lyrics clarity, playlist/artist bottom spacing, and subtle cursor-only sidebar resize handles",
+        "Scoped Tauri updater capability to desktop targets to fix Android builds and removed the completed artist info item from the roadmap"
+      ],
+      "hu": [
+        "Átdolgozott Világos, Ocean és Rózsa témák szemkímélő felületekkel, letisztult szövegkontraszttal, szolid szegélyekkel és témafüggő kártyaárnyékokkal",
+        "Javítva a beállítás-szinkronizáció, amely egyedi szín választásakor visszaváltott Future témára és bekapcsolta az adaptív témát",
+        "A Minimalista nézet inaktivitás esetén finoman elrejti az összes vezérlőt minden módban (megnyitott dalszöveg mellett is)",
+        "Skeleton betöltés statikus címkékkel és fejlécekkel a ranzaKord Wrapped és a Stream statisztika oldalakon, valamint párhuzamos előadókép-betöltés",
+        "Javítva a Future téma átlátszó fejléce és felső dalszöveg élessége, a lejátszási lista/előadó alsó térköze, valamint a finomabb oldalsáv átméretező sávok",
+        "Asztali platformokra korlátozott Tauri frissítő jogosultság az Android build javításához, és a megvalósult előadói infó elem eltávolítása a roadmapről"
+      ]
+    }
+  },
+  {
     "version": "v0.2.2-alpha.1",
     "date": "2026-12-04",
     "changes": {
