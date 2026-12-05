@@ -5,6 +5,26 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.2-alpha.3] - 2026-12-05
+
+### Added
+
+- **Minimalist View Auto-Hide Controls**: Automatically hides all Minimalist View controls after idle mouse inactivity across visualizer, ambient, and music video modes (while keeping open lyrics visible), with smooth fade transitions.
+- **Skeleton Loaders with Static Labels**: Replaced the ranzaKord Wrapped loading spinner with a layout-matching skeleton loader and updated both Wrapped and Stream Stats skeletons to render static titles, icons, labels, ranks, and table headers immediately while only dynamic values load.
+
+### Changed
+
+- **Light, Ocean & Rose Themes**: Refined all three light themes with softer eye-friendly surfaces, balanced neutral text contrast, subtle hairline borders, and theme-aware `--shadow-*` card elevations, plus dimmed inactive lyrics lines in the right sidebar.
+- **Wrapped Artist Image Loading**: Fetched top artist images in parallel instead of sequentially so artist avatars load together.
+- **UI Spacing & Resize Handles**: Tightened top-right control spacing in Minimalist View, removed excessive bottom spacing on playlist and artist pages, vertically centered track list headers, and made left/right sidebar resize handles thinner (`4px`) with cursor-only feedback.
+- **Roadmap Cleanup**: Removed the completed Detailed Artist Info item from the roadmap.
+
+### Fixed
+
+- **Theme Sync & Custom Color Picker**: Fixed `settings-sync.client.ts` overwriting local theme changes with stale server settings (which reverted to `Future` and re-enabled adaptive theme when picking a custom color) and ensured `setCustomColor` disables adaptive mode.
+- **Future Theme Sticky Headers & Lyrics**: Made sticky track list headers opaque in the Future theme to prevent overlapping scrolled rows and sharpened top lyrics lines.
+- **Tauri Android Build**: Scoped the `updater:default` capability to desktop platforms (`windows`, `macOS`, `linux`) so Android release builds compile cleanly.
+
 ## [0.2.2-alpha.1] - 2026-12-04
 
 ### Added
