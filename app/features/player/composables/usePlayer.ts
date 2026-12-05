@@ -983,9 +983,13 @@ export function usePlayer() {
       applyVolumes();
 
       const otherEl = activeAudioIndex.value === 0 ? audio2Ref.value : audio1Ref.value;
-      if (otherEl) {
+      if (otherEl && otherEl !== el) {
         otherEl.pause();
         otherEl.currentTime = 0;
+        if (typeof otherEl.removeAttribute === 'function') {
+          otherEl.removeAttribute('src');
+        }
+        otherEl.load();
       }
 
       const streamUrl = await getStreamUrl(track.videoId);
@@ -1011,7 +1015,11 @@ export function usePlayer() {
       resumeAudioContext();
       applyPlaybackRate();
       await el.play();
-      if (requestId !== currentPlayRequestId) return;
+      if (requestId !== currentPlayRequestId) {
+        el.pause();
+        el.currentTime = 0;
+        return;
+      }
 
       if (effectiveStartTime > 0) {
         try {
@@ -1052,8 +1060,13 @@ export function usePlayer() {
   }
 
   function pause() {
+    if (audio1Ref.value) {
+      audio1Ref.value.pause();
+    }
+    if (audio2Ref.value) {
+      audio2Ref.value.pause();
+    }
     if (activeAudio.value) {
-      activeAudio.value.pause();
       store.isPlaying = false;
       if (import.meta.client && store.currentTimeSeconds > 0) {
         localStorage.setItem('player_currentTimeSeconds', String(store.currentTimeSeconds));
@@ -1066,6 +1079,10 @@ export function usePlayer() {
 
   function resume() {
     resumeAudioContext();
+    const otherEl = activeAudioIndex.value === 0 ? audio2Ref.value : audio1Ref.value;
+    if (otherEl && otherEl !== activeAudio.value) {
+      otherEl.pause();
+    }
     if (activeAudio.value && store.currentTrack) {
       if (
         store.currentTimeSeconds > 0 &&
