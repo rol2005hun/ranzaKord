@@ -663,16 +663,11 @@ const sidebarStyle = computed(() => ({
     top: 0;
     left: 0;
     bottom: 0;
-    width: 8px;
+    width: 4px;
     cursor: ew-resize;
     z-index: 50;
     touch-action: none;
-    transition: background var(--transition-fast);
-
-    &:hover,
-    &--active {
-      background: color-mix(in srgb, var(--color-primary) 50%, transparent);
-    }
+    background: transparent;
   }
 
   &__header {
