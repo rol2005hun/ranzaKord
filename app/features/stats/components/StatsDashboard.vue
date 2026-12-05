@@ -19,25 +19,32 @@ watch(
   async (artists) => {
     if (!artists || artists.length === 0) return;
 
-    const top10 = artists.slice(0, 10);
-    const fetchImages = async () => {
-      for (const artist of top10) {
-        if (artistImages.value[artist.name]) continue;
+    const top10 = artists.slice(0, 10).filter((artist) => !artistImages.value[artist.name]);
+    if (top10.length === 0) return;
+
+    const results = await Promise.all(
+      top10.map(async (artist) => {
         try {
           const data = await $fetch<SearchResult[]>(
-            `/api/search?q=${encodeURIComponent(artist.name)}&type=artist`
+            useApiUrl(`/api/search?q=${encodeURIComponent(artist.name)}&type=artist`)
           );
-          if (Array.isArray(data) && data.length > 0 && data[0]) {
-            artistImages.value[artist.name] = data[0].thumbnailUrl;
+          if (Array.isArray(data) && data.length > 0 && data[0]?.thumbnailUrl) {
+            return [artist.name, data[0].thumbnailUrl] as const;
           }
-          // Delay to prevent rate limiting
-          await new Promise((resolve) => setTimeout(resolve, 500));
         } catch {
-          // Ignore fetch errors
+          void 0;
         }
+        return null;
+      })
+    );
+
+    const nextImages = { ...artistImages.value };
+    for (const entry of results) {
+      if (entry) {
+        nextImages[entry[0]] = entry[1];
       }
-    };
-    fetchImages();
+    }
+    artistImages.value = nextImages;
   },
   { immediate: true }
 );
@@ -100,8 +107,77 @@ function playTrack(index: number) {
 
     <template #tracks>
       <div class="stats-dashboard">
-        <div v-if="statsStore.isLoading" class="stats-dashboard__loading">
-          <AppSpinner size="lg" />
+        <div
+          v-if="statsStore.isLoading"
+          class="stats-dashboard__content stats-dashboard__skeleton"
+          aria-hidden="true">
+          <section class="stats-bento">
+            <div class="stats-bento__card">
+              <AppIcon name="ph:play-circle-duotone" class="stats-bento__icon" />
+              <AppSkeleton width="56px" height="24px" />
+              <span class="stats-bento__label">{{ t('stats.metrics.totalPlays') }}</span>
+            </div>
+            <div class="stats-bento__card">
+              <AppIcon name="ph:music-notes-duotone" class="stats-bento__icon" />
+              <AppSkeleton width="56px" height="24px" />
+              <span class="stats-bento__label">{{ t('stats.metrics.uniqueTracks') }}</span>
+            </div>
+            <div class="stats-bento__card">
+              <AppIcon name="ph:microphone-stage-duotone" class="stats-bento__icon" />
+              <AppSkeleton width="56px" height="24px" />
+              <span class="stats-bento__label">{{ t('stats.metrics.uniqueArtists') }}</span>
+            </div>
+            <div class="stats-bento__card stats-bento__card--accent">
+              <AppIcon name="ph:trophy-duotone" class="stats-bento__icon" />
+              <AppSkeleton width="68px" height="24px" />
+              <AppSkeleton width="72px" height="14px" />
+            </div>
+          </section>
+
+          <section class="stats-section stats-section--artists">
+            <h2 class="stats-section__title">
+              <AppIcon name="ph:microphone-stage-duotone" />
+              {{ t('stats.topArtists') }}
+            </h2>
+            <div class="stats-list">
+              <div v-for="item in 6" :key="item" class="stats-artist stats-artist--skeleton">
+                <span class="stats-artist__rank">#{{ item }}</span>
+                <AppSkeleton
+                  class="stats-artist__image"
+                  width="40px"
+                  height="40px"
+                  border-radius="var(--radius-full)" />
+                <div class="stats-artist__info">
+                  <AppSkeleton width="58%" height="16px" />
+                  <AppSkeleton width="34%" height="13px" />
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <section class="stats-section stats-section--tracks">
+            <h2 class="stats-section__title">
+              <AppIcon name="ph:music-notes-duotone" />
+              {{ t('stats.topTracks') }}
+            </h2>
+            <div class="stats-list">
+              <div v-for="item in 8" :key="item" class="stats-track stats-track--skeleton">
+                <div class="stats-track__rank-wrapper">
+                  <span class="stats-track__rank">#{{ item }}</span>
+                </div>
+                <AppSkeleton
+                  class="stats-track__skeleton-cover"
+                  width="40px"
+                  height="40px"
+                  border-radius="var(--radius-md)" />
+                <div class="stats-track__info">
+                  <AppSkeleton width="50%" height="16px" />
+                  <AppSkeleton width="32%" height="13px" />
+                </div>
+                <AppSkeleton width="64px" height="14px" />
+              </div>
+            </div>
+          </section>
         </div>
 
         <div v-else-if="statsStore.topTracks.length === 0" class="stats-dashboard__empty">
@@ -160,7 +236,7 @@ function playTrack(index: number) {
                   class="stats-artist__image"
                   width="40"
                   height="40"
-                  loading="lazy" />
+                  loading="eager" />
                 <div v-else class="stats-artist__image stats-artist__image--placeholder">
                   <AppIcon name="ph:microphone-stage-fill" />
                 </div>
@@ -386,7 +462,6 @@ function playTrack(index: number) {
     padding: 0 var(--space-4) var(--space-8);
   }
 
-  &__loading,
   &__empty {
     display: flex;
     flex-direction: column;
@@ -704,6 +779,31 @@ function playTrack(index: number) {
 
 .stats-section--community {
   grid-column: 1 / -1;
+}
+
+.stats-artist {
+  &--skeleton {
+    cursor: default;
+
+    &:hover {
+      background: rgba(255, 255, 255, 0.02);
+    }
+  }
+}
+
+.stats-track {
+  &--skeleton {
+    cursor: default;
+
+    &:hover {
+      background: rgba(255, 255, 255, 0.02);
+    }
+  }
+
+  &__skeleton-cover {
+    flex-shrink: 0;
+    margin-right: var(--space-4);
+  }
 }
 
 .stats-leader {

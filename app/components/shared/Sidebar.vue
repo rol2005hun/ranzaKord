@@ -149,17 +149,10 @@ provide('sidebarExpanded', isExpanded);
     top: 0;
     right: 0;
     bottom: 0;
-    width: 6px;
+    width: 4px;
     cursor: ew-resize;
     z-index: 10;
     background: transparent;
-    transition: background-color var(--transition-fast);
-
-    &:hover,
-    &:active,
-    .app-sidebar--dragging & {
-      background: color-mix(in srgb, var(--color-primary) 50%, transparent);
-    }
   }
 
   &__header {

@@ -23,7 +23,10 @@ const isDesktopTauri = computed(
 
 const isNativeFullscreen = ref(false);
 const isScrollHintVisible = ref(false);
+const isControlsIdle = ref(false);
+const isHoveringControls = ref(false);
 let scrollHintTimer: number | null = null;
+let controlsIdleTimer: number | null = null;
 const playlistsStore = usePlaylistsStore();
 const { connect: connectVisualizer } = useAudioVisualizer();
 const { drawVisualizer } = useCanvasVisualizer();
@@ -324,6 +327,10 @@ const isMusicVideoMode = computed(() => layoutStore.minimalistBackgroundMode ===
 const shouldShowMusicVideo = computed(
   () => isMusicVideoMode.value && Boolean(musicVideoUrl.value) && isVideoReady.value
 );
+const canAutoHideControls = computed(
+  () => layoutStore.isMinimalistView && !layoutStore.isAddToPlaylistOpen
+);
+const shouldHideControls = computed(() => canAutoHideControls.value && isControlsIdle.value);
 
 function getPlaylistBtnAnchor() {
   if (window.innerWidth <= 768 && mobilePlaylistBtnRef.value) {
@@ -446,6 +453,10 @@ onUnmounted(() => {
     window.clearTimeout(scrollHintTimer);
     scrollHintTimer = null;
   }
+  if (controlsIdleTimer !== null) {
+    window.clearTimeout(controlsIdleTimer);
+    controlsIdleTimer = null;
+  }
   document.removeEventListener('fullscreenchange', onFullscreenChange);
   window.removeEventListener('keydown', onKeyDown);
   exitNativeFullscreen().catch(() => {});
@@ -529,10 +540,54 @@ function showScrollHintBriefly() {
   }, 2500);
 }
 
+function resetControlsIdleTimer() {
+  if (controlsIdleTimer !== null) {
+    window.clearTimeout(controlsIdleTimer);
+    controlsIdleTimer = null;
+  }
+  isControlsIdle.value = false;
+  if (!canAutoHideControls.value || isHoveringControls.value) return;
+  controlsIdleTimer = window.setTimeout(() => {
+    isControlsIdle.value = true;
+    controlsIdleTimer = null;
+  }, 2500);
+}
+
+function onUserActivity() {
+  showScrollHintBriefly();
+  resetControlsIdleTimer();
+}
+
+function onControlsMouseEnter() {
+  isHoveringControls.value = true;
+  isControlsIdle.value = false;
+  if (controlsIdleTimer !== null) {
+    window.clearTimeout(controlsIdleTimer);
+    controlsIdleTimer = null;
+  }
+}
+
+function onControlsMouseLeave() {
+  isHoveringControls.value = false;
+  resetControlsIdleTimer();
+}
+
+watch(
+  canAutoHideControls,
+  () => {
+    resetControlsIdleTimer();
+  },
+  { immediate: true }
+);
+
 function pauseScrollHintHide() {
   if (scrollHintTimer !== null) {
     window.clearTimeout(scrollHintTimer);
     scrollHintTimer = null;
+  }
+  if (controlsIdleTimer !== null) {
+    window.clearTimeout(controlsIdleTimer);
+    controlsIdleTimer = null;
   }
 }
 
@@ -558,10 +613,11 @@ function scrollToInsights() {
       v-if="layoutStore.isMinimalistView"
       ref="containerRef"
       class="minimalist-view"
+      :class="{ 'minimalist-view--controls-hidden': shouldHideControls }"
       role="region"
       :aria-label="$t('player.minimalistView')"
-      @mousemove.passive="showScrollHintBriefly"
-      @touchstart.passive="showScrollHintBriefly"
+      @mousemove.passive="onUserActivity"
+      @touchstart.passive="onUserActivity"
       @scroll.passive="onVisualizerScroll">
       <div class="minimalist-view__backdrop" aria-hidden="true">
         <img
@@ -602,7 +658,10 @@ function scrollToInsights() {
       </div>
 
       <div class="minimalist-view__overlay">
-        <div class="minimalist-view__top-bar">
+        <div
+          class="minimalist-view__top-bar"
+          @mouseenter="onControlsMouseEnter"
+          @mouseleave="onControlsMouseLeave">
           <div class="minimalist-view__top-left">
             <button
               v-if="isLyricsActive || layoutStore.isMobileLyricsOpen"
@@ -708,7 +767,9 @@ function scrollToInsights() {
         <!-- Mobile Track Info (Centered on screen) -->
         <div
           v-if="player.currentTrack.value && !(isLyricsActive || isMobileLyricsActive)"
-          class="minimalist-view__mobile-info">
+          class="minimalist-view__mobile-info"
+          @mouseenter="onControlsMouseEnter"
+          @mouseleave="onControlsMouseLeave">
           <img
             v-if="player.currentTrack.value.thumbnailUrl"
             :src="player.currentTrack.value.thumbnailUrl"
@@ -747,7 +808,10 @@ function scrollToInsights() {
           </div>
         </div>
 
-        <div class="minimalist-view__bottom-bar">
+        <div
+          class="minimalist-view__bottom-bar"
+          @mouseenter="onControlsMouseEnter"
+          @mouseleave="onControlsMouseLeave">
           <!-- Track Info -->
           <div v-if="player.currentTrack.value" class="minimalist-view__info">
             <img
@@ -1184,18 +1248,26 @@ function scrollToInsights() {
     min-height: 100dvh;
     box-sizing: border-box;
     z-index: 2;
-    background: linear-gradient(
-      to top,
-      rgba(0, 0, 0, 0.8) 0%,
-      transparent 30%,
-      transparent 80%,
-      rgba(0, 0, 0, 0.4) 100%
-    );
     display: flex;
     flex-direction: column;
     justify-content: space-between;
     padding: 2rem;
     pointer-events: none;
+
+    &::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(
+        to top,
+        rgba(0, 0, 0, 0.8) 0%,
+        transparent 30%,
+        transparent 80%,
+        rgba(0, 0, 0, 0.4) 100%
+      );
+      pointer-events: none;
+      transition: opacity 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+    }
 
     html.is-tauri & {
       padding-top: calc(2rem + var(--titlebar-height, 32px));
@@ -1206,6 +1278,32 @@ function scrollToInsights() {
       padding-bottom: 1rem;
       padding-left: 1rem;
       padding-right: 1rem;
+    }
+  }
+
+  &--controls-hidden {
+    cursor: none;
+
+    .minimalist-view__overlay::before {
+      opacity: 0;
+    }
+
+    .minimalist-view__top-bar {
+      opacity: 0;
+      transform: translateY(-12px);
+      pointer-events: none;
+    }
+
+    .minimalist-view__bottom-bar {
+      opacity: 0;
+      transform: translateY(14px);
+      pointer-events: none;
+    }
+
+    .minimalist-view__mobile-info {
+      opacity: 0;
+      transform: translate(-50%, calc(-50% + 10px));
+      pointer-events: none;
     }
   }
 
@@ -1270,6 +1368,9 @@ function scrollToInsights() {
     width: 100%;
     position: relative;
     z-index: 10;
+    transition:
+      opacity 0.45s cubic-bezier(0.22, 1, 0.36, 1),
+      transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
   }
 
   &__top-left {
@@ -1319,7 +1420,7 @@ function scrollToInsights() {
     pointer-events: auto;
     display: flex;
     align-items: center;
-    gap: 1.5rem;
+    gap: 0.65rem;
     position: relative;
     z-index: 10;
   }
@@ -1363,6 +1464,9 @@ function scrollToInsights() {
     border: 1px solid rgba(255, 255, 255, 0.08);
     border-radius: 1.5rem;
     padding: 0.6rem 1.5rem;
+    transition:
+      opacity 0.45s cubic-bezier(0.22, 1, 0.36, 1),
+      transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
 
     @media (max-width: 1120px) {
       width: calc(100% - 2.5rem);
@@ -1416,6 +1520,9 @@ function scrollToInsights() {
       border: 1px solid rgba(255, 255, 255, 0.08);
       border-radius: 2rem;
       padding: 1.5rem;
+      transition:
+        opacity 0.45s cubic-bezier(0.22, 1, 0.36, 1),
+        transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
     }
   }
 

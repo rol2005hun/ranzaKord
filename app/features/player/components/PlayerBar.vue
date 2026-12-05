@@ -927,7 +927,7 @@ function onVolumeInput(event: Event) {
           calc(
             var(--thumb-radius, 6px) + var(--progress-ratio, 0) * (100% - var(--thumb-width, 12px))
           ),
-        #535353
+        var(--color-border)
           calc(
             var(--thumb-radius, 6px) + var(--progress-ratio, 0) * (100% - var(--thumb-width, 12px))
           )
@@ -945,7 +945,7 @@ function onVolumeInput(event: Event) {
               var(--thumb-radius, 6px) + var(--progress-ratio, 0) *
                 (100% - var(--thumb-width, 12px))
             ),
-          #666
+          var(--color-border-hover)
             calc(
               var(--thumb-radius, 6px) + var(--progress-ratio, 0) *
                 (100% - var(--thumb-width, 12px))

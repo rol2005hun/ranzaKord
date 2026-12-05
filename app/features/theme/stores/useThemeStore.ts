@@ -189,7 +189,13 @@ export const useThemeStore = defineStore('theme', () => {
   }
 
   function setCustomColor(hex: string) {
-    customColors.value[themeId.value] = hex;
+    if (isAdaptiveThemeEnabled.value) {
+      isAdaptiveThemeEnabled.value = false;
+    }
+    customColors.value = {
+      ...customColors.value,
+      [themeId.value]: hex
+    };
     if (import.meta.client && currentCustomPalette.value)
       applyPaletteToDom(currentCustomPalette.value);
   }

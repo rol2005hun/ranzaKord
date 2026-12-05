@@ -316,6 +316,10 @@ function focusSearch(): void {
   &__section {
     margin-bottom: 2.5rem;
     padding: 0 var(--space-6);
+
+    &:last-child {
+      margin-bottom: 0;
+    }
   }
 
   &__section-title {

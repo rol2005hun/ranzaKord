@@ -11,7 +11,7 @@ definePageMeta({
 });
 
 const CHUNK_SIZE = 50;
-const ITEM_HEIGHT = 57;
+const ITEM_HEIGHT = 56;
 
 const route = useRoute();
 const id = computed(() => route.params.id as string);
@@ -804,6 +804,7 @@ const showStickyMobileMenu = ref(false);
                 :visible-items="mappedVisibleItems"
                 :offset-y="offsetY"
                 :total-height="totalHeight"
+                :item-height="ITEM_HEIGHT"
                 :columns="['index', 'title', 'date', 'time', 'download', 'action']"
                 :show-thumbnails="true"
                 :sort-by="sortBy"
