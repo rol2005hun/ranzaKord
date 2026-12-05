@@ -112,45 +112,58 @@ function playTrack(index: number) {
           class="stats-dashboard__content stats-dashboard__skeleton"
           aria-hidden="true">
           <section class="stats-bento">
-            <div
-              v-for="card in 4"
-              :key="card"
-              class="stats-bento__card"
-              :class="{ 'stats-bento__card--accent': card === 1 }">
-              <AppSkeleton width="22px" height="22px" border-radius="var(--radius-full)" />
-              <AppSkeleton width="55%" height="24px" />
-              <AppSkeleton width="70%" height="12px" />
+            <div class="stats-bento__card">
+              <AppIcon name="ph:play-circle-duotone" class="stats-bento__icon" />
+              <AppSkeleton width="56px" height="24px" />
+              <span class="stats-bento__label">{{ t('stats.metrics.totalPlays') }}</span>
+            </div>
+            <div class="stats-bento__card">
+              <AppIcon name="ph:music-notes-duotone" class="stats-bento__icon" />
+              <AppSkeleton width="56px" height="24px" />
+              <span class="stats-bento__label">{{ t('stats.metrics.uniqueTracks') }}</span>
+            </div>
+            <div class="stats-bento__card">
+              <AppIcon name="ph:microphone-stage-duotone" class="stats-bento__icon" />
+              <AppSkeleton width="56px" height="24px" />
+              <span class="stats-bento__label">{{ t('stats.metrics.uniqueArtists') }}</span>
+            </div>
+            <div class="stats-bento__card stats-bento__card--accent">
+              <AppIcon name="ph:trophy-duotone" class="stats-bento__icon" />
+              <AppSkeleton width="68px" height="24px" />
+              <AppSkeleton width="72px" height="14px" />
             </div>
           </section>
 
           <section class="stats-section stats-section--artists">
-            <div class="stats-section__skeleton-title">
-              <AppSkeleton width="150px" height="24px" />
-            </div>
+            <h2 class="stats-section__title">
+              <AppIcon name="ph:microphone-stage-duotone" />
+              {{ t('stats.topArtists') }}
+            </h2>
             <div class="stats-list">
               <div v-for="item in 6" :key="item" class="stats-artist stats-artist--skeleton">
-                <AppSkeleton width="28px" height="18px" />
+                <span class="stats-artist__rank">#{{ item }}</span>
                 <AppSkeleton
-                  class="stats-artist__skeleton-avatar"
+                  class="stats-artist__image"
                   width="40px"
                   height="40px"
                   border-radius="var(--radius-full)" />
                 <div class="stats-artist__info">
-                  <AppSkeleton width="62%" height="16px" />
-                  <AppSkeleton width="38%" height="13px" />
+                  <AppSkeleton width="58%" height="16px" />
+                  <AppSkeleton width="34%" height="13px" />
                 </div>
               </div>
             </div>
           </section>
 
           <section class="stats-section stats-section--tracks">
-            <div class="stats-section__skeleton-title">
-              <AppSkeleton width="150px" height="24px" />
-            </div>
+            <h2 class="stats-section__title">
+              <AppIcon name="ph:music-notes-duotone" />
+              {{ t('stats.topTracks') }}
+            </h2>
             <div class="stats-list">
               <div v-for="item in 8" :key="item" class="stats-track stats-track--skeleton">
                 <div class="stats-track__rank-wrapper">
-                  <AppSkeleton width="28px" height="18px" />
+                  <span class="stats-track__rank">#{{ item }}</span>
                 </div>
                 <AppSkeleton
                   class="stats-track__skeleton-cover"
@@ -158,8 +171,8 @@ function playTrack(index: number) {
                   height="40px"
                   border-radius="var(--radius-md)" />
                 <div class="stats-track__info">
-                  <AppSkeleton width="52%" height="16px" />
-                  <AppSkeleton width="34%" height="13px" />
+                  <AppSkeleton width="50%" height="16px" />
+                  <AppSkeleton width="32%" height="13px" />
                 </div>
                 <AppSkeleton width="64px" height="14px" />
               </div>
@@ -768,29 +781,19 @@ function playTrack(index: number) {
   grid-column: 1 / -1;
 }
 
-.stats-section__skeleton-title {
-  margin-bottom: var(--space-4);
-}
-
 .stats-artist {
   &--skeleton {
     cursor: default;
-    gap: var(--space-3);
 
     &:hover {
       background: rgba(255, 255, 255, 0.02);
     }
-  }
-
-  &__skeleton-avatar {
-    flex-shrink: 0;
   }
 }
 
 .stats-track {
   &--skeleton {
     cursor: default;
-    gap: var(--space-3);
 
     &:hover {
       background: rgba(255, 255, 255, 0.02);
@@ -799,6 +802,7 @@ function playTrack(index: number) {
 
   &__skeleton-cover {
     flex-shrink: 0;
+    margin-right: var(--space-4);
   }
 }
 
