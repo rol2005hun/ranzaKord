@@ -411,11 +411,11 @@ onMounted(() => {
     display: flex;
     flex-direction: column;
     position: relative;
-    padding-bottom: var(--space-8);
+    padding-bottom: var(--space-3);
     --tracklist-sticky-top: 64px;
 
     @container (max-width: 768px) {
-      padding: 0 0 var(--space-6);
+      padding: 0 0 var(--space-3);
     }
   }
 
