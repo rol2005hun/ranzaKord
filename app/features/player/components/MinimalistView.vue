@@ -328,11 +328,7 @@ const shouldShowMusicVideo = computed(
   () => isMusicVideoMode.value && Boolean(musicVideoUrl.value) && isVideoReady.value
 );
 const canAutoHideControls = computed(
-  () =>
-    layoutStore.isMinimalistView &&
-    shouldShowMusicVideo.value &&
-    !(isLyricsActive.value || isMobileLyricsActive.value) &&
-    !layoutStore.isAddToPlaylistOpen
+  () => layoutStore.isMinimalistView && !layoutStore.isAddToPlaylistOpen
 );
 const shouldHideControls = computed(() => canAutoHideControls.value && isControlsIdle.value);
 
