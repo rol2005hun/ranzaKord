@@ -7,6 +7,7 @@ export default defineNuxtPlugin((nuxtApp) => {
   const themeStore = useThemeStore();
   const { isOffline } = useNetworkStatus();
   let isSyncingFromServer = false;
+  let hasAppliedServerSettings = false;
 
   function applySettings(s: Record<string, unknown>): void {
     if (s.theme !== undefined && themeStore.themeId !== s.theme) {
@@ -116,8 +117,21 @@ export default defineNuxtPlugin((nuxtApp) => {
 
     watch(
       () => authStore.currentUser,
-      (user) => {
-        if (user && user.settings) {
+      async (user) => {
+        if (!user) {
+          hasAppliedServerSettings = false;
+          return;
+        }
+        if (hasAppliedServerSettings) return;
+        hasAppliedServerSettings = true;
+
+        const hasPending = Boolean(localStorage.getItem('ranzakord_pending_settings_sync'));
+        if (hasPending) {
+          await flushPendingSync();
+          return;
+        }
+
+        if (user.settings) {
           isSyncingFromServer = true;
           applySettings(user.settings as Record<string, unknown>);
           try {
@@ -130,7 +144,7 @@ export default defineNuxtPlugin((nuxtApp) => {
           });
         }
       },
-      { immediate: true, deep: true }
+      { immediate: true }
     );
 
     const syncToServer = useDebounceFn(async () => {
@@ -159,6 +173,12 @@ export default defineNuxtPlugin((nuxtApp) => {
           method: 'PATCH',
           body: settings
         });
+        if (authStore.user) {
+          authStore.user.settings = {
+            ...(authStore.user.settings || {}),
+            ...settings
+          };
+        }
         localStorage.removeItem('ranzakord_pending_settings_sync');
       } catch {
         try {
