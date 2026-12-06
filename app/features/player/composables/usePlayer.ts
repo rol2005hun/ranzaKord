@@ -386,6 +386,12 @@ export function usePlayer() {
               return;
             }
             store.currentTimeSeconds = el.currentTime;
+            if (isFinite(el.duration) && el.duration > 0 && store.durationSeconds <= 0) {
+              store.durationSeconds = el.duration;
+              if (store.currentTrack && !store.currentTrack.durationSeconds) {
+                store.currentTrack.durationSeconds = el.duration;
+              }
+            }
 
             const actualDuration = store.currentTrack?.durationSeconds || el.duration || 0;
             const effectiveEnd = getEffectiveTrackEnd(actualDuration);
@@ -625,6 +631,12 @@ export function usePlayer() {
           isRestoring = false;
           if (savedTime > 0 && Math.abs(el.currentTime - savedTime) <= 2) {
             store.currentTimeSeconds = el.currentTime;
+            if (isFinite(el.duration) && el.duration > 0 && store.durationSeconds <= 0) {
+              store.durationSeconds = el.duration;
+              if (store.currentTrack && !store.currentTrack.durationSeconds) {
+                store.currentTrack.durationSeconds = el.duration;
+              }
+            }
           }
         }
       };
@@ -672,6 +684,12 @@ export function usePlayer() {
       }
 
       const applyIntroStart = () => {
+        if (isFinite(inAudio.duration) && inAudio.duration > 0) {
+          store.durationSeconds = inAudio.duration;
+          if (store.currentTrack && !store.currentTrack.durationSeconds) {
+            store.currentTrack.durationSeconds = inAudio.duration;
+          }
+        }
         if (introStartTime > 0 && inAudio.currentTime < introStartTime) {
           try {
             inAudio.currentTime = introStartTime;
@@ -692,6 +710,12 @@ export function usePlayer() {
     });
 
     store.setTrack(nextTrack);
+    if (isFinite(inAudio.duration) && inAudio.duration > 0) {
+      store.durationSeconds = inAudio.duration;
+      if (store.currentTrack && !store.currentTrack.durationSeconds) {
+        store.currentTrack.durationSeconds = inAudio.duration;
+      }
+    }
     store.currentTimeSeconds = introStartTime;
     store.isPlaying = true;
     updateMediaSession(nextTrack);
