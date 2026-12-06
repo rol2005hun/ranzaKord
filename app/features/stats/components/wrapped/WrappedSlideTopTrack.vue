@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import type { TopTrackAggregated } from '../../types/stats.types';
+import type { BingeRecord, TopTrackAggregated } from '../../types/stats.types';
 
 interface Props {
   track: TopTrackAggregated;
+  bingeRecord?: BingeRecord | null;
 }
 
 defineProps<Props>();
@@ -39,6 +40,11 @@ defineProps<Props>();
             <AppIcon name="ph:repeat-fill" />
             <span>{{ track.playCount }} {{ $t('stats.wrapped.topTrack.label') }}</span>
           </div>
+          <p
+            v-if="bingeRecord && bingeRecord.trackId === track.trackId && bingeRecord.count >= 2"
+            class="slide-top-track__binge">
+            {{ $t('stats.wrapped.topTrack.bingeBadge', { count: bingeRecord.count }) }}
+          </p>
         </div>
       </div>
     </div>
@@ -223,6 +229,13 @@ defineProps<Props>();
     @media (max-width: 540px) {
       align-self: center;
     }
+  }
+
+  &__binge {
+    margin: var(--space-2) 0 0;
+    font-size: var(--text-sm);
+    font-weight: var(--font-weight-semibold);
+    color: hsl(280, 85%, 82%);
   }
 }
 

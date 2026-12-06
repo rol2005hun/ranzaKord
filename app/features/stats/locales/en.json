@@ -87,7 +87,8 @@
     },
     "topArtist": {
       "eyebrow": "Your #1 Most Played Artist",
-      "label": "plays"
+      "label": "plays",
+      "communityPercent": "Top {percent}% listener on ranzaKord"
     },
     "topArtists": {
       "eyebrow": "Your Top Artists",
@@ -95,11 +96,43 @@
     },
     "topTrack": {
       "eyebrow": "Your Anthem This Year",
-      "label": "plays"
+      "label": "plays",
+      "bingeBadge": "{count}× in a single day!"
     },
     "topTracks": {
       "eyebrow": "Your Top Tracks",
       "title": "On repeat, all year long"
+    },
+    "rhythm": {
+      "eyebrow": "Your Listening Rhythm",
+      "title": "How Your Year Flowed",
+      "streakLabel": "Longest Streak",
+      "streakDays": "{count} days",
+      "activeDays": "{count} active days",
+      "peakHourLabel": "Peak Listening Hour",
+      "timePersonas": {
+        "nightOwl": "Night Owl",
+        "morningBird": "Morning Starter",
+        "afternoonGroover": "Afternoon Groover",
+        "eveningChiller": "Evening Unwinder"
+      },
+      "seasonsTitle": "Your Seasons",
+      "seasons": {
+        "winter": "Winter",
+        "spring": "Spring",
+        "summer": "Summer",
+        "autumn": "Autumn"
+      },
+      "noArtistYet": "Still warming up"
+    },
+    "twin": {
+      "eyebrow": "Your Music Twin",
+      "title": "Someone Shares Your Vibe",
+      "matchLabel": "{percent}% taste match",
+      "sharedArtists": "Shared favorites",
+      "anonymousName": "Anonymous Listener",
+      "soloTitle": "One of a Kind",
+      "soloDesc": "Your music taste is completely unique in the ranzaKord community right now."
     },
     "outro": {
       "eyebrow": "That's a Wrap!",

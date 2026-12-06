@@ -1,3 +1,9 @@
+import {
+  ListenEventModel,
+  type ListenDevice,
+  type ListenMode,
+  type ListenSource
+} from '../../models/ListenEvent';
 import { TrackModel } from '../../models/Track';
 import { TrackStatModel } from '../../models/TrackStat';
 import type { ServerSession } from '../../types/auth.server.types';
@@ -20,6 +26,13 @@ export default defineEventHandler(async (event) => {
     durationSeconds?: number;
     listeningSeconds?: number;
     skipped?: boolean;
+    hour?: number;
+    dayOfWeek?: number;
+    dateKey?: string;
+    source?: ListenSource;
+    mode?: ListenMode;
+    device?: ListenDevice;
+    effects?: string[];
   }>(event);
 
   if (!body || typeof body.trackId !== 'string' || typeof body.listeningSeconds !== 'number') {
@@ -33,8 +46,29 @@ export default defineEventHandler(async (event) => {
     thumbnailUrl = '',
     durationSeconds = 0,
     listeningSeconds,
-    skipped = false
+    skipped = false,
+    hour,
+    dayOfWeek,
+    dateKey,
+    source = 'direct',
+    mode = 'normal',
+    device = 'web',
+    effects = []
   } = body;
+
+  const now = new Date();
+  const resolvedYear = now.getFullYear();
+  const resolvedMonth = now.getMonth();
+  const resolvedHour =
+    typeof hour === 'number' && hour >= 0 && hour <= 23 ? Math.floor(hour) : now.getHours();
+  const resolvedDayOfWeek =
+    typeof dayOfWeek === 'number' && dayOfWeek >= 0 && dayOfWeek <= 6
+      ? Math.floor(dayOfWeek)
+      : now.getDay();
+  const resolvedDateKey =
+    typeof dateKey === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(dateKey)
+      ? dateKey
+      : `${resolvedYear}-${String(resolvedMonth + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
 
   const MIN_PLAY_SECONDS = 20;
   const counted = listeningSeconds >= MIN_PLAY_SECONDS;
@@ -60,10 +94,29 @@ export default defineEventHandler(async (event) => {
           totalListening: listenPercentage,
           skipCount: skipped ? 1 : 0
         },
-        $set: { lastPlayedAt: new Date() }
+        $set: { lastPlayedAt: now }
       },
       { upsert: true, returnDocument: 'after' }
-    )
+    ),
+
+    ListenEventModel.create({
+      userId: sessionData.user.sub,
+      trackId,
+      artist,
+      year: resolvedYear,
+      month: resolvedMonth,
+      dayOfWeek: resolvedDayOfWeek,
+      hour: resolvedHour,
+      dateKey: resolvedDateKey,
+      listeningSeconds: Math.max(0, Math.round(listeningSeconds)),
+      durationSeconds: Math.max(0, Math.round(durationSeconds)),
+      counted,
+      skipped,
+      source,
+      mode,
+      device,
+      effects: Array.isArray(effects) ? effects.slice(0, 10) : []
+    })
   ]);
 
   return { success: true };

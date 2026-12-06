@@ -714,9 +714,51 @@ export function usePlayer() {
     }, 100);
   }
 
+  function resolveListenSource(): TrackStatPayload['source'] {
+    const ctxType = store.playbackContext?.type;
+    if (ctxType === 'album' || ctxType === 'artist') {
+      return ctxType;
+    }
+    if (store.queue.length > 1) return 'playlist';
+    return 'direct';
+  }
+
+  function resolveListenMode(): TrackStatPayload['mode'] {
+    const layoutStore = useLayoutStore();
+    if (layoutStore.isMinimalistView) {
+      return layoutStore.minimalistBackgroundMode === 'musicvideo' ? 'musicvideo' : 'minimalist';
+    }
+    if (store.isKaraoke) return 'karaoke';
+    if (layoutStore.isRightSidebarOpen && layoutStore.rightSidebarMode === 'lyrics')
+      return 'lyrics';
+    return 'normal';
+  }
+
+  function resolveListenDevice(): TrackStatPayload['device'] {
+    if (!import.meta.client) return 'web';
+    if (/android|ios|iphone|ipad/i.test(navigator.userAgent)) return 'mobile';
+    if ('__TAURI_INTERNALS__' in window) return 'desktop';
+    return 'web';
+  }
+
+  function resolveActiveEffects(): string[] {
+    const effects: string[] = [];
+    if (store.isSlowedReverb) effects.push('slowedReverb');
+    if (store.isNightcore) effects.push('nightcore');
+    if (store.bassBoostEnabled) effects.push('bassBoost');
+    if (store.isSpatialAudio) effects.push('spatialAudio');
+    if (store.eqEnabled) effects.push('eq');
+    return effects;
+  }
+
   function recordTrackStat(track: Track, listeningSeconds: number, skipped: boolean) {
     const authStore = useAuthStore();
     if (!authStore.isAuthenticated || authStore.currentUser?.isDemo) return;
+
+    const now = new Date();
+    const year = now.getFullYear();
+    const month = String(now.getMonth() + 1).padStart(2, '0');
+    const day = String(now.getDate()).padStart(2, '0');
 
     const payload: TrackStatPayload = {
       trackId: track.videoId,
@@ -725,7 +767,14 @@ export function usePlayer() {
       thumbnailUrl: track.thumbnailUrl,
       durationSeconds: track.durationSeconds,
       listeningSeconds,
-      skipped
+      skipped,
+      hour: now.getHours(),
+      dayOfWeek: now.getDay(),
+      dateKey: `${year}-${month}-${day}`,
+      source: resolveListenSource(),
+      mode: resolveListenMode(),
+      device: resolveListenDevice(),
+      effects: resolveActiveEffects()
     };
     $fetch(useApiUrl('/api/player/track-stat'), {
       method: 'POST',

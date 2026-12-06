@@ -15,6 +15,51 @@ export interface TopArtistAggregated {
 
 export type ListeningPersona = 'explorer' | 'loyalist' | 'marathon' | 'skipper' | 'connoisseur';
 
+export type TimeOfDayPersona = 'nightOwl' | 'morningBird' | 'afternoonGroover' | 'eveningChiller';
+
+export type SeasonKey = 'winter' | 'spring' | 'summer' | 'autumn';
+
+export interface SeasonHighlight {
+  season: SeasonKey;
+  topArtist: string | null;
+  plays: number;
+  listenSeconds: number;
+}
+
+export interface ListeningRhythm {
+  longestStreakDays: number;
+  activeDaysCount: number;
+  peakHour: number | null;
+  timeOfDayPersona: TimeOfDayPersona | null;
+  peakDayOfWeek: number | null;
+}
+
+export interface BingeRecord {
+  trackId: string;
+  title: string;
+  artist: string;
+  count: number;
+  dateKey: string;
+}
+
+export interface ListeningStyleSummary {
+  topSource: string | null;
+  topMode: string | null;
+  topDevice: string | null;
+  musicVideoMinutes: number;
+  lyricsMinutes: number;
+  effectsMinutes: number;
+}
+
+export interface MusicTwinMatch {
+  userId: string;
+  name: string;
+  picture: string;
+  matchPercent: number;
+  sharedArtists: string[];
+  isPrivate: boolean;
+}
+
 export interface StatsOverview {
   totalPlays: number;
   uniqueTracks: number;
@@ -23,6 +68,10 @@ export interface StatsOverview {
   loyaltyRate: number;
   peakMonth: number | null;
   persona: ListeningPersona;
+  rhythm?: ListeningRhythm;
+  seasons?: SeasonHighlight[];
+  bingeRecord?: BingeRecord | null;
+  listeningStyle?: ListeningStyleSummary;
 }
 
 export interface CommunityLeaderboardEntry {
@@ -41,6 +90,8 @@ export interface StatsCommunity {
   topPercentile: number;
   averageListenSeconds: number;
   leaderboard: CommunityLeaderboardEntry[];
+  topArtistPercentile?: number | null;
+  musicTwin?: MusicTwinMatch | null;
 }
 
 export interface StatsResponse {
@@ -55,8 +106,10 @@ export interface StatsResponse {
 export type WrappedSlideId =
   | 'intro'
   | 'total-time'
+  | 'rhythm'
   | 'overview'
   | 'community'
+  | 'twin'
   | 'top-artist'
   | 'top-artists'
   | 'top-track'

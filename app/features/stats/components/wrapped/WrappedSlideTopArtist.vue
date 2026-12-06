@@ -4,6 +4,7 @@ import type { TopArtistAggregated } from '../../types/stats.types';
 interface Props {
   artist: TopArtistAggregated;
   artistImageUrl?: string;
+  communityPercent?: number | null;
 }
 
 defineProps<Props>();
@@ -30,6 +31,9 @@ defineProps<Props>();
         <AppIcon name="ph:play-fill" />
         <span>{{ artist.playCount }} {{ $t('stats.wrapped.topArtist.label') }}</span>
       </div>
+      <p v-if="communityPercent" class="slide-top-artist__community-badge">
+        {{ $t('stats.wrapped.topArtist.communityPercent', { percent: communityPercent }) }}
+      </p>
     </div>
     <div class="slide-top-artist__sparkles">
       <span v-for="i in 12" :key="i" class="slide-top-artist__sparkle" :style="{ '--i': i }" />
@@ -168,6 +172,14 @@ defineProps<Props>();
     font-size: var(--text-base);
     font-weight: var(--font-weight-semibold);
     animation: fadeInUp 0.7s 0.3s both;
+  }
+
+  &__community-badge {
+    margin: var(--space-3) 0 0;
+    font-size: var(--text-sm);
+    font-weight: var(--font-weight-semibold);
+    color: hsla(40, 100%, 82%, 0.9);
+    animation: fadeInUp 0.7s 0.45s both;
   }
 }
 
