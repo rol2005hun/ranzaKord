@@ -224,9 +224,10 @@ function playTrack(index: number) {
               {{ t('stats.topArtists') }}
             </h2>
             <div class="stats-list">
-              <div
+              <NuxtLink
                 v-for="(artist, index) in statsStore.topArtists.slice(0, 10)"
                 :key="artist.name"
+                :to="`/artist/${encodeURIComponent(artist.name)}`"
                 class="stats-artist">
                 <span class="stats-artist__rank">#{{ index + 1 }}</span>
                 <NuxtImg
@@ -246,7 +247,7 @@ function playTrack(index: number) {
                     {{ t('stats.plays', { count: artist.playCount }) }}
                   </span>
                 </div>
-              </div>
+              </NuxtLink>
             </div>
           </section>
 
@@ -321,7 +322,7 @@ function playTrack(index: number) {
 
                 <div class="stats-track__info">
                   <span class="stats-track__title">{{ track.title }}</span>
-                  <span class="stats-track__artist">{{ track.artist }}</span>
+                  <span class="stats-track__artist"><AppTrackArtists :track="track" /></span>
                 </div>
 
                 <div class="stats-track__stats">
@@ -528,10 +529,22 @@ function playTrack(index: number) {
   background: rgba(255, 255, 255, 0.02);
   transition: all 0.2s ease;
   min-width: 0;
+  text-decoration: none;
+  color: inherit;
+  cursor: pointer;
 
   &:hover {
     background: var(--color-surface-raised);
     transform: translateX(4px);
+  }
+
+  &--skeleton {
+    cursor: default;
+
+    &:hover {
+      background: rgba(255, 255, 255, 0.02);
+      transform: none;
+    }
   }
 
   &__rank {
