@@ -58,6 +58,44 @@ export function usePlayer() {
   } = useSponsorBlock();
   const { preloadMusicVideo } = useMusicVideo();
 
+  function formatMediaErrorCode(code?: number): string {
+    switch (code) {
+      case 1:
+        return 'MEDIA_ERR_ABORTED';
+      case 2:
+        return 'MEDIA_ERR_NETWORK';
+      case 3:
+        return 'MEDIA_ERR_DECODE';
+      case 4:
+        return 'MEDIA_ERR_SRC_NOT_SUPPORTED';
+      default:
+        return 'UNKNOWN';
+    }
+  }
+
+  function logPlaybackError(
+    source: string,
+    err?: unknown,
+    audioEl?: HTMLAudioElement | null
+  ): void {
+    const mediaError = audioEl?.error;
+    const errorObj = err instanceof Error ? { name: err.name, message: err.message } : err;
+    console.error(`[Player] ${source}`, {
+      trackId: store.currentTrack?.videoId ?? null,
+      title: store.currentTrack?.title ?? null,
+      activeAudioIndex: activeAudioIndex.value,
+      src: audioEl?.currentSrc || audioEl?.src || null,
+      networkState: audioEl?.networkState ?? null,
+      readyState: audioEl?.readyState ?? null,
+      currentTime: audioEl?.currentTime ?? null,
+      mediaErrorCode: mediaError
+        ? `${mediaError.code} (${formatMediaErrorCode(mediaError.code)})`
+        : null,
+      mediaErrorMessage: mediaError?.message || null,
+      error: errorObj ?? null
+    });
+  }
+
   function setPlaybackError(message: string): void {
     const now = Date.now();
     if (!store.error || now - lastErrorToastTime > 2500) {
@@ -509,6 +547,7 @@ export function usePlayer() {
         'error',
         () => {
           if (index === activeAudioIndex.value) {
+            logPlaybackError('Audio element error event', undefined, el);
             store.isLoading = false;
             store.isPlaying = false;
             setPlaybackError(t('player.errors.playback'));
@@ -1088,8 +1127,11 @@ export function usePlayer() {
       if (err instanceof DOMException && err.name === 'AbortError') {
         return;
       }
-      if (requestId === currentPlayRequestId && !store.error) {
-        setPlaybackError(t('player.errors.stream'));
+      if (requestId === currentPlayRequestId) {
+        logPlaybackError('playTrack failed', err, activeAudio.value);
+        if (!store.error) {
+          setPlaybackError(t('player.errors.stream'));
+        }
       }
     } finally {
       if (requestId === currentPlayRequestId) {
@@ -1154,6 +1196,7 @@ export function usePlayer() {
           if (err instanceof DOMException && err.name === 'AbortError') {
             return;
           }
+          logPlaybackError('resume failed', err, activeAudio.value);
           store.isPlaying = false;
           setPlaybackError(t('player.errors.playback'));
         });
