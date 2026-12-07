@@ -5,13 +5,39 @@ interface Props {
   variant?: 'mixes' | 'radios' | 'tracks';
 }
 
-withDefaults(defineProps<Props>(), {
+const props = withDefaults(defineProps<Props>(), {
   variant: 'tracks'
 });
 
 const trackRef = ref<HTMLElement | null>(null);
 const canScrollLeft = ref(false);
 const canScrollRight = ref(false);
+let pageScrollStep = 0;
+
+function getTargetCardWidth(viewportWidth: number): number {
+  const isMobile = viewportWidth <= 768;
+  if (props.variant === 'mixes' || props.variant === 'radios') {
+    return isMobile ? 170 : 210;
+  }
+  return isMobile ? 135 : 165;
+}
+
+function updateCardSizing() {
+  const el = trackRef.value;
+  if (!el || typeof window === 'undefined') return;
+  const containerWidth = el.clientWidth;
+  if (containerWidth <= 0) return;
+
+  const style = window.getComputedStyle(el);
+  const gapRaw = Number.parseFloat(style.columnGap || style.gap || '16');
+  const gap = Number.isFinite(gapRaw) ? gapRaw : 16;
+  const targetWidth = getTargetCardWidth(window.innerWidth);
+  const count = Math.max(1, Math.round((containerWidth + gap) / (targetWidth + gap)));
+  const exactWidth = (containerWidth - (count - 1) * gap) / count;
+
+  el.style.setProperty('--slider-card-width', `${exactWidth}px`);
+  pageScrollStep = containerWidth + gap;
+}
 
 function updateScrollState() {
   const el = trackRef.value;
@@ -20,10 +46,15 @@ function updateScrollState() {
   canScrollRight.value = el.scrollLeft + el.clientWidth < el.scrollWidth - 10;
 }
 
+function updateLayout() {
+  updateCardSizing();
+  updateScrollState();
+}
+
 function scroll(direction: 'left' | 'right') {
   const el = trackRef.value;
   if (!el) return;
-  const scrollAmount = Math.max(280, el.clientWidth * 0.75);
+  const scrollAmount = pageScrollStep > 0 ? pageScrollStep : Math.max(280, el.clientWidth * 0.75);
   el.scrollBy({
     left: direction === 'left' ? -scrollAmount : scrollAmount,
     behavior: 'smooth'
@@ -37,23 +68,23 @@ onMounted(() => {
   const el = trackRef.value;
   if (!el) return;
   el.addEventListener('scroll', updateScrollState, { passive: true });
-  nextTick(() => updateScrollState());
+  nextTick(() => updateLayout());
 
   if (typeof ResizeObserver !== 'undefined') {
     resizeObserver = new ResizeObserver(() => {
-      updateScrollState();
+      updateLayout();
     });
     resizeObserver.observe(el);
   }
 
   if (typeof MutationObserver !== 'undefined') {
     mutationObserver = new MutationObserver(() => {
-      updateScrollState();
+      updateLayout();
     });
     mutationObserver.observe(el, { childList: true });
   }
 
-  window.addEventListener('resize', updateScrollState, { passive: true });
+  window.addEventListener('resize', updateLayout, { passive: true });
 });
 
 onBeforeUnmount(() => {
@@ -63,7 +94,7 @@ onBeforeUnmount(() => {
   if (el) {
     el.removeEventListener('scroll', updateScrollState);
   }
-  window.removeEventListener('resize', updateScrollState);
+  window.removeEventListener('resize', updateLayout);
 });
 </script>
 
@@ -131,14 +162,14 @@ onBeforeUnmount(() => {
     :deep(.home-mix-card),
     :deep(.home-radio-card),
     :deep(.home-dashboard__mix-skeleton) {
-      width: 210px;
+      width: var(--slider-card-width, 210px);
     }
   }
 
   &--tracks {
     :deep(.track-card),
     :deep(.home-dashboard__skeleton) {
-      width: 165px;
+      width: var(--slider-card-width, 165px);
     }
   }
 
@@ -196,14 +227,14 @@ onBeforeUnmount(() => {
       :deep(.home-mix-card),
       :deep(.home-radio-card),
       :deep(.home-dashboard__mix-skeleton) {
-        width: 170px;
+        width: var(--slider-card-width, 170px);
       }
     }
 
     &--tracks {
       :deep(.track-card),
       :deep(.home-dashboard__skeleton) {
-        width: 135px;
+        width: var(--slider-card-width, 135px);
       }
     }
   }
