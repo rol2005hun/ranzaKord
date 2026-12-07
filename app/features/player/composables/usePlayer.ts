@@ -103,6 +103,81 @@ export function usePlayer() {
     }
   }
 
+  function getBufferedRanges(audioEl?: HTMLAudioElement | null): string[] {
+    if (!audioEl?.buffered || typeof audioEl.buffered.length !== 'number') return [];
+    const ranges: string[] = [];
+    for (let i = 0; i < audioEl.buffered.length; i++) {
+      try {
+        ranges.push(
+          `${audioEl.buffered.start(i).toFixed(2)}-${audioEl.buffered.end(i).toFixed(2)}`
+        );
+      } catch {
+        void 0;
+      }
+    }
+    return ranges;
+  }
+
+  async function probeStreamDiagnostics(src: string, trackId: string | null): Promise<void> {
+    if (!import.meta.client || typeof fetch !== 'function') return;
+    if (!src || src.startsWith('blob:') || src.startsWith('data:')) return;
+    if (!src.includes('/api/stream')) return;
+
+    try {
+      const res = await fetch(src, {
+        method: 'GET',
+        headers: { Range: 'bytes=0-1' }
+      });
+      const headersInfo = {
+        contentType: res.headers.get('content-type'),
+        contentRange: res.headers.get('content-range'),
+        contentLength: res.headers.get('content-length')
+      };
+
+      if (!res.ok) {
+        let responseBody: unknown = null;
+        try {
+          const text = await res.text();
+          try {
+            responseBody = JSON.parse(text) as unknown;
+          } catch {
+            responseBody = text.slice(0, 500);
+          }
+        } catch {
+          void 0;
+        }
+        console.error('[Player] Stream diagnostic probe failed', {
+          trackId,
+          src,
+          status: res.status,
+          statusText: res.statusText,
+          headers: headersInfo,
+          responseBody
+        });
+        return;
+      }
+
+      if (res.body && typeof res.body.cancel === 'function') {
+        res.body.cancel().catch(() => {});
+      }
+
+      console.info('[Player] Stream diagnostic probe response', {
+        trackId,
+        src,
+        status: res.status,
+        statusText: res.statusText,
+        headers: headersInfo
+      });
+    } catch (probeErr) {
+      console.error('[Player] Stream diagnostic probe network error', {
+        trackId,
+        src,
+        error:
+          probeErr instanceof Error ? { name: probeErr.name, message: probeErr.message } : probeErr
+      });
+    }
+  }
+
   function logPlaybackError(
     source: string,
     err?: unknown,
@@ -110,20 +185,36 @@ export function usePlayer() {
   ): void {
     const mediaError = audioEl?.error;
     const errorObj = err instanceof Error ? { name: err.name, message: err.message } : err;
+    const resolvedSrc = audioEl?.currentSrc || audioEl?.src || null;
+    const trackId = store.currentTrack?.videoId ?? null;
+
     console.error(`[Player] ${source}`, {
-      trackId: store.currentTrack?.videoId ?? null,
+      trackId,
       title: store.currentTrack?.title ?? null,
       activeAudioIndex: activeAudioIndex.value,
-      src: audioEl?.currentSrc || audioEl?.src || null,
+      isCrossfading,
+      crossfadeEnabled: store.crossfadeEnabled,
+      isRestoring,
+      playbackSpeed: store.playbackSpeed ?? 1,
+      online: typeof navigator !== 'undefined' ? navigator.onLine : null,
+      src: resolvedSrc,
       networkState: audioEl?.networkState ?? null,
       readyState: audioEl?.readyState ?? null,
       currentTime: audioEl?.currentTime ?? null,
+      duration: audioEl?.duration ?? null,
+      paused: audioEl?.paused ?? null,
+      ended: audioEl?.ended ?? null,
+      buffered: getBufferedRanges(audioEl),
       mediaErrorCode: mediaError
         ? `${mediaError.code} (${formatMediaErrorCode(mediaError.code)})`
         : null,
       mediaErrorMessage: mediaError?.message || null,
       error: errorObj ?? null
     });
+
+    if (resolvedSrc) {
+      probeStreamDiagnostics(resolvedSrc, trackId).catch(() => {});
+    }
   }
 
   function setPlaybackError(message: string): void {
@@ -307,8 +398,11 @@ export function usePlayer() {
           headers: { Range: 'bytes=0-1024' }
         }).catch(() => {});
       }
-    } catch {
-      void 0;
+    } catch (err) {
+      console.warn('[Player] preloadNextTrack failed', {
+        trackId: track.videoId,
+        error: err instanceof Error ? { name: err.name, message: err.message } : err
+      });
     } finally {
       isPreloading = false;
     }
@@ -563,6 +657,23 @@ export function usePlayer() {
       );
 
       el.addEventListener(
+        'stalled',
+        () => {
+          if (index === activeAudioIndex.value && store.isPlaying) {
+            console.warn('[Player] Audio element stalled', {
+              trackId: store.currentTrack?.videoId ?? null,
+              src: el.currentSrc || el.src || null,
+              networkState: el.networkState,
+              readyState: el.readyState,
+              currentTime: el.currentTime,
+              buffered: getBufferedRanges(el)
+            });
+          }
+        },
+        { signal }
+      );
+
+      el.addEventListener(
         'error',
         () => {
           if (index === activeAudioIndex.value) {
@@ -570,6 +681,17 @@ export function usePlayer() {
             store.isLoading = false;
             store.isPlaying = false;
             setPlaybackError(t('player.errors.playback'));
+          } else if (el.getAttribute('src')) {
+            console.warn('[Player] Preloaded/inactive audio element error event', {
+              audioIndex: index,
+              src: el.currentSrc || el.src || null,
+              networkState: el.networkState,
+              readyState: el.readyState,
+              mediaErrorCode: el.error
+                ? `${el.error.code} (${formatMediaErrorCode(el.error.code)})`
+                : null,
+              mediaErrorMessage: el.error?.message || null
+            });
           }
         },
         { signal }
@@ -592,11 +714,19 @@ export function usePlayer() {
       if (savedTime > 0) isRestoring = true;
 
       const el = el1;
-      getStreamUrl(restoredVideoId).then((url) => {
-        if (store.currentTrack?.videoId !== restoredVideoId || currentPlayRequestId > 0) return;
-        el.src = url;
-        el.load();
-      });
+      getStreamUrl(restoredVideoId)
+        .then((url) => {
+          if (store.currentTrack?.videoId !== restoredVideoId || currentPlayRequestId > 0) return;
+          el.src = url;
+          el.load();
+        })
+        .catch((err) => {
+          if (isStillRestoredTrack()) {
+            logPlaybackError('restore getStreamUrl failed', err, el);
+            store.isLoading = false;
+            store.isPlaying = false;
+          }
+        });
 
       const isStillRestoredTrack = () =>
         store.currentTrack?.videoId === restoredVideoId && currentPlayRequestId === 0;
@@ -627,8 +757,11 @@ export function usePlayer() {
                 store.isPlaying = true;
                 isRestoring = false;
               })
-              .catch(() => {
+              .catch((err) => {
                 if (!isStillRestoredTrack()) return;
+                if (!(err instanceof DOMException && err.name === 'AbortError')) {
+                  logPlaybackError('restore play failed', err, el);
+                }
                 store.isPlaying = false;
                 isRestoring = false;
               })
@@ -713,38 +846,47 @@ export function usePlayer() {
         .catch(() => {});
     }
 
-    getStreamUrl(nextTrack.videoId).then((url) => {
-      const isNewSrc = inAudio.src !== url;
-      if (isNewSrc) {
-        inAudio.src = url;
-        inAudio.load();
-      }
-
-      const applyIntroStart = () => {
-        if (isFinite(inAudio.duration) && inAudio.duration > 0) {
-          store.durationSeconds = inAudio.duration;
-          if (store.currentTrack && !store.currentTrack.durationSeconds) {
-            store.currentTrack.durationSeconds = inAudio.duration;
-          }
+    getStreamUrl(nextTrack.videoId)
+      .then((url) => {
+        const isNewSrc = inAudio.src !== url;
+        if (isNewSrc) {
+          inAudio.src = url;
+          inAudio.load();
         }
-        if (introStartTime > 0 && inAudio.currentTime < introStartTime) {
-          try {
-            inAudio.currentTime = introStartTime;
-            store.currentTimeSeconds = introStartTime;
-          } catch {
-            void 0;
+
+        const applyIntroStart = () => {
+          if (isFinite(inAudio.duration) && inAudio.duration > 0) {
+            store.durationSeconds = inAudio.duration;
+            if (store.currentTrack && !store.currentTrack.durationSeconds) {
+              store.currentTrack.durationSeconds = inAudio.duration;
+            }
           }
+          if (introStartTime > 0 && inAudio.currentTime < introStartTime) {
+            try {
+              inAudio.currentTime = introStartTime;
+              store.currentTimeSeconds = introStartTime;
+            } catch {
+              void 0;
+            }
+          }
+        };
+
+        if (inAudio.readyState >= 1) {
+          applyIntroStart();
+        } else {
+          inAudio.addEventListener('loadedmetadata', applyIntroStart, { once: true });
         }
-      };
 
-      if (inAudio.readyState >= 1) {
-        applyIntroStart();
-      } else {
-        inAudio.addEventListener('loadedmetadata', applyIntroStart, { once: true });
-      }
-
-      inAudio.play().catch(() => {});
-    });
+        inAudio.play().catch((err) => {
+          if (err instanceof DOMException && err.name === 'AbortError') {
+            return;
+          }
+          logPlaybackError('startCrossfade play failed', err, inAudio);
+        });
+      })
+      .catch((err) => {
+        logPlaybackError('startCrossfade getStreamUrl failed', err, inAudio);
+      });
 
     store.setTrack(nextTrack);
     if (isFinite(inAudio.duration) && inAudio.duration > 0) {
@@ -1184,6 +1326,11 @@ export function usePlayer() {
       prefetchNextTrack();
     } catch (err) {
       if (err instanceof DOMException && err.name === 'AbortError') {
+        console.info('[Player] playTrack aborted by newer request', {
+          trackId: track.videoId,
+          requestId,
+          currentPlayRequestId
+        });
         return;
       }
       if (requestId === currentPlayRequestId) {
