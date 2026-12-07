@@ -1,6 +1,7 @@
 import { sealSession } from 'h3';
 
 import { UserModel } from '../../models/User';
+import { sanitizeAuthSource } from '../../utils/origin';
 import { getSessionConfig } from '../../utils/session';
 import enLocale from '../../../app/features/auth/locales/en.json';
 import huLocale from '../../../app/features/auth/locales/hu.json';
@@ -82,7 +83,7 @@ export default defineEventHandler(async (event) => {
     { upsert: true, returnDocument: 'after' }
   );
 
-  const authSource = session.data['authSource'] as string | undefined;
+  const authSource = sanitizeAuthSource(session.data['authSource']);
   const desktopAuth = session.data['desktopAuth'] as boolean | undefined;
   const rememberMe = session.data['rememberMe'] as boolean | undefined;
 
@@ -93,7 +94,7 @@ export default defineEventHandler(async (event) => {
     rememberMe,
     accessToken: 'valid',
     expiresAt: rememberMe
-      ? Date.now() + 365 * 24 * 60 * 60 * 1000 // 1 year
+      ? Date.now() + 365 * 24 * 60 * 60 * 1000
       : Date.now() + (tokenResponse.expires_in || 86400) * 1000,
     user: {
       sub: userInfo.sub,

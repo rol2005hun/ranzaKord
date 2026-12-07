@@ -70,7 +70,11 @@ watch(
   }
 );
 
+let isTitlebarUnmounted = false;
+let resizeTimer: ReturnType<typeof setTimeout> | null = null;
+
 onMounted(async () => {
+  isTitlebarUnmounted = false;
   syncPageTitle();
 
   if (typeof MutationObserver !== 'undefined') {
@@ -84,8 +88,10 @@ onMounted(async () => {
   try {
     if (isTauriApp && !isMobile) {
       const { getCurrentWindow } = await import('@tauri-apps/api/window');
+      if (isTitlebarUnmounted) return;
       const appWindow = getCurrentWindow();
       const syncWindowState = async () => {
+        if (isTitlebarUnmounted) return;
         isMaximized.value = await appWindow.isMaximized();
         isWindowFullscreen.value = await appWindow.isFullscreen();
         localStorage.setItem('window-maximized', String(isMaximized.value));
@@ -95,11 +101,15 @@ onMounted(async () => {
         );
       };
       await syncWindowState();
+      if (isTitlebarUnmounted) return;
 
       resizeHandler = () => {
-        void syncWindowState();
+        if (resizeTimer) clearTimeout(resizeTimer);
+        resizeTimer = setTimeout(() => {
+          void syncWindowState();
+        }, 120);
       };
-      window.addEventListener('resize', resizeHandler);
+      window.addEventListener('resize', resizeHandler, { passive: true });
     }
   } catch (err) {
     console.error('Failed to init titlebar:', err);
@@ -107,6 +117,11 @@ onMounted(async () => {
 });
 
 onBeforeUnmount(() => {
+  isTitlebarUnmounted = true;
+  if (resizeTimer) {
+    clearTimeout(resizeTimer);
+    resizeTimer = null;
+  }
   titleObserver?.disconnect();
   cleanupTitlebarListeners();
 });

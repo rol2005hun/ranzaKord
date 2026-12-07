@@ -389,10 +389,38 @@ function handleResize() {
   canvas.style.height = `${height}px`;
 }
 
+const themeStore = useThemeStore();
+
+const shouldAnimateMinimalistCanvas = computed(
+  () => layoutStore.isMinimalistView && !shouldShowMusicVideo.value && player.isPlaying.value
+);
+
+function stopMinimalistCanvas() {
+  if (animId !== null) {
+    cancelAnimationFrame(animId);
+    animId = null;
+  }
+}
+
+function syncMinimalistCanvas() {
+  if (
+    shouldAnimateMinimalistCanvas.value &&
+    (typeof document === 'undefined' || !document.hidden)
+  ) {
+    if (animId === null) {
+      animId = requestAnimationFrame(drawFrame);
+    }
+  } else {
+    stopMinimalistCanvas();
+  }
+}
+
 function drawFrame() {
-  if (!layoutStore.isMinimalistView) return;
-  if (shouldShowMusicVideo.value) {
-    animId = requestAnimationFrame(drawFrame);
+  if (
+    !shouldAnimateMinimalistCanvas.value ||
+    (typeof document !== 'undefined' && document.hidden)
+  ) {
+    stopMinimalistCanvas();
     return;
   }
 
@@ -441,6 +469,10 @@ function drawFrame() {
   animId = requestAnimationFrame(drawFrame);
 }
 
+watch(shouldAnimateMinimalistCanvas, () => {
+  syncMinimalistCanvas();
+});
+
 onMounted(() => {
   syncThemeColors();
   handleResize();
@@ -451,6 +483,7 @@ onMounted(() => {
     ro.observe(containerRef.value);
   }
   document.addEventListener('fullscreenchange', onFullscreenChange);
+  document.addEventListener('visibilitychange', syncMinimalistCanvas);
   window.addEventListener('keydown', onKeyDown);
   window.addEventListener('mousemove', onUserActivity, { passive: true });
   window.addEventListener('mousedown', onUserActivity, { passive: true });
@@ -458,13 +491,11 @@ onMounted(() => {
   if (musicVideoRef.value && musicVideoRef.value.readyState >= 3) {
     isVideoReady.value = true;
   }
-  animId = requestAnimationFrame(drawFrame);
+  syncMinimalistCanvas();
 });
 
 onUnmounted(() => {
-  if (animId !== null) {
-    cancelAnimationFrame(animId);
-  }
+  stopMinimalistCanvas();
   if (ro) {
     ro.disconnect();
     ro = null;
@@ -477,7 +508,16 @@ onUnmounted(() => {
     window.clearTimeout(controlsIdleTimer);
     controlsIdleTimer = null;
   }
+  if (scrollResumeTimer) {
+    clearTimeout(scrollResumeTimer);
+    scrollResumeTimer = null;
+  }
+  if (programmaticScrollTimer) {
+    clearTimeout(programmaticScrollTimer);
+    programmaticScrollTimer = null;
+  }
   document.removeEventListener('fullscreenchange', onFullscreenChange);
+  document.removeEventListener('visibilitychange', syncMinimalistCanvas);
   window.removeEventListener('keydown', onKeyDown);
   window.removeEventListener('mousemove', onUserActivity);
   window.removeEventListener('mousedown', onUserActivity);
@@ -487,9 +527,8 @@ onUnmounted(() => {
 });
 
 watch(
-  () => [useThemeStore().themeId, useThemeStore().currentCustomPalette],
+  () => [themeStore.themeId, themeStore.currentCustomPalette],
   () => {
-    // Wait for DOM to update CSS vars
     nextTick(() => {
       syncThemeColors();
     });

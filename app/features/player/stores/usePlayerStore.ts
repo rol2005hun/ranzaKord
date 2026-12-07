@@ -102,48 +102,50 @@ export const usePlayerStore = defineStore(
       watch(
         currentTrack,
         (val) => {
-          if (val) {
-            localStorage.setItem('player_currentTrack', JSON.stringify(val));
-            cookieLastPlayback.value = {
-              track: val,
-              currentTime: currentTimeSeconds.value
-            };
-          } else {
-            localStorage.removeItem('player_currentTrack');
-            cookieLastPlayback.value = null;
+          try {
+            if (val) {
+              localStorage.setItem('player_currentTrack', JSON.stringify(val));
+              cookieLastPlayback.value = {
+                track: val,
+                currentTime: currentTimeSeconds.value
+              };
+            } else {
+              localStorage.removeItem('player_currentTrack');
+              cookieLastPlayback.value = null;
+            }
+          } catch {
+            void 0;
           }
         },
         { deep: true }
       );
 
-      watch(
-        queue,
-        (val) => {
+      watch(queue, (val) => {
+        try {
           if (val && val.length) localStorage.setItem('player_queue', JSON.stringify(val));
           else localStorage.removeItem('player_queue');
-        },
-        { deep: true }
-      );
+        } catch {
+          void 0;
+        }
+      });
 
-      watch(
-        unshuffledQueue,
-        (val) => {
+      watch(unshuffledQueue, (val) => {
+        try {
           if (val && val.length)
             localStorage.setItem('player_unshuffledQueue', JSON.stringify(val));
           else localStorage.removeItem('player_unshuffledQueue');
-        },
-        { deep: true }
-      );
+        } catch {
+          void 0;
+        }
+      });
 
       watchThrottled(
         currentTimeSeconds,
         (val) => {
-          localStorage.setItem('player_currentTimeSeconds', String(val));
-          if (currentTrack.value) {
-            cookieLastPlayback.value = {
-              track: currentTrack.value,
-              currentTime: val
-            };
+          try {
+            localStorage.setItem('player_currentTimeSeconds', String(val));
+          } catch {
+            void 0;
           }
 
           if (authStore.isAuthenticated && currentTrack.value?.videoId) {
@@ -537,13 +539,18 @@ export const usePlayerStore = defineStore(
           'https://cdn.jsdelivr.net/gh/twitter/twemoji@14.0.2/assets/72x72/23f8.png';
 
         if (isPlaying.value && currentTrack.value) {
-          const startTimestamp = Math.round(Date.now() / 1000 - currentTimeSeconds.value);
+          const speed = playbackSpeed.value > 0 ? playbackSpeed.value : 1;
+          const nowSec = Date.now() / 1000;
+          const startTimestamp = Math.round(nowSec - currentTimeSeconds.value / speed);
           const currentDuration =
             durationSeconds.value > 0
               ? durationSeconds.value
               : currentTrack.value.durationSeconds || 0;
-          const endTimestamp =
-            currentDuration > 0 ? Math.round(startTimestamp + currentDuration) : null;
+          const remainingRealSec = Math.max(
+            0,
+            (currentDuration - currentTimeSeconds.value) / speed
+          );
+          const endTimestamp = currentDuration > 0 ? Math.round(nowSec + remainingRealSec) : null;
 
           const isSameTrack = lastTrackId === currentTrack.value.videoId;
           const isSamePlaying = lastIsPlaying === true;
@@ -654,7 +661,8 @@ export const usePlayerStore = defineStore(
     const syncDiscordPresence = (force: boolean = false): Promise<void> => doSyncDiscord(force);
 
     if (import.meta.client) {
-      doSyncDiscord();
+      const isDesktopTauri =
+        '__TAURI_INTERNALS__' in window && !/android|ios|iphone|ipad/i.test(navigator.userAgent);
 
       watch(
         () => durationSeconds.value,
@@ -663,29 +671,45 @@ export const usePlayerStore = defineStore(
             if (currentTrack.value && !currentTrack.value.durationSeconds) {
               currentTrack.value.durationSeconds = newDuration;
             }
-            doSyncDiscord();
+            if (isDesktopTauri) {
+              doSyncDiscord();
+            }
           }
         }
       );
-      watch(
-        () => isPlaying.value,
-        () => {
-          doSyncDiscord(true);
-        }
-      );
 
-      watch(
-        () => currentTrack.value?.videoId,
-        () => {
-          doSyncDiscord(true);
-        }
-      );
+      if (isDesktopTauri) {
+        doSyncDiscord();
 
-      useIntervalFn(() => {
-        if (isPlaying.value) {
-          doSyncDiscord();
-        }
-      }, 5000);
+        watch(
+          () => isPlaying.value,
+          () => {
+            doSyncDiscord(true);
+          }
+        );
+
+        watch(
+          () => currentTrack.value?.videoId,
+          () => {
+            doSyncDiscord(true);
+          }
+        );
+
+        watch(
+          () => playbackSpeed.value,
+          () => {
+            if (isPlaying.value) {
+              doSyncDiscord(true);
+            }
+          }
+        );
+
+        useIntervalFn(() => {
+          if (isPlaying.value) {
+            doSyncDiscord();
+          }
+        }, 5000);
+      }
 
       watch(playbackOrder, (newOrder, oldOrder) => {
         if (newOrder === 'random' && oldOrder !== 'random') {
@@ -849,15 +873,11 @@ export const usePlayerStore = defineStore(
     persist: [
       {
         pick: [
-          'currentTrack',
-          'currentTimeSeconds',
           'volume',
           'durationSeconds',
           'playbackOrder',
           'playHistory',
           'repeatMode',
-          'queue',
-          'unshuffledQueue',
           'crossfadeEnabled',
           'crossfadeDuration',
           'crossfadeType',

@@ -1,10 +1,10 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue';
 import type { ComponentPublicInstance } from 'vue';
-import type { SearchInputExpose } from '@/types';
-import type { PlaylistDetail, PlaylistTrack } from '@/features/playlists/types/playlists.types';
+
 import type { TrackListItem } from '@/components/shared/TrackList.vue';
 import type { Track } from '@/features/player/types/player.types';
+import type { PlaylistDetail, PlaylistTrack } from '@/features/playlists/types/playlists.types';
+import type { SearchInputExpose } from '@/types';
 
 definePageMeta({
   layout: 'music'
@@ -34,6 +34,8 @@ const showDeleteConfirm = ref(false);
 const searchQuery = ref('');
 const debouncedSearch = ref('');
 let searchTimeout: ReturnType<typeof setTimeout> | null = null;
+let focusSearchTimeout: ReturnType<typeof setTimeout> | null = null;
+let isPlaylistPageUnmounted = false;
 
 watch(searchQuery, (newVal) => {
   if (searchTimeout) clearTimeout(searchTimeout);
@@ -43,7 +45,9 @@ watch(searchQuery, (newVal) => {
 });
 
 onBeforeUnmount(() => {
+  isPlaylistPageUnmounted = true;
   if (searchTimeout) clearTimeout(searchTimeout);
+  if (focusSearchTimeout) clearTimeout(focusSearchTimeout);
 });
 
 onUnmounted(() => {
@@ -59,7 +63,7 @@ function onSort(by: string, order: 'asc' | 'desc'): void {
 }
 
 const { data, status, error, refresh } = useAsyncData<PlaylistDetail | null>(
-  `playlist-${id.value}`,
+  () => `playlist-${id.value}`,
   async () => {
     if (!id.value) return null;
     return await store.fetchDetail(id.value, {
@@ -103,19 +107,28 @@ async function fetchChunk(offset: number, limit: number): Promise<PlaylistTrack[
   return result?.tracks ?? [];
 }
 
-const { virtualTracks, visibleItems, totalHeight, offsetY, onScroll, containerRef, scrollTop } =
-  useVirtualPlaylist({
-    trackCount,
-    fetchChunk,
-    chunkSize: CHUNK_SIZE,
-    itemHeight: ITEM_HEIGHT,
-    debounceMs: 200
-  });
+const {
+  virtualTracks,
+  visibleItems,
+  totalHeight,
+  offsetY,
+  onScroll,
+  resetVirtualChunks,
+  containerRef,
+  scrollTop
+} = useVirtualPlaylist({
+  trackCount,
+  fetchChunk,
+  chunkSize: CHUNK_SIZE,
+  itemHeight: ITEM_HEIGHT,
+  debounceMs: 200
+});
 
 watch(
   () => data.value,
   (newData) => {
     if (!newData) return;
+    resetVirtualChunks();
     const count = newData.trackCount;
     const firstChunk = newData.tracks;
 
@@ -127,11 +140,12 @@ watch(
   { immediate: true }
 );
 
-function setContainerRef(el: Element | ComponentPublicInstance | null) {
+function setContainerRef(el: Element | ComponentPublicInstance | null): void {
   containerRef.value = el as HTMLElement | null;
 }
 
 watch([debouncedSearch, sortBy, sortOrder], () => {
+  resetVirtualChunks();
   scrollTop.value = 0;
   if (containerRef.value) {
     const scrollArea = containerRef.value.closest('.music-page__scroll-area');
@@ -150,7 +164,8 @@ function focusSearch(): void {
       scrollArea.scrollTo({ top: 0, behavior: 'smooth' });
     }
   }
-  setTimeout(() => {
+  if (focusSearchTimeout) clearTimeout(focusSearchTimeout);
+  focusSearchTimeout = setTimeout(() => {
     searchInputRef.value?.focus();
   }, 100);
 }
@@ -404,13 +419,32 @@ const mappedVisibleItems = computed(() => {
           artists: item.track.artists ?? [],
           thumbnailUrl: item.track.thumbnailUrl,
           durationSeconds: Math.round(item.track.durationMs / 1000),
-          addedAt: item.track.addedAt,
-          isPlaying:
-            player.isPlaying.value && player.currentTrack.value?.videoId === item.track.videoId
+          addedAt: item.track.addedAt
         }
       : null
   }));
 });
+
+async function onReorderTrack(fromIndex: number, toIndex: number): Promise<void> {
+  if (
+    fromIndex === toIndex ||
+    fromIndex < 0 ||
+    toIndex < 0 ||
+    fromIndex >= virtualTracks.value.length ||
+    toIndex >= virtualTracks.value.length
+  ) {
+    return;
+  }
+
+  const previous = [...virtualTracks.value];
+  const [moved] = virtualTracks.value.splice(fromIndex, 1);
+  virtualTracks.value.splice(toIndex, 0, moved ?? null);
+
+  const ok = await store.reorderTrack(id.value, fromIndex, toIndex);
+  if (!ok) {
+    virtualTracks.value = previous;
+  }
+}
 
 async function onDelete(): Promise<void> {
   if (isDeleting.value) return;
@@ -428,7 +462,11 @@ async function onDelete(): Promise<void> {
 
 const hasCoverError = ref(false);
 
-watch(id, () => {
+watch(id, (newId, oldId) => {
+  if (oldId && oldId !== newId) {
+    clearNuxtData(`playlist-${oldId}`);
+  }
+  resetVirtualChunks();
   hasCoverError.value = false;
   searchQuery.value = '';
   debouncedSearch.value = '';
@@ -461,28 +499,46 @@ const playlistDownloadPercent = computed(() => {
 
 async function downloadPlaylist(): Promise<void> {
   if (isDownloadingPlaylist.value) return;
-  const loaded = virtualTracks.value.filter((t): t is PlaylistTrack => t !== null);
-  if (loaded.length === 0) return;
+  let tracksSource = virtualTracks.value.filter((t): t is PlaylistTrack => t !== null);
+  if (tracksSource.length === 0 && (!playlist.value || playlist.value.trackCount === 0)) return;
+
   isDownloadingPlaylist.value = true;
-  const toDownload = loaded.filter((t) => !offlineStore.isTrackDownloaded(t.videoId));
-  downloadTotal.value = toDownload.length;
-  downloadCurrent.value = 0;
-  for (const t of loaded) {
-    const track: Track = {
-      videoId: t.videoId,
-      title: t.title,
-      artist: t.artist,
-      thumbnailUrl: t.thumbnailUrl,
-      durationSeconds: Math.round(t.durationMs / 1000)
-    };
-    if (!offlineStore.isTrackDownloaded(track.videoId)) {
-      await offlineStore.downloadTrack(track);
-      downloadCurrent.value++;
+  try {
+    if (playlist.value && playlist.value.trackCount > tracksSource.length) {
+      const fullDetail = await store.fetchDetail(id.value, {
+        limit: playlist.value.trackCount,
+        offset: 0
+      });
+      if (fullDetail?.tracks?.length) {
+        tracksSource = fullDetail.tracks;
+      }
     }
+
+    if (isPlaylistPageUnmounted || tracksSource.length === 0) return;
+
+    const toDownload = tracksSource.filter((t) => !offlineStore.isTrackDownloaded(t.videoId));
+    downloadTotal.value = toDownload.length;
+    downloadCurrent.value = 0;
+
+    for (const t of toDownload) {
+      if (isPlaylistPageUnmounted) break;
+      const track: Track = {
+        videoId: t.videoId,
+        title: t.title,
+        artist: t.artist,
+        thumbnailUrl: t.thumbnailUrl,
+        durationSeconds: Math.round(t.durationMs / 1000)
+      };
+      if (!offlineStore.isTrackDownloaded(track.videoId)) {
+        await offlineStore.downloadTrack(track);
+        downloadCurrent.value++;
+      }
+    }
+  } finally {
+    isDownloadingPlaylist.value = false;
+    downloadTotal.value = 0;
+    downloadCurrent.value = 0;
   }
-  isDownloadingPlaylist.value = false;
-  downloadTotal.value = 0;
-  downloadCurrent.value = 0;
 }
 
 const showMobileMenu = ref(false);
@@ -813,7 +869,7 @@ const showStickyMobileMenu = ref(false);
                 @play="onPlaySong"
                 @remove="removeTrackWrapper"
                 @sort="onSort"
-                @reorder="(from, to) => store.reorderTrack(id, from, to)" />
+                @reorder="onReorderTrack" />
               <template #fallback>
                 <AppTrackList
                   :is-loading="true"

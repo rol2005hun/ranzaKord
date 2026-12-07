@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import type { Track } from '@/features/player/types/player.types';
+import type { TrackListItem } from '@/components/shared/TrackList.vue';
+
 definePageMeta({
   layout: 'music'
 });
@@ -22,27 +25,42 @@ useHead({
 
 const totalSizeMb = computed(() => (offlineStore.totalSizeBytes / (1024 * 1024)).toFixed(1));
 
-async function playTrackFromList(trackItem: {
-  id: string;
-  title: string;
-  artist: string;
-  thumbnailUrl?: string | null;
-  durationSeconds: number;
-}): Promise<void> {
+async function playTrackFromList(trackItem: TrackListItem): Promise<void> {
+  if (
+    player.currentTrack.value?.videoId === trackItem.id &&
+    !player.isLoading.value &&
+    !player.error.value
+  ) {
+    player.togglePlay();
+    return;
+  }
+
   const objectUrl = await offlineStore.getObjectUrl(trackItem.id);
-  const trackData = {
+  if (!objectUrl) return;
+
+  const queue: Track[] = offlineStore.downloadedTracks.map((item) => ({
+    videoId: item.videoId,
+    title: item.title,
+    artist: item.artist,
+    thumbnailUrl: item.thumbnailUrl || '',
+    durationSeconds: item.durationSeconds
+  }));
+  const startIndex = queue.findIndex((item) => item.videoId === trackItem.id);
+  if (startIndex >= 0) {
+    player.playQueue(queue, startIndex, true);
+    return;
+  }
+
+  player.playTrack({
     videoId: trackItem.id,
     title: trackItem.title,
     artist: trackItem.artist,
     thumbnailUrl: trackItem.thumbnailUrl || '',
     durationSeconds: trackItem.durationSeconds
-  };
-  if (objectUrl) {
-    player.playTrack(trackData);
-  }
+  });
 }
 
-function removeTrackFromList(trackItem: { id: string }): void {
+function removeTrackFromList(trackItem: TrackListItem): void {
   offlineStore.removeTrack(trackItem.id);
 }
 

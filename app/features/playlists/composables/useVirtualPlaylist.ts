@@ -1,25 +1,9 @@
-import type { PlaylistTrack } from '../types/playlists.types';
-
-interface UseVirtualPlaylistOptions {
-  trackCount: Ref<number>;
-  fetchChunk: (offset: number, limit: number) => Promise<PlaylistTrack[]>;
-  chunkSize?: number;
-  itemHeight?: number;
-  debounceMs?: number;
-}
-
-interface UseVirtualPlaylistReturn {
-  virtualTracks: Ref<(PlaylistTrack | null)[]>;
-  containerRef: Ref<HTMLElement | null>;
-  visibleItems: ComputedRef<{ index: number; track: PlaylistTrack | null }[]>;
-  totalHeight: ComputedRef<number>;
-  offsetY: ComputedRef<number>;
-  onScroll: (event: Event) => void;
-  isLoadingChunk: Ref<boolean>;
-  scrollTop: Ref<number>;
-  visibleCount: Ref<number>;
-  overscan: number;
-}
+import type {
+  PlaylistTrack,
+  UseVirtualPlaylistOptions,
+  UseVirtualPlaylistReturn,
+  VirtualPlaylistVisibleItem
+} from '@/features/playlists/types/playlists.types';
 
 export function useVirtualPlaylist({
   trackCount,
@@ -37,6 +21,17 @@ export function useVirtualPlaylist({
   const overscan = 3;
 
   let debounceTimer: ReturnType<typeof setTimeout> | null = null;
+  let generation = 0;
+
+  function resetVirtualChunks(): void {
+    generation++;
+    loadingChunks.clear();
+    isLoadingChunk.value = false;
+    if (debounceTimer) {
+      clearTimeout(debounceTimer);
+      debounceTimer = null;
+    }
+  }
 
   watch(
     trackCount,
@@ -67,7 +62,7 @@ export function useVirtualPlaylist({
   const offsetY = computed(() => startIndex.value * itemHeight);
 
   const visibleItems = computed(() => {
-    const items: { index: number; track: PlaylistTrack | null }[] = [];
+    const items: VirtualPlaylistVisibleItem[] = [];
     for (let i = startIndex.value; i <= endIndex.value; i++) {
       items.push({ index: i, track: virtualTracks.value[i] ?? null });
     }
@@ -92,6 +87,7 @@ export function useVirtualPlaylist({
     const missing = getMissingChunks(start, end);
     if (missing.length === 0) return;
 
+    const requestGeneration = generation;
     isLoadingChunk.value = true;
 
     await Promise.all(
@@ -99,6 +95,7 @@ export function useVirtualPlaylist({
         loadingChunks.add(chunkStart);
         try {
           const tracks = await fetchChunk(chunkStart, chunkSize);
+          if (requestGeneration !== generation) return;
           tracks.forEach((track, i) => {
             const idx = chunkStart + i;
             if (idx < virtualTracks.value.length) {
@@ -106,12 +103,16 @@ export function useVirtualPlaylist({
             }
           });
         } finally {
-          loadingChunks.delete(chunkStart);
+          if (requestGeneration === generation) {
+            loadingChunks.delete(chunkStart);
+          }
         }
       })
     );
 
-    isLoadingChunk.value = false;
+    if (requestGeneration === generation) {
+      isLoadingChunk.value = loadingChunks.size > 0;
+    }
   }
 
   function triggerLoad(): void {
@@ -133,32 +134,49 @@ export function useVirtualPlaylist({
   }
 
   watch(containerRef, (el, _, onCleanup) => {
-    if (el) {
-      let attempts = 0;
-      const interval = setInterval(() => {
-        const scrollArea =
-          el.closest('.music-page__scroll-area') || el.closest('.music-layout__main');
-        if (scrollArea) {
-          const offset = el.offsetTop || 0;
-          const actualScroll = Math.max(0, scrollArea.scrollTop - offset);
+    if (!el) return;
 
-          // If browser restored scroll silently without firing event, sync it
-          if (Math.abs(actualScroll - scrollTop.value) > 2) {
-            scrollTop.value = actualScroll;
-            const containerHeight = scrollArea.clientHeight || window.innerHeight;
-            visibleCount.value = Math.max(10, Math.ceil(containerHeight / itemHeight));
-            triggerLoad();
-          }
+    const scrollArea =
+      (el.closest('.music-page__scroll-area') as HTMLElement | null) ||
+      (el.closest('.music-layout__main') as HTMLElement | null);
+
+    const syncDimensions = (): void => {
+      const targetArea =
+        scrollArea ||
+        (el.closest('.music-page__scroll-area') as HTMLElement | null) ||
+        (el.closest('.music-layout__main') as HTMLElement | null);
+      const containerHeight = targetArea?.clientHeight || window.innerHeight;
+      visibleCount.value = Math.max(10, Math.ceil(containerHeight / itemHeight));
+      if (targetArea) {
+        const offset = el.offsetTop || 0;
+        const actualScroll = Math.max(0, targetArea.scrollTop - offset);
+        if (Math.abs(actualScroll - scrollTop.value) > 2) {
+          scrollTop.value = actualScroll;
         }
+      }
+      triggerLoad();
+    };
 
-        attempts++;
-        if (attempts > 10) clearInterval(interval);
-      }, 100);
+    syncDimensions();
+    const rafId = requestAnimationFrame(syncDimensions);
 
-      onCleanup(() => {
-        clearInterval(interval);
+    let resizeObserver: ResizeObserver | null = null;
+    if (typeof ResizeObserver !== 'undefined' && scrollArea) {
+      resizeObserver = new ResizeObserver(() => {
+        const containerHeight = scrollArea.clientHeight || window.innerHeight;
+        const nextVisible = Math.max(10, Math.ceil(containerHeight / itemHeight));
+        if (nextVisible !== visibleCount.value) {
+          visibleCount.value = nextVisible;
+          triggerLoad();
+        }
       });
+      resizeObserver.observe(scrollArea);
     }
+
+    onCleanup(() => {
+      cancelAnimationFrame(rafId);
+      resizeObserver?.disconnect();
+    });
   });
 
   onMounted(() => {
@@ -167,7 +185,7 @@ export function useVirtualPlaylist({
   });
 
   onBeforeUnmount(() => {
-    if (debounceTimer) clearTimeout(debounceTimer);
+    resetVirtualChunks();
   });
 
   return {
@@ -177,6 +195,7 @@ export function useVirtualPlaylist({
     totalHeight,
     offsetY,
     onScroll,
+    resetVirtualChunks,
     isLoadingChunk,
     scrollTop,
     visibleCount,

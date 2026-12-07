@@ -9,11 +9,11 @@ declare global {
 
 export default defineNuxtPlugin(() => {
   if (!import.meta.client) return;
+  if (!window.AndroidMedia && !/android/i.test(navigator.userAgent)) return;
 
   const playerStore = usePlayerStore();
   const player = usePlayer();
 
-  // Listen for actions from Android MediaService
   window.addEventListener('android_media_action', (e: Event) => {
     const customEvent = e as CustomEvent<string>;
     switch (customEvent.detail) {
@@ -32,9 +32,14 @@ export default defineNuxtPlugin(() => {
     }
   });
 
-  // Watch for state changes and update Android MediaService
   watch(
-    () => [playerStore.currentTrack, playerStore.isPlaying],
+    () => [
+      playerStore.currentTrack?.videoId,
+      playerStore.currentTrack?.title,
+      playerStore.currentTrack?.artist,
+      playerStore.currentTrack?.thumbnailUrl,
+      playerStore.isPlaying
+    ],
     () => {
       if (window.AndroidMedia) {
         const track = playerStore.currentTrack;
@@ -49,7 +54,6 @@ export default defineNuxtPlugin(() => {
           window.AndroidMedia.stopService();
         }
       }
-    },
-    { deep: true }
+    }
   );
 });

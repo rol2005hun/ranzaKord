@@ -2,6 +2,7 @@ import mongoose from 'mongoose';
 import type { H3Event } from 'h3';
 
 import { PlaylistModel, type IPlaylistItem } from '../../models/Playlist';
+import { UserModel } from '../../models/User';
 import { useAppSession } from '../../utils/session';
 
 import type { ServerSession } from '../../types/auth.server.types';
@@ -148,8 +149,12 @@ export default defineEventHandler(async (event): Promise<PlaylistDetailResponse>
       ...(playlist.collaborators || [])
     ])
   );
-  const { UserModel } = await import('../../models/User');
-  const users = await UserModel.find({ sub: { $in: addedBySubs } }).lean();
+  const users =
+    addedBySubs.length > 0
+      ? await UserModel.find({ sub: { $in: addedBySubs } })
+          .select('sub name picture')
+          .lean()
+      : [];
 
   const userMap = new Map(
     users.map((u) => [u.sub, { sub: u.sub, name: u.name, picture: u.picture || '' }])

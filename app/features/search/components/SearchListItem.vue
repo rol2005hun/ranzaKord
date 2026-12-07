@@ -1,9 +1,11 @@
 <script setup lang="ts">
-import type { SearchResult } from '@/features/search/types/search.types';
+import type { SearchResult, SearchResultArtist } from '@/features/search/types/search.types';
 
-const props = defineProps<{
+interface Props {
   track: SearchResult;
-}>();
+}
+
+const props = defineProps<Props>();
 
 const { playTrack } = usePlayer();
 const playlistsStore = usePlaylistsStore();
@@ -86,10 +88,12 @@ function onClick() {
   }
 }
 
-function resolveArtists(track: SearchResult): { name: string; id?: string }[] {
-  const separatorRe = /,\s*|\s+feat\.\s+|\s+ft\.\s+|\s+&\s+/i;
+const SEPARATOR_RE = /,\s*|\s+feat\.\s+|\s+ft\.\s+|\s+&\s+/i;
+
+const resolvedArtists = computed<SearchResultArtist[]>(() => {
+  const track = props.track;
   const parts = (track.artist || '')
-    .split(separatorRe)
+    .split(SEPARATOR_RE)
     .map((s) => s.trim())
     .filter(Boolean);
 
@@ -107,7 +111,7 @@ function resolveArtists(track: SearchResult): { name: string; id?: string }[] {
   }
 
   return parts.map((name) => ({ name: formatArtistName(name) }));
-}
+});
 </script>
 
 <template>
@@ -152,17 +156,17 @@ function resolveArtists(track: SearchResult): { name: string; id?: string }[] {
       <p class="search-list-item__subtitle">
         <span v-if="track.type === 'song'">
           {{ $t('search.list.song') }}
-          <template v-if="resolveArtists(track).length > 0 || track.artist">
+          <template v-if="resolvedArtists.length > 0 || track.artist">
             •
-            <template v-if="resolveArtists(track).length > 0">
-              <template v-for="(artist, index) in resolveArtists(track)" :key="index">
+            <template v-if="resolvedArtists.length > 0">
+              <template v-for="(artist, index) in resolvedArtists" :key="index">
                 <NuxtLink
                   :to="`/artist/${encodeURIComponent(artist.id || artist.name)}`"
                   class="artist-link"
                   @click.stop>
                   {{ artist.name }}
                 </NuxtLink>
-                <span v-if="index < resolveArtists(track).length - 1">,&nbsp;</span>
+                <span v-if="index < resolvedArtists.length - 1">,&nbsp;</span>
               </template>
             </template>
             <template v-else>
@@ -186,17 +190,17 @@ function resolveArtists(track: SearchResult): { name: string; id?: string }[] {
         <span v-else-if="track.type === 'artist'">{{ $t('search.list.artist') }}</span>
         <span v-else-if="track.type === 'album'">
           {{ $t('search.list.album') }}
-          <template v-if="resolveArtists(track).length > 0 || track.artist">
+          <template v-if="resolvedArtists.length > 0 || track.artist">
             •
-            <template v-if="resolveArtists(track).length > 0">
-              <template v-for="(artist, index) in resolveArtists(track)" :key="index">
+            <template v-if="resolvedArtists.length > 0">
+              <template v-for="(artist, index) in resolvedArtists" :key="index">
                 <NuxtLink
                   :to="`/artist/${encodeURIComponent(artist.id || artist.name)}`"
                   class="artist-link"
                   @click.stop>
                   {{ artist.name }}
                 </NuxtLink>
-                <span v-if="index < resolveArtists(track).length - 1">,&nbsp;</span>
+                <span v-if="index < resolvedArtists.length - 1">,&nbsp;</span>
               </template>
             </template>
             <template v-else>

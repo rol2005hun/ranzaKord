@@ -12,11 +12,10 @@ const { drawVisualizer } = useCanvasVisualizer();
 const canvasRef = ref<HTMLCanvasElement | null>(null);
 const containerRef = ref<HTMLElement | null>(null);
 
-let animId: number;
-let ro: ResizeObserver;
+let animId: number | null = null;
+let ro: ResizeObserver | null = null;
 let dataArray = new Uint8Array(0);
 
-// Sync theme colors so canvas visualizer knows what to draw
 let primaryH = '0';
 let primaryS = '0';
 
@@ -47,8 +46,28 @@ function handleResize() {
   canvas.style.height = `${height}px`;
 }
 
+function stopMiniCanvas() {
+  if (animId !== null) {
+    cancelAnimationFrame(animId);
+    animId = null;
+  }
+}
+
+function syncMiniCanvas() {
+  if (layoutStore.isMiniPlayer && player.isPlaying.value) {
+    if (animId === null) {
+      animId = requestAnimationFrame(drawFrame);
+    }
+  } else {
+    stopMiniCanvas();
+  }
+}
+
 function drawFrame() {
-  if (!layoutStore.isMiniPlayer) return;
+  if (!layoutStore.isMiniPlayer || !player.isPlaying.value) {
+    stopMiniCanvas();
+    return;
+  }
 
   const canvas = canvasRef.value;
   if (!canvas) {
@@ -91,6 +110,26 @@ function drawFrame() {
   animId = requestAnimationFrame(drawFrame);
 }
 
+watch(
+  () => player.isPlaying.value,
+  () => {
+    if (import.meta.client) {
+      syncMiniCanvas();
+    }
+  }
+);
+
+watch(
+  () => [themeStore.themeId, themeStore.currentCustomPalette],
+  () => {
+    if (import.meta.client && layoutStore.isMiniPlayer) {
+      nextTick(() => {
+        syncThemeColors();
+      });
+    }
+  }
+);
+
 const displayTrack = computed(() => player.currentTrack.value);
 const isPinned = ref(true);
 const previousVolume = ref(1);
@@ -122,7 +161,7 @@ async function togglePin(): Promise<void> {
     const { getCurrentWindow } = await import('@tauri-apps/api/window');
     await getCurrentWindow().setAlwaysOnTop(next);
   } catch {
-    // Ignore if not in Tauri
+    void 0;
   }
 }
 const progress = computed(() => {
@@ -142,7 +181,7 @@ async function closeApp() {
     const { getCurrentWindow } = await import('@tauri-apps/api/window');
     await getCurrentWindow().close();
   } catch {
-    // Ignore error if not in Tauri
+    void 0;
   }
 }
 
@@ -159,12 +198,11 @@ watch(
             ro.observe(containerRef.value);
           }
           handleResize();
-          if (animId) cancelAnimationFrame(animId);
-          animId = requestAnimationFrame(drawFrame);
+          syncMiniCanvas();
         });
       } else {
         document.body.style.overflow = '';
-        if (animId) cancelAnimationFrame(animId);
+        stopMiniCanvas();
         if (containerRef.value && ro) {
           ro.unobserve(containerRef.value);
         }

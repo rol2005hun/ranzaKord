@@ -7,6 +7,19 @@ import type {
 import type { ArtistDetail } from '@/features/search/types/search.types';
 
 const insightCache = new Map<string, ArtistInsight>();
+const MAX_INSIGHT_CACHE_ENTRIES = 50;
+
+function storeInsightCache(key: string, value: ArtistInsight): void {
+  if (insightCache.has(key)) {
+    insightCache.delete(key);
+  } else if (insightCache.size >= MAX_INSIGHT_CACHE_ENTRIES) {
+    const oldestKey = insightCache.keys().next().value;
+    if (oldestKey !== undefined) {
+      insightCache.delete(oldestKey);
+    }
+  }
+  insightCache.set(key, value);
+}
 
 export function useFullscreenArtistInsights() {
   const player = usePlayer();
@@ -52,7 +65,11 @@ export function useFullscreenArtistInsights() {
   ): Promise<ArtistInsight> {
     const cacheKey = `${id || ''}::${name.toLowerCase()}::${targetLang}`;
     const cached = insightCache.get(cacheKey);
-    if (cached) return cached;
+    if (cached) {
+      insightCache.delete(cacheKey);
+      insightCache.set(cacheKey, cached);
+      return cached;
+    }
 
     const artistQuery = encodeURIComponent(id || name);
     const extrasQuery = encodeURIComponent(name);
@@ -97,7 +114,7 @@ export function useFullscreenArtistInsights() {
       externalLinks: extras?.externalLinks || []
     };
 
-    insightCache.set(cacheKey, insight);
+    storeInsightCache(cacheKey, insight);
     return insight;
   }
 

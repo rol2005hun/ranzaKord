@@ -1,12 +1,13 @@
 <script setup lang="ts">
-import { ref, watch } from 'vue';
-import type { UserProfileMin } from '../types/playlists.types';
+import type { UserProfileMin } from '@/features/playlists/types/playlists.types';
 
-const props = defineProps<{
+interface Props {
   modelValue: boolean;
   playlistId: string;
   collaborators: UserProfileMin[];
-}>();
+}
+
+const props = defineProps<Props>();
 
 const emit = defineEmits<{
   (e: 'update:modelValue', value: boolean): void;
@@ -20,33 +21,50 @@ const isSaving = ref(false);
 const toast = useToast();
 const { t } = useI18n();
 
-const searchUsers = async () => {
-  if (searchQuery.value.length < 2) {
+let searchRequestId = 0;
+
+const searchUsers = async (): Promise<void> => {
+  const currentQuery = searchQuery.value;
+  if (currentQuery.length < 2) {
+    searchRequestId++;
+    isSearching.value = false;
     searchResults.value = [];
     return;
   }
+  const requestId = ++searchRequestId;
   isSearching.value = true;
   try {
     const res = await $fetch<{ users: UserProfileMin[] }>(
-      `/api/user/search?q=${encodeURIComponent(searchQuery.value)}`
+      `/api/user/search?q=${encodeURIComponent(currentQuery)}`
     );
-    // Filter out users who are already collaborators
-    searchResults.value = res.users.filter(
-      (u) => !props.collaborators.some((c) => c.sub === u.sub)
-    );
+    if (requestId !== searchRequestId) return;
+    const existingSubs = new Set(props.collaborators.map((c) => c.sub));
+    searchResults.value = res.users.filter((u) => !existingSubs.has(u.sub));
   } catch {
-    toast.danger('Hiba a keresés során');
+    if (requestId === searchRequestId) {
+      toast.danger('Hiba a keresés során');
+    }
   } finally {
-    isSearching.value = false;
+    if (requestId === searchRequestId) {
+      isSearching.value = false;
+    }
   }
 };
 
-let searchTimeout: ReturnType<typeof setTimeout>;
+let searchTimeout: ReturnType<typeof setTimeout> | null = null;
 watch(searchQuery, () => {
-  clearTimeout(searchTimeout);
+  if (searchTimeout) clearTimeout(searchTimeout);
   searchTimeout = setTimeout(() => {
-    searchUsers();
+    void searchUsers();
   }, 300);
+});
+
+onBeforeUnmount(() => {
+  searchRequestId++;
+  if (searchTimeout) {
+    clearTimeout(searchTimeout);
+    searchTimeout = null;
+  }
 });
 
 const addCollaborator = async (sub: string) => {

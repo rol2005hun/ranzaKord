@@ -135,6 +135,12 @@ export default defineNuxtConfig({
     },
     compressPublicAssets: { gzip: true, brotli: true },
     minify: true,
+    storage: {
+      cache: {
+        driver: 'lruCache',
+        max: 1000
+      }
+    },
     externals: {
       external: ['mongoose']
     }

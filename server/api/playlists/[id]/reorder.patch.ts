@@ -1,3 +1,5 @@
+import mongoose from 'mongoose';
+
 import { PlaylistModel } from '../../../models/Playlist';
 import { useAppSession } from '../../../utils/session';
 
@@ -17,6 +19,13 @@ export default defineEventHandler(async (event) => {
     throw createError({
       statusCode: 400,
       message: 'Playlist ID is required'
+    });
+  }
+
+  if (!mongoose.isValidObjectId(id)) {
+    throw createError({
+      statusCode: 404,
+      message: 'Playlist not found'
     });
   }
 

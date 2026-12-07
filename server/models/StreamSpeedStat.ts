@@ -27,6 +27,7 @@ const streamSpeedStatSchema = new Schema<IStreamSpeedStat>(
 );
 
 streamSpeedStatSchema.index({ createdAt: -1 });
+streamSpeedStatSchema.index({ createdAt: 1 }, { expireAfterSeconds: 14 * 24 * 60 * 60 });
 
 export const StreamSpeedStat: Model<IStreamSpeedStat> =
   mongoose.models['StreamSpeedStat'] ??

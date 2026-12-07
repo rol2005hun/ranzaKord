@@ -60,5 +60,8 @@ const playlistSchema = new Schema<IPlaylist>(
   { timestamps: true }
 );
 
+playlistSchema.index({ userId: 1, updatedAt: -1 });
+playlistSchema.index({ collaborators: 1, updatedAt: -1 });
+
 export const PlaylistModel: Model<IPlaylist> =
   mongoose.models['Playlist'] ?? mongoose.model<IPlaylist>('Playlist', playlistSchema);

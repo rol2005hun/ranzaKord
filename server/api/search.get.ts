@@ -1,11 +1,12 @@
 import { UserModel } from '../models/User';
+import { escapeRegExp } from '../utils/origin';
+import { useAppSession } from '../utils/session';
+
 import type {
   CategorizedSearchResults,
   SearchResult,
   SearchResultType
 } from '../../app/features/search/types/search.types';
-
-import { useAppSession } from '../utils/session';
 
 export default defineEventHandler(
   async (event): Promise<CategorizedSearchResults | SearchResult[]> => {
@@ -312,10 +313,11 @@ export default defineEventHandler(
     };
 
     if (type === 'profile') {
+      const escapedQuery = escapeRegExp(q.trim());
       const dbUsers = await UserModel.find({
         isPublicProfile: { $ne: false },
         sub: { $ne: currentUserSub },
-        name: { $regex: q.trim(), $options: 'i' }
+        name: { $regex: escapedQuery, $options: 'i' }
       })
         .select('sub name picture')
         .limit(20)
@@ -356,6 +358,17 @@ export default defineEventHandler(
       albums: [],
       profiles: []
     };
+
+    const escapedQuery = escapeRegExp(q.trim());
+    const dbUsersPromise = UserModel.find({
+      isPublicProfile: { $ne: false },
+      sub: { $ne: currentUserSub },
+      name: { $regex: escapedQuery, $options: 'i' }
+    })
+      .select('sub name picture')
+      .limit(5)
+      .lean()
+      .catch(() => []);
 
     try {
       const results = await innertube.music.search(q.trim());
@@ -411,14 +424,7 @@ export default defineEventHandler(
       void 0;
     }
 
-    const dbUsers = await UserModel.find({
-      isPublicProfile: { $ne: false },
-      sub: { $ne: currentUserSub },
-      name: { $regex: q.trim(), $options: 'i' }
-    })
-      .select('sub name picture')
-      .limit(5)
-      .lean();
+    const dbUsers = await dbUsersPromise;
 
     response.profiles = dbUsers.map((u) => ({
       id: u.sub,

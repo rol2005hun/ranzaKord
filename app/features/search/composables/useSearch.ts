@@ -1,13 +1,16 @@
+import { onScopeDispose } from 'vue';
+
 import type {
-  SearchResult,
   CategorizedSearchResults,
+  SearchResult,
   SearchResultType
-} from '../types/search.types';
+} from '@/features/search/types/search.types';
 
 const searchCache = new Map<string, CategorizedSearchResults | SearchResult[]>();
 const MAX_CACHE_SIZE = 20;
+let activeSearchGeneration = 0;
 
-export function clearSearchCache() {
+export function clearSearchCache(): void {
   searchCache.clear();
 }
 
@@ -16,7 +19,24 @@ export function useSearch() {
 
   let debounceTimer: ReturnType<typeof setTimeout> | null = null;
 
-  async function search(q: string, type: 'all' | SearchResultType = 'all', immediate = false) {
+  onScopeDispose(() => {
+    if (debounceTimer) {
+      clearTimeout(debounceTimer);
+      debounceTimer = null;
+    }
+  });
+
+  async function search(
+    q: string,
+    type: 'all' | SearchResultType = 'all',
+    immediate = false
+  ): Promise<void> {
+    const requestGeneration = ++activeSearchGeneration;
+    if (debounceTimer) {
+      clearTimeout(debounceTimer);
+      debounceTimer = null;
+    }
+
     store.setQuery(q);
     store.setSearchType(type);
     store.clearResults();
@@ -27,14 +47,15 @@ export function useSearch() {
     }
 
     store.setLoading(true);
-    if (debounceTimer) clearTimeout(debounceTimer);
 
-    const performSearch = async () => {
+    const performSearch = async (): Promise<void> => {
+      if (requestGeneration !== activeSearchGeneration) return;
       store.setError(null);
 
       const authStore = useAuthStore();
       if (authStore.currentUser?.isDemo) {
         const { DEMO_TRACKS } = await import('@/features/core/utils/demoData');
+        if (requestGeneration !== activeSearchGeneration) return;
         const lowerQ = q.toLowerCase();
         const filtered = DEMO_TRACKS.filter(
           (t) => t.title.toLowerCase().includes(lowerQ) || t.artist.toLowerCase().includes(lowerQ)
@@ -73,6 +94,10 @@ export function useSearch() {
 
         if (searchCache.has(fetchUrl)) {
           const cachedData = searchCache.get(fetchUrl);
+          if (cachedData !== undefined) {
+            searchCache.delete(fetchUrl);
+            searchCache.set(fetchUrl, cachedData);
+          }
           if (type === 'all') {
             store.setCategorizedResults(cachedData as CategorizedSearchResults);
           } else {
@@ -82,6 +107,7 @@ export function useSearch() {
         }
 
         const data = await $fetch<CategorizedSearchResults | SearchResult[]>(fetchUrl);
+        if (requestGeneration !== activeSearchGeneration) return;
 
         if (typeof data !== 'object' || data === null) {
           store.setError('Search failed. Please try again.');
@@ -110,21 +136,32 @@ export function useSearch() {
           store.setResults(arr);
         }
       } catch {
-        store.setError('Search failed. Please try again.');
+        if (requestGeneration === activeSearchGeneration) {
+          store.setError('Search failed. Please try again.');
+        }
       } finally {
-        store.setLoading(false);
+        if (requestGeneration === activeSearchGeneration) {
+          store.setLoading(false);
+        }
       }
     };
 
     if (immediate) {
-      performSearch();
+      await performSearch();
     } else {
-      debounceTimer = setTimeout(performSearch, 350);
+      debounceTimer = setTimeout(() => {
+        void performSearch();
+      }, 350);
     }
   }
 
-  function clear() {
-    if (debounceTimer) clearTimeout(debounceTimer);
+  function clear(): void {
+    activeSearchGeneration++;
+    if (debounceTimer) {
+      clearTimeout(debounceTimer);
+      debounceTimer = null;
+    }
+    store.setLoading(false);
     store.clearResults();
     store.setQuery('');
   }

@@ -33,8 +33,14 @@ export function useGlobalShortcuts() {
     }
   }
 
-  async function registerShortcuts() {
-    if (!import.meta.client) return;
+  let shortcutTaskChain: Promise<void> = Promise.resolve();
+
+  function isMobileDevice(): boolean {
+    return typeof navigator !== 'undefined' && /android|ios|iphone|ipad/i.test(navigator.userAgent);
+  }
+
+  async function doRegisterShortcuts() {
+    if (!import.meta.client || isMobileDevice()) return;
     try {
       if (!(await isTauri())) {
         window.removeEventListener('keydown', handleWebKeydown);
@@ -73,8 +79,13 @@ export function useGlobalShortcuts() {
     }
   }
 
-  async function cleanupShortcuts() {
-    if (!import.meta.client) return;
+  function registerShortcuts(): Promise<void> {
+    shortcutTaskChain = shortcutTaskChain.then(() => doRegisterShortcuts()).catch(() => {});
+    return shortcutTaskChain;
+  }
+
+  async function doCleanupShortcuts() {
+    if (!import.meta.client || isMobileDevice()) return;
     try {
       if (await isTauri()) {
         await unregisterAll();
@@ -84,6 +95,11 @@ export function useGlobalShortcuts() {
     } catch (error) {
       console.error('Failed to unregister global shortcuts:', error);
     }
+  }
+
+  function cleanupShortcuts(): Promise<void> {
+    shortcutTaskChain = shortcutTaskChain.then(() => doCleanupShortcuts()).catch(() => {});
+    return shortcutTaskChain;
   }
 
   onMounted(() => {

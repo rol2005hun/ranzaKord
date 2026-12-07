@@ -9,6 +9,7 @@ import type { OfflineTrack, DownloadStatus } from '../types/offline.types';
 import type { Track } from '@/features/player/types/player.types';
 
 const DOWNLOAD_CHUNK_SIZE = 2 * 1024 * 1024;
+const MAX_OBJECT_URL_CACHE_SIZE = 4;
 
 function parseContentRangeTotal(header: string | null): number {
   if (!header) return 0;
@@ -61,11 +62,26 @@ export const useOfflineStore = defineStore('offline', () => {
   }
 
   async function getObjectUrl(videoId: string): Promise<string | undefined> {
-    if (objectUrlCache.has(videoId)) return objectUrlCache.get(videoId);
+    const existing = objectUrlCache.get(videoId);
+    if (existing) {
+      objectUrlCache.delete(videoId);
+      objectUrlCache.set(videoId, existing);
+      return existing;
+    }
     try {
       const blob = await getTrackBlob(videoId);
       if (!blob) return undefined;
       const url = URL.createObjectURL(blob);
+      if (objectUrlCache.size >= MAX_OBJECT_URL_CACHE_SIZE) {
+        const oldestKey = objectUrlCache.keys().next().value;
+        if (oldestKey !== undefined) {
+          const oldestUrl = objectUrlCache.get(oldestKey);
+          objectUrlCache.delete(oldestKey);
+          if (oldestUrl) {
+            URL.revokeObjectURL(oldestUrl);
+          }
+        }
+      }
       objectUrlCache.set(videoId, url);
       return url;
     } catch (e) {
@@ -160,6 +176,7 @@ export const useOfflineStore = defineStore('offline', () => {
       }
 
       const blob = new Blob(chunks as BlobPart[], { type: mimeType });
+      chunks.length = 0;
 
       const meta: OfflineTrack = {
         videoId: track.videoId,
@@ -182,6 +199,7 @@ export const useOfflineStore = defineStore('offline', () => {
       } catch (e) {
         console.warn('Failed to save track:', e);
         downloadStatuses.value[track.videoId] = 'error';
+        return;
       }
 
       if (objectUrlCache.has(track.videoId)) {

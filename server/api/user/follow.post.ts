@@ -1,7 +1,7 @@
-import type { ServerSession } from '../../types/auth.server.types';
 import { UserModel } from '../../models/User';
-import type { Types } from 'mongoose';
 import { useAppSession } from '../../utils/session';
+
+import type { ServerSession } from '../../types/auth.server.types';
 
 export default defineEventHandler(async (event) => {
   const session = await useAppSession(event);
@@ -17,39 +17,35 @@ export default defineEventHandler(async (event) => {
     throw createError({ statusCode: 400, message: 'Invalid request' });
   }
 
-  if (body.targetSub === sessionData.user.sub) {
+  const currentSub = sessionData.user.sub;
+  if (body.targetSub === currentSub) {
     throw createError({ statusCode: 400, message: 'Cannot follow yourself' });
   }
 
-  const currentUser = await UserModel.findOne({ sub: sessionData.user.sub });
-  const targetUser = await UserModel.findOne({ sub: body.targetSub });
+  const [currentUser, targetUser] = await Promise.all([
+    UserModel.findOne({ sub: currentSub }).select('sub').lean(),
+    UserModel.findOne({ sub: body.targetSub }).select('sub isPublicProfile').lean()
+  ]);
 
   if (!currentUser || !targetUser) {
     throw createError({ statusCode: 404, message: 'User not found' });
   }
 
-  if (!targetUser.isPublicProfile) {
+  if (targetUser.isPublicProfile === false && body.action === 'follow') {
     throw createError({ statusCode: 403, message: 'Profile is private' });
   }
 
   if (body.action === 'follow') {
-    if (!targetUser.followers?.includes(currentUser.sub)) {
-      targetUser.followers?.push(currentUser.sub);
-    }
-    if (!currentUser.following?.includes(targetUser.sub)) {
-      currentUser.following?.push(targetUser.sub);
-    }
+    await Promise.all([
+      UserModel.updateOne({ sub: targetUser.sub }, { $addToSet: { followers: currentSub } }),
+      UserModel.updateOne({ sub: currentSub }, { $addToSet: { following: targetUser.sub } })
+    ]);
   } else {
-    if (targetUser.followers && Array.isArray(targetUser.followers)) {
-      (targetUser.followers as Types.Array<string>).pull(currentUser.sub);
-    }
-    if (currentUser.following && Array.isArray(currentUser.following)) {
-      (currentUser.following as Types.Array<string>).pull(targetUser.sub);
-    }
+    await Promise.all([
+      UserModel.updateOne({ sub: targetUser.sub }, { $pull: { followers: currentSub } }),
+      UserModel.updateOne({ sub: currentSub }, { $pull: { following: targetUser.sub } })
+    ]);
   }
-
-  await targetUser.save();
-  await currentUser.save();
 
   return { success: true };
 });

@@ -42,3 +42,14 @@ export interface ArtistInsight {
   externalLinks: ArtistExternalLink[];
   isLoading?: boolean;
 }
+
+export interface FormattedConcertDate {
+  month: string;
+  day: string;
+  time: string;
+}
+
+export interface FormattedArtistConcert extends ArtistConcert {
+  formattedDate: FormattedConcertDate;
+  locationLabel: string;
+}

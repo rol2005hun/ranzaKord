@@ -1,5 +1,33 @@
-import type { ServerSession } from '../../types/auth.server.types';
 import { UserModel } from '../../models/User';
+
+import type { ServerSession } from '../../types/auth.server.types';
+
+const ALLOWED_SETTINGS_KEYS = new Set<string>([
+  'crossfadeEnabled',
+  'crossfadeDuration',
+  'crossfadeType',
+  'isKaraoke',
+  'isAudioReactiveLyrics',
+  'isAdaptiveThemeEnabled',
+  'theme',
+  'customColor',
+  'customColors',
+  'visualizerStyle',
+  'eqEnabled',
+  'eqPreset',
+  'eqBands',
+  'playbackOrder',
+  'isSlowedReverb',
+  'isNightcore',
+  'reverbPreset',
+  'isSpatialAudio',
+  'isStereoWidener',
+  'bassBoostEnabled',
+  'playbackSpeed',
+  'preservesPitch',
+  'sponsorBlockEnabled',
+  'globalShortcutsEnabled'
+]);
 
 export default defineEventHandler(async (event) => {
   const { t } = useServerTranslation(event);
@@ -15,32 +43,43 @@ export default defineEventHandler(async (event) => {
     throw createError({ statusCode: 401, message: t('core.errors.unauthorized') });
   }
 
-  const body = await readBody(event);
+  const body = await readBody<Record<string, unknown>>(event);
 
-  if (!body || typeof body !== 'object') {
+  if (!body || typeof body !== 'object' || Array.isArray(body)) {
     throw createError({ statusCode: 400, message: 'Invalid payload' });
   }
 
-  const user = await UserModel.findOne({ sub: sessionData.user.sub });
+  const updates: Record<string, unknown> = {};
+
+  if ('isPublicProfile' in body) {
+    updates['isPublicProfile'] = Boolean(body.isPublicProfile);
+  }
+  if ('showPlaylists' in body) {
+    updates['showPlaylists'] = Boolean(body.showPlaylists);
+  }
+
+  for (const [key, value] of Object.entries(body)) {
+    if (ALLOWED_SETTINGS_KEYS.has(key) && value !== undefined) {
+      updates[`settings.${key}`] = value;
+    }
+  }
+
+  const user =
+    Object.keys(updates).length > 0
+      ? await UserModel.findOneAndUpdate(
+          { sub: sessionData.user.sub },
+          { $set: updates },
+          { returnDocument: 'after' }
+        )
+          .select('settings isPublicProfile showPlaylists')
+          .lean()
+      : await UserModel.findOne({ sub: sessionData.user.sub })
+          .select('settings isPublicProfile showPlaylists')
+          .lean();
+
   if (!user) {
     throw createError({ statusCode: 404, message: 'User not found' });
   }
-
-  if ('isPublicProfile' in body) {
-    user.isPublicProfile = Boolean(body.isPublicProfile);
-    delete body.isPublicProfile;
-  }
-  if ('showPlaylists' in body) {
-    user.showPlaylists = Boolean(body.showPlaylists);
-    delete body.showPlaylists;
-  }
-
-  user.settings = {
-    ...user.settings,
-    ...body
-  };
-
-  await user.save();
 
   return {
     success: true,

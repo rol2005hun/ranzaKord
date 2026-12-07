@@ -14,7 +14,12 @@ export default defineEventHandler(async (event) => {
 
   const body = await readBody<{ videoId?: string; currentTime?: number }>(event);
 
-  if (!body || typeof body.videoId !== 'string' || typeof body.currentTime !== 'number') {
+  if (
+    !body ||
+    typeof body.videoId !== 'string' ||
+    typeof body.currentTime !== 'number' ||
+    !Number.isFinite(body.currentTime)
+  ) {
     throw createError({ statusCode: 400, message: t('player.errors.invalidPayload') });
   }
 
@@ -25,11 +30,9 @@ export default defineEventHandler(async (event) => {
       { sub: sessionData.user.sub },
       {
         $set: {
-          lastPlayback: {
-            videoId,
-            currentTime,
-            updatedAt: new Date()
-          }
+          'lastPlayback.videoId': videoId,
+          'lastPlayback.currentTime': currentTime,
+          'lastPlayback.updatedAt': new Date()
         }
       }
     );

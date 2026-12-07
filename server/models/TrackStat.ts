@@ -24,6 +24,8 @@ const trackStatSchema = new Schema<ITrackStat>(
 );
 
 trackStatSchema.index({ userId: 1, trackId: 1 }, { unique: true });
+trackStatSchema.index({ userId: 1, playCount: -1, totalListening: -1 });
+trackStatSchema.index({ lastPlayedAt: -1, userId: 1 });
 
 export const TrackStatModel: Model<ITrackStat> =
   mongoose.models['TrackStat'] ?? mongoose.model<ITrackStat>('TrackStat', trackStatSchema);

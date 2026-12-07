@@ -6,8 +6,13 @@ export default defineNuxtPlugin(async (nuxtApp) => {
   }
 
   const { onOpenUrl, getCurrent } = await import('@tauri-apps/plugin-deep-link');
+  const processedUrls = new Set<string>();
 
   const processUrl = async (urlText: string) => {
+    if (!urlText || processedUrls.has(urlText)) {
+      return;
+    }
+
     try {
       const url = new URL(urlText);
 
@@ -27,13 +32,14 @@ export default defineNuxtPlugin(async (nuxtApp) => {
         return;
       }
 
+      processedUrls.add(urlText);
+
       if (remember) {
         localStorage.setItem('auth_token', token);
       } else {
         sessionStorage.setItem('auth_token', token);
       }
 
-      // Run within Nuxt context to ensure Pinia and Router work
       await nuxtApp.runWithContext(async () => {
         const { fetchUser, isAuthenticated } = useAuth();
         await fetchUser();
@@ -50,34 +56,36 @@ export default defineNuxtPlugin(async (nuxtApp) => {
     }
   };
 
-  // Register the official Tauri deep link listener (Mac, Android, iOS, Windows with single-instance)
   let unlistenOpenUrl: (() => void) | null = null;
   try {
-    unlistenOpenUrl = await onOpenUrl((urls: string[]) => {
+    unlistenOpenUrl = await onOpenUrl(async (urls: string[]) => {
       for (const url of urls) {
-        processUrl(url);
+        await processUrl(url);
       }
-    });
-    window.addEventListener('beforeunload', () => {
-      unlistenOpenUrl?.();
-      unlistenOpenUrl = null;
     });
   } catch (e) {
     console.error('[DEEP_LINK] Failed to register onOpenUrl listener:', e);
   }
 
-  // 3. Fallback: Native Android evaluateJavascript Bridge!
-  // This is the ultimate fallback: MainActivity.kt directly injects a CustomEvent ('android_intent')
-  // into the WebView when onNewIntent is triggered, completely bypassing Tauri's event system!
-  window.addEventListener('android_intent', async (e: Event) => {
+  try {
+    const initialUrls = await getCurrent();
+    if (initialUrls && initialUrls.length > 0) {
+      for (const urlText of initialUrls) {
+        await processUrl(urlText);
+      }
+    }
+  } catch {
+    void 0;
+  }
+
+  const onAndroidIntent = async (e: Event) => {
     const event = e as CustomEvent<string>;
     if (event.detail && typeof event.detail === 'string') {
       await processUrl(event.detail);
     }
-  });
+  };
 
-  // 4. Manually check for deep links when app resumes focus
-  window.addEventListener('focus', async () => {
+  const onFocus = async () => {
     try {
       const urls = await getCurrent();
       if (urls && urls.length > 0) {
@@ -86,7 +94,16 @@ export default defineNuxtPlugin(async (nuxtApp) => {
         }
       }
     } catch {
-      // Ignore
+      void 0;
     }
+  };
+
+  window.addEventListener('android_intent', onAndroidIntent);
+  window.addEventListener('focus', onFocus);
+  window.addEventListener('beforeunload', () => {
+    unlistenOpenUrl?.();
+    unlistenOpenUrl = null;
+    window.removeEventListener('android_intent', onAndroidIntent);
+    window.removeEventListener('focus', onFocus);
   });
 });

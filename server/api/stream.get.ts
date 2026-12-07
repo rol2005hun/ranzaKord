@@ -1,6 +1,6 @@
 import { StreamSpeedStat } from '../models/StreamSpeedStat';
 import { mintPoTokenForVideo } from '../utils/botguard';
-import { createInnertube, resetAnonymousInnertube } from '../utils/innertube';
+import { createInnertube } from '../utils/innertube';
 
 import type { H3Event } from 'h3';
 import type { Innertube } from 'youtubei.js';
@@ -39,6 +39,7 @@ interface DecipherResult {
 
 interface StreamFetchResult {
   res: Response | null;
+  abortController?: AbortController;
   statusText?: string;
   isFatalError?: boolean;
   isRangeNotSatisfiable?: boolean;
@@ -65,11 +66,44 @@ interface CandidateFormat {
 const streamCache = new Map<string, CachedStream>();
 const inFlightDiscovery = new Map<string, Promise<CachedStream | null>>();
 const recentHitLogTimestamps = new Map<string, number>();
+const MAX_STREAM_CACHE_ENTRIES = 1500;
 const STREAM_CACHE_TTL = 2 * 60 * 60 * 1000;
 const HIT_LOG_DEDUPE_MS = 15_000;
 const CHUNK_SIZE = 2 * 1024 * 1024;
 const CLIENT_TIMEOUT_MS = 5000;
 const STREAM_CONNECT_TIMEOUT_MS = 6000;
+
+function getCachedStreamEntry(key: string): CachedStream | undefined {
+  const entry = streamCache.get(key);
+  if (!entry) return undefined;
+  if (Date.now() >= entry.expiresAt) {
+    streamCache.delete(key);
+    return undefined;
+  }
+  streamCache.delete(key);
+  streamCache.set(key, entry);
+  return entry;
+}
+
+function setCachedStreamEntry(key: string, entry: CachedStream): void {
+  if (streamCache.has(key)) {
+    streamCache.delete(key);
+  } else if (streamCache.size >= MAX_STREAM_CACHE_ENTRIES) {
+    const now = Date.now();
+    for (const [k, v] of streamCache.entries()) {
+      if (now >= v.expiresAt) {
+        streamCache.delete(k);
+      }
+    }
+    if (streamCache.size >= MAX_STREAM_CACHE_ENTRIES) {
+      const oldestKey = streamCache.keys().next().value;
+      if (oldestKey !== undefined) {
+        streamCache.delete(oldestKey);
+      }
+    }
+  }
+  streamCache.set(key, entry);
+}
 
 function isPlayableFormat(format: CandidateFormat): boolean {
   const raw = format as unknown as { signature_cipher?: string; cipher?: string };
@@ -150,8 +184,13 @@ const IOS_USER_AGENT = 'com.google.ios.youtube/19.09.3 (iPhone16,2; U; CPU iOS 1
 async function fetchYouTubeStream(
   url: string,
   client: ClientType,
-  range: ByteRange
+  range: ByteRange,
+  externalSignal?: AbortSignal
 ): Promise<StreamFetchResult> {
+  if (externalSignal?.aborted) {
+    return { res: null, statusText: 'Aborted' };
+  }
+
   const rangeHeader = `bytes=${range.start}-${range.end}`;
 
   let userAgent = DEFAULT_USER_AGENT;
@@ -177,26 +216,52 @@ async function fetchYouTubeStream(
   }
 
   for (let attempt = 0; attempt < 2; attempt++) {
+    if (externalSignal?.aborted) {
+      return { res: null, statusText: 'Aborted' };
+    }
+
+    const upstreamController = new AbortController();
+    const onExternalAbort = (): void => {
+      upstreamController.abort();
+    };
+    externalSignal?.addEventListener('abort', onExternalAbort, { once: true });
+
+    const connectTimer = setTimeout(() => {
+      upstreamController.abort(new Error('Stream connect timeout'));
+    }, STREAM_CONNECT_TIMEOUT_MS);
+
     try {
       const res = await fetch(url, {
         method: 'GET',
         headers,
-        signal: AbortSignal.timeout(STREAM_CONNECT_TIMEOUT_MS)
+        signal: upstreamController.signal
       });
+      clearTimeout(connectTimer);
+
       if (res.status === 200 || res.status === 206) {
-        return { res };
+        if (externalSignal) {
+          externalSignal.removeEventListener('abort', onExternalAbort);
+        }
+        return { res, abortController: upstreamController };
       }
+
+      externalSignal?.removeEventListener('abort', onExternalAbort);
       if (res.status === 416) {
-        res.body?.cancel();
+        res.body?.cancel().catch(() => {});
         return { res: null, statusText: 'Range Not Satisfiable', isRangeNotSatisfiable: true };
       }
       if (res.status === 403 || res.status === 410) {
         const statusText = `HTTP ${res.status} ${res.statusText}`;
-        res.body?.cancel();
+        res.body?.cancel().catch(() => {});
         return { res: null, statusText, isFatalError: true };
       }
-      res.body?.cancel();
+      res.body?.cancel().catch(() => {});
     } catch (err) {
+      clearTimeout(connectTimer);
+      externalSignal?.removeEventListener('abort', onExternalAbort);
+      if (externalSignal?.aborted) {
+        return { res: null, statusText: 'Aborted' };
+      }
       if (attempt === 1) {
         return { res: null, statusText: err instanceof Error ? err.message : String(err) };
       }
@@ -211,7 +276,8 @@ async function pipeUpstreamResponse(
   upstreamRes: Response,
   range?: ByteRange,
   contentLength?: number,
-  cachedEntry?: CachedStream
+  cachedEntry?: CachedStream,
+  upstreamAbort?: AbortController
 ): Promise<unknown> {
   const isRangedRequest = Boolean(range);
   const responseStatus = isRangedRequest ? 206 : upstreamRes.status;
@@ -261,6 +327,17 @@ async function pipeUpstreamResponse(
   if (!upstreamRes.body) {
     return send(event, '');
   }
+
+  if (upstreamAbort && event.node?.res) {
+    const res = event.node.res;
+    const onClientClose = (): void => {
+      if (!res.writableEnded) {
+        upstreamAbort.abort();
+      }
+    };
+    res.once('close', onClientClose);
+  }
+
   return sendStream(event, upstreamRes.body);
 }
 
@@ -269,13 +346,25 @@ async function fetchBasicInfoWithTimeout(
   videoId: string,
   client: ClientType,
   timeoutMs: number,
-  poToken?: string
+  poToken?: string,
+  signal?: AbortSignal
 ) {
+  if (signal?.aborted) {
+    throw new Error(`Aborted stream info fetch for client ${client}`);
+  }
+
   let timer: NodeJS.Timeout | undefined;
+  let onAbort: (() => void) | undefined;
   const timeoutPromise = new Promise<never>((_, reject) => {
     timer = setTimeout(() => {
       reject(new Error(`Timeout fetching stream info for client ${client}`));
     }, timeoutMs);
+    if (signal) {
+      onAbort = () => {
+        reject(new Error(`Aborted stream info fetch for client ${client}`));
+      };
+      signal.addEventListener('abort', onAbort, { once: true });
+    }
   });
 
   try {
@@ -287,6 +376,9 @@ async function fetchBasicInfoWithTimeout(
   } finally {
     if (timer) {
       clearTimeout(timer);
+    }
+    if (signal && onAbort) {
+      signal.removeEventListener('abort', onAbort);
     }
   }
 }
@@ -372,7 +464,8 @@ async function resolveCandidate(
   streamType: string,
   targetInnertube: Innertube,
   fallbackPlayer?: unknown,
-  poToken?: string
+  poToken?: string,
+  signal?: AbortSignal
 ): Promise<DiscoveryCandidateResult> {
   const startTime = Date.now();
   const info = await fetchBasicInfoWithTimeout(
@@ -380,8 +473,13 @@ async function resolveCandidate(
     vid,
     candidate.client,
     CLIENT_TIMEOUT_MS,
-    poToken
+    poToken,
+    signal
   );
+
+  if (signal?.aborted) {
+    throw new Error('Candidate cancelled');
+  }
 
   const formats = [
     ...(info.streaming_data?.formats || []),
@@ -448,6 +546,10 @@ async function resolveCandidate(
   let isDecipheredUsed = false;
 
   for (const format of candidateFormats) {
+    if (signal?.aborted) {
+      throw new Error('Candidate cancelled');
+    }
+
     const raw = format as unknown as { signature_cipher?: string; cipher?: string };
     if (raw.signature_cipher || raw.cipher) {
       isDecipheredUsed = true;
@@ -458,6 +560,10 @@ async function resolveCandidate(
       targetInnertube.session.player,
       fallbackPlayer
     );
+
+    if (signal?.aborted) {
+      throw new Error('Candidate cancelled');
+    }
 
     const candidateUrl = decipherResult.url;
     if (!candidateUrl) {
@@ -470,30 +576,33 @@ async function resolveCandidate(
         ? Math.min(524287, (format.content_length || 524288) - 1)
         : Math.min(CHUNK_SIZE - 1, (format.content_length || CHUNK_SIZE) - 1);
     const testRange: ByteRange = { start: 0, end: Math.max(1024, probeLimit) };
-    const { res: streamRes, statusText } = await fetchYouTubeStream(
-      candidateUrl,
-      candidate.client,
-      testRange
-    );
+    const {
+      res: streamRes,
+      abortController: probeAbort1,
+      statusText
+    } = await fetchYouTubeStream(candidateUrl, candidate.client, testRange, signal);
 
     if (!streamRes) {
       lastCandidateError = `Stream fetch failed: ${statusText || 'unknown error'}`;
       continue;
     }
-    streamRes.body?.cancel();
+    streamRes.body?.cancel().catch(() => {});
+    probeAbort1?.abort();
 
     if (format.content_length && format.content_length > 1048576) {
       const testRange2: ByteRange = { start: 1048576, end: 1049600 };
-      const { res: streamRes2 } = await fetchYouTubeStream(
+      const { res: streamRes2, abortController: probeAbort2 } = await fetchYouTubeStream(
         candidateUrl,
         candidate.client,
-        testRange2
+        testRange2,
+        signal
       );
       if (!streamRes2) {
         lastCandidateError = 'Stream capped at 1MB by YouTube anti-bot restriction';
         continue;
       }
-      streamRes2.body?.cancel();
+      streamRes2.body?.cancel().catch(() => {});
+      probeAbort2?.abort();
     }
 
     if (streamType === 'video' && format.content_length && format.content_length > 25000000) {
@@ -501,17 +610,19 @@ async function resolveCandidate(
         start: format.content_length - 1000,
         end: format.content_length - 1
       };
-      const { res: streamResVideo } = await fetchYouTubeStream(
+      const { res: streamResVideo, abortController: probeAbortVideo } = await fetchYouTubeStream(
         candidateUrl,
         candidate.client,
-        testRangeVideo
+        testRangeVideo,
+        signal
       );
       if (!streamResVideo) {
         lastCandidateError =
           'Video stream capped at high byte offset by YouTube anti-bot restriction';
         continue;
       }
-      streamResVideo.body?.cancel();
+      streamResVideo.body?.cancel().catch(() => {});
+      probeAbortVideo?.abort();
     }
 
     return {
@@ -575,7 +686,8 @@ async function discoverStream(
 
   const trySpec = async (
     spec: CandidateSpec,
-    poToken?: string
+    poToken?: string,
+    signal?: AbortSignal
   ): Promise<DiscoveryCandidateResult | null> => {
     const isMobileClient = ['IOS', 'VISIONOS', 'ANDROID', 'ANDROID_VR', 'TV_SIMPLY'].includes(
       spec.client
@@ -592,11 +704,14 @@ async function discoverStream(
         streamType,
         targetInnertube,
         innertube.session.player,
-        poToken
+        poToken,
+        signal
       );
     } catch (err) {
-      const msg = err instanceof Error ? err.message : String(err);
-      debugInfo[spec.client] = msg;
+      if (!signal?.aborted) {
+        const msg = err instanceof Error ? err.message : String(err);
+        debugInfo[spec.client] = msg;
+      }
       return null;
     }
   };
@@ -606,10 +721,11 @@ async function discoverStream(
     poToken?: string
   ): Promise<DiscoveryCandidateResult | null> => {
     const resolvedCandidates: DiscoveryCandidateResult[] = [];
+    const raceController = new AbortController();
     try {
-      return await Promise.any(
+      const winner = await Promise.any(
         specs.map(async (spec) => {
-          const candidateResult = await trySpec(spec, poToken);
+          const candidateResult = await trySpec(spec, poToken, raceController.signal);
           if (!candidateResult) {
             throw new Error(`No stream from ${spec.client}`);
           }
@@ -617,18 +733,19 @@ async function discoverStream(
           if (streamType === 'video' && (candidateResult.cached.height || 0) < 1080) {
             throw new Error(`Low resolution video from ${spec.client}`);
           }
-          recordStreamStat(event, {
-            videoId: vid,
-            client: candidateResult.client,
-            durationMs: candidateResult.durationMs,
-            status: 'resolved',
-            isDeciphered: candidateResult.isDeciphered,
-            formatsCount: candidateResult.formatsCount,
-            contentLength: candidateResult.cached.contentLength
-          });
           return candidateResult;
         })
       );
+      recordStreamStat(event, {
+        videoId: vid,
+        client: winner.client,
+        durationMs: winner.durationMs,
+        status: 'resolved',
+        isDeciphered: winner.isDeciphered,
+        formatsCount: winner.formatsCount,
+        contentLength: winner.cached.contentLength
+      });
+      return winner;
     } catch {
       if (resolvedCandidates.length > 0) {
         resolvedCandidates.sort((a, b) => (b.cached.height || 0) - (a.cached.height || 0));
@@ -647,6 +764,8 @@ async function discoverStream(
         }
       }
       return null;
+    } finally {
+      raceController.abort();
     }
   };
 
@@ -674,7 +793,6 @@ async function discoverStream(
     return result.cached;
   }
 
-  resetAnonymousInnertube();
   recordStreamStat(event, {
     videoId: vid,
     client: 'ALL_FAILED',
@@ -702,9 +820,9 @@ export default defineEventHandler(async (event) => {
 
   const vid = videoId.trim();
   const cacheKey = streamType === 'video' ? `${vid}_video` : `${vid}_${streamType}`;
-  const cached = streamCache.get(cacheKey);
+  const cached = getCachedStreamEntry(cacheKey);
 
-  if (cached && Date.now() < cached.expiresAt) {
+  if (cached) {
     if (parsedRange.start === 0) {
       const lastHit = recentHitLogTimestamps.get(vid) || 0;
       if (Date.now() - lastHit > HIT_LOG_DEDUPE_MS) {
@@ -740,12 +858,20 @@ export default defineEventHandler(async (event) => {
 
     const {
       res: cachedRes,
+      abortController: cachedAbort,
       isFatalError,
       isRangeNotSatisfiable
     } = await fetchYouTubeStream(cached.url, cached.client, validRange);
 
     if (cachedRes) {
-      return pipeUpstreamResponse(event, cachedRes, validRange, cached.contentLength, cached);
+      return pipeUpstreamResponse(
+        event,
+        cachedRes,
+        validRange,
+        cached.contentLength,
+        cached,
+        cachedAbort
+      );
     }
 
     if (isRangeNotSatisfiable) {
@@ -779,7 +905,7 @@ export default defineEventHandler(async (event) => {
       break;
     }
 
-    streamCache.set(cacheKey, discovered);
+    setCachedStreamEntry(cacheKey, discovered);
 
     const validRange = getValidRange(parsedRange, discovered.contentLength, discovered.client);
     if (!validRange) {
@@ -792,6 +918,7 @@ export default defineEventHandler(async (event) => {
 
     const {
       res: streamRes,
+      abortController: streamAbort,
       statusText,
       isRangeNotSatisfiable
     } = await fetchYouTubeStream(discovered.url, discovered.client, validRange);
@@ -802,7 +929,8 @@ export default defineEventHandler(async (event) => {
         streamRes,
         validRange,
         discovered.contentLength,
-        discovered
+        discovered,
+        streamAbort
       );
     }
 

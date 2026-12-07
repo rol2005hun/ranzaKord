@@ -12,16 +12,23 @@ export default defineEventHandler(async (event) => {
 
   const body = await readBody<{ text: string; targetLang?: string }>(event);
 
-  if (!body || typeof body.text !== 'string' || body.text.trim() === '') {
+  if (
+    !body ||
+    typeof body.text !== 'string' ||
+    body.text.trim() === '' ||
+    body.text.length > 10_000
+  ) {
     throw createError({ statusCode: 400, message: t('core.errors.invalidInput') });
   }
 
-  const targetLang = body.targetLang || 'hu';
+  const rawLang = typeof body.targetLang === 'string' ? body.targetLang.trim() : 'hu';
+  const targetLang = /^[a-zA-Z-]{2,10}$/.test(rawLang) ? rawLang : 'hu';
 
   try {
-    const url = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=${targetLang}&dt=t&q=${encodeURIComponent(body.text)}`;
+    const url = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=${encodeURIComponent(targetLang)}&dt=t&q=${encodeURIComponent(body.text)}`;
     const response = await ofetch(url, {
-      parseResponse: JSON.parse
+      parseResponse: JSON.parse,
+      timeout: 6000
     });
 
     if (Array.isArray(response) && Array.isArray(response[0])) {

@@ -10,7 +10,32 @@ const lastTrackKey = ref<string>('');
 const videoCache = new Map<string, string>();
 const notFoundCache = new Set<string>();
 const pendingPreloads = new Map<string, Promise<string | null>>();
+const MAX_VIDEO_CACHE_ENTRIES = 100;
 let activeRequestId = 0;
+
+function storeCachedVideo(key: string, url: string): void {
+  if (videoCache.has(key)) {
+    videoCache.delete(key);
+  } else if (videoCache.size >= MAX_VIDEO_CACHE_ENTRIES) {
+    const oldestKey = videoCache.keys().next().value;
+    if (oldestKey !== undefined) {
+      videoCache.delete(oldestKey);
+    }
+  }
+  videoCache.set(key, url);
+}
+
+function storeNotFound(key: string): void {
+  if (notFoundCache.has(key)) {
+    notFoundCache.delete(key);
+  } else if (notFoundCache.size >= MAX_VIDEO_CACHE_ENTRIES) {
+    const oldestKey = notFoundCache.values().next().value;
+    if (oldestKey !== undefined) {
+      notFoundCache.delete(oldestKey);
+    }
+  }
+  notFoundCache.add(key);
+}
 
 function getTrackKey(track: MusicVideoTrackInput): string {
   if (track.videoId) {
@@ -54,9 +79,9 @@ export function useMusicVideo() {
     const promise = requestVideoUrl(track)
       .then((url) => {
         if (url) {
-          videoCache.set(key, url);
+          storeCachedVideo(key, url);
         } else {
-          notFoundCache.add(key);
+          storeNotFound(key);
         }
         return url;
       })
@@ -84,6 +109,8 @@ export function useMusicVideo() {
 
     const cachedUrl = videoCache.get(key);
     if (cachedUrl) {
+      videoCache.delete(key);
+      videoCache.set(key, cachedUrl);
       musicVideoUrl.value = cachedUrl;
       isLoading.value = false;
       return;
@@ -100,7 +127,7 @@ export function useMusicVideo() {
 
     try {
       if (!track.title && !artistName && !track.videoId) {
-        notFoundCache.add(key);
+        storeNotFound(key);
         isNotFound.value = true;
         return;
       }
@@ -110,9 +137,9 @@ export function useMusicVideo() {
         pending = requestVideoUrl(track)
           .then((url) => {
             if (url) {
-              videoCache.set(key, url);
+              storeCachedVideo(key, url);
             } else {
-              notFoundCache.add(key);
+              storeNotFound(key);
             }
             return url;
           })
@@ -129,7 +156,7 @@ export function useMusicVideo() {
       if (streamUrl) {
         musicVideoUrl.value = streamUrl;
       } else {
-        notFoundCache.add(key);
+        storeNotFound(key);
         isNotFound.value = true;
       }
     } catch {

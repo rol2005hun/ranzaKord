@@ -50,10 +50,10 @@ onMounted(() => {
     mutationObserver = new MutationObserver(() => {
       updateScrollState();
     });
-    mutationObserver.observe(el, { childList: true, subtree: true });
+    mutationObserver.observe(el, { childList: true });
   }
 
-  window.addEventListener('resize', updateScrollState);
+  window.addEventListener('resize', updateScrollState, { passive: true });
 });
 
 onBeforeUnmount(() => {

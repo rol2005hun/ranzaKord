@@ -101,5 +101,7 @@ const userSchema = new Schema<IUser>(
   { timestamps: true }
 );
 
+userSchema.index({ isPublicProfile: 1, name: 1 });
+
 export const UserModel: Model<IUser> =
   mongoose.models['User'] ?? mongoose.model<IUser>('User', userSchema);

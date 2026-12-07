@@ -1,3 +1,5 @@
+import mongoose from 'mongoose';
+
 import { PlaylistModel } from '../../../models/Playlist';
 import { UserModel } from '../../../models/User';
 import { useAppSession } from '../../../utils/session';
@@ -21,31 +23,38 @@ export default defineEventHandler(async (event): Promise<{ success: boolean }> =
   const id = getRouterParam(event, 'id');
   if (!id) throw createError({ statusCode: 400, message: t('playlists.errors.missingId') });
 
+  if (!mongoose.isValidObjectId(id)) {
+    throw createError({ statusCode: 404, message: t('playlists.errors.notFound') });
+  }
+
   const body = await readBody<CollaboratorBody>(event);
   if (!body?.collaboratorSub || !['add', 'remove'].includes(body.action)) {
     throw createError({ statusCode: 400, message: 'Invalid request' });
   }
 
-  const playlist = await PlaylistModel.findOne({ _id: id, userId: sessionData.user.sub });
-  if (!playlist) {
+  const [playlistExists, targetUser] = await Promise.all([
+    PlaylistModel.findOne({ _id: id, userId: sessionData.user.sub }).select('_id').lean(),
+    UserModel.findOne({ sub: body.collaboratorSub }).select('sub').lean()
+  ]);
+
+  if (!playlistExists) {
     throw createError({ statusCode: 404, message: t('playlists.errors.notFound') });
   }
 
-  const targetUser = await UserModel.findOne({ sub: body.collaboratorSub });
   if (!targetUser) {
     throw createError({ statusCode: 404, message: 'User not found' });
   }
 
-  const currentCollaborators = playlist.collaborators || [];
-
   if (body.action === 'add') {
-    if (!currentCollaborators.includes(body.collaboratorSub)) {
-      playlist.collaborators = [...currentCollaborators, body.collaboratorSub];
-      await playlist.save();
-    }
-  } else if (body.action === 'remove') {
-    playlist.collaborators = currentCollaborators.filter((sub) => sub !== body.collaboratorSub);
-    await playlist.save();
+    await PlaylistModel.updateOne(
+      { _id: id, userId: sessionData.user.sub },
+      { $addToSet: { collaborators: body.collaboratorSub } }
+    );
+  } else {
+    await PlaylistModel.updateOne(
+      { _id: id, userId: sessionData.user.sub },
+      { $pull: { collaborators: body.collaboratorSub } }
+    );
   }
 
   return { success: true };

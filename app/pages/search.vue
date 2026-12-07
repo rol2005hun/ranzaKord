@@ -28,7 +28,7 @@ watch(currentTab, (newTab) => {
   });
 
   if (query.value) {
-    search(query.value, newTab);
+    search(query.value, newTab, true);
   }
 });
 

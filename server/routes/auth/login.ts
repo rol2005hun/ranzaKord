@@ -1,5 +1,7 @@
 import { randomBytes } from 'node:crypto';
 
+import { sanitizeAuthSource } from '../../utils/origin';
+
 export default defineEventHandler(async (event) => {
   const config = useRuntimeConfig();
   const query = getQuery(event);
@@ -11,7 +13,7 @@ export default defineEventHandler(async (event) => {
   const session = await useAppSession(event);
   await session.update({
     oauthState: state,
-    authSource: query.source || null,
+    authSource: sanitizeAuthSource(query.source),
     desktopAuth,
     rememberMe,
     lang: query.lang || 'en'

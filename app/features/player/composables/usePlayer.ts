@@ -1,8 +1,31 @@
+import type { ComputedRef } from 'vue';
+import { effectScope } from 'vue';
+
 import { useMusicVideo } from '@/features/player/composables/useMusicVideo';
 import { useSponsorBlock } from '@/features/player/composables/useSponsorBlock';
 
-import type { Track, TrackStatPayload } from '@/features/player/types/player.types';
+import type {
+  PlaybackContext,
+  Track,
+  TrackStatPayload
+} from '@/features/player/types/player.types';
 import type { SearchResult } from '@/features/search/types/search.types';
+
+interface CachedPlayerRefs {
+  currentTrack: ComputedRef<Track | null>;
+  isPlaying: ComputedRef<boolean>;
+  isLoading: ComputedRef<boolean>;
+  volume: ComputedRef<number>;
+  currentTimeSeconds: ComputedRef<number>;
+  durationSeconds: ComputedRef<number>;
+  error: ComputedRef<string | null>;
+  playbackOrder: ComputedRef<'sequential' | 'random' | 'reverse'>;
+  repeatMode: ComputedRef<'off' | 'all' | 'one'>;
+  hasNext: ComputedRef<boolean>;
+  hasPrev: ComputedRef<boolean>;
+  playbackContext: ComputedRef<PlaybackContext | null>;
+  isKaraoke: ComputedRef<boolean>;
+}
 
 const {
   registerPauseCallback,
@@ -28,8 +51,15 @@ let audioAbortController: AbortController | null = null;
 let currentPlayRequestId = 0;
 let preloadedTrackId: string | null = null;
 let isPreloading = false;
+let isRestoring = false;
+let isFetchingMore = false;
 let lastErrorToastTime = 0;
 let lastPrevClickTime = 0;
+
+const initializedPlayerStores = new WeakSet<object>();
+const cachedStoreRefs = new WeakMap<object, CachedPlayerRefs>();
+const audioElement1Computed = computed(() => audio1Ref.value);
+const audioElement2Computed = computed(() => audio2Ref.value);
 
 function stopCrossfadeTimers() {
   if (crossfadeRafId !== null) {
@@ -105,6 +135,21 @@ export function usePlayer() {
     }
   }
 
+  function syncMediaSessionPosition(el?: HTMLAudioElement | null) {
+    if (!import.meta.client || !('mediaSession' in navigator)) return;
+    const target = el ?? activeAudio.value;
+    if (!target || !isFinite(target.duration) || target.duration <= 0) return;
+    try {
+      navigator.mediaSession.setPositionState({
+        duration: target.duration,
+        playbackRate: target.playbackRate || 1,
+        position: Math.min(Math.max(0, target.currentTime), target.duration)
+      });
+    } catch {
+      void 0;
+    }
+  }
+
   function applyPlaybackRate() {
     const rate = store.playbackSpeed ?? 1.0;
     const preservesPitch = store.preservesPitch ?? true;
@@ -128,14 +173,8 @@ export function usePlayer() {
         }
       ).preservesPitch = preservesPitch;
     }
+    syncMediaSessionPosition();
   }
-
-  watch(
-    () => [store.playbackSpeed, store.preservesPitch],
-    () => {
-      applyPlaybackRate();
-    }
-  );
 
   function getApiUrl(path: string) {
     return useApiUrl(path);
@@ -275,8 +314,6 @@ export function usePlayer() {
     }
   }
 
-  let isRestoring = false;
-
   const {
     setGains,
     setEqGains,
@@ -285,32 +322,6 @@ export function usePlayer() {
     applyReverbPreset,
     resumeAudioContext
   } = useAudioVisualizer();
-
-  watch(
-    () => store.eqEnabled,
-    (enabled) => setEqGains(store.eqBands, enabled)
-  );
-
-  watch(
-    () => store.eqBands,
-    (bands) => setEqGains(bands, store.eqEnabled),
-    { deep: true }
-  );
-
-  watch(
-    () => store.isStereoWidener,
-    (widener) => setStereoWidener(widener)
-  );
-
-  watch(
-    () => store.bassBoostEnabled,
-    (enabled) => setBassBoost(enabled)
-  );
-
-  watch(
-    () => store.reverbPreset,
-    (preset) => applyReverbPreset(preset)
-  );
 
   function applyVolumes() {
     setGains(crossfadeGain1, crossfadeGain2, store.volume, audio1Ref.value, audio2Ref.value);
@@ -419,18 +430,6 @@ export function usePlayer() {
               }
             }
 
-            if ('mediaSession' in navigator && isFinite(el.duration) && el.duration > 0) {
-              try {
-                navigator.mediaSession.setPositionState({
-                  duration: el.duration,
-                  playbackRate: el.playbackRate,
-                  position: el.currentTime
-                });
-              } catch (e) {
-                void e;
-              }
-            }
-
             if (actualDuration > 0 && store.hasNext && !isCrossfading) {
               const safeCrossfade =
                 store.crossfadeEnabled && store.crossfadeDuration > 0
@@ -475,6 +474,7 @@ export function usePlayer() {
             if (store.currentTrack && !store.currentTrack.durationSeconds) {
               store.currentTrack.durationSeconds = el.duration;
             }
+            syncMediaSessionPosition(el);
           }
         },
         { signal }
@@ -487,6 +487,7 @@ export function usePlayer() {
             store.isPlaying = true;
             resumeAudioContext();
             if ('mediaSession' in navigator) navigator.mediaSession.playbackState = 'playing';
+            syncMediaSessionPosition(el);
           }
         },
         { signal }
@@ -500,6 +501,7 @@ export function usePlayer() {
             store.isPlaying = true;
             resumeAudioContext();
             if ('mediaSession' in navigator) navigator.mediaSession.playbackState = 'playing';
+            syncMediaSessionPosition(el);
           }
         },
         { signal }
@@ -511,6 +513,17 @@ export function usePlayer() {
           if (index === activeAudioIndex.value && !isCrossfading) {
             store.isPlaying = false;
             if ('mediaSession' in navigator) navigator.mediaSession.playbackState = 'paused';
+            syncMediaSessionPosition(el);
+          }
+        },
+        { signal }
+      );
+
+      el.addEventListener(
+        'seeked',
+        () => {
+          if (index === activeAudioIndex.value) {
+            syncMediaSessionPosition(el);
           }
         },
         { signal }
@@ -570,19 +583,26 @@ export function usePlayer() {
     }
 
     if (store.currentTrack) {
+      const restoredVideoId = store.currentTrack.videoId;
       const savedTime = store.currentTimeSeconds;
       const wasPlaying = store.isPlaying;
+      let restoreTimer: ReturnType<typeof setTimeout> | null = null;
 
       if (wasPlaying) store.isLoading = true;
       if (savedTime > 0) isRestoring = true;
 
       const el = el1;
-      getStreamUrl(store.currentTrack.videoId).then((url) => {
+      getStreamUrl(restoredVideoId).then((url) => {
+        if (store.currentTrack?.videoId !== restoredVideoId || currentPlayRequestId > 0) return;
         el.src = url;
         el.load();
       });
 
+      const isStillRestoredTrack = () =>
+        store.currentTrack?.videoId === restoredVideoId && currentPlayRequestId === 0;
+
       const applySavedTime = () => {
+        if (!isStillRestoredTrack()) return;
         if (savedTime > 0) {
           try {
             if (Math.abs(el.currentTime - savedTime) > 0.5) {
@@ -595,52 +615,69 @@ export function usePlayer() {
         }
       };
 
-      el.addEventListener('loadedmetadata', function onLoaded() {
-        applySavedTime();
-        if (wasPlaying) {
-          el.play()
-            .then(() => {
-              store.isPlaying = true;
-              isRestoring = false;
-            })
-            .catch(() => {
-              store.isPlaying = false;
-              isRestoring = false;
-            })
-            .finally(() => {
-              store.isLoading = false;
-            });
-        }
-        el.removeEventListener('loadedmetadata', onLoaded);
-      });
+      el.addEventListener(
+        'loadedmetadata',
+        () => {
+          if (!isStillRestoredTrack()) return;
+          applySavedTime();
+          if (wasPlaying) {
+            el.play()
+              .then(() => {
+                if (!isStillRestoredTrack()) return;
+                store.isPlaying = true;
+                isRestoring = false;
+              })
+              .catch(() => {
+                if (!isStillRestoredTrack()) return;
+                store.isPlaying = false;
+                isRestoring = false;
+              })
+              .finally(() => {
+                if (isStillRestoredTrack()) {
+                  store.isLoading = false;
+                }
+              });
+          }
+        },
+        { once: true, signal }
+      );
 
-      const onCanPlay = () => {
-        applySavedTime();
-        if (!wasPlaying) {
-          setTimeout(() => {
+      el.addEventListener(
+        'canplay',
+        () => {
+          if (!isStillRestoredTrack()) return;
+          applySavedTime();
+          if (!wasPlaying) {
+            if (restoreTimer) clearTimeout(restoreTimer);
+            restoreTimer = setTimeout(() => {
+              if (!isStillRestoredTrack()) return;
+              isRestoring = false;
+              store.currentTimeSeconds = savedTime;
+            }, 600);
+          }
+        },
+        { once: true, signal }
+      );
+
+      el.addEventListener(
+        'seeked',
+        () => {
+          if (!isStillRestoredTrack()) return;
+          if (isRestoring && !wasPlaying) {
             isRestoring = false;
-            store.currentTimeSeconds = savedTime;
-          }, 600);
-        }
-        el.removeEventListener('canplay', onCanPlay);
-      };
-      el.addEventListener('canplay', onCanPlay);
-
-      const onSeeked = () => {
-        if (isRestoring && !wasPlaying) {
-          isRestoring = false;
-          if (savedTime > 0 && Math.abs(el.currentTime - savedTime) <= 2) {
-            store.currentTimeSeconds = el.currentTime;
-            if (isFinite(el.duration) && el.duration > 0 && store.durationSeconds <= 0) {
-              store.durationSeconds = el.duration;
-              if (store.currentTrack && !store.currentTrack.durationSeconds) {
-                store.currentTrack.durationSeconds = el.duration;
+            if (savedTime > 0 && Math.abs(el.currentTime - savedTime) <= 2) {
+              store.currentTimeSeconds = el.currentTime;
+              if (isFinite(el.duration) && el.duration > 0 && store.durationSeconds <= 0) {
+                store.durationSeconds = el.duration;
+                if (store.currentTrack && !store.currentTrack.durationSeconds) {
+                  store.currentTrack.durationSeconds = el.duration;
+                }
               }
             }
           }
-        }
-      };
-      el.addEventListener('seeked', onSeeked);
+        },
+        { once: true, signal }
+      );
     }
   }
 
@@ -844,8 +881,6 @@ export function usePlayer() {
       body: payload
     }).catch(() => {});
   }
-
-  let isFetchingMore = false;
 
   async function checkAndFetchMore(track: Track) {
     if (isFetchingMore) return;
@@ -1184,13 +1219,16 @@ export function usePlayer() {
     if (activeAudio.value) {
       store.isPlaying = false;
       if (import.meta.client && store.currentTimeSeconds > 0) {
-        localStorage.setItem('player_currentTimeSeconds', String(store.currentTimeSeconds));
+        try {
+          localStorage.setItem('player_currentTimeSeconds', String(store.currentTimeSeconds));
+        } catch {
+          void 0;
+        }
       }
       if ('mediaSession' in navigator) navigator.mediaSession.playbackState = 'paused';
+      syncMediaSessionPosition();
     }
   }
-
-  registerPauseCallback(pause);
 
   function resume() {
     resumeAudioContext();
@@ -1380,41 +1418,103 @@ export function usePlayer() {
     setKaraoke(store.isKaraoke);
   }
 
-  watch(
-    () => store.autoplayEnabled,
-    (enabled) => {
-      if (enabled && store.currentTrack) {
-        checkAndFetchMore(store.currentTrack);
-      }
-    }
-  );
+  if (!initializedPlayerStores.has(store)) {
+    initializedPlayerStores.add(store);
+    registerPauseCallback(pause);
+    const scope = effectScope(true);
+    scope.run(() => {
+      watch(
+        () => [store.playbackSpeed, store.preservesPitch],
+        () => {
+          applyPlaybackRate();
+        }
+      );
 
-  watch(
-    () => store.sponsorBlockEnabled,
-    (enabled) => {
-      if (enabled && store.currentTrack?.videoId) {
-        fetchSegments(store.currentTrack.videoId);
-      } else if (!enabled) {
-        clearSegments();
-      }
-    }
-  );
+      watch(
+        () => store.eqEnabled,
+        (enabled) => setEqGains(store.eqBands, enabled)
+      );
+
+      watch(
+        () => store.eqBands,
+        (bands) => setEqGains(bands, store.eqEnabled),
+        { deep: true }
+      );
+
+      watch(
+        () => store.isStereoWidener,
+        (widener) => setStereoWidener(widener)
+      );
+
+      watch(
+        () => store.bassBoostEnabled,
+        (enabled) => setBassBoost(enabled)
+      );
+
+      watch(
+        () => store.reverbPreset,
+        (preset) => applyReverbPreset(preset)
+      );
+
+      watch(
+        () => store.autoplayEnabled,
+        (enabled) => {
+          if (enabled && store.currentTrack) {
+            checkAndFetchMore(store.currentTrack);
+          }
+        }
+      );
+
+      watch(
+        () => store.sponsorBlockEnabled,
+        (enabled) => {
+          if (enabled && store.currentTrack?.videoId) {
+            fetchSegments(store.currentTrack.videoId);
+          } else if (!enabled) {
+            clearSegments();
+          }
+        }
+      );
+    });
+  }
+
+  let refs = cachedStoreRefs.get(store);
+  if (!refs) {
+    const refsScope = effectScope(true);
+    const createdRefs: CachedPlayerRefs = {
+      currentTrack: computed(() => store.currentTrack),
+      isPlaying: computed(() => store.isPlaying),
+      isLoading: computed(() => store.isLoading),
+      volume: computed(() => store.volume),
+      currentTimeSeconds: computed(() => store.currentTimeSeconds),
+      durationSeconds: computed(() => store.durationSeconds),
+      error: computed(() => store.error),
+      playbackOrder: computed(() => store.playbackOrder),
+      repeatMode: computed(() => store.repeatMode),
+      hasNext: computed(() => store.hasNext),
+      hasPrev: computed(() => store.hasPrev),
+      playbackContext: computed(() => store.playbackContext),
+      isKaraoke: computed(() => store.isKaraoke)
+    };
+    refs = refsScope.run(() => createdRefs) ?? createdRefs;
+    cachedStoreRefs.set(store, refs);
+  }
 
   return {
-    currentTrack: computed(() => store.currentTrack),
-    isPlaying: computed(() => store.isPlaying),
-    isLoading: computed(() => store.isLoading),
-    volume: computed(() => store.volume),
-    currentTimeSeconds: computed(() => store.currentTimeSeconds),
-    durationSeconds: computed(() => store.durationSeconds),
-    error: computed(() => store.error),
-    playbackOrder: computed(() => store.playbackOrder),
-    repeatMode: computed(() => store.repeatMode),
-    hasNext: computed(() => store.hasNext),
-    hasPrev: computed(() => store.hasPrev),
+    currentTrack: refs.currentTrack,
+    isPlaying: refs.isPlaying,
+    isLoading: refs.isLoading,
+    volume: refs.volume,
+    currentTimeSeconds: refs.currentTimeSeconds,
+    durationSeconds: refs.durationSeconds,
+    error: refs.error,
+    playbackOrder: refs.playbackOrder,
+    repeatMode: refs.repeatMode,
+    hasNext: refs.hasNext,
+    hasPrev: refs.hasPrev,
     audioElement: activeAudio,
-    audioElement1: computed(() => audio1Ref.value),
-    audioElement2: computed(() => audio2Ref.value),
+    audioElement1: audioElement1Computed,
+    audioElement2: audioElement2Computed,
     bindAudio,
     playTrack,
     addToQueue,
@@ -1431,8 +1531,8 @@ export function usePlayer() {
     playQueue,
     startRadio,
     startDailyMix,
-    playbackContext: computed(() => store.playbackContext),
-    isKaraoke: computed(() => store.isKaraoke),
+    playbackContext: refs.playbackContext,
+    isKaraoke: refs.isKaraoke,
     toggleKaraoke
   };
 }

@@ -43,68 +43,132 @@ async function initMinter(): Promise<CachedMinter | null> {
       referrer: 'https://www.youtube.com/'
     });
 
+    const globalRecord = globalThis as Record<string, unknown>;
+    const hadWindow = Reflect.has(globalThis, 'window');
+    const hadDocument = Reflect.has(globalThis, 'document');
+    const hadOrigin = Reflect.has(globalThis, 'origin');
+    const hadNavigator = Reflect.has(globalThis, 'navigator');
+    const globalChallengeKey = bgChallenge.global_name;
+    const hadGlobalChallenge = Boolean(
+      globalChallengeKey && Reflect.has(globalThis, globalChallengeKey)
+    );
+
     const originalWindow = globalThis.window;
     const originalDocument = globalThis.document;
     const originalOrigin = globalThis.origin;
+    const originalNavigator = globalRecord['navigator'];
+    const originalGlobalChallenge = globalChallengeKey
+      ? globalRecord[globalChallengeKey]
+      : undefined;
 
-    Object.assign(globalThis, {
-      window: dom.window,
-      document: dom.window.document,
-      origin: dom.window.origin
-    });
-
-    if (!Reflect.has(globalThis, 'navigator')) {
-      Object.defineProperty(globalThis, 'navigator', {
-        value: dom.window.navigator,
-        configurable: true
+    let minter: WebPoMinter | null = null;
+    try {
+      Object.assign(globalThis, {
+        window: dom.window,
+        document: dom.window.document,
+        origin: dom.window.origin
       });
+
+      if (!hadNavigator) {
+        Object.defineProperty(globalThis, 'navigator', {
+          value: dom.window.navigator,
+          configurable: true,
+          writable: true
+        });
+      }
+
+      const interpreterUrl =
+        bgChallenge.interpreter_url
+          .private_do_not_access_or_else_trusted_resource_url_wrapped_value;
+      const scriptText = await fetch(`https:${interpreterUrl}`, {
+        signal: AbortSignal.timeout(10_000)
+      }).then((r) => r.text());
+      new Function(scriptText)();
+
+      const botguardClient = await BotGuardClient.create({
+        program: bgChallenge.program,
+        globalName: bgChallenge.global_name,
+        globalObject: globalThis
+      });
+
+      const webPoSignalOutput: unknown[] = [];
+      const snapshotArgs = { webPoSignalOutput } as unknown as Parameters<
+        typeof botguardClient.snapshot
+      >[0];
+      const botguardResponse = await botguardClient.snapshot(snapshotArgs);
+
+      const waaPayload = ['requestKeyHere', botguardResponse];
+      const waaRes = await fetch(
+        'https://jnn-pa.googleapis.com/$rpc/google.internal.waa.v1.Waa/GenerateIT',
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json+protobuf',
+            'x-goog-api-key': 'AIzaSyDyT5W0Jh49F30Pqqtyfdf7pDLFKLJoAnw',
+            'x-user-agent': 'grpc-web-javascript/0.1'
+          },
+          body: JSON.stringify(waaPayload),
+          signal: AbortSignal.timeout(10_000)
+        }
+      );
+
+      const waaJson = (await waaRes.json()) as [string, number, number, string];
+      const [integrityToken] = waaJson;
+      if (!integrityToken) {
+        return null;
+      }
+
+      minter = await WebPoMinter.create(
+        { integrityToken },
+        webPoSignalOutput as unknown as Parameters<typeof WebPoMinter.create>[1]
+      );
+    } finally {
+      if (hadWindow) {
+        globalThis.window = originalWindow;
+      } else {
+        Reflect.deleteProperty(globalThis, 'window');
+      }
+
+      if (hadDocument) {
+        globalThis.document = originalDocument;
+      } else {
+        Reflect.deleteProperty(globalThis, 'document');
+      }
+
+      if (hadOrigin) {
+        globalThis.origin = originalOrigin;
+      } else {
+        Reflect.deleteProperty(globalThis, 'origin');
+      }
+
+      if (hadNavigator) {
+        Object.defineProperty(globalThis, 'navigator', {
+          value: originalNavigator,
+          configurable: true,
+          writable: true
+        });
+      } else {
+        Reflect.deleteProperty(globalThis, 'navigator');
+      }
+
+      if (globalChallengeKey) {
+        if (hadGlobalChallenge) {
+          globalRecord[globalChallengeKey] = originalGlobalChallenge;
+        } else {
+          Reflect.deleteProperty(globalThis, globalChallengeKey);
+        }
+      }
+
+      try {
+        dom.window.close();
+      } catch {
+        void 0;
+      }
     }
 
-    const interpreterUrl =
-      bgChallenge.interpreter_url.private_do_not_access_or_else_trusted_resource_url_wrapped_value;
-    const scriptText = await fetch(`https:${interpreterUrl}`).then((r) => r.text());
-    new Function(scriptText)();
-
-    const botguardClient = await BotGuardClient.create({
-      program: bgChallenge.program,
-      globalName: bgChallenge.global_name,
-      globalObject: globalThis
-    });
-
-    const webPoSignalOutput: unknown[] = [];
-    const snapshotArgs = { webPoSignalOutput } as unknown as Parameters<
-      typeof botguardClient.snapshot
-    >[0];
-    const botguardResponse = await botguardClient.snapshot(snapshotArgs);
-
-    const waaPayload = ['requestKeyHere', botguardResponse];
-    const waaRes = await fetch(
-      'https://jnn-pa.googleapis.com/$rpc/google.internal.waa.v1.Waa/GenerateIT',
-      {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json+protobuf',
-          'x-goog-api-key': 'AIzaSyDyT5W0Jh49F30Pqqtyfdf7pDLFKLJoAnw',
-          'x-user-agent': 'grpc-web-javascript/0.1'
-        },
-        body: JSON.stringify(waaPayload)
-      }
-    );
-
-    const waaJson = (await waaRes.json()) as [string, number, number, string];
-    const [integrityToken] = waaJson;
-    if (!integrityToken) {
+    if (!minter) {
       return null;
     }
-
-    const minter = await WebPoMinter.create(
-      { integrityToken },
-      webPoSignalOutput as unknown as Parameters<typeof WebPoMinter.create>[1]
-    );
-
-    if (originalWindow) globalThis.window = originalWindow;
-    if (originalDocument) globalThis.document = originalDocument;
-    if (originalOrigin) globalThis.origin = originalOrigin;
 
     try {
       await SystemConfig.findOneAndUpdate(

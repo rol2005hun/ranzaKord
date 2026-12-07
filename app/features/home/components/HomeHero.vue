@@ -64,11 +64,14 @@ const {
   immediate: false
 });
 
+if (!currentUser.value?.isDemo) {
+  executeDiscovery();
+}
+
 watch(
   [isWalker, isWc2026, isChristmas],
   ([walker, wc, christmas]) => {
     if (currentUser.value?.isDemo) return;
-    executeDiscovery();
     if (walker) {
       executeTopTracks();
     } else if (wc) {

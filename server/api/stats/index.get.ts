@@ -1,6 +1,8 @@
 import { ListenEventModel, type IListenEvent } from '../../models/ListenEvent';
+import { TrackModel } from '../../models/Track';
 import { TrackStatModel } from '../../models/TrackStat';
 import { UserModel } from '../../models/User';
+
 import type { ServerSession } from '../../types/auth.server.types';
 
 type ListeningPersona = 'explorer' | 'loyalist' | 'marathon' | 'skipper' | 'connoisseur';
@@ -39,6 +41,116 @@ interface SeasonBucket {
   plays: number;
   listenSeconds: number;
   artists: Map<string, number>;
+}
+
+interface CachedCommunityStats {
+  expiresAt: number;
+  communityUsers: CommunityUserAggregate[];
+  userArtistMaps: Map<string, Map<string, number>>;
+}
+
+const COMMUNITY_CACHE_TTL_MS = 15 * 60 * 1000;
+const MAX_COMMUNITY_CACHE_YEARS = 5;
+const communityStatsCache = new Map<number, CachedCommunityStats>();
+const communityStatsInFlight = new Map<number, Promise<CachedCommunityStats>>();
+
+async function getCommunityYearStats(
+  targetYear: number,
+  yearRangeFilter: { lastPlayedAt: { $gte: Date; $lte: Date } }
+): Promise<CachedCommunityStats> {
+  const cached = communityStatsCache.get(targetYear);
+  if (cached && Date.now() < cached.expiresAt) {
+    return cached;
+  }
+
+  const existingPromise = communityStatsInFlight.get(targetYear);
+  if (existingPromise) {
+    return existingPromise;
+  }
+
+  const fetchPromise = (async (): Promise<CachedCommunityStats> => {
+    const [communityUsers, communityArtistsRaw] = await Promise.all([
+      TrackStatModel.aggregate<CommunityUserAggregate>([
+        { $match: yearRangeFilter },
+        {
+          $lookup: {
+            from: 'tracks',
+            localField: 'trackId',
+            foreignField: 'trackId',
+            as: 'trackDetails'
+          }
+        },
+        { $unwind: '$trackDetails' },
+        {
+          $group: {
+            _id: '$userId',
+            totalListenSeconds: {
+              $sum: {
+                $multiply: ['$trackDetails.durationSeconds', { $divide: ['$totalListening', 100] }]
+              }
+            },
+            totalPlays: { $sum: '$playCount' }
+          }
+        },
+        { $sort: { totalListenSeconds: -1 } }
+      ]),
+      TrackStatModel.aggregate<CommunityArtistAggregate>([
+        { $match: yearRangeFilter },
+        {
+          $lookup: {
+            from: 'tracks',
+            localField: 'trackId',
+            foreignField: 'trackId',
+            as: 'trackDetails'
+          }
+        },
+        { $unwind: '$trackDetails' },
+        {
+          $project: {
+            userId: 1,
+            artist: '$trackDetails.artist',
+            playCount: 1
+          }
+        }
+      ])
+    ]);
+
+    const userArtistMaps = new Map<string, Map<string, number>>();
+    for (const row of communityArtistsRaw) {
+      if (!row.userId || !row.artist) continue;
+      let map = userArtistMaps.get(row.userId);
+      if (!map) {
+        map = new Map<string, number>();
+        userArtistMaps.set(row.userId, map);
+      }
+      for (const a of splitArtists(row.artist)) {
+        map.set(a, (map.get(a) || 0) + (row.playCount || 0));
+      }
+    }
+
+    const entry: CachedCommunityStats = {
+      expiresAt: Date.now() + COMMUNITY_CACHE_TTL_MS,
+      communityUsers,
+      userArtistMaps
+    };
+
+    if (
+      !communityStatsCache.has(targetYear) &&
+      communityStatsCache.size >= MAX_COMMUNITY_CACHE_YEARS
+    ) {
+      const oldestKey = communityStatsCache.keys().next().value;
+      if (oldestKey !== undefined) {
+        communityStatsCache.delete(oldestKey);
+      }
+    }
+    communityStatsCache.set(targetYear, entry);
+    return entry;
+  })().finally(() => {
+    communityStatsInFlight.delete(targetYear);
+  });
+
+  communityStatsInFlight.set(targetYear, fetchPromise);
+  return fetchPromise;
 }
 
 const ARTIST_SEPARATOR_RE = /,\s*|\s+feat\.\s+|\s+ft\.\s+|\s+&\s+/i;
@@ -152,147 +264,104 @@ export default defineEventHandler(async (event) => {
   const yearRangeFilter = { lastPlayedAt: { $gte: yearStart, $lte: yearEnd } };
   const matchFilter = { userId, ...yearRangeFilter };
 
-  const [topTracks, totalStats, allStats, communityUsers, communityArtistsRaw, userListenEvents] =
-    await Promise.all([
-      TrackStatModel.aggregate<TopTrackDoc>([
-        { $match: matchFilter },
-        { $sort: { playCount: -1 } },
-        { $limit: 20 },
-        {
-          $lookup: {
-            from: 'tracks',
-            localField: 'trackId',
-            foreignField: 'trackId',
-            as: 'trackDetails'
-          }
-        },
-        { $unwind: '$trackDetails' },
-        {
-          $project: {
-            trackId: 1,
-            playCount: 1,
-            title: '$trackDetails.title',
-            artist: '$trackDetails.artist',
-            thumbnailUrl: '$trackDetails.thumbnailUrl',
-            durationSeconds: '$trackDetails.durationSeconds'
-          }
+  const [topTracks, totalStats, allStats, cachedCommunity, userListenEvents] = await Promise.all([
+    TrackStatModel.aggregate<TopTrackDoc>([
+      { $match: matchFilter },
+      { $sort: { playCount: -1 } },
+      { $limit: 20 },
+      {
+        $lookup: {
+          from: 'tracks',
+          localField: 'trackId',
+          foreignField: 'trackId',
+          as: 'trackDetails'
         }
-      ]),
-      TrackStatModel.aggregate<{
-        totalListenSeconds: number;
-        totalPlays: number;
-        totalSkips: number;
-        uniqueTracks: number;
-      }>([
-        { $match: matchFilter },
-        {
-          $lookup: {
-            from: 'tracks',
-            localField: 'trackId',
-            foreignField: 'trackId',
-            as: 'trackDetails'
-          }
-        },
-        { $unwind: '$trackDetails' },
-        {
-          $group: {
-            _id: null,
-            totalListenSeconds: {
-              $sum: {
-                $multiply: ['$trackDetails.durationSeconds', { $divide: ['$totalListening', 100] }]
-              }
-            },
-            totalPlays: { $sum: '$playCount' },
-            totalSkips: { $sum: '$skipCount' },
-            uniqueTracks: { $sum: 1 }
-          }
+      },
+      { $unwind: '$trackDetails' },
+      {
+        $project: {
+          trackId: 1,
+          playCount: 1,
+          title: '$trackDetails.title',
+          artist: '$trackDetails.artist',
+          thumbnailUrl: '$trackDetails.thumbnailUrl',
+          durationSeconds: '$trackDetails.durationSeconds'
         }
-      ]),
-      TrackStatModel.aggregate<{ artist?: string; playCount: number; lastPlayedAt?: Date }>([
-        { $match: matchFilter },
-        {
-          $lookup: {
-            from: 'tracks',
-            localField: 'trackId',
-            foreignField: 'trackId',
-            as: 'trackDetails'
-          }
-        },
-        { $unwind: '$trackDetails' },
-        {
-          $project: {
-            artist: '$trackDetails.artist',
-            playCount: 1,
-            lastPlayedAt: 1
-          }
+      }
+    ]),
+    TrackStatModel.aggregate<{
+      totalListenSeconds: number;
+      totalPlays: number;
+      totalSkips: number;
+      uniqueTracks: number;
+    }>([
+      { $match: matchFilter },
+      {
+        $lookup: {
+          from: 'tracks',
+          localField: 'trackId',
+          foreignField: 'trackId',
+          as: 'trackDetails'
         }
-      ]),
-      TrackStatModel.aggregate<CommunityUserAggregate>([
-        { $match: yearRangeFilter },
-        {
-          $lookup: {
-            from: 'tracks',
-            localField: 'trackId',
-            foreignField: 'trackId',
-            as: 'trackDetails'
-          }
-        },
-        { $unwind: '$trackDetails' },
-        {
-          $group: {
-            _id: '$userId',
-            totalListenSeconds: {
-              $sum: {
-                $multiply: ['$trackDetails.durationSeconds', { $divide: ['$totalListening', 100] }]
-              }
-            },
-            totalPlays: { $sum: '$playCount' }
-          }
-        },
-        { $sort: { totalListenSeconds: -1 } }
-      ]),
-      TrackStatModel.aggregate<CommunityArtistAggregate>([
-        { $match: yearRangeFilter },
-        {
-          $lookup: {
-            from: 'tracks',
-            localField: 'trackId',
-            foreignField: 'trackId',
-            as: 'trackDetails'
-          }
-        },
-        { $unwind: '$trackDetails' },
-        {
-          $project: {
-            userId: 1,
-            artist: '$trackDetails.artist',
-            playCount: 1
-          }
+      },
+      { $unwind: '$trackDetails' },
+      {
+        $group: {
+          _id: null,
+          totalListenSeconds: {
+            $sum: {
+              $multiply: ['$trackDetails.durationSeconds', { $divide: ['$totalListening', 100] }]
+            }
+          },
+          totalPlays: { $sum: '$playCount' },
+          totalSkips: { $sum: '$skipCount' },
+          uniqueTracks: { $sum: 1 }
         }
-      ]),
-      ListenEventModel.find({ userId, year: targetYear })
-        .select(
-          'trackId artist month dayOfWeek hour dateKey listeningSeconds counted skipped source mode device effects'
-        )
-        .lean<
-          Pick<
-            IListenEvent,
-            | 'trackId'
-            | 'artist'
-            | 'month'
-            | 'dayOfWeek'
-            | 'hour'
-            | 'dateKey'
-            | 'listeningSeconds'
-            | 'counted'
-            | 'skipped'
-            | 'source'
-            | 'mode'
-            | 'device'
-            | 'effects'
-          >[]
-        >()
-    ]);
+      }
+    ]),
+    TrackStatModel.aggregate<{ artist?: string; playCount: number; lastPlayedAt?: Date }>([
+      { $match: matchFilter },
+      {
+        $lookup: {
+          from: 'tracks',
+          localField: 'trackId',
+          foreignField: 'trackId',
+          as: 'trackDetails'
+        }
+      },
+      { $unwind: '$trackDetails' },
+      {
+        $project: {
+          artist: '$trackDetails.artist',
+          playCount: 1,
+          lastPlayedAt: 1
+        }
+      }
+    ]),
+    getCommunityYearStats(targetYear, yearRangeFilter),
+    ListenEventModel.find({ userId, year: targetYear })
+      .select(
+        'trackId artist month dayOfWeek hour dateKey listeningSeconds counted skipped source mode device effects'
+      )
+      .lean<
+        Pick<
+          IListenEvent,
+          | 'trackId'
+          | 'artist'
+          | 'month'
+          | 'dayOfWeek'
+          | 'hour'
+          | 'dateKey'
+          | 'listeningSeconds'
+          | 'counted'
+          | 'skipped'
+          | 'source'
+          | 'mode'
+          | 'device'
+          | 'effects'
+        >[]
+      >()
+  ]);
 
   const artistMap = new Map<string, number>();
   const monthCounts = new Array<number>(12).fill(0);
@@ -440,17 +509,37 @@ export default defineEventHandler(async (event) => {
       bestBinge = entry;
     }
   }
-  const bingeTrackDoc = bestBinge ? topTrackMap.get(bestBinge.trackId) : undefined;
+  let bingeTrackMeta: { title: string; artist: string } | undefined = bestBinge
+    ? topTrackMap.get(bestBinge.trackId)
+    : undefined;
+  if (bestBinge && !bingeTrackMeta) {
+    const fallbackTrack = await TrackModel.findOne({ trackId: bestBinge.trackId })
+      .select('title artist')
+      .lean<{ title: string; artist: string } | null>();
+    if (fallbackTrack) {
+      bingeTrackMeta = fallbackTrack;
+    }
+  }
   const bingeRecord =
-    bestBinge && bingeTrackDoc
+    bestBinge && bingeTrackMeta
       ? {
           trackId: bestBinge.trackId,
-          title: bingeTrackDoc.title,
-          artist: bingeTrackDoc.artist,
+          title: bingeTrackMeta.title,
+          artist: bingeTrackMeta.artist,
           count: bestBinge.count,
           dateKey: bestBinge.dateKey
         }
       : null;
+
+  const communityUsers = cachedCommunity.communityUsers.filter((u) => u._id !== userId);
+  if (totalPlays > 0 || totalListenSeconds > 0) {
+    communityUsers.push({
+      _id: userId,
+      totalListenSeconds,
+      totalPlays
+    });
+    communityUsers.sort((a, b) => b.totalListenSeconds - a.totalListenSeconds);
+  }
 
   const totalUsers = communityUsers.length;
   const userRankIdx = communityUsers.findIndex((u) => u._id === userId);
@@ -462,17 +551,11 @@ export default defineEventHandler(async (event) => {
       ? Math.round(communityUsers.reduce((acc, u) => acc + u.totalListenSeconds, 0) / totalUsers)
       : 0;
 
-  const userArtistMaps = new Map<string, Map<string, number>>();
-  for (const row of communityArtistsRaw) {
-    if (!row.userId || !row.artist) continue;
-    let map = userArtistMaps.get(row.userId);
-    if (!map) {
-      map = new Map<string, number>();
-      userArtistMaps.set(row.userId, map);
-    }
-    for (const a of splitArtists(row.artist)) {
-      map.set(a, (map.get(a) || 0) + (row.playCount || 0));
-    }
+  const userArtistMaps = new Map<string, Map<string, number>>(cachedCommunity.userArtistMaps);
+  if (artistMap.size > 0) {
+    userArtistMaps.set(userId, artistMap);
+  } else {
+    userArtistMaps.delete(userId);
   }
 
   let topArtistPercentile: number | null = null;
