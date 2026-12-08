@@ -283,7 +283,7 @@ export function usePlayer() {
     return useApiUrl(path);
   }
 
-  async function getStreamUrl(videoId: string): Promise<string> {
+  async function getStreamUrl(videoId: string, cacheBust = false): Promise<string> {
     const authStore = useAuthStore();
     const finalVideoId = videoId;
 
@@ -306,7 +306,8 @@ export function usePlayer() {
       const objectUrl = await offlineStore.getObjectUrl(finalVideoId);
       if (objectUrl) return objectUrl;
     }
-    return getApiUrl(`/api/stream?v=${finalVideoId}`);
+    const suffix = cacheBust ? `&_cb=${Date.now()}` : '';
+    return getApiUrl(`/api/stream?v=${finalVideoId}${suffix}`);
   }
 
   function getEffectiveTrackStart(): number {
@@ -604,9 +605,6 @@ export function usePlayer() {
         () => {
           isRestoring = false;
           if (index === activeAudioIndex.value) {
-            if (store.currentTrack?.videoId === networkRecoveryTrackId) {
-              networkRecoveryCount = 0;
-            }
             store.isPlaying = true;
             resumeAudioContext();
             if ('mediaSession' in navigator) navigator.mediaSession.playbackState = 'playing';
@@ -714,7 +712,7 @@ export function usePlayer() {
                   resumeAt,
                   attempt: networkRecoveryCount
                 });
-                playTrack(current, false, true, resumeAt);
+                playTrack(current, false, true, resumeAt, true);
                 return;
               }
             }
@@ -1243,10 +1241,16 @@ export function usePlayer() {
     track: Track,
     fromHistory = false,
     force = false,
-    startTime?: number
+    startTime?: number,
+    cacheBust = false
   ): Promise<void> {
     if (!track.videoId || track.videoId === 'undefined') {
       return;
+    }
+
+    if (!cacheBust && networkRecoveryTrackId !== track.videoId) {
+      networkRecoveryTrackId = track.videoId;
+      networkRecoveryCount = 0;
     }
 
     if (
@@ -1322,7 +1326,7 @@ export function usePlayer() {
         otherEl.load();
       }
 
-      const streamUrl = await getStreamUrl(track.videoId);
+      const streamUrl = await getStreamUrl(track.videoId, cacheBust);
       if (requestId !== currentPlayRequestId) return;
 
       el.src = streamUrl;

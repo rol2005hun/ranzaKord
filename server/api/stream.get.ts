@@ -24,6 +24,7 @@ interface CachedStream {
   contentLength?: number;
   mimeType?: string;
   height?: number;
+  hasVideo?: boolean;
   expiresAt: number;
 }
 
@@ -368,6 +369,8 @@ function sendBufferedChunk(
     'Access-Control-Allow-Headers': 'Range, Accept, Origin, Content-Type',
     'Access-Control-Expose-Headers': 'Content-Range, Content-Length, Accept-Ranges',
     'Cross-Origin-Resource-Policy': 'cross-origin',
+    'Cache-Control': 'no-store, no-cache, must-revalidate',
+    Vary: 'Range',
     'Accept-Ranges': 'bytes',
     'Content-Type': result.contentType || cachedEntry?.mimeType || 'audio/mp4'
   });
@@ -677,6 +680,7 @@ async function resolveCandidate(
         contentLength: format.content_length,
         mimeType: format.mime_type,
         height: format.height,
+        hasVideo: Boolean(format.has_video),
         expiresAt: parseCacheExpiry(candidateUrl)
       },
       client: candidate.client,
@@ -778,6 +782,9 @@ async function discoverStream(
           if (streamType === 'video' && (candidateResult.cached.height || 0) < 1080) {
             throw new Error(`Low resolution video from ${spec.client}`);
           }
+          if (streamType === 'audio' && candidateResult.cached.hasVideo) {
+            throw new Error(`Combined video+audio format from ${spec.client}`);
+          }
           return candidateResult;
         })
       );
@@ -793,7 +800,13 @@ async function discoverStream(
       return winner;
     } catch {
       if (resolvedCandidates.length > 0) {
-        resolvedCandidates.sort((a, b) => (b.cached.height || 0) - (a.cached.height || 0));
+        if (streamType === 'video') {
+          resolvedCandidates.sort((a, b) => (b.cached.height || 0) - (a.cached.height || 0));
+        } else {
+          resolvedCandidates.sort(
+            (a, b) => Number(Boolean(a.cached.hasVideo)) - Number(Boolean(b.cached.hasVideo))
+          );
+        }
         const best = resolvedCandidates[0];
         if (best) {
           recordStreamStat(event, {
