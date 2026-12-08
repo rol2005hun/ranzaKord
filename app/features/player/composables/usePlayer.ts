@@ -146,14 +146,17 @@ export function usePlayer() {
         } catch {
           void 0;
         }
-        console.error('[Player] Stream diagnostic probe failed', {
-          trackId,
-          src,
-          status: res.status,
-          statusText: res.statusText,
-          headers: headersInfo,
-          responseBody
-        });
+        console.error(
+          `[Player] Stream diagnostic probe failed | status=${res.status} (${res.statusText}) | type=${headersInfo.contentType} | range=${headersInfo.contentRange}`,
+          {
+            trackId,
+            src,
+            status: res.status,
+            statusText: res.statusText,
+            headers: headersInfo,
+            responseBody
+          }
+        );
         return;
       }
 
@@ -161,13 +164,16 @@ export function usePlayer() {
         res.body.cancel().catch(() => {});
       }
 
-      console.info('[Player] Stream diagnostic probe response', {
-        trackId,
-        src,
-        status: res.status,
-        statusText: res.statusText,
-        headers: headersInfo
-      });
+      console.info(
+        `[Player] Stream diagnostic probe response | status=${res.status} | type=${headersInfo.contentType} | range=${headersInfo.contentRange} | len=${headersInfo.contentLength}`,
+        {
+          trackId,
+          src,
+          status: res.status,
+          statusText: res.statusText,
+          headers: headersInfo
+        }
+      );
     } catch (probeErr) {
       console.error('[Player] Stream diagnostic probe network error', {
         trackId,
@@ -187,8 +193,14 @@ export function usePlayer() {
     const errorObj = err instanceof Error ? { name: err.name, message: err.message } : err;
     const resolvedSrc = audioEl?.currentSrc || audioEl?.src || null;
     const trackId = store.currentTrack?.videoId ?? null;
+    const mediaErrorCode = mediaError
+      ? `${mediaError.code} (${formatMediaErrorCode(mediaError.code)})`
+      : null;
+    const mediaErrorMessage = mediaError?.message || null;
 
-    console.error(`[Player] ${source}`, {
+    const summary = `[Player] ${source} | track=${trackId} | err=${mediaErrorCode ?? 'none'} | msg=${mediaErrorMessage ?? (err instanceof Error ? err.message : 'none')} | net=${audioEl?.networkState ?? 'null'} | ready=${audioEl?.readyState ?? 'null'} | t=${audioEl?.currentTime ?? 'null'}/${audioEl?.duration ?? 'null'}`;
+
+    console.error(summary, {
       trackId,
       title: store.currentTrack?.title ?? null,
       activeAudioIndex: activeAudioIndex.value,
@@ -205,10 +217,8 @@ export function usePlayer() {
       paused: audioEl?.paused ?? null,
       ended: audioEl?.ended ?? null,
       buffered: getBufferedRanges(audioEl),
-      mediaErrorCode: mediaError
-        ? `${mediaError.code} (${formatMediaErrorCode(mediaError.code)})`
-        : null,
-      mediaErrorMessage: mediaError?.message || null,
+      mediaErrorCode,
+      mediaErrorMessage,
       error: errorObj ?? null
     });
 
