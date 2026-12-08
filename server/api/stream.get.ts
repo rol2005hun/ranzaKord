@@ -39,6 +39,11 @@ interface DecipherResult {
 
 interface StreamFetchResult {
   res: Response | null;
+  buffer?: Uint8Array;
+  contentType?: string;
+  contentRange?: string | null;
+  totalContentLength?: number;
+  statusCode?: number;
   abortController?: AbortController;
   statusText?: string;
   isFatalError?: boolean;
@@ -69,9 +74,10 @@ const recentHitLogTimestamps = new Map<string, number>();
 const MAX_STREAM_CACHE_ENTRIES = 1500;
 const STREAM_CACHE_TTL = 2 * 60 * 60 * 1000;
 const HIT_LOG_DEDUPE_MS = 15_000;
-const CHUNK_SIZE = 2 * 1024 * 1024;
+const CHUNK_SIZE = 1024 * 1024;
 const CLIENT_TIMEOUT_MS = 5000;
 const STREAM_CONNECT_TIMEOUT_MS = 6000;
+const STREAM_BODY_TIMEOUT_MS = 15_000;
 
 function getCachedStreamEntry(key: string): CachedStream | undefined {
   const entry = streamCache.get(key);
@@ -185,7 +191,8 @@ async function fetchYouTubeStream(
   url: string,
   client: ClientType,
   range: ByteRange,
-  externalSignal?: AbortSignal
+  externalSignal?: AbortSignal,
+  bufferBody = false
 ): Promise<StreamFetchResult> {
   if (externalSignal?.aborted) {
     return { res: null, statusText: 'Aborted' };
@@ -239,10 +246,81 @@ async function fetchYouTubeStream(
       clearTimeout(connectTimer);
 
       if (res.status === 200 || res.status === 206) {
-        if (externalSignal) {
-          externalSignal.removeEventListener('abort', onExternalAbort);
+        if (!bufferBody) {
+          if (externalSignal) {
+            externalSignal.removeEventListener('abort', onExternalAbort);
+          }
+          return { res, abortController: upstreamController };
         }
-        return { res, abortController: upstreamController };
+
+        const bodyTimer = setTimeout(() => {
+          upstreamController.abort(new Error('Stream body read timeout'));
+        }, STREAM_BODY_TIMEOUT_MS);
+
+        try {
+          const arrayBuf = await res.arrayBuffer();
+          clearTimeout(bodyTimer);
+          externalSignal?.removeEventListener('abort', onExternalAbort);
+
+          const rawLenHeader = res.headers.get('content-length');
+          const headerLen = rawLenHeader ? Number.parseInt(rawLenHeader, 10) : Number.NaN;
+          if (!Number.isNaN(headerLen) && headerLen > 0 && arrayBuf.byteLength < headerLen) {
+            if (attempt === 1) {
+              return {
+                res: null,
+                statusText: `Truncated upstream chunk (${arrayBuf.byteLength}/${headerLen})`,
+                isFatalError: true
+              };
+            }
+            continue;
+          }
+
+          if (arrayBuf.byteLength === 0) {
+            if (attempt === 1) {
+              return {
+                res: null,
+                statusText: 'Empty upstream chunk',
+                isFatalError: true
+              };
+            }
+            continue;
+          }
+
+          let parsedTotal: number | undefined;
+          const upstreamRange = res.headers.get('content-range');
+          if (upstreamRange) {
+            const match = /\/(\d+)$/.exec(upstreamRange);
+            if (match?.[1]) {
+              const total = Number.parseInt(match[1], 10);
+              if (!Number.isNaN(total) && total > 0) {
+                parsedTotal = total;
+              }
+            }
+          }
+
+          return {
+            res,
+            buffer: new Uint8Array(arrayBuf),
+            contentType: res.headers.get('content-type') || 'audio/mp4',
+            contentRange: upstreamRange,
+            totalContentLength: parsedTotal,
+            statusCode: res.status
+          };
+        } catch (readErr) {
+          clearTimeout(bodyTimer);
+          externalSignal?.removeEventListener('abort', onExternalAbort);
+          if (externalSignal?.aborted) {
+            return { res: null, statusText: 'Aborted' };
+          }
+          if (attempt === 1) {
+            return {
+              res: null,
+              statusText: readErr instanceof Error ? readErr.message : String(readErr),
+              isFatalError: true
+            };
+          }
+          continue;
+        }
       }
 
       externalSignal?.removeEventListener('abort', onExternalAbort);
@@ -271,74 +349,41 @@ async function fetchYouTubeStream(
   return { res: null, statusText: 'Upstream fetch failed after retries' };
 }
 
-async function pipeUpstreamResponse(
+function sendBufferedChunk(
   event: H3Event,
-  upstreamRes: Response,
-  range?: ByteRange,
+  result: StreamFetchResult,
+  range: ByteRange,
   contentLength?: number,
-  cachedEntry?: CachedStream,
-  upstreamAbort?: AbortController
-): Promise<unknown> {
-  const isRangedRequest = Boolean(range);
-  const responseStatus = isRangedRequest ? 206 : upstreamRes.status;
-  setResponseStatus(event, responseStatus);
+  cachedEntry?: CachedStream
+): unknown {
+  const chunk = result.buffer;
+  if (!chunk) {
+    return send(event, new Uint8Array(0));
+  }
 
+  setResponseStatus(event, 206);
   setResponseHeaders(event, {
     'Access-Control-Allow-Origin': '*',
     'Access-Control-Allow-Methods': 'GET, HEAD, OPTIONS',
     'Access-Control-Allow-Headers': 'Range, Accept, Origin, Content-Type',
     'Access-Control-Expose-Headers': 'Content-Range, Content-Length, Accept-Ranges',
     'Cross-Origin-Resource-Policy': 'cross-origin',
-    'Accept-Ranges': 'bytes'
+    'Accept-Ranges': 'bytes',
+    'Content-Type': result.contentType || cachedEntry?.mimeType || 'audio/mp4'
   });
 
-  const contentType = upstreamRes.headers.get('content-type') || 'audio/mp4';
-  setResponseHeader(event, 'content-type', contentType);
-
-  let finalContentLength = contentLength;
-  const upstreamRange = upstreamRes.headers.get('content-range');
-  if (upstreamRange) {
-    const match = /\/(\d+)$/.exec(upstreamRange);
-    if (match?.[1]) {
-      const parsedTotal = Number.parseInt(match[1], 10);
-      if (!Number.isNaN(parsedTotal) && parsedTotal > 0) {
-        finalContentLength = parsedTotal;
-        if (cachedEntry) {
-          cachedEntry.contentLength = parsedTotal;
-        }
-      }
-    }
+  const finalTotal = result.totalContentLength || contentLength;
+  if (finalTotal && cachedEntry) {
+    cachedEntry.contentLength = finalTotal;
   }
 
-  if (isRangedRequest && range) {
-    const rawLen = upstreamRes.headers.get('content-length');
-    const actualLength = rawLen ? Number.parseInt(rawLen, 10) : range.end - range.start + 1;
-    const totalStr = finalContentLength ? String(finalContentLength) : '*';
-    const contentRange = upstreamRange || `bytes ${range.start}-${range.end}/${totalStr}`;
-    setResponseHeader(event, 'content-range', contentRange);
-    setResponseHeader(event, 'content-length', actualLength);
-  } else {
-    const upstreamLength = upstreamRes.headers.get('content-length');
-    if (upstreamLength) {
-      setResponseHeader(event, 'content-length', Number.parseInt(upstreamLength, 10));
-    }
-  }
+  const effectiveEnd = range.start + chunk.byteLength - 1;
+  const totalStr = finalTotal ? String(finalTotal) : '*';
+  const contentRange = result.contentRange || `bytes ${range.start}-${effectiveEnd}/${totalStr}`;
+  setResponseHeader(event, 'content-range', contentRange);
+  setResponseHeader(event, 'content-length', chunk.byteLength);
 
-  if (!upstreamRes.body) {
-    return send(event, '');
-  }
-
-  if (upstreamAbort && event.node?.res) {
-    const res = event.node.res;
-    const onClientClose = (): void => {
-      if (!res.writableEnded) {
-        upstreamAbort.abort();
-      }
-    };
-    res.once('close', onClientClose);
-  }
-
-  return sendStream(event, upstreamRes.body);
+  return send(event, chunk);
 }
 
 async function fetchBasicInfoWithTimeout(
@@ -856,31 +901,43 @@ export default defineEventHandler(async (event) => {
       return sendRedirect(event, cached.url, 302);
     }
 
-    const {
-      res: cachedRes,
-      abortController: cachedAbort,
-      isFatalError,
-      isRangeNotSatisfiable
-    } = await fetchYouTubeStream(cached.url, cached.client, validRange);
-
-    if (cachedRes) {
-      return pipeUpstreamResponse(
-        event,
-        cachedRes,
-        validRange,
-        cached.contentLength,
-        cached,
-        cachedAbort
-      );
+    const clientAbortController = new AbortController();
+    if (event.node?.res) {
+      event.node.res.once('close', () => {
+        if (!event.node.res.writableEnded) {
+          clientAbortController.abort();
+        }
+      });
     }
 
-    if (isRangeNotSatisfiable) {
+    const cachedFetch = await fetchYouTubeStream(
+      cached.url,
+      cached.client,
+      validRange,
+      clientAbortController.signal,
+      true
+    );
+
+    if (cachedFetch.buffer) {
+      return sendBufferedChunk(event, cachedFetch, validRange, cached.contentLength, cached);
+    }
+
+    if (cachedFetch.isRangeNotSatisfiable) {
       return sendRangeNotSatisfiable(event, cached.contentLength, cached.mimeType);
     }
 
-    if (isFatalError) {
+    if (cachedFetch.isFatalError) {
       streamCache.delete(cacheKey);
     }
+  }
+
+  const clientAbortController = new AbortController();
+  if (event.node?.res) {
+    event.node.res.once('close', () => {
+      if (!event.node.res.writableEnded) {
+        clientAbortController.abort();
+      }
+    });
   }
 
   const debugInfo: Record<string, string> = {};
@@ -916,31 +973,32 @@ export default defineEventHandler(async (event) => {
       return sendRedirect(event, discovered.url, 302);
     }
 
-    const {
-      res: streamRes,
-      abortController: streamAbort,
-      statusText,
-      isRangeNotSatisfiable
-    } = await fetchYouTubeStream(discovered.url, discovered.client, validRange);
+    const streamFetch = await fetchYouTubeStream(
+      discovered.url,
+      discovered.client,
+      validRange,
+      clientAbortController.signal,
+      true
+    );
 
-    if (streamRes) {
-      return pipeUpstreamResponse(
+    if (streamFetch.buffer) {
+      return sendBufferedChunk(
         event,
-        streamRes,
+        streamFetch,
         validRange,
         discovered.contentLength,
-        discovered,
-        streamAbort
+        discovered
       );
     }
 
-    if (isRangeNotSatisfiable) {
+    if (streamFetch.isRangeNotSatisfiable) {
       return sendRangeNotSatisfiable(event, discovered.contentLength, discovered.mimeType);
     }
 
     streamCache.delete(cacheKey);
     excludedClients.add(discovered.client);
-    debugInfo[discovered.client] = `Stream fetch failed: ${statusText || 'unknown error'}`;
+    debugInfo[discovered.client] =
+      `Stream fetch failed: ${streamFetch.statusText || 'unknown error'}`;
   }
 
   const isBotChallenge = Object.values(debugInfo).some(

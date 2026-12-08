@@ -55,6 +55,8 @@ let isRestoring = false;
 let isFetchingMore = false;
 let lastErrorToastTime = 0;
 let lastPrevClickTime = 0;
+let networkRecoveryTrackId: string | null = null;
+let networkRecoveryCount = 0;
 
 const initializedPlayerStores = new WeakSet<object>();
 const cachedStoreRefs = new WeakMap<object, CachedPlayerRefs>();
@@ -602,6 +604,9 @@ export function usePlayer() {
         () => {
           isRestoring = false;
           if (index === activeAudioIndex.value) {
+            if (store.currentTrack?.videoId === networkRecoveryTrackId) {
+              networkRecoveryCount = 0;
+            }
             store.isPlaying = true;
             resumeAudioContext();
             if ('mediaSession' in navigator) navigator.mediaSession.playbackState = 'playing';
@@ -688,6 +693,32 @@ export function usePlayer() {
         () => {
           if (index === activeAudioIndex.value) {
             logPlaybackError('Audio element error event', undefined, el);
+
+            const current = store.currentTrack;
+            const mediaErrCode = el.error?.code;
+            const isRecoverableNetwork =
+              mediaErrCode === 2 &&
+              current?.videoId &&
+              (typeof navigator === 'undefined' || navigator.onLine);
+
+            if (isRecoverableNetwork) {
+              if (networkRecoveryTrackId !== current.videoId) {
+                networkRecoveryTrackId = current.videoId;
+                networkRecoveryCount = 0;
+              }
+              if (networkRecoveryCount < 1) {
+                networkRecoveryCount++;
+                const resumeAt = el.currentTime > 0 ? el.currentTime : store.currentTimeSeconds;
+                console.warn('[Player] Retrying playback after transient network error', {
+                  trackId: current.videoId,
+                  resumeAt,
+                  attempt: networkRecoveryCount
+                });
+                playTrack(current, false, true, resumeAt);
+                return;
+              }
+            }
+
             store.isLoading = false;
             store.isPlaying = false;
             setPlaybackError(t('player.errors.playback'));
