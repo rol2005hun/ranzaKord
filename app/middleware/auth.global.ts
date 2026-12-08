@@ -5,7 +5,14 @@ export default defineNuxtRouteMiddleware((to) => {
 
   if (to.path.startsWith('/__nuxt')) return;
 
-  if (import.meta.client && !authStore.isAuthenticated) {
+  let isHydrating: boolean;
+  try {
+    isHydrating = Boolean(useNuxtApp()?.isHydrating);
+  } catch {
+    isHydrating = false;
+  }
+
+  if (import.meta.client && !isHydrating && !authStore.isAuthenticated) {
     const hasStoredToken = Boolean(
       localStorage.getItem('auth_token') ||
       sessionStorage.getItem('auth_token') ||
