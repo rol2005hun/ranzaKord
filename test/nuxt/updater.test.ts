@@ -142,5 +142,36 @@ describe('Updater Feature', () => {
 
       expect(openUrl).toHaveBeenCalledWith('https://github.com/test/download.apk');
     });
+
+    it('renders localized newVersion label instead of bare v when version is empty', async () => {
+      const store = useUpdaterStore();
+      store.patch({
+        available: true,
+        version: '',
+        body: '',
+        readyToInstall: true,
+        isMandatory: false,
+        externalDownloadUrl: null
+      });
+
+      const wrapper = await mountSuspended(UpdateModal, {
+        props: { modelValue: true },
+        global: {
+          stubs: {
+            AppModal: {
+              template: '<div v-if="modelValue"><slot/><slot name="footer"/></div>',
+              props: ['modelValue']
+            },
+            AppIcon: true,
+            AppButton: true
+          }
+        }
+      });
+
+      const newVersionText = wrapper.find('.update-modal__version-new').text();
+      expect(newVersionText).not.toBe('v');
+      expect(newVersionText.length).toBeGreaterThan(1);
+      expect(wrapper.find('.update-modal__notes').exists()).toBe(false);
+    });
   });
 });
