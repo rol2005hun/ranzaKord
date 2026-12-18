@@ -300,7 +300,6 @@ export function usePlayer() {
     }
 
     if (import.meta.client) {
-      const { useOfflineStore } = await import('@/features/offline/stores/useOfflineStore');
       const { $pinia } = useNuxtApp();
       const offlineStore = useOfflineStore($pinia);
       const objectUrl = await offlineStore.getObjectUrl(finalVideoId);
@@ -1102,9 +1101,7 @@ export function usePlayer() {
         if (ctx.currentOffset < ctx.totalItems) {
           const limit = 50;
           const { $pinia } = useNuxtApp();
-          const pStore = (
-            await import('../../playlists/stores/usePlaylistsStore')
-          ).usePlaylistsStore($pinia);
+          const pStore = usePlaylistsStore($pinia);
           const result = await pStore.fetchDetail(ctx.sourceId, {
             offset: ctx.currentOffset,
             limit
