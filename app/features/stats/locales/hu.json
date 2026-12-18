@@ -87,7 +87,8 @@
     },
     "topArtist": {
       "eyebrow": "A #1 Leggyakrabban Hallgatott Előadód",
-      "label": "lejátszás"
+      "label": "lejátszás",
+      "communityPercent": "A ranzaKord top {percent}%-os hallgatója"
     },
     "topArtists": {
       "eyebrow": "Kedvenc Előadóid",
@@ -95,11 +96,43 @@
     },
     "topTrack": {
       "eyebrow": "A Te Idei Himnuszod",
-      "label": "lejátszás"
+      "label": "lejátszás",
+      "bingeBadge": "Egyetlen napon {count}× pörgött!"
     },
     "topTracks": {
       "eyebrow": "Legtöbbet Hallgatott Dalaid",
       "title": "Egész évben ismételgettük"
+    },
+    "rhythm": {
+      "eyebrow": "A Hallgatási Ritmusod",
+      "title": "Így Telt az Éved",
+      "streakLabel": "Leghosszabb széria",
+      "streakDays": "{count} nap",
+      "activeDays": "{count} aktív nap",
+      "peakHourLabel": "Csúcsidőszakod",
+      "timePersonas": {
+        "nightOwl": "Éjjeli bagoly",
+        "morningBird": "Reggeli indító",
+        "afternoonGroover": "Délutáni pörgős",
+        "eveningChiller": "Esti kikapcsolódó"
+      },
+      "seasonsTitle": "Az Évszakok Előadói",
+      "seasons": {
+        "winter": "Tél",
+        "spring": "Tavasz",
+        "summer": "Nyár",
+        "autumn": "Ősz"
+      },
+      "noArtistYet": "Még alakul"
+    },
+    "twin": {
+      "eyebrow": "Zenei Testvéred",
+      "title": "Valaki Ugyanazt Érzi",
+      "matchLabel": "{percent}%-os zenei egyezés",
+      "sharedArtists": "Közös kedvencek",
+      "anonymousName": "Anonim Hallgató",
+      "soloTitle": "Egyedi Ízlés",
+      "soloDesc": "A zenei ízlésed jelenleg teljesen egyedülálló a ranzaKord közösségben."
     },
     "outro": {
       "eyebrow": "Ez volt a Wrapped!",

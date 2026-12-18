@@ -1,8 +1,31 @@
+import type { ComputedRef } from 'vue';
+import { effectScope } from 'vue';
+
 import { useMusicVideo } from '@/features/player/composables/useMusicVideo';
 import { useSponsorBlock } from '@/features/player/composables/useSponsorBlock';
 
-import type { Track, TrackStatPayload } from '@/features/player/types/player.types';
+import type {
+  PlaybackContext,
+  Track,
+  TrackStatPayload
+} from '@/features/player/types/player.types';
 import type { SearchResult } from '@/features/search/types/search.types';
+
+interface CachedPlayerRefs {
+  currentTrack: ComputedRef<Track | null>;
+  isPlaying: ComputedRef<boolean>;
+  isLoading: ComputedRef<boolean>;
+  volume: ComputedRef<number>;
+  currentTimeSeconds: ComputedRef<number>;
+  durationSeconds: ComputedRef<number>;
+  error: ComputedRef<string | null>;
+  playbackOrder: ComputedRef<'sequential' | 'random' | 'reverse'>;
+  repeatMode: ComputedRef<'off' | 'all' | 'one'>;
+  hasNext: ComputedRef<boolean>;
+  hasPrev: ComputedRef<boolean>;
+  playbackContext: ComputedRef<PlaybackContext | null>;
+  isKaraoke: ComputedRef<boolean>;
+}
 
 const {
   registerPauseCallback,
@@ -28,8 +51,17 @@ let audioAbortController: AbortController | null = null;
 let currentPlayRequestId = 0;
 let preloadedTrackId: string | null = null;
 let isPreloading = false;
+let isRestoring = false;
+let isFetchingMore = false;
 let lastErrorToastTime = 0;
 let lastPrevClickTime = 0;
+let networkRecoveryTrackId: string | null = null;
+let networkRecoveryCount = 0;
+
+const initializedPlayerStores = new WeakSet<object>();
+const cachedStoreRefs = new WeakMap<object, CachedPlayerRefs>();
+const audioElement1Computed = computed(() => audio1Ref.value);
+const audioElement2Computed = computed(() => audio2Ref.value);
 
 function stopCrossfadeTimers() {
   if (crossfadeRafId !== null) {
@@ -58,12 +90,166 @@ export function usePlayer() {
   } = useSponsorBlock();
   const { preloadMusicVideo } = useMusicVideo();
 
+  function formatMediaErrorCode(code?: number): string {
+    switch (code) {
+      case 1:
+        return 'MEDIA_ERR_ABORTED';
+      case 2:
+        return 'MEDIA_ERR_NETWORK';
+      case 3:
+        return 'MEDIA_ERR_DECODE';
+      case 4:
+        return 'MEDIA_ERR_SRC_NOT_SUPPORTED';
+      default:
+        return 'UNKNOWN';
+    }
+  }
+
+  function getBufferedRanges(audioEl?: HTMLAudioElement | null): string[] {
+    if (!audioEl?.buffered || typeof audioEl.buffered.length !== 'number') return [];
+    const ranges: string[] = [];
+    for (let i = 0; i < audioEl.buffered.length; i++) {
+      try {
+        ranges.push(
+          `${audioEl.buffered.start(i).toFixed(2)}-${audioEl.buffered.end(i).toFixed(2)}`
+        );
+      } catch {
+        void 0;
+      }
+    }
+    return ranges;
+  }
+
+  async function probeStreamDiagnostics(src: string, trackId: string | null): Promise<void> {
+    if (!import.meta.client || typeof fetch !== 'function') return;
+    if (!src || src.startsWith('blob:') || src.startsWith('data:')) return;
+    if (!src.includes('/api/stream')) return;
+
+    try {
+      const res = await fetch(src, {
+        method: 'GET',
+        headers: { Range: 'bytes=0-1' }
+      });
+      const headersInfo = {
+        contentType: res.headers.get('content-type'),
+        contentRange: res.headers.get('content-range'),
+        contentLength: res.headers.get('content-length')
+      };
+
+      if (!res.ok) {
+        let responseBody: unknown = null;
+        try {
+          const text = await res.text();
+          try {
+            responseBody = JSON.parse(text) as unknown;
+          } catch {
+            responseBody = text.slice(0, 500);
+          }
+        } catch {
+          void 0;
+        }
+        console.error(
+          `[Player] Stream diagnostic probe failed | status=${res.status} (${res.statusText}) | type=${headersInfo.contentType} | range=${headersInfo.contentRange}`,
+          {
+            trackId,
+            src,
+            status: res.status,
+            statusText: res.statusText,
+            headers: headersInfo,
+            responseBody
+          }
+        );
+        return;
+      }
+
+      if (res.body && typeof res.body.cancel === 'function') {
+        res.body.cancel().catch(() => {});
+      }
+
+      console.info(
+        `[Player] Stream diagnostic probe response | status=${res.status} | type=${headersInfo.contentType} | range=${headersInfo.contentRange} | len=${headersInfo.contentLength}`,
+        {
+          trackId,
+          src,
+          status: res.status,
+          statusText: res.statusText,
+          headers: headersInfo
+        }
+      );
+    } catch (probeErr) {
+      console.error('[Player] Stream diagnostic probe network error', {
+        trackId,
+        src,
+        error:
+          probeErr instanceof Error ? { name: probeErr.name, message: probeErr.message } : probeErr
+      });
+    }
+  }
+
+  function logPlaybackError(
+    source: string,
+    err?: unknown,
+    audioEl?: HTMLAudioElement | null
+  ): void {
+    const mediaError = audioEl?.error;
+    const errorObj = err instanceof Error ? { name: err.name, message: err.message } : err;
+    const resolvedSrc = audioEl?.currentSrc || audioEl?.src || null;
+    const trackId = store.currentTrack?.videoId ?? null;
+    const mediaErrorCode = mediaError
+      ? `${mediaError.code} (${formatMediaErrorCode(mediaError.code)})`
+      : null;
+    const mediaErrorMessage = mediaError?.message || null;
+
+    const summary = `[Player] ${source} | track=${trackId} | err=${mediaErrorCode ?? 'none'} | msg=${mediaErrorMessage ?? (err instanceof Error ? err.message : 'none')} | net=${audioEl?.networkState ?? 'null'} | ready=${audioEl?.readyState ?? 'null'} | t=${audioEl?.currentTime ?? 'null'}/${audioEl?.duration ?? 'null'}`;
+
+    console.error(summary, {
+      trackId,
+      title: store.currentTrack?.title ?? null,
+      activeAudioIndex: activeAudioIndex.value,
+      isCrossfading,
+      crossfadeEnabled: store.crossfadeEnabled,
+      isRestoring,
+      playbackSpeed: store.playbackSpeed ?? 1,
+      online: typeof navigator !== 'undefined' ? navigator.onLine : null,
+      src: resolvedSrc,
+      networkState: audioEl?.networkState ?? null,
+      readyState: audioEl?.readyState ?? null,
+      currentTime: audioEl?.currentTime ?? null,
+      duration: audioEl?.duration ?? null,
+      paused: audioEl?.paused ?? null,
+      ended: audioEl?.ended ?? null,
+      buffered: getBufferedRanges(audioEl),
+      mediaErrorCode,
+      mediaErrorMessage,
+      error: errorObj ?? null
+    });
+
+    if (resolvedSrc) {
+      probeStreamDiagnostics(resolvedSrc, trackId).catch(() => {});
+    }
+  }
+
   function setPlaybackError(message: string): void {
     const now = Date.now();
     if (!store.error || now - lastErrorToastTime > 2500) {
       store.error = message;
       lastErrorToastTime = now;
       toast.danger(message);
+    }
+  }
+
+  function syncMediaSessionPosition(el?: HTMLAudioElement | null) {
+    if (!import.meta.client || !('mediaSession' in navigator)) return;
+    const target = el ?? activeAudio.value;
+    if (!target || !isFinite(target.duration) || target.duration <= 0) return;
+    try {
+      navigator.mediaSession.setPositionState({
+        duration: target.duration,
+        playbackRate: target.playbackRate || 1,
+        position: Math.min(Math.max(0, target.currentTime), target.duration)
+      });
+    } catch {
+      void 0;
     }
   }
 
@@ -90,20 +276,14 @@ export function usePlayer() {
         }
       ).preservesPitch = preservesPitch;
     }
+    syncMediaSessionPosition();
   }
-
-  watch(
-    () => [store.playbackSpeed, store.preservesPitch],
-    () => {
-      applyPlaybackRate();
-    }
-  );
 
   function getApiUrl(path: string) {
     return useApiUrl(path);
   }
 
-  async function getStreamUrl(videoId: string): Promise<string> {
+  async function getStreamUrl(videoId: string, cacheBust = false): Promise<string> {
     const authStore = useAuthStore();
     const finalVideoId = videoId;
 
@@ -126,7 +306,8 @@ export function usePlayer() {
       const objectUrl = await offlineStore.getObjectUrl(finalVideoId);
       if (objectUrl) return objectUrl;
     }
-    return getApiUrl(`/api/stream?v=${finalVideoId}`);
+    const suffix = cacheBust ? `&_cb=${Date.now()}` : '';
+    return getApiUrl(`/api/stream?v=${finalVideoId}${suffix}`);
   }
 
   function getEffectiveTrackStart(): number {
@@ -230,14 +411,15 @@ export function usePlayer() {
           headers: { Range: 'bytes=0-1024' }
         }).catch(() => {});
       }
-    } catch {
-      void 0;
+    } catch (err) {
+      console.warn('[Player] preloadNextTrack failed', {
+        trackId: track.videoId,
+        error: err instanceof Error ? { name: err.name, message: err.message } : err
+      });
     } finally {
       isPreloading = false;
     }
   }
-
-  let isRestoring = false;
 
   const {
     setGains,
@@ -247,32 +429,6 @@ export function usePlayer() {
     applyReverbPreset,
     resumeAudioContext
   } = useAudioVisualizer();
-
-  watch(
-    () => store.eqEnabled,
-    (enabled) => setEqGains(store.eqBands, enabled)
-  );
-
-  watch(
-    () => store.eqBands,
-    (bands) => setEqGains(bands, store.eqEnabled),
-    { deep: true }
-  );
-
-  watch(
-    () => store.isStereoWidener,
-    (widener) => setStereoWidener(widener)
-  );
-
-  watch(
-    () => store.bassBoostEnabled,
-    (enabled) => setBassBoost(enabled)
-  );
-
-  watch(
-    () => store.reverbPreset,
-    (preset) => applyReverbPreset(preset)
-  );
 
   function applyVolumes() {
     setGains(crossfadeGain1, crossfadeGain2, store.volume, audio1Ref.value, audio2Ref.value);
@@ -348,6 +504,12 @@ export function usePlayer() {
               return;
             }
             store.currentTimeSeconds = el.currentTime;
+            if (isFinite(el.duration) && el.duration > 0 && store.durationSeconds <= 0) {
+              store.durationSeconds = el.duration;
+              if (store.currentTrack && !store.currentTrack.durationSeconds) {
+                store.currentTrack.durationSeconds = el.duration;
+              }
+            }
 
             const actualDuration = store.currentTrack?.durationSeconds || el.duration || 0;
             const effectiveEnd = getEffectiveTrackEnd(actualDuration);
@@ -372,18 +534,6 @@ export function usePlayer() {
                 }
                 el.currentTime = skipTo;
                 store.currentTimeSeconds = skipTo;
-              }
-            }
-
-            if ('mediaSession' in navigator && isFinite(el.duration) && el.duration > 0) {
-              try {
-                navigator.mediaSession.setPositionState({
-                  duration: el.duration,
-                  playbackRate: el.playbackRate,
-                  position: el.currentTime
-                });
-              } catch (e) {
-                void e;
               }
             }
 
@@ -431,6 +581,7 @@ export function usePlayer() {
             if (store.currentTrack && !store.currentTrack.durationSeconds) {
               store.currentTrack.durationSeconds = el.duration;
             }
+            syncMediaSessionPosition(el);
           }
         },
         { signal }
@@ -443,6 +594,7 @@ export function usePlayer() {
             store.isPlaying = true;
             resumeAudioContext();
             if ('mediaSession' in navigator) navigator.mediaSession.playbackState = 'playing';
+            syncMediaSessionPosition(el);
           }
         },
         { signal }
@@ -456,6 +608,7 @@ export function usePlayer() {
             store.isPlaying = true;
             resumeAudioContext();
             if ('mediaSession' in navigator) navigator.mediaSession.playbackState = 'playing';
+            syncMediaSessionPosition(el);
           }
         },
         { signal }
@@ -467,6 +620,17 @@ export function usePlayer() {
           if (index === activeAudioIndex.value && !isCrossfading) {
             store.isPlaying = false;
             if ('mediaSession' in navigator) navigator.mediaSession.playbackState = 'paused';
+            syncMediaSessionPosition(el);
+          }
+        },
+        { signal }
+      );
+
+      el.addEventListener(
+        'seeked',
+        () => {
+          if (index === activeAudioIndex.value) {
+            syncMediaSessionPosition(el);
           }
         },
         { signal }
@@ -506,12 +670,67 @@ export function usePlayer() {
       );
 
       el.addEventListener(
+        'stalled',
+        () => {
+          if (index === activeAudioIndex.value && store.isPlaying) {
+            console.warn('[Player] Audio element stalled', {
+              trackId: store.currentTrack?.videoId ?? null,
+              src: el.currentSrc || el.src || null,
+              networkState: el.networkState,
+              readyState: el.readyState,
+              currentTime: el.currentTime,
+              buffered: getBufferedRanges(el)
+            });
+          }
+        },
+        { signal }
+      );
+
+      el.addEventListener(
         'error',
         () => {
           if (index === activeAudioIndex.value) {
+            logPlaybackError('Audio element error event', undefined, el);
+
+            const current = store.currentTrack;
+            const mediaErrCode = el.error?.code;
+            const isRecoverableNetwork =
+              mediaErrCode === 2 &&
+              current?.videoId &&
+              (typeof navigator === 'undefined' || navigator.onLine);
+
+            if (isRecoverableNetwork) {
+              if (networkRecoveryTrackId !== current.videoId) {
+                networkRecoveryTrackId = current.videoId;
+                networkRecoveryCount = 0;
+              }
+              if (networkRecoveryCount < 1) {
+                networkRecoveryCount++;
+                const resumeAt = el.currentTime > 0 ? el.currentTime : store.currentTimeSeconds;
+                console.warn('[Player] Retrying playback after transient network error', {
+                  trackId: current.videoId,
+                  resumeAt,
+                  attempt: networkRecoveryCount
+                });
+                playTrack(current, false, true, resumeAt, true);
+                return;
+              }
+            }
+
             store.isLoading = false;
             store.isPlaying = false;
             setPlaybackError(t('player.errors.playback'));
+          } else if (el.getAttribute('src')) {
+            console.warn('[Player] Preloaded/inactive audio element error event', {
+              audioIndex: index,
+              src: el.currentSrc || el.src || null,
+              networkState: el.networkState,
+              readyState: el.readyState,
+              mediaErrorCode: el.error
+                ? `${el.error.code} (${formatMediaErrorCode(el.error.code)})`
+                : null,
+              mediaErrorMessage: el.error?.message || null
+            });
           }
         },
         { signal }
@@ -525,19 +744,34 @@ export function usePlayer() {
     }
 
     if (store.currentTrack) {
+      const restoredVideoId = store.currentTrack.videoId;
       const savedTime = store.currentTimeSeconds;
       const wasPlaying = store.isPlaying;
+      let restoreTimer: ReturnType<typeof setTimeout> | null = null;
 
       if (wasPlaying) store.isLoading = true;
       if (savedTime > 0) isRestoring = true;
 
       const el = el1;
-      getStreamUrl(store.currentTrack.videoId).then((url) => {
-        el.src = url;
-        el.load();
-      });
+      getStreamUrl(restoredVideoId)
+        .then((url) => {
+          if (store.currentTrack?.videoId !== restoredVideoId || currentPlayRequestId > 0) return;
+          el.src = url;
+          el.load();
+        })
+        .catch((err) => {
+          if (isStillRestoredTrack()) {
+            logPlaybackError('restore getStreamUrl failed', err, el);
+            store.isLoading = false;
+            store.isPlaying = false;
+          }
+        });
+
+      const isStillRestoredTrack = () =>
+        store.currentTrack?.videoId === restoredVideoId && currentPlayRequestId === 0;
 
       const applySavedTime = () => {
+        if (!isStillRestoredTrack()) return;
         if (savedTime > 0) {
           try {
             if (Math.abs(el.currentTime - savedTime) > 0.5) {
@@ -550,46 +784,72 @@ export function usePlayer() {
         }
       };
 
-      el.addEventListener('loadedmetadata', function onLoaded() {
-        applySavedTime();
-        if (wasPlaying) {
-          el.play()
-            .then(() => {
-              store.isPlaying = true;
-              isRestoring = false;
-            })
-            .catch(() => {
-              store.isPlaying = false;
-              isRestoring = false;
-            })
-            .finally(() => {
-              store.isLoading = false;
-            });
-        }
-        el.removeEventListener('loadedmetadata', onLoaded);
-      });
-
-      const onCanPlay = () => {
-        applySavedTime();
-        if (!wasPlaying) {
-          setTimeout(() => {
-            isRestoring = false;
-            store.currentTimeSeconds = savedTime;
-          }, 600);
-        }
-        el.removeEventListener('canplay', onCanPlay);
-      };
-      el.addEventListener('canplay', onCanPlay);
-
-      const onSeeked = () => {
-        if (isRestoring && !wasPlaying) {
-          isRestoring = false;
-          if (savedTime > 0 && Math.abs(el.currentTime - savedTime) <= 2) {
-            store.currentTimeSeconds = el.currentTime;
+      el.addEventListener(
+        'loadedmetadata',
+        () => {
+          if (!isStillRestoredTrack()) return;
+          applySavedTime();
+          if (wasPlaying) {
+            el.play()
+              .then(() => {
+                if (!isStillRestoredTrack()) return;
+                store.isPlaying = true;
+                isRestoring = false;
+              })
+              .catch((err) => {
+                if (!isStillRestoredTrack()) return;
+                if (!(err instanceof DOMException && err.name === 'AbortError')) {
+                  logPlaybackError('restore play failed', err, el);
+                }
+                store.isPlaying = false;
+                isRestoring = false;
+              })
+              .finally(() => {
+                if (isStillRestoredTrack()) {
+                  store.isLoading = false;
+                }
+              });
           }
-        }
-      };
-      el.addEventListener('seeked', onSeeked);
+        },
+        { once: true, signal }
+      );
+
+      el.addEventListener(
+        'canplay',
+        () => {
+          if (!isStillRestoredTrack()) return;
+          applySavedTime();
+          if (!wasPlaying) {
+            if (restoreTimer) clearTimeout(restoreTimer);
+            restoreTimer = setTimeout(() => {
+              if (!isStillRestoredTrack()) return;
+              isRestoring = false;
+              store.currentTimeSeconds = savedTime;
+            }, 600);
+          }
+        },
+        { once: true, signal }
+      );
+
+      el.addEventListener(
+        'seeked',
+        () => {
+          if (!isStillRestoredTrack()) return;
+          if (isRestoring && !wasPlaying) {
+            isRestoring = false;
+            if (savedTime > 0 && Math.abs(el.currentTime - savedTime) <= 2) {
+              store.currentTimeSeconds = el.currentTime;
+              if (isFinite(el.duration) && el.duration > 0 && store.durationSeconds <= 0) {
+                store.durationSeconds = el.duration;
+                if (store.currentTrack && !store.currentTrack.durationSeconds) {
+                  store.currentTrack.durationSeconds = el.duration;
+                }
+              }
+            }
+          }
+        },
+        { once: true, signal }
+      );
     }
   }
 
@@ -625,34 +885,55 @@ export function usePlayer() {
         .catch(() => {});
     }
 
-    getStreamUrl(nextTrack.videoId).then((url) => {
-      const isNewSrc = inAudio.src !== url;
-      if (isNewSrc) {
-        inAudio.src = url;
-        inAudio.load();
-      }
-
-      const applyIntroStart = () => {
-        if (introStartTime > 0 && inAudio.currentTime < introStartTime) {
-          try {
-            inAudio.currentTime = introStartTime;
-            store.currentTimeSeconds = introStartTime;
-          } catch {
-            void 0;
-          }
+    getStreamUrl(nextTrack.videoId)
+      .then((url) => {
+        const isNewSrc = inAudio.src !== url;
+        if (isNewSrc) {
+          inAudio.src = url;
+          inAudio.load();
         }
-      };
 
-      if (inAudio.readyState >= 1) {
-        applyIntroStart();
-      } else {
-        inAudio.addEventListener('loadedmetadata', applyIntroStart, { once: true });
-      }
+        const applyIntroStart = () => {
+          if (isFinite(inAudio.duration) && inAudio.duration > 0) {
+            store.durationSeconds = inAudio.duration;
+            if (store.currentTrack && !store.currentTrack.durationSeconds) {
+              store.currentTrack.durationSeconds = inAudio.duration;
+            }
+          }
+          if (introStartTime > 0 && inAudio.currentTime < introStartTime) {
+            try {
+              inAudio.currentTime = introStartTime;
+              store.currentTimeSeconds = introStartTime;
+            } catch {
+              void 0;
+            }
+          }
+        };
 
-      inAudio.play().catch(() => {});
-    });
+        if (inAudio.readyState >= 1) {
+          applyIntroStart();
+        } else {
+          inAudio.addEventListener('loadedmetadata', applyIntroStart, { once: true });
+        }
+
+        inAudio.play().catch((err) => {
+          if (err instanceof DOMException && err.name === 'AbortError') {
+            return;
+          }
+          logPlaybackError('startCrossfade play failed', err, inAudio);
+        });
+      })
+      .catch((err) => {
+        logPlaybackError('startCrossfade getStreamUrl failed', err, inAudio);
+      });
 
     store.setTrack(nextTrack);
+    if (isFinite(inAudio.duration) && inAudio.duration > 0) {
+      store.durationSeconds = inAudio.duration;
+      if (store.currentTrack && !store.currentTrack.durationSeconds) {
+        store.currentTrack.durationSeconds = inAudio.duration;
+      }
+    }
     store.currentTimeSeconds = introStartTime;
     store.isPlaying = true;
     updateMediaSession(nextTrack);
@@ -714,9 +995,51 @@ export function usePlayer() {
     }, 100);
   }
 
+  function resolveListenSource(): TrackStatPayload['source'] {
+    const ctxType = store.playbackContext?.type;
+    if (ctxType === 'album' || ctxType === 'artist') {
+      return ctxType;
+    }
+    if (store.queue.length > 1) return 'playlist';
+    return 'direct';
+  }
+
+  function resolveListenMode(): TrackStatPayload['mode'] {
+    const layoutStore = useLayoutStore();
+    if (layoutStore.isMinimalistView) {
+      return layoutStore.minimalistBackgroundMode === 'musicvideo' ? 'musicvideo' : 'minimalist';
+    }
+    if (store.isKaraoke) return 'karaoke';
+    if (layoutStore.isRightSidebarOpen && layoutStore.rightSidebarMode === 'lyrics')
+      return 'lyrics';
+    return 'normal';
+  }
+
+  function resolveListenDevice(): TrackStatPayload['device'] {
+    if (!import.meta.client) return 'web';
+    if (/android|ios|iphone|ipad/i.test(navigator.userAgent)) return 'mobile';
+    if ('__TAURI_INTERNALS__' in window) return 'desktop';
+    return 'web';
+  }
+
+  function resolveActiveEffects(): string[] {
+    const effects: string[] = [];
+    if (store.isSlowedReverb) effects.push('slowedReverb');
+    if (store.isNightcore) effects.push('nightcore');
+    if (store.bassBoostEnabled) effects.push('bassBoost');
+    if (store.isSpatialAudio) effects.push('spatialAudio');
+    if (store.eqEnabled) effects.push('eq');
+    return effects;
+  }
+
   function recordTrackStat(track: Track, listeningSeconds: number, skipped: boolean) {
     const authStore = useAuthStore();
     if (!authStore.isAuthenticated || authStore.currentUser?.isDemo) return;
+
+    const now = new Date();
+    const year = now.getFullYear();
+    const month = String(now.getMonth() + 1).padStart(2, '0');
+    const day = String(now.getDate()).padStart(2, '0');
 
     const payload: TrackStatPayload = {
       trackId: track.videoId,
@@ -725,15 +1048,20 @@ export function usePlayer() {
       thumbnailUrl: track.thumbnailUrl,
       durationSeconds: track.durationSeconds,
       listeningSeconds,
-      skipped
+      skipped,
+      hour: now.getHours(),
+      dayOfWeek: now.getDay(),
+      dateKey: `${year}-${month}-${day}`,
+      source: resolveListenSource(),
+      mode: resolveListenMode(),
+      device: resolveListenDevice(),
+      effects: resolveActiveEffects()
     };
     $fetch(useApiUrl('/api/player/track-stat'), {
       method: 'POST',
       body: payload
     }).catch(() => {});
   }
-
-  let isFetchingMore = false;
 
   async function checkAndFetchMore(track: Track) {
     if (isFetchingMore) return;
@@ -913,10 +1241,16 @@ export function usePlayer() {
     track: Track,
     fromHistory = false,
     force = false,
-    startTime?: number
+    startTime?: number,
+    cacheBust = false
   ): Promise<void> {
     if (!track.videoId || track.videoId === 'undefined') {
       return;
+    }
+
+    if (!cacheBust && networkRecoveryTrackId !== track.videoId) {
+      networkRecoveryTrackId = track.videoId;
+      networkRecoveryCount = 0;
     }
 
     if (
@@ -983,12 +1317,16 @@ export function usePlayer() {
       applyVolumes();
 
       const otherEl = activeAudioIndex.value === 0 ? audio2Ref.value : audio1Ref.value;
-      if (otherEl) {
+      if (otherEl && otherEl !== el) {
         otherEl.pause();
         otherEl.currentTime = 0;
+        if (typeof otherEl.removeAttribute === 'function') {
+          otherEl.removeAttribute('src');
+        }
+        otherEl.load();
       }
 
-      const streamUrl = await getStreamUrl(track.videoId);
+      const streamUrl = await getStreamUrl(track.videoId, cacheBust);
       if (requestId !== currentPlayRequestId) return;
 
       el.src = streamUrl;
@@ -1011,7 +1349,11 @@ export function usePlayer() {
       resumeAudioContext();
       applyPlaybackRate();
       await el.play();
-      if (requestId !== currentPlayRequestId) return;
+      if (requestId !== currentPlayRequestId) {
+        el.pause();
+        el.currentTime = 0;
+        return;
+      }
 
       if (effectiveStartTime > 0) {
         try {
@@ -1029,10 +1371,18 @@ export function usePlayer() {
       prefetchNextTrack();
     } catch (err) {
       if (err instanceof DOMException && err.name === 'AbortError') {
+        console.info('[Player] playTrack aborted by newer request', {
+          trackId: track.videoId,
+          requestId,
+          currentPlayRequestId
+        });
         return;
       }
-      if (requestId === currentPlayRequestId && !store.error) {
-        setPlaybackError(t('player.errors.stream'));
+      if (requestId === currentPlayRequestId) {
+        logPlaybackError('playTrack failed', err, activeAudio.value);
+        if (!store.error) {
+          setPlaybackError(t('player.errors.stream'));
+        }
       }
     } finally {
       if (requestId === currentPlayRequestId) {
@@ -1052,20 +1402,32 @@ export function usePlayer() {
   }
 
   function pause() {
+    if (audio1Ref.value) {
+      audio1Ref.value.pause();
+    }
+    if (audio2Ref.value) {
+      audio2Ref.value.pause();
+    }
     if (activeAudio.value) {
-      activeAudio.value.pause();
       store.isPlaying = false;
       if (import.meta.client && store.currentTimeSeconds > 0) {
-        localStorage.setItem('player_currentTimeSeconds', String(store.currentTimeSeconds));
+        try {
+          localStorage.setItem('player_currentTimeSeconds', String(store.currentTimeSeconds));
+        } catch {
+          void 0;
+        }
       }
       if ('mediaSession' in navigator) navigator.mediaSession.playbackState = 'paused';
+      syncMediaSessionPosition();
     }
   }
 
-  registerPauseCallback(pause);
-
   function resume() {
     resumeAudioContext();
+    const otherEl = activeAudioIndex.value === 0 ? audio2Ref.value : audio1Ref.value;
+    if (otherEl && otherEl !== activeAudio.value) {
+      otherEl.pause();
+    }
     if (activeAudio.value && store.currentTrack) {
       if (
         store.currentTimeSeconds > 0 &&
@@ -1088,6 +1450,7 @@ export function usePlayer() {
           if (err instanceof DOMException && err.name === 'AbortError') {
             return;
           }
+          logPlaybackError('resume failed', err, activeAudio.value);
           store.isPlaying = false;
           setPlaybackError(t('player.errors.playback'));
         });
@@ -1247,41 +1610,103 @@ export function usePlayer() {
     setKaraoke(store.isKaraoke);
   }
 
-  watch(
-    () => store.autoplayEnabled,
-    (enabled) => {
-      if (enabled && store.currentTrack) {
-        checkAndFetchMore(store.currentTrack);
-      }
-    }
-  );
+  if (!initializedPlayerStores.has(store)) {
+    initializedPlayerStores.add(store);
+    registerPauseCallback(pause);
+    const scope = effectScope(true);
+    scope.run(() => {
+      watch(
+        () => [store.playbackSpeed, store.preservesPitch],
+        () => {
+          applyPlaybackRate();
+        }
+      );
 
-  watch(
-    () => store.sponsorBlockEnabled,
-    (enabled) => {
-      if (enabled && store.currentTrack?.videoId) {
-        fetchSegments(store.currentTrack.videoId);
-      } else if (!enabled) {
-        clearSegments();
-      }
-    }
-  );
+      watch(
+        () => store.eqEnabled,
+        (enabled) => setEqGains(store.eqBands, enabled)
+      );
+
+      watch(
+        () => store.eqBands,
+        (bands) => setEqGains(bands, store.eqEnabled),
+        { deep: true }
+      );
+
+      watch(
+        () => store.isStereoWidener,
+        (widener) => setStereoWidener(widener)
+      );
+
+      watch(
+        () => store.bassBoostEnabled,
+        (enabled) => setBassBoost(enabled)
+      );
+
+      watch(
+        () => store.reverbPreset,
+        (preset) => applyReverbPreset(preset)
+      );
+
+      watch(
+        () => store.autoplayEnabled,
+        (enabled) => {
+          if (enabled && store.currentTrack) {
+            checkAndFetchMore(store.currentTrack);
+          }
+        }
+      );
+
+      watch(
+        () => store.sponsorBlockEnabled,
+        (enabled) => {
+          if (enabled && store.currentTrack?.videoId) {
+            fetchSegments(store.currentTrack.videoId);
+          } else if (!enabled) {
+            clearSegments();
+          }
+        }
+      );
+    });
+  }
+
+  let refs = cachedStoreRefs.get(store);
+  if (!refs) {
+    const refsScope = effectScope(true);
+    const createdRefs: CachedPlayerRefs = {
+      currentTrack: computed(() => store.currentTrack),
+      isPlaying: computed(() => store.isPlaying),
+      isLoading: computed(() => store.isLoading),
+      volume: computed(() => store.volume),
+      currentTimeSeconds: computed(() => store.currentTimeSeconds),
+      durationSeconds: computed(() => store.durationSeconds),
+      error: computed(() => store.error),
+      playbackOrder: computed(() => store.playbackOrder),
+      repeatMode: computed(() => store.repeatMode),
+      hasNext: computed(() => store.hasNext),
+      hasPrev: computed(() => store.hasPrev),
+      playbackContext: computed(() => store.playbackContext),
+      isKaraoke: computed(() => store.isKaraoke)
+    };
+    refs = refsScope.run(() => createdRefs) ?? createdRefs;
+    cachedStoreRefs.set(store, refs);
+  }
 
   return {
-    currentTrack: computed(() => store.currentTrack),
-    isPlaying: computed(() => store.isPlaying),
-    isLoading: computed(() => store.isLoading),
-    volume: computed(() => store.volume),
-    currentTimeSeconds: computed(() => store.currentTimeSeconds),
-    durationSeconds: computed(() => store.durationSeconds),
-    error: computed(() => store.error),
-    playbackOrder: computed(() => store.playbackOrder),
-    repeatMode: computed(() => store.repeatMode),
-    hasNext: computed(() => store.hasNext),
-    hasPrev: computed(() => store.hasPrev),
+    currentTrack: refs.currentTrack,
+    isPlaying: refs.isPlaying,
+    isLoading: refs.isLoading,
+    volume: refs.volume,
+    currentTimeSeconds: refs.currentTimeSeconds,
+    durationSeconds: refs.durationSeconds,
+    error: refs.error,
+    playbackOrder: refs.playbackOrder,
+    repeatMode: refs.repeatMode,
+    hasNext: refs.hasNext,
+    hasPrev: refs.hasPrev,
     audioElement: activeAudio,
-    audioElement1: computed(() => audio1Ref.value),
-    audioElement2: computed(() => audio2Ref.value),
+    audioElement1: audioElement1Computed,
+    audioElement2: audioElement2Computed,
     bindAudio,
     playTrack,
     addToQueue,
@@ -1298,8 +1723,8 @@ export function usePlayer() {
     playQueue,
     startRadio,
     startDailyMix,
-    playbackContext: computed(() => store.playbackContext),
-    isKaraoke: computed(() => store.isKaraoke),
+    playbackContext: refs.playbackContext,
+    isKaraoke: refs.isKaraoke,
     toggleKaraoke
   };
 }

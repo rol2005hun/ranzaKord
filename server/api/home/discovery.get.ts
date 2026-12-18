@@ -89,7 +89,16 @@ function extractThumbnail(item: YTItem): string {
   const thumbs =
     item.thumbnails || (item.thumbnail as Record<string, unknown>)?.contents || item.thumbnail;
   if (Array.isArray(thumbs) && thumbs.length > 0) {
-    return thumbs.sort((a, b) => (b.width || 0) - (a.width || 0))[0]?.url || '';
+    let bestUrl = thumbs[0]?.url || '';
+    let bestWidth = thumbs[0]?.width || 0;
+    for (let i = 1; i < thumbs.length; i++) {
+      const candidate = thumbs[i];
+      if (candidate && (candidate.width || 0) > bestWidth) {
+        bestWidth = candidate.width || 0;
+        bestUrl = candidate.url || bestUrl;
+      }
+    }
+    return bestUrl;
   }
   return '';
 }
@@ -227,7 +236,6 @@ export default defineCachedEventHandler(
       featured = pool.slice(0, 25).map(toSearchResult);
     }
 
-    const dailyMixes: DailyMix[] = [];
     const mixClusters = [
       finalArtists.slice(0, 2),
       finalArtists.slice(2, 4),
@@ -237,76 +245,68 @@ export default defineCachedEventHandler(
       [finalArtists[2] || 'DESH', finalArtists[5] || 'Halott Pénz']
     ];
 
+    interface PendingMix {
+      index: number;
+      cluster: string[];
+      clusterTracks: SearchResult[];
+      seedVideoId: string;
+    }
+
+    interface PendingRadio {
+      index: number;
+      artist: string;
+      subtitle: string;
+      thumb: string;
+      seedVideoId: string;
+      radioTracks: SearchResult[];
+    }
+
+    const pendingMixes: PendingMix[] = [];
+    const neededSeeds = new Set<string>();
+
     for (let i = 0; i < mixClusters.length; i++) {
       const cluster = mixClusters[i];
       if (!cluster || !cluster.length) continue;
       const clusterTracks: SearchResult[] = [];
+      const seenClusterIds = new Set<string>();
 
       for (const artistName of cluster) {
-        const matchingDb = pool.filter((t) =>
-          t.artist?.toLowerCase().includes(artistName.toLowerCase())
-        );
+        const lowerName = artistName.toLowerCase();
+        const matchingDb = pool.filter((t) => t.artist?.toLowerCase().includes(lowerName));
         for (const tr of matchingDb) {
-          if (!clusterTracks.some((ct) => ct.id === tr.trackId)) {
+          if (!seenClusterIds.has(tr.trackId)) {
+            seenClusterIds.add(tr.trackId);
             clusterTracks.push(toSearchResult(tr));
           }
           if (clusterTracks.length >= 10) break;
         }
       }
 
-      if (clusterTracks.length < 5) {
-        const seedTrack = clusterTracks[0] || featured[i] || featured[0];
-        if (seedTrack) {
-          try {
-            const upNext = await innertube.music.getUpNext(seedTrack.id);
-            if (upNext.contents) {
-              for (const rawItem of upNext.contents) {
-                const item = rawItem as YTItem;
-                const vidId = item.id || item.endpoint?.payload?.videoId;
-                if (!vidId) continue;
-                if (!clusterTracks.some((ct) => ct.id === vidId)) {
-                  clusterTracks.push({
-                    id: String(vidId),
-                    type: 'song',
-                    title: String(item.title?.toString() || 'Unknown'),
-                    artist: extractArtistName(item),
-                    thumbnailUrl: extractThumbnail(item),
-                    durationSeconds: extractDuration(item)
-                  });
-                }
-                if (clusterTracks.length >= 12) break;
-              }
-            }
-          } catch {
-            void 0;
-          }
-        }
+      const seedTrack =
+        clusterTracks.length < 5 ? clusterTracks[0] || featured[i] || featured[0] : undefined;
+      const seedVideoId = seedTrack?.id || '';
+      if (seedVideoId) {
+        neededSeeds.add(seedVideoId);
       }
 
-      const coverUrl = clusterTracks[0]?.thumbnailUrl || featured[i]?.thumbnailUrl || '';
-      const summary = `${cluster.join(', ')} és még mások`;
-
-      dailyMixes.push({
-        id: `daily-mix-${i + 1}`,
-        title: `Napi mix ${i + 1}`,
-        artistsSummary: summary,
-        thumbnailUrl: coverUrl,
-        color: MIX_COLORS[i % MIX_COLORS.length] || '#10b981',
-        tracks: clusterTracks
+      pendingMixes.push({
+        index: i,
+        cluster,
+        clusterTracks,
+        seedVideoId
       });
     }
 
-    const radios: RecommendedRadio[] = [];
+    const pendingRadios: PendingRadio[] = [];
     for (let i = 0; i < finalArtists.length; i++) {
       const artist = finalArtists[i];
       if (!artist) continue;
+      const lowerArtist = artist.toLowerCase();
 
-      const artistTracks = pool.filter((t) =>
-        t.artist?.toLowerCase().includes(artist.toLowerCase())
-      );
+      const artistTracks = pool.filter((t) => t.artist?.toLowerCase().includes(lowerArtist));
       const seedTrack = artistTracks[0];
       const fallbackFeatured =
-        featured.find((f) => f.artist.toLowerCase().includes(artist.toLowerCase())) ||
+        featured.find((f) => f.artist.toLowerCase().includes(lowerArtist)) ||
         featured[i % featured.length] ||
         featured[0];
       const seedVideoId = seedTrack ? seedTrack.trackId : fallbackFeatured?.id || '';
@@ -314,18 +314,39 @@ export default defineCachedEventHandler(
 
       const otherArtists = finalArtists.filter((a) => a !== artist).slice(0, 3);
       const subtitle = `${otherArtists.join(', ')} és továbbiak...`;
-
       const radioTracks: SearchResult[] = artistTracks.map(toSearchResult);
+
       if (radioTracks.length < 5 && seedVideoId) {
-        try {
-          const upNext = await innertube.music.getUpNext(seedVideoId);
-          if (upNext.contents) {
-            for (const rawItem of upNext.contents) {
-              const item = rawItem as YTItem;
-              const vidId = item.id || item.endpoint?.payload?.videoId;
-              if (!vidId) continue;
-              if (!radioTracks.some((rt) => rt.id === vidId)) {
-                radioTracks.push({
+        neededSeeds.add(seedVideoId);
+      }
+
+      pendingRadios.push({
+        index: i,
+        artist,
+        subtitle,
+        thumb,
+        seedVideoId,
+        radioTracks
+      });
+    }
+
+    const upNextResultsMap = new Map<string, SearchResult[]>();
+    const seedList = Array.from(neededSeeds);
+    const BATCH_SIZE = 5;
+
+    for (let b = 0; b < seedList.length; b += BATCH_SIZE) {
+      const batch = seedList.slice(b, b + BATCH_SIZE);
+      await Promise.all(
+        batch.map(async (seedId) => {
+          try {
+            const upNext = await innertube.music.getUpNext(seedId);
+            const parsedItems: SearchResult[] = [];
+            if (upNext.contents) {
+              for (const rawItem of upNext.contents) {
+                const item = rawItem as YTItem;
+                const vidId = item.id || item.endpoint?.payload?.videoId;
+                if (!vidId) continue;
+                parsedItems.push({
                   id: String(vidId),
                   type: 'song',
                   title: String(item.title?.toString() || 'Unknown'),
@@ -334,25 +355,69 @@ export default defineCachedEventHandler(
                   durationSeconds: extractDuration(item)
                 });
               }
-              if (radioTracks.length >= 10) break;
             }
+            upNextResultsMap.set(seedId, parsedItems);
+          } catch {
+            upNextResultsMap.set(seedId, []);
           }
-        } catch {
-          void 0;
-        }
-      }
-
-      radios.push({
-        id: `radio-${artist.toLowerCase().replace(/\s+/g, '-')}`,
-        title: `${artist} rádió`,
-        artist,
-        subtitle,
-        thumbnailUrl: thumb,
-        color: RADIO_COLORS[i % RADIO_COLORS.length] || '#ef4444',
-        seedVideoId,
-        tracks: radioTracks
-      });
+        })
+      );
     }
+
+    const dailyMixes: DailyMix[] = pendingMixes.map(
+      ({ index: i, cluster, clusterTracks, seedVideoId }) => {
+        if (clusterTracks.length < 5 && seedVideoId) {
+          const extraItems = upNextResultsMap.get(seedVideoId) || [];
+          const existingIds = new Set(clusterTracks.map((ct) => ct.id));
+          for (const extra of extraItems) {
+            if (!existingIds.has(extra.id)) {
+              existingIds.add(extra.id);
+              clusterTracks.push(extra);
+            }
+            if (clusterTracks.length >= 12) break;
+          }
+        }
+
+        const coverUrl = clusterTracks[0]?.thumbnailUrl || featured[i]?.thumbnailUrl || '';
+        const summary = `${cluster.join(', ')} és még mások`;
+
+        return {
+          id: `daily-mix-${i + 1}`,
+          title: `Napi mix ${i + 1}`,
+          artistsSummary: summary,
+          thumbnailUrl: coverUrl,
+          color: MIX_COLORS[i % MIX_COLORS.length] || '#10b981',
+          tracks: clusterTracks
+        };
+      }
+    );
+
+    const radios: RecommendedRadio[] = pendingRadios.map(
+      ({ index: i, artist, subtitle, thumb, seedVideoId, radioTracks }) => {
+        if (radioTracks.length < 5 && seedVideoId) {
+          const extraItems = upNextResultsMap.get(seedVideoId) || [];
+          const existingIds = new Set(radioTracks.map((rt) => rt.id));
+          for (const extra of extraItems) {
+            if (!existingIds.has(extra.id)) {
+              existingIds.add(extra.id);
+              radioTracks.push(extra);
+            }
+            if (radioTracks.length >= 10) break;
+          }
+        }
+
+        return {
+          id: `radio-${artist.toLowerCase().replace(/\s+/g, '-')}`,
+          title: `${artist} rádió`,
+          artist,
+          subtitle,
+          thumbnailUrl: thumb,
+          color: RADIO_COLORS[i % RADIO_COLORS.length] || '#ef4444',
+          seedVideoId,
+          tracks: radioTracks
+        };
+      }
+    );
 
     return {
       dailyMixes,

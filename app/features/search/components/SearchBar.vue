@@ -1,6 +1,6 @@
 <script setup lang="ts">
+import type { CategorizedSearchResults, SearchResult } from '@/features/search/types/search.types';
 import type { SearchInputExpose } from '@/types';
-import type { SearchResult, CategorizedSearchResults } from '../types/search.types';
 
 interface Props {
   disabled?: boolean;
@@ -20,6 +20,14 @@ const dropdownItems = ref<SearchResult[]>([]);
 const searchInputRef = ref<SearchInputExpose | null>(null);
 
 let debounceTimer: ReturnType<typeof setTimeout> | null = null;
+let blurTimer: ReturnType<typeof setTimeout> | null = null;
+let dropdownRequestId = 0;
+
+onBeforeUnmount(() => {
+  dropdownRequestId++;
+  if (debounceTimer) clearTimeout(debounceTimer);
+  if (blurTimer) clearTimeout(blurTimer);
+});
 
 watch(
   () => route.query.q,
@@ -32,9 +40,16 @@ watch(
 
 function onQueryUpdate(text: string): void {
   localQuery.value = text;
+  const requestId = ++dropdownRequestId;
+
+  if (debounceTimer) {
+    clearTimeout(debounceTimer);
+    debounceTimer = null;
+  }
 
   if (text.trim().length === 0) {
     isDropdownOpen.value = false;
+    isLoading.value = false;
     dropdownItems.value = [];
     return;
   }
@@ -42,12 +57,13 @@ function onQueryUpdate(text: string): void {
   isDropdownOpen.value = true;
   isLoading.value = true;
 
-  if (debounceTimer) clearTimeout(debounceTimer);
   debounceTimer = setTimeout(async () => {
     try {
       const data = await $fetch<CategorizedSearchResults>(
         useApiUrl(`/api/search?q=${encodeURIComponent(text.trim())}`)
       );
+      if (requestId !== dropdownRequestId) return;
+
       const items: SearchResult[] = [];
       const seenIds = new Set<string>();
 
@@ -69,22 +85,32 @@ function onQueryUpdate(text: string): void {
 
       dropdownItems.value = items.slice(0, 5);
     } catch {
-      dropdownItems.value = [];
+      if (requestId === dropdownRequestId) {
+        dropdownItems.value = [];
+      }
     } finally {
-      isLoading.value = false;
+      if (requestId === dropdownRequestId) {
+        isLoading.value = false;
+      }
     }
   }, 350);
 }
 
 function onFocus(): void {
+  if (blurTimer) {
+    clearTimeout(blurTimer);
+    blurTimer = null;
+  }
   if (localQuery.value.trim().length > 0) {
     isDropdownOpen.value = true;
   }
 }
 
 function onBlur(): void {
-  setTimeout(() => {
+  if (blurTimer) clearTimeout(blurTimer);
+  blurTimer = setTimeout(() => {
     isDropdownOpen.value = false;
+    blurTimer = null;
   }, 200);
 }
 
@@ -92,6 +118,8 @@ function onKeyDown(event: KeyboardEvent): void {
   if (event.key === 'Enter') {
     const text = localQuery.value.trim();
     if (text) {
+      dropdownRequestId++;
+      if (debounceTimer) clearTimeout(debounceTimer);
       isDropdownOpen.value = false;
       searchInputRef.value?.blur();
       router.push({ path: '/search', query: { q: text } });
@@ -103,7 +131,10 @@ function onKeyDown(event: KeyboardEvent): void {
 }
 
 function onClear(): void {
+  dropdownRequestId++;
+  if (debounceTimer) clearTimeout(debounceTimer);
   localQuery.value = '';
+  isLoading.value = false;
   isDropdownOpen.value = false;
   dropdownItems.value = [];
 }

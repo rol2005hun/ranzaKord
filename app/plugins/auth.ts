@@ -21,21 +21,36 @@ export default defineNuxtPlugin({
         await fetchUser();
       }
     } else if (!isAuthenticated.value) {
-      const hasStoredToken = Boolean(
-        localStorage.getItem('auth_token') ||
-        sessionStorage.getItem('auth_token') ||
-        localStorage.getItem('ranzakord_demo_session')
-      );
-      const restored = hasStoredToken ? useAuthStore().restoreCachedUser() : false;
+      const restoreAndSyncClientUser = (): boolean => {
+        const hasStoredToken = Boolean(
+          localStorage.getItem('auth_token') ||
+          sessionStorage.getItem('auth_token') ||
+          localStorage.getItem('ranzakord_demo_session')
+        );
+        return hasStoredToken ? useAuthStore().restoreCachedUser() : false;
+      };
 
-      if (restored) {
-        void refreshClientUser();
-      } else if (nuxtApp?.isHydrating && typeof nuxtApp.hook === 'function') {
+      if (nuxtApp?.isHydrating && typeof nuxtApp.hook === 'function') {
         nuxtApp.hook('app:mounted', () => {
+          const restored = restoreAndSyncClientUser();
+          if (restored) {
+            const route = useRoute();
+            const hasAccess = useAuthStore().currentUser?.hasAccess ?? false;
+            if (hasAccess && (route.path === '/login' || route.path === '/unauthorized')) {
+              void navigateTo('/');
+            } else if (!hasAccess && route.path !== '/unauthorized') {
+              void navigateTo('/unauthorized');
+            }
+          }
           void refreshClientUser();
         });
       } else {
-        await refreshClientUser();
+        const restored = restoreAndSyncClientUser();
+        if (restored) {
+          void refreshClientUser();
+        } else {
+          await refreshClientUser();
+        }
       }
     }
   }

@@ -1,5 +1,7 @@
 import { setResponseHeader } from 'h3';
 
+import { isAllowedAppOrigin } from '../utils/origin';
+
 import type { H3Event } from 'h3';
 
 export default defineNitroPlugin((nitroApp) => {
@@ -10,7 +12,7 @@ export default defineNitroPlugin((nitroApp) => {
         (event.node?.req?.headers?.origin as string) ||
         (event.headers && event.headers.get ? event.headers.get('origin') : undefined);
 
-      if (origin) {
+      if (origin && isAllowedAppOrigin(origin)) {
         setResponseHeader(event, 'Access-Control-Allow-Origin', origin);
         setResponseHeader(event, 'Access-Control-Allow-Credentials', 'true');
       }
@@ -26,7 +28,7 @@ export default defineNitroPlugin((nitroApp) => {
           (h3Event.node?.req?.headers?.origin as string) ||
           (h3Event.headers && h3Event.headers.get ? h3Event.headers.get('origin') : undefined);
 
-        if (origin) {
+        if (origin && isAllowedAppOrigin(origin)) {
           setResponseHeader(h3Event, 'Access-Control-Allow-Origin', origin);
           setResponseHeader(h3Event, 'Access-Control-Allow-Credentials', 'true');
         }

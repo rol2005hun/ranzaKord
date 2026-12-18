@@ -10,8 +10,10 @@ import type { SearchResult } from '../../search/types/search.types';
 
 import WrappedSlideIntro from './wrapped/WrappedSlideIntro.vue';
 import WrappedSlideTotalTime from './wrapped/WrappedSlideTotalTime.vue';
+import WrappedSlideRhythm from './wrapped/WrappedSlideRhythm.vue';
 import WrappedSlideOverview from './wrapped/WrappedSlideOverview.vue';
 import WrappedSlideCommunity from './wrapped/WrappedSlideCommunity.vue';
+import WrappedSlideTwin from './wrapped/WrappedSlideTwin.vue';
 import WrappedSlideTopArtist from './wrapped/WrappedSlideTopArtist.vue';
 import WrappedSlideTopArtists from './wrapped/WrappedSlideTopArtists.vue';
 import WrappedSlideTopTrack from './wrapped/WrappedSlideTopTrack.vue';
@@ -34,8 +36,10 @@ const { playQueue } = usePlayer();
 const slideIds: WrappedSlideId[] = [
   'intro',
   'total-time',
+  'rhythm',
   'overview',
   'community',
+  'twin',
   'top-artist',
   'top-artists',
   'top-track',
@@ -192,6 +196,10 @@ const slideTransitionName = computed(() =>
           <WrappedSlideTotalTime
             v-else-if="currentSlide === 'total-time'"
             :total-seconds="totalListeningSeconds" />
+          <WrappedSlideRhythm
+            v-else-if="currentSlide === 'rhythm'"
+            :rhythm="props.overview.rhythm"
+            :seasons="props.overview.seasons" />
           <WrappedSlideOverview
             v-else-if="currentSlide === 'overview'"
             :overview="props.overview" />
@@ -199,17 +207,20 @@ const slideTransitionName = computed(() =>
             v-else-if="currentSlide === 'community'"
             :community="props.community"
             :user-listen-seconds="totalListeningSeconds" />
+          <WrappedSlideTwin v-else-if="currentSlide === 'twin'" :twin="props.community.musicTwin" />
           <WrappedSlideTopArtist
             v-else-if="currentSlide === 'top-artist' && topArtist"
             :artist="topArtist"
-            :artist-image-url="topArtistImage" />
+            :artist-image-url="topArtistImage"
+            :community-percent="props.community.topArtistPercentile" />
           <WrappedSlideTopArtists
             v-else-if="currentSlide === 'top-artists'"
             :artists="topArtists"
             :artist-images="artistImages" />
           <WrappedSlideTopTrack
             v-else-if="currentSlide === 'top-track' && topTrack"
-            :track="topTrack" />
+            :track="topTrack"
+            :binge-record="props.overview.bingeRecord" />
           <WrappedSlideTopTracks v-else-if="currentSlide === 'top-tracks'" :tracks="topTracks" />
           <WrappedSlideOutro
             v-else-if="currentSlide === 'outro'"

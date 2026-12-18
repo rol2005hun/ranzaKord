@@ -3,6 +3,19 @@ import type { SkipSegment, SponsorBlockApiResponse } from '@/features/player/typ
 const currentSegments = ref<SkipSegment[]>([]);
 const isLoading = ref<boolean>(false);
 const cache = new Map<string, SkipSegment[]>();
+const MAX_SEGMENT_CACHE_ENTRIES = 200;
+
+function storeSegmentsCache(videoId: string, segments: SkipSegment[]): void {
+  if (cache.has(videoId)) {
+    cache.delete(videoId);
+  } else if (cache.size >= MAX_SEGMENT_CACHE_ENTRIES) {
+    const oldestKey = cache.keys().next().value;
+    if (oldestKey !== undefined) {
+      cache.delete(oldestKey);
+    }
+  }
+  cache.set(videoId, segments);
+}
 
 export function useSponsorBlock() {
   async function fetchSegments(videoId: string, setActive = true): Promise<SkipSegment[]> {
@@ -15,6 +28,8 @@ export function useSponsorBlock() {
 
     if (cache.has(videoId)) {
       const cached = cache.get(videoId) || [];
+      cache.delete(videoId);
+      cache.set(videoId, cached);
       if (setActive) {
         currentSegments.value = cached;
       }
@@ -27,7 +42,7 @@ export function useSponsorBlock() {
         useApiUrl(`/api/sponsorblock?v=${encodeURIComponent(videoId)}`)
       );
       const segs = data?.segments || [];
-      cache.set(videoId, segs);
+      storeSegmentsCache(videoId, segs);
       if (setActive) {
         currentSegments.value = segs;
       }

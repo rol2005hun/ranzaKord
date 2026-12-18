@@ -1,13 +1,13 @@
 import { isTrackByArtist } from '@/utils/artist';
 
+import type { TrackListItem } from '@/components/shared/TrackList.vue';
+import type { Track } from '@/features/player/types/player.types';
 import type {
   AlbumDetail,
   ArtistDetail,
-  SearchResult,
-  PaginatedSongs
-} from '../types/search.types';
-import type { Track } from '@/features/player/types/player.types';
-import type { TrackListItem } from '@/components/shared/TrackList.vue';
+  PaginatedSongs,
+  SearchResult
+} from '@/features/search/types/search.types';
 
 export function useArtist(id: string) {
   const headers = useRequestHeaders(['cookie']);
@@ -33,6 +33,16 @@ export function useArtist(id: string) {
   const isLoadingSongs = ref(true);
   const hasLoadedInitialSongs = ref(false);
   const retryCount = ref(0);
+  let retryTimeout: ReturnType<typeof setTimeout> | null = null;
+  let isDisposed = false;
+
+  onBeforeUnmount(() => {
+    isDisposed = true;
+    if (retryTimeout) {
+      clearTimeout(retryTimeout);
+      retryTimeout = null;
+    }
+  });
 
   const isArtistPlaying = computed(() => {
     if (allSongs.value.length === 0) return false;
@@ -68,8 +78,7 @@ export function useArtist(id: string) {
         artistId: song.artistId,
         thumbnailUrl: song.thumbnailUrl,
         durationSeconds: duration || 0,
-        plays: playsStr,
-        isPlaying: isPlaying.value && currentTrack.value?.videoId === song.id
+        plays: playsStr
       };
     });
   });
@@ -88,13 +97,19 @@ export function useArtist(id: string) {
         artistId: song.artistId,
         thumbnailUrl: song.thumbnailUrl,
         durationSeconds: song.durationSeconds || 0,
-        plays: playsStr,
-        isPlaying: isPlaying.value && currentTrack.value?.videoId === song.id
+        plays: playsStr
       };
     })
   );
 
-  async function loadSongs(isRetry = false) {
+  function buildDedupKey(item: SearchResult): string {
+    return item.durationSeconds && item.durationSeconds > 0
+      ? `${item.title.trim().toLowerCase()}|${item.durationSeconds}`
+      : `${item.title.trim().toLowerCase()}|${item.artist.trim().toLowerCase()}`;
+  }
+
+  async function loadSongs(isRetry = false): Promise<void> {
+    if (isDisposed) return;
     if (!isRetry && isLoadingSongs.value && hasLoadedInitialSongs.value) return;
     if (!artist.value?.name && !continuation.value) {
       isLoadingSongs.value = false;
@@ -113,25 +128,23 @@ export function useArtist(id: string) {
           continuation: continuation.value || undefined
         }
       });
+      if (isDisposed) return;
       if (data.items) {
+        const seenIds = new Set<string>();
+        const seenKeys = new Set<string>();
+        for (const existing of allSongs.value) {
+          seenIds.add(existing.id);
+          seenKeys.add(buildDedupKey(existing));
+        }
+
         const newItems = data.items.filter((item) => {
-          const itemKey =
-            item.durationSeconds && item.durationSeconds > 0
-              ? `${item.title.trim().toLowerCase()}|${item.durationSeconds}`
-              : `${item.title.trim().toLowerCase()}|${item.artist.trim().toLowerCase()}`;
-          if (
-            allSongs.value.some((existing) => {
-              if (existing.id === item.id) return true;
-              const existingKey =
-                existing.durationSeconds && existing.durationSeconds > 0
-                  ? `${existing.title.trim().toLowerCase()}|${existing.durationSeconds}`
-                  : `${existing.title.trim().toLowerCase()}|${existing.artist.trim().toLowerCase()}`;
-              return existingKey === itemKey;
-            })
-          ) {
-            return false;
-          }
-          return isTrackByArtist(item, resolvedArtistId, artist.value?.name);
+          if (seenIds.has(item.id)) return false;
+          const itemKey = buildDedupKey(item);
+          if (seenKeys.has(itemKey)) return false;
+          if (!isTrackByArtist(item, resolvedArtistId, artist.value?.name)) return false;
+          seenIds.add(item.id);
+          seenKeys.add(itemKey);
+          return true;
         });
         allSongs.value.push(...newItems);
 
@@ -139,8 +152,10 @@ export function useArtist(id: string) {
           continuation.value = data.continuation;
           retryCount.value++;
           willRetry = true;
-          setTimeout(() => {
-            loadSongs(true);
+          if (retryTimeout) clearTimeout(retryTimeout);
+          retryTimeout = setTimeout(() => {
+            retryTimeout = null;
+            void loadSongs(true);
           }, 50);
           return;
         }

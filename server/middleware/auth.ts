@@ -28,7 +28,11 @@ export default defineEventHandler(async (event) => {
       throw createError({ statusCode: 401, statusMessage: t('core.errors.unauthorized') });
     }
 
-    if (!sessionData.accessToken || !sessionData.user) {
+    if (
+      !sessionData.accessToken ||
+      !sessionData.user ||
+      (typeof sessionData.expiresAt === 'number' && Date.now() > sessionData.expiresAt)
+    ) {
       throw createError({ statusCode: 401, statusMessage: t('core.errors.unauthorized') });
     }
   }

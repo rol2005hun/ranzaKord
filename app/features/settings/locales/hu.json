@@ -101,6 +101,7 @@
       "preset": "Előbeállítás (Preset)",
       "presets": {
         "flat": "Lapos (Flat)",
+        "dynamic": "Dinamikus (Hi-Fi)",
         "bassBoost": "Basszus kiemelés",
         "electronic": "Elektronikus",
         "acoustic": "Akusztikus",

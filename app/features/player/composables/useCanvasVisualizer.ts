@@ -8,7 +8,7 @@ interface DrawContext {
   style: VisualizerStyle;
   primaryH: string;
   primaryS: string;
-  time: number; // passed from requestAnimationFrame to keep animation smooth
+  time: number;
 }
 
 export function useCanvasVisualizer() {
@@ -21,6 +21,11 @@ export function useCanvasVisualizer() {
     color: string;
     size: number;
   }> = [];
+  const rawBuffer64 = new Float32Array(64);
+  const smoothBuffer64 = new Float32Array(64);
+  const rawBuffer90 = new Float32Array(90);
+  const smoothBuffer90 = new Float32Array(90);
+
   function drawVisualizer({
     ctx,
     width: W,
@@ -34,7 +39,10 @@ export function useCanvasVisualizer() {
     const dpr = window.devicePixelRatio || 1;
     ctx.clearRect(0, 0, W, H);
 
-    // Calculate bass energy for pulsing effects
+    if (style !== 'particles' && particles.length > 0) {
+      particles.length = 0;
+    }
+
     let bassSum = 0;
     const bassBins = Math.min(10, Math.max(1, Math.floor(dataArray.length / 8)));
     for (let i = 0; i < bassBins; i++) {
@@ -43,9 +51,11 @@ export function useCanvasVisualizer() {
     const bassEnergy = bassBins > 0 ? bassSum / (bassBins * 255) : 0;
     const bassScale = 1 + Math.pow(bassEnergy, 3) * 0.35;
 
-    // Smooth amplitudes
     const BARS = style === 'bars' ? 64 : 90;
-    const rawAmplitudes = new Float32Array(BARS);
+    const rawAmplitudes = style === 'bars' ? rawBuffer64 : rawBuffer90;
+    const smoothedAmplitudes = style === 'bars' ? smoothBuffer64 : smoothBuffer90;
+    rawAmplitudes.fill(0);
+    smoothedAmplitudes.fill(0);
     const halfBars = Math.floor(BARS / 2);
     const maxIdx = Math.floor(dataArray.length * 0.6);
 
@@ -64,18 +74,15 @@ export function useCanvasVisualizer() {
 
       if (style === 'circle' || style === 'wave') {
         rawAmplitudes[i] = val;
-        rawAmplitudes[BARS - 1 - i] = val; // Mirror for circle/wave
+        rawAmplitudes[BARS - 1 - i] = val;
       } else {
-        // For bars, we just map 0 to BARS directly (not mirrored)
         rawAmplitudes[i * 2] = val;
         rawAmplitudes[i * 2 + 1] = val;
       }
     }
 
-    const smoothedAmplitudes = new Float32Array(BARS);
     for (let i = 0; i < BARS; i++) {
       if (style === 'bars') {
-        // Less smoothing for bars to keep them punchy
         smoothedAmplitudes[i] = rawAmplitudes[i] ?? 0;
       } else {
         const prev = rawAmplitudes[(i - 1 + BARS) % BARS] ?? 0;
@@ -113,10 +120,7 @@ export function useCanvasVisualizer() {
     const cx = W / 2;
     const cy = H * 0.5;
     const innerR = Math.min(W, H) * 0.31 * bassScale;
-    const maxBarH = Math.min(
-      Math.min(W, H) * 0.18 * bassScale,
-      Math.min(W, H) * 0.45 - innerR // Constrain outer radius to 45% of min dimension
-    );
+    const maxBarH = Math.min(Math.min(W, H) * 0.18 * bassScale, Math.min(W, H) * 0.45 - innerR);
 
     const slowTime = time * 0.0002;
 

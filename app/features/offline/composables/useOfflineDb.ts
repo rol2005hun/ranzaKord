@@ -12,10 +12,12 @@ function getDb(): Promise<IDBDatabase> {
 
   dbPromise = new Promise<IDBDatabase>((resolve, reject) => {
     if (typeof indexedDB === 'undefined') {
+      dbPromise = null;
       return reject(new Error('indexedDB is not defined in this environment'));
     }
     const request = indexedDB.open(DB_NAME, DB_VERSION);
     if (!request) {
+      dbPromise = null;
       return reject(new Error('indexedDB.open returned undefined'));
     }
 
@@ -29,8 +31,17 @@ function getDb(): Promise<IDBDatabase> {
       }
     };
 
-    request.onsuccess = () => resolve(request.result);
-    request.onerror = () => reject(request.error);
+    request.onsuccess = () => {
+      const db = request.result;
+      db.onclose = () => {
+        dbPromise = null;
+      };
+      resolve(db);
+    };
+    request.onerror = () => {
+      dbPromise = null;
+      reject(request.error);
+    };
   });
 
   return dbPromise;

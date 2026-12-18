@@ -197,10 +197,15 @@ const {
 } = useMusicVideo();
 
 const isVideoReady = ref(false);
+const hasRetriedVideoError = ref(false);
 
 function onVideoError() {
   isVideoReady.value = false;
   resetMusicVideo();
+  if (!hasRetriedVideoError.value && isMusicVideoMode.value && player.currentTrack.value) {
+    hasRetriedVideoError.value = true;
+    fetchMusicVideo(player.currentTrack.value);
+  }
 }
 const musicVideoRef = ref<HTMLVideoElement | null>(null);
 
@@ -251,6 +256,7 @@ watch(
   () => player.currentTrack.value,
   (track) => {
     isVideoReady.value = false;
+    hasRetriedVideoError.value = false;
     if (musicVideoRef.value) {
       musicVideoRef.value.pause();
       musicVideoRef.value.removeAttribute('src');
@@ -332,6 +338,14 @@ const canAutoHideControls = computed(
 );
 const shouldHideControls = computed(() => canAutoHideControls.value && isControlsIdle.value);
 
+watch(
+  shouldHideControls,
+  (hidden) => {
+    layoutStore.setMinimalistControlsHidden(hidden);
+  },
+  { immediate: true }
+);
+
 function getPlaylistBtnAnchor() {
   if (window.innerWidth <= 768 && mobilePlaylistBtnRef.value) {
     return mobilePlaylistBtnRef.value;
@@ -375,10 +389,38 @@ function handleResize() {
   canvas.style.height = `${height}px`;
 }
 
+const themeStore = useThemeStore();
+
+const shouldAnimateMinimalistCanvas = computed(
+  () => layoutStore.isMinimalistView && !shouldShowMusicVideo.value && player.isPlaying.value
+);
+
+function stopMinimalistCanvas() {
+  if (animId !== null) {
+    cancelAnimationFrame(animId);
+    animId = null;
+  }
+}
+
+function syncMinimalistCanvas() {
+  if (
+    shouldAnimateMinimalistCanvas.value &&
+    (typeof document === 'undefined' || !document.hidden)
+  ) {
+    if (animId === null) {
+      animId = requestAnimationFrame(drawFrame);
+    }
+  } else {
+    stopMinimalistCanvas();
+  }
+}
+
 function drawFrame() {
-  if (!layoutStore.isMinimalistView) return;
-  if (shouldShowMusicVideo.value) {
-    animId = requestAnimationFrame(drawFrame);
+  if (
+    !shouldAnimateMinimalistCanvas.value ||
+    (typeof document !== 'undefined' && document.hidden)
+  ) {
+    stopMinimalistCanvas();
     return;
   }
 
@@ -427,6 +469,10 @@ function drawFrame() {
   animId = requestAnimationFrame(drawFrame);
 }
 
+watch(shouldAnimateMinimalistCanvas, () => {
+  syncMinimalistCanvas();
+});
+
 onMounted(() => {
   syncThemeColors();
   handleResize();
@@ -437,14 +483,19 @@ onMounted(() => {
     ro.observe(containerRef.value);
   }
   document.addEventListener('fullscreenchange', onFullscreenChange);
+  document.addEventListener('visibilitychange', syncMinimalistCanvas);
   window.addEventListener('keydown', onKeyDown);
-  animId = requestAnimationFrame(drawFrame);
+  window.addEventListener('mousemove', onUserActivity, { passive: true });
+  window.addEventListener('mousedown', onUserActivity, { passive: true });
+  window.addEventListener('keydown', onUserActivity, { passive: true });
+  if (musicVideoRef.value && musicVideoRef.value.readyState >= 3) {
+    isVideoReady.value = true;
+  }
+  syncMinimalistCanvas();
 });
 
 onUnmounted(() => {
-  if (animId !== null) {
-    cancelAnimationFrame(animId);
-  }
+  stopMinimalistCanvas();
   if (ro) {
     ro.disconnect();
     ro = null;
@@ -457,15 +508,27 @@ onUnmounted(() => {
     window.clearTimeout(controlsIdleTimer);
     controlsIdleTimer = null;
   }
+  if (scrollResumeTimer) {
+    clearTimeout(scrollResumeTimer);
+    scrollResumeTimer = null;
+  }
+  if (programmaticScrollTimer) {
+    clearTimeout(programmaticScrollTimer);
+    programmaticScrollTimer = null;
+  }
   document.removeEventListener('fullscreenchange', onFullscreenChange);
+  document.removeEventListener('visibilitychange', syncMinimalistCanvas);
   window.removeEventListener('keydown', onKeyDown);
+  window.removeEventListener('mousemove', onUserActivity);
+  window.removeEventListener('mousedown', onUserActivity);
+  window.removeEventListener('keydown', onUserActivity);
+  layoutStore.setMinimalistControlsHidden(false);
   exitNativeFullscreen().catch(() => {});
 });
 
 watch(
-  () => [useThemeStore().themeId, useThemeStore().currentCustomPalette],
+  () => [themeStore.themeId, themeStore.currentCustomPalette],
   () => {
-    // Wait for DOM to update CSS vars
     nextTick(() => {
       syncThemeColors();
     });

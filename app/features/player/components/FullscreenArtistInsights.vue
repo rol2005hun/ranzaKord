@@ -3,7 +3,11 @@ import { openUrl } from '@tauri-apps/plugin-opener';
 
 import { isTauriApp } from '@/utils/tauri';
 
-import type { ArtistInsight } from '@/features/player/types/artistInsights.types';
+import type {
+  ArtistInsight,
+  FormattedArtistConcert,
+  FormattedConcertDate
+} from '@/features/player/types/artistInsights.types';
 import type { SearchResult } from '@/features/search/types/search.types';
 
 interface Props {
@@ -61,7 +65,7 @@ function formatPlays(plays?: string): string {
   return plays;
 }
 
-function formatConcertDate(iso: string): { month: string; day: string; time: string } {
+function formatConcertDate(iso: string): FormattedConcertDate {
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) {
     return { month: '', day: '', time: '' };
@@ -73,6 +77,15 @@ function formatConcertDate(iso: string): { month: string; day: string; time: str
     time: date.toLocaleTimeString(loc, { hour: '2-digit', minute: '2-digit' })
   };
 }
+
+const formattedConcerts = computed<FormattedArtistConcert[]>(() => {
+  const concerts = activeArtist.value?.concerts || [];
+  return concerts.map((concert) => ({
+    ...concert,
+    formattedDate: formatConcertDate(concert.datetime),
+    locationLabel: [concert.city, concert.country].filter(Boolean).join(', ')
+  }));
+});
 
 function isTrackActive(song: SearchResult): boolean {
   return playerStore.currentTrack?.videoId === song.id;
@@ -144,8 +157,7 @@ watch(
     nextTick(() => {
       setupObserver();
     });
-  },
-  { deep: true }
+  }
 );
 
 onMounted(() => {
@@ -400,17 +412,17 @@ onUnmounted(() => {
                 <span>{{ $t('player.artistInsights.concerts') }}</span>
               </h4>
 
-              <div v-if="activeArtist.concerts.length > 0" class="artist-insight-card__concerts">
+              <div v-if="formattedConcerts.length > 0" class="artist-insight-card__concerts">
                 <div
-                  v-for="concert in activeArtist.concerts"
+                  v-for="concert in formattedConcerts"
                   :key="concert.id"
                   class="artist-insight-card__concert">
                   <div class="artist-insight-card__concert-date">
                     <span class="artist-insight-card__concert-month">
-                      {{ formatConcertDate(concert.datetime).month }}
+                      {{ concert.formattedDate.month }}
                     </span>
                     <span class="artist-insight-card__concert-day">
-                      {{ formatConcertDate(concert.datetime).day }}
+                      {{ concert.formattedDate.day }}
                     </span>
                   </div>
                   <div class="artist-insight-card__concert-info">
@@ -418,9 +430,9 @@ onUnmounted(() => {
                       {{ concert.venueName || concert.title }}
                     </div>
                     <div class="artist-insight-card__concert-location">
-                      {{ [concert.city, concert.country].filter(Boolean).join(', ') }}
-                      <span v-if="formatConcertDate(concert.datetime).time">
-                        · {{ formatConcertDate(concert.datetime).time }}
+                      {{ concert.locationLabel }}
+                      <span v-if="concert.formattedDate.time">
+                        · {{ concert.formattedDate.time }}
                       </span>
                     </div>
                   </div>

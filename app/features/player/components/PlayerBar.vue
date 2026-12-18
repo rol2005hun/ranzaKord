@@ -37,10 +37,19 @@ const displayTime = computed(() => {
 });
 const displayDuration = computed(() => (isHydrated.value ? player.durationSeconds.value : 0));
 
+let fullscreenResizeTimer: ReturnType<typeof setTimeout> | null = null;
+
+function onWindowResizeFullscreen(): void {
+  if (fullscreenResizeTimer) clearTimeout(fullscreenResizeTimer);
+  fullscreenResizeTimer = setTimeout(() => {
+    void syncNativeFullscreen();
+  }, 150);
+}
+
 onMounted(() => {
   isHydrated.value = true;
   void syncNativeFullscreen();
-  window.addEventListener('resize', syncNativeFullscreen);
+  window.addEventListener('resize', onWindowResizeFullscreen, { passive: true });
   document.addEventListener('fullscreenchange', syncNativeFullscreen);
   onNuxtReady(() => {
     if (audioEl1.value && audioEl2.value) {
@@ -182,7 +191,11 @@ function onSeekChange(event: Event) {
 }
 
 onBeforeUnmount(() => {
-  window.removeEventListener('resize', syncNativeFullscreen);
+  if (fullscreenResizeTimer) {
+    clearTimeout(fullscreenResizeTimer);
+    fullscreenResizeTimer = null;
+  }
+  window.removeEventListener('resize', onWindowResizeFullscreen);
   document.removeEventListener('fullscreenchange', syncNativeFullscreen);
 });
 

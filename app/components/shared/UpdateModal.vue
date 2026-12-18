@@ -110,7 +110,7 @@ async function downloadExternal() {
         {{ updateInfo.name }}
       </p>
 
-      <h3 class="update-modal__version">
+      <h3 v-if="config.public.appVersion || updateInfo.version" class="update-modal__version">
         <span v-if="config.public.appVersion" class="update-modal__version-old">
           v{{ config.public.appVersion }}
         </span>
@@ -118,14 +118,16 @@ async function downloadExternal() {
           v-if="config.public.appVersion"
           name="ph:arrow-right-bold"
           class="update-modal__version-arrow" />
-        <span class="update-modal__version-new">v{{ updateInfo.version }}</span>
+        <span class="update-modal__version-new">
+          {{ updateInfo.version ? `v${updateInfo.version}` : $t('updater.newVersion') }}
+        </span>
       </h3>
 
       <p v-if="updateInfo.date && !updateInfo.downloadSize" class="update-modal__date">
         {{ new Date(updateInfo.date).toLocaleDateString() }}
       </p>
 
-      <div class="update-modal__notes">
+      <div v-if="updateInfo.version || parsedReleaseNotes.length" class="update-modal__notes">
         <h4>{{ $t('updater.releaseNotes') }}:</h4>
         <div v-if="parsedReleaseNotes.length" class="update-modal__notes-content">
           <template v-for="(block, index) in parsedReleaseNotes" :key="index">

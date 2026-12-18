@@ -3,14 +3,28 @@ import { usePlayerStore } from '@/features/player/stores/usePlayerStore';
 import { useThemeStore } from '../stores/useThemeStore';
 import { getPalette, type ColorPalette } from '@/utils/colorExtraction';
 
+const MAX_PALETTE_CACHE_ENTRIES = 120;
 const paletteCache = new Map<string, ColorPalette>();
+
+function setPaletteCacheEntry(key: string, value: ColorPalette) {
+  if (paletteCache.has(key)) {
+    paletteCache.delete(key);
+  } else if (paletteCache.size >= MAX_PALETTE_CACHE_ENTRIES) {
+    const oldestKey = paletteCache.keys().next().value;
+    if (oldestKey !== undefined) {
+      paletteCache.delete(oldestKey);
+    }
+  }
+  paletteCache.set(key, value);
+}
 
 if (import.meta.client) {
   try {
     const saved = localStorage.getItem('theme_paletteCache');
     if (saved) {
       const parsed = JSON.parse(saved);
-      Object.entries(parsed).forEach(([k, v]) => {
+      const entries = Object.entries(parsed).slice(-MAX_PALETTE_CACHE_ENTRIES);
+      entries.forEach(([k, v]) => {
         paletteCache.set(k, v as ColorPalette);
       });
     }
@@ -39,14 +53,17 @@ export function useAdaptiveTheme() {
       return;
     }
 
-    const currentTrack = playerStore.currentTrack;
-    if (!currentTrack || !currentTrack.thumbnailUrl) {
+    const targetUrl = playerStore.currentTrack?.thumbnailUrl;
+    if (!targetUrl) {
       return;
     }
 
     try {
-      if (paletteCache.has(currentTrack.thumbnailUrl)) {
-        const cached = paletteCache.get(currentTrack.thumbnailUrl) || null;
+      if (paletteCache.has(targetUrl)) {
+        const cached = paletteCache.get(targetUrl) || null;
+        if (cached) {
+          setPaletteCacheEntry(targetUrl, cached);
+        }
         if (
           cached &&
           themeStore.adaptivePalette &&
@@ -59,13 +76,18 @@ export function useAdaptiveTheme() {
         return;
       }
 
-      const proxyUrl = `/api/proxy-image?url=${encodeURIComponent(currentTrack.thumbnailUrl)}`;
+      const proxyUrl = `/api/proxy-image?url=${encodeURIComponent(targetUrl)}`;
       const palette = await getPalette(proxyUrl);
 
       if (palette) {
-        paletteCache.set(currentTrack.thumbnailUrl, palette);
+        setPaletteCacheEntry(targetUrl, palette);
         savePaletteCache();
-        themeStore.adaptivePalette = palette;
+        if (
+          themeStore.isAdaptiveThemeEnabled &&
+          playerStore.currentTrack?.thumbnailUrl === targetUrl
+        ) {
+          themeStore.adaptivePalette = palette;
+        }
       }
     } catch {
       void 0;

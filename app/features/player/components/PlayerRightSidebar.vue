@@ -58,19 +58,41 @@ function resizeCanvas() {
 
 const themeStore = useThemeStore();
 
+const shouldAnimateSidebarVisualizer = computed(() => {
+  if (!isHydrated.value) return false;
+  if (!player.isPlaying.value) return false;
+  if (!layoutStore.isRightSidebarOpen || layoutStore.rightSidebarMode !== 'info') return false;
+  if (layoutStore.isMinimalistView || layoutStore.isMiniPlayer) return false;
+  if (isMusicVideoMode.value) return false;
+  return true;
+});
+
+function stopSidebarVisualizer() {
+  if (animId !== null) {
+    cancelAnimationFrame(animId);
+    animId = null;
+  }
+}
+
 function drawFrame() {
-  animId = requestAnimationFrame(drawFrame);
   if (
-    layoutStore.rightSidebarMode !== 'info' ||
-    !layoutStore.isRightSidebarOpen ||
-    isMusicVideoMode.value
-  )
+    !shouldAnimateSidebarVisualizer.value ||
+    (typeof document !== 'undefined' && document.hidden)
+  ) {
+    stopSidebarVisualizer();
     return;
+  }
 
   const canvas = canvasRef.value;
-  if (!canvas) return;
+  if (!canvas) {
+    animId = requestAnimationFrame(drawFrame);
+    return;
+  }
   const ctx = canvas.getContext('2d');
-  if (!ctx) return;
+  if (!ctx) {
+    animId = requestAnimationFrame(drawFrame);
+    return;
+  }
 
   const audio1 = player.audioElement1.value;
   const audio2 = player.audioElement2.value;
@@ -105,23 +127,48 @@ function drawFrame() {
   if (vizWrapRef.value) {
     vizWrapRef.value.style.setProperty('--bass-scale', bassScale.toString());
   }
+
+  animId = requestAnimationFrame(drawFrame);
 }
 
+function syncSidebarVisualizer() {
+  if (
+    shouldAnimateSidebarVisualizer.value &&
+    (typeof document === 'undefined' || !document.hidden)
+  ) {
+    if (animId === null) {
+      animId = requestAnimationFrame(drawFrame);
+    }
+  } else {
+    stopSidebarVisualizer();
+  }
+}
+
+watch(shouldAnimateSidebarVisualizer, () => {
+  syncSidebarVisualizer();
+});
+
 let ro: ResizeObserver | null = null;
+let activeResizeCleanup: (() => void) | null = null;
 
 onMounted(() => {
   isHydrated.value = true;
 
   ro = new ResizeObserver(resizeCanvas);
   if (vizWrapRef.value) ro.observe(vizWrapRef.value);
+  document.addEventListener('visibilitychange', syncSidebarVisualizer);
   nextTick(() => {
     resizeCanvas();
-    drawFrame();
+    syncSidebarVisualizer();
   });
 
   onUnmounted(() => {
-    if (animId) cancelAnimationFrame(animId);
+    stopSidebarVisualizer();
+    document.removeEventListener('visibilitychange', syncSidebarVisualizer);
     if (ro) ro.disconnect();
+    if (scrollResumeTimer) clearTimeout(scrollResumeTimer);
+    if (programmaticScrollTimer) clearTimeout(programmaticScrollTimer);
+    if (activeResizeCleanup) activeResizeCleanup();
   });
 });
 
@@ -338,6 +385,7 @@ function onResizeStart(event: MouseEvent | TouchEvent) {
 
   function onEnd() {
     isResizing.value = false;
+    activeResizeCleanup = null;
     document.body.style.userSelect = '';
     document.body.style.cursor = '';
     document.body.classList.remove('is-resizing-sidebar');
@@ -347,6 +395,7 @@ function onResizeStart(event: MouseEvent | TouchEvent) {
     document.removeEventListener('touchend', onEnd);
   }
 
+  activeResizeCleanup = onEnd;
   document.addEventListener('mousemove', onMove);
   document.addEventListener('mouseup', onEnd);
   document.addEventListener('touchmove', onMove);

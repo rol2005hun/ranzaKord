@@ -1,7 +1,4 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue';
-import { useRoute } from 'vue-router';
-
 import { getAuthHeaders } from '@/utils/auth';
 
 import type { UserProfileResponse } from '@/features/profile/types/profile.types';
@@ -21,7 +18,7 @@ const { t } = useI18n();
 const { data, status, error, refresh } = useLazyFetch<UserProfileResponse>(
   () => useApiUrl(`/api/user/profile?id=${encodeURIComponent(userId.value)}`),
   {
-    key: `user-profile-${userId.value}`,
+    key: () => `user-profile-${userId.value}`,
     server: false,
     headers: () => getAuthHeaders(),
     immediate: Boolean(userId.value)

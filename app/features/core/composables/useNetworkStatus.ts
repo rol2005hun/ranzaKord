@@ -3,6 +3,7 @@ const isServerReachable = ref(true);
 const isChecking = ref(false);
 let initialized = false;
 let checkInterval: ReturnType<typeof setInterval> | null = null;
+let cleanupHandlers: (() => void) | null = null;
 let consecutiveFailures = 0;
 
 async function pingServer(): Promise<boolean> {
@@ -58,22 +59,31 @@ export function useNetworkStatus() {
       pingServer();
     }
 
-    window.addEventListener('online', () => {
+    const onOnline = () => {
       isOnline.value = true;
       consecutiveFailures = 0;
       pingServer();
-    });
+    };
 
-    window.addEventListener('offline', () => {
+    const onOffline = () => {
       isOnline.value = false;
       isServerReachable.value = false;
       consecutiveFailures = 2;
-    });
+    };
+
+    window.addEventListener('online', onOnline);
+    window.addEventListener('offline', onOffline);
+
+    cleanupHandlers = () => {
+      window.removeEventListener('online', onOnline);
+      window.removeEventListener('offline', onOffline);
+    };
 
     if (checkInterval) {
       clearInterval(checkInterval);
     }
     checkInterval = setInterval(() => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
       pingServer();
     }, 15000);
   }
@@ -82,6 +92,10 @@ export function useNetworkStatus() {
     if (checkInterval) {
       clearInterval(checkInterval);
       checkInterval = null;
+    }
+    if (cleanupHandlers) {
+      cleanupHandlers();
+      cleanupHandlers = null;
     }
     initialized = false;
     consecutiveFailures = 0;

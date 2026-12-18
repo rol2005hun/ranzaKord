@@ -1,4 +1,6 @@
-import { defineEventHandler, setResponseHeader, sendNoContent } from 'h3';
+import { defineEventHandler, sendNoContent, setResponseHeader } from 'h3';
+
+import { isAllowedAppOrigin } from '../utils/origin';
 
 import type { H3Event } from 'h3';
 
@@ -16,12 +18,14 @@ export default defineEventHandler((event: H3Event) => {
     (event.headers && event.headers.get ? event.headers.get('origin') : undefined);
 
   if (origin) {
-    setResponseHeader(event, 'Access-Control-Allow-Origin', origin);
+    if (isAllowedAppOrigin(origin)) {
+      setResponseHeader(event, 'Access-Control-Allow-Origin', origin);
+      setResponseHeader(event, 'Access-Control-Allow-Credentials', 'true');
+    }
   } else {
     setResponseHeader(event, 'Access-Control-Allow-Origin', '*');
   }
 
-  setResponseHeader(event, 'Access-Control-Allow-Credentials', 'true');
   setResponseHeader(
     event,
     'Access-Control-Allow-Methods',

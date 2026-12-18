@@ -23,5 +23,7 @@ const trackSchema = new Schema<ITrack>(
   { timestamps: true }
 );
 
+trackSchema.index({ globalPlayCount: -1 });
+
 export const TrackModel: Model<ITrack> =
   mongoose.models['Track'] ?? mongoose.model<ITrack>('Track', trackSchema);

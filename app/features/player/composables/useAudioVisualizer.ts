@@ -1,3 +1,5 @@
+import { effectScope } from 'vue';
+
 let audioCtx: AudioContext | null = null;
 let analyserNode: AnalyserNode | null = null;
 let sourceNode1: MediaElementAudioSourceNode | null = null;
@@ -274,7 +276,6 @@ export function useAudioVisualizer() {
   function setEqGains(gains: number[], enabled: boolean) {
     if (!eqFilters.length) return;
     eqFilters.forEach((filter, index) => {
-      // Smoothly transition gains using setTargetAtTime
       const targetGain = enabled ? (gains[index] ?? 0) : 0;
       if (audioCtx) {
         filter.gain.setTargetAtTime(targetGain, audioCtx.currentTime, 0.1);
@@ -441,72 +442,145 @@ export function useAudioVisualizer() {
   const dataArray = new Uint8Array(512);
   let smoothedBass = 0;
   let lastSetBass = '';
+  let spatialWasActive = false;
+  let reactiveScopeStarted = false;
   let cachedPlayerStore: ReturnType<typeof usePlayerStore> | null = null;
+  let cachedLayoutStore: ReturnType<typeof useLayoutStore> | null = null;
 
-  function startAudioReactiveLoop() {
-    if (rAFId) return;
-    cachedPlayerStore = usePlayerStore();
-    function loop() {
-      if (analyserNode && isConnected) {
-        let rawBass = 0;
+  function resetSpatialPanner() {
+    if (!spatialPannerNode) return;
+    if (spatialPannerNode.positionX) {
+      const now = audioCtx?.currentTime ?? 0;
+      spatialPannerNode.positionX.setTargetAtTime(0, now, 0.1);
+      spatialPannerNode.positionZ.setTargetAtTime(-1, now, 0.1);
+    } else {
+      spatialPannerNode.setPosition(0, 0, -1);
+    }
+  }
 
-        if (cachedPlayerStore?.isPlaying) {
-          analyserNode.getByteFrequencyData(dataArray);
+  function resetAudioBassVar() {
+    if (lastSetBass !== '' && lastSetBass !== '0') {
+      document.documentElement.style.removeProperty('--audio-bass');
+    }
+    lastSetBass = '';
+    smoothedBass = 0;
+  }
 
-          let bassSum = 0;
-          const bassBins = 8;
-          for (let i = 0; i < bassBins; i++) {
-            bassSum += dataArray[i] ?? 0;
-          }
-          rawBass = bassSum / bassBins / 255;
-          rawBass = Math.pow(rawBass, 1.5);
+  function isReactiveLyricsVisible(): boolean {
+    if (!cachedPlayerStore?.isAudioReactiveLyrics || !cachedLayoutStore) return false;
+    const lyricsInSidebar =
+      cachedLayoutStore.isRightSidebarOpen && cachedLayoutStore.rightSidebarMode === 'lyrics';
+    return Boolean(cachedLayoutStore.isMobileLyricsOpen || lyricsInSidebar);
+  }
+
+  function shouldRunAudioLoop(): boolean {
+    if (!isConnected || !analyserNode || !cachedPlayerStore?.isPlaying) return false;
+    if (typeof document !== 'undefined' && document.hidden && !cachedPlayerStore.isSpatialAudio) {
+      return false;
+    }
+    return Boolean(isReactiveLyricsVisible() || cachedPlayerStore.isSpatialAudio);
+  }
+
+  function stopAudioReactiveLoop() {
+    if (rAFId !== null) {
+      cancelAnimationFrame(rAFId);
+      rAFId = null;
+    }
+    resetAudioBassVar();
+    if (spatialWasActive && !cachedPlayerStore?.isSpatialAudio) {
+      resetSpatialPanner();
+      spatialWasActive = false;
+    }
+  }
+
+  function syncAudioReactiveLoop() {
+    if (shouldRunAudioLoop()) {
+      if (rAFId === null) {
+        runLoop();
+      }
+    } else {
+      stopAudioReactiveLoop();
+    }
+  }
+
+  function runLoop() {
+    if (!shouldRunAudioLoop()) {
+      stopAudioReactiveLoop();
+      return;
+    }
+
+    if (analyserNode && isConnected) {
+      if (isReactiveLyricsVisible()) {
+        analyserNode.getByteFrequencyData(dataArray);
+        let bassSum = 0;
+        const bassBins = 8;
+        for (let i = 0; i < bassBins; i++) {
+          bassSum += dataArray[i] ?? 0;
         }
+        const rawBass = Math.pow(bassSum / bassBins / 255, 1.5);
+        smoothedBass = rawBass > smoothedBass ? rawBass : smoothedBass * 0.7 + rawBass * 0.3;
+        if (smoothedBass < 0.005) smoothedBass = 0;
 
-        if (rawBass > smoothedBass) {
-          smoothedBass = rawBass;
-        } else {
-          smoothedBass = smoothedBass * 0.7 + rawBass * 0.3;
-        }
-
-        if (smoothedBass < 0.001) {
-          smoothedBass = 0;
-        }
-
-        const bassRounded = Math.round(smoothedBass * 1000) / 1000;
-        const bassString = bassRounded.toString();
+        const bassString = (Math.round(smoothedBass * 100) / 100).toString();
         if (bassString !== lastSetBass) {
           document.documentElement.style.setProperty('--audio-bass', bassString);
           lastSetBass = bassString;
         }
+      } else if (lastSetBass !== '') {
+        resetAudioBassVar();
+      }
 
-        if (spatialPannerNode) {
-          if (cachedPlayerStore?.isSpatialAudio) {
-            const speed = 2000;
-            const t = performance.now() / speed;
-            const x = Math.sin(t) * 2;
-            const z = Math.cos(t) * 2;
+      if (spatialPannerNode) {
+        if (cachedPlayerStore?.isSpatialAudio) {
+          spatialWasActive = true;
+          const t = performance.now() / 2000;
+          const x = Math.sin(t) * 2;
+          const z = Math.cos(t) * 2;
 
-            if (spatialPannerNode.positionX) {
-              const now = audioCtx?.currentTime ?? 0;
-              spatialPannerNode.positionX.setTargetAtTime(x, now, 0.1);
-              spatialPannerNode.positionZ.setTargetAtTime(z, now, 0.1);
-            } else {
-              spatialPannerNode.setPosition(x, 0, z);
-            }
+          if (spatialPannerNode.positionX) {
+            const now = audioCtx?.currentTime ?? 0;
+            spatialPannerNode.positionX.setTargetAtTime(x, now, 0.1);
+            spatialPannerNode.positionZ.setTargetAtTime(z, now, 0.1);
           } else {
-            if (spatialPannerNode.positionX) {
-              const now = audioCtx?.currentTime ?? 0;
-              spatialPannerNode.positionX.setTargetAtTime(0, now, 0.1);
-              spatialPannerNode.positionZ.setTargetAtTime(-1, now, 0.1);
-            } else {
-              spatialPannerNode.setPosition(0, 0, -1);
-            }
+            spatialPannerNode.setPosition(x, 0, z);
           }
+        } else if (spatialWasActive) {
+          resetSpatialPanner();
+          spatialWasActive = false;
         }
       }
-      rAFId = requestAnimationFrame(loop);
     }
-    loop();
+
+    rAFId = requestAnimationFrame(runLoop);
+  }
+
+  function startAudioReactiveLoop() {
+    cachedPlayerStore = usePlayerStore();
+    cachedLayoutStore = useLayoutStore();
+
+    if (!reactiveScopeStarted && import.meta.client) {
+      reactiveScopeStarted = true;
+      const scope = effectScope(true);
+      scope.run(() => {
+        watch(
+          () => [
+            cachedPlayerStore?.isPlaying,
+            cachedPlayerStore?.isAudioReactiveLyrics,
+            cachedPlayerStore?.isSpatialAudio,
+            cachedLayoutStore?.isRightSidebarOpen,
+            cachedLayoutStore?.rightSidebarMode,
+            cachedLayoutStore?.isMobileLyricsOpen,
+            cachedLayoutStore?.isMinimalistView
+          ],
+          () => {
+            syncAudioReactiveLoop();
+          }
+        );
+      });
+      document.addEventListener('visibilitychange', syncAudioReactiveLoop);
+    }
+
+    syncAudioReactiveLoop();
   }
 
   return {

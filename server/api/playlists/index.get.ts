@@ -34,6 +34,7 @@ export default defineEventHandler(async (event): Promise<PlaylistsIndexResponse>
   const playlists = await PlaylistModel.find({
     $or: [{ userId: userSub }, { collaborators: userSub }]
   })
+    .select('userId name description imageUrl isPublic createdAt updatedAt items.videoId')
     .sort({ updatedAt: -1 })
     .lean();
 

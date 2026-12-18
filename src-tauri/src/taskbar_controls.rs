@@ -1,3 +1,4 @@
+use std::cell::RefCell;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::OnceLock;
 use tauri::{AppHandle, Emitter, Manager};
@@ -11,11 +12,11 @@ use windows::Win32::System::Com::{
     CoCreateInstance, CoInitializeEx, CLSCTX_INPROC_SERVER, COINIT_APARTMENTTHREADED,
 };
 use windows::Win32::UI::Shell::{
-    DefSubclassProc, ITaskbarList3, SetWindowSubclass, TaskbarList, THBF_ENABLED, THBN_CLICKED,
-    THUMBBUTTON, THB_FLAGS, THB_ICON, THB_TOOLTIP,
+    DefSubclassProc, ITaskbarList3, RemoveWindowSubclass, SetWindowSubclass, TaskbarList,
+    THBF_ENABLED, THBN_CLICKED, THUMBBUTTON, THB_FLAGS, THB_ICON, THB_TOOLTIP,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
-    CreateIconIndirect, RegisterWindowMessageW, HICON, ICONINFO, WM_COMMAND,
+    CreateIconIndirect, RegisterWindowMessageW, HICON, ICONINFO, WM_COMMAND, WM_NCDESTROY,
 };
 
 const BTN_SHUFFLE_ID: u32 = 1000;
@@ -320,23 +321,40 @@ fn make_button(id: u32, icon_ptr: usize, tip: &str) -> THUMBBUTTON {
     btn
 }
 
-unsafe fn add_buttons_to_hwnd(hwnd: HWND) {
-    let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
-    let taskbar: Result<ITaskbarList3, _> =
-        CoCreateInstance(&TaskbarList, None, CLSCTX_INPROC_SERVER);
-    if let Ok(tb) = taskbar {
-        if tb.HrInit().is_ok() {
-            let icons = get_or_init_icons();
-            let buttons = [
-                make_button(BTN_SHUFFLE_ID, icons.shuffle_off, "Shuffle"),
-                make_button(BTN_PREV_ID, icons.prev, "Previous"),
-                make_button(BTN_PLAY_PAUSE_ID, icons.play, "Play"),
-                make_button(BTN_NEXT_ID, icons.next, "Next"),
-                make_button(BTN_REPEAT_ID, icons.repeat_off, "Repeat"),
-            ];
-            let _ = tb.ThumbBarAddButtons(hwnd, &buttons);
+const SPINNER_MAX_TICKS: usize = 400;
+
+thread_local! {
+    static THREAD_TASKBAR_LIST: RefCell<Option<ITaskbarList3>> = const { RefCell::new(None) };
+}
+
+unsafe fn with_taskbar_list<F: FnOnce(&ITaskbarList3)>(f: F) {
+    THREAD_TASKBAR_LIST.with(|cell| {
+        if cell.borrow().is_none() {
+            let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
+            if let Ok(tb) = CoCreateInstance::<_, ITaskbarList3>(&TaskbarList, None, CLSCTX_INPROC_SERVER) {
+                if tb.HrInit().is_ok() {
+                    *cell.borrow_mut() = Some(tb);
+                }
+            }
         }
-    }
+        if let Some(ref tb) = *cell.borrow() {
+            f(tb);
+        }
+    });
+}
+
+unsafe fn add_buttons_to_hwnd(hwnd: HWND) {
+    with_taskbar_list(|tb| {
+        let icons = get_or_init_icons();
+        let buttons = [
+            make_button(BTN_SHUFFLE_ID, icons.shuffle_off, "Shuffle"),
+            make_button(BTN_PREV_ID, icons.prev, "Previous"),
+            make_button(BTN_PLAY_PAUSE_ID, icons.play, "Play"),
+            make_button(BTN_NEXT_ID, icons.next, "Next"),
+            make_button(BTN_REPEAT_ID, icons.repeat_off, "Repeat"),
+        ];
+        let _ = tb.ThumbBarAddButtons(hwnd, &buttons);
+    });
 }
 
 unsafe extern "system" fn subclass_proc(
@@ -344,9 +362,17 @@ unsafe extern "system" fn subclass_proc(
     msg: u32,
     wparam: WPARAM,
     lparam: LPARAM,
-    _uid: usize,
+    uid: usize,
     dwrefdata: usize,
 ) -> LRESULT {
+    if msg == WM_NCDESTROY {
+        let _ = RemoveWindowSubclass(hwnd, Some(subclass_proc), uid);
+        if dwrefdata != 0 {
+            drop(Box::from_raw(dwrefdata as *mut SubclassData));
+        }
+        return DefSubclassProc(hwnd, msg, wparam, lparam);
+    }
+
     let data = &*(dwrefdata as *const SubclassData);
 
     if let Some(&created_msg) = TASKBAR_CREATED_MSG.get() {
@@ -418,38 +444,33 @@ pub fn update_playback_state(
             return;
         };
         let win_hwnd = HWND(hwnd.0);
-        let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
-        let taskbar: Result<ITaskbarList3, _> =
-            CoCreateInstance(&TaskbarList, None, CLSCTX_INPROC_SERVER);
-        if let Ok(tb) = taskbar {
-            if tb.HrInit().is_ok() {
-                let icons = get_or_init_icons();
-                let (play_icon, play_tip) = if is_loading {
-                    let frame = LOADING_FRAME.load(Ordering::Relaxed) % icons.loading_frames.len();
-                    (icons.loading_frames[frame], "Loading...")
-                } else if is_playing {
-                    (icons.pause, "Pause")
-                } else {
-                    (icons.play, "Play")
-                };
-                let (shuffle_icon, shuffle_tip) = if is_shuffled {
-                    (icons.shuffle_on, "Shuffle: On")
-                } else {
-                    (icons.shuffle_off, "Shuffle: Off")
-                };
-                let (repeat_icon, repeat_tip) = match repeat_mode.as_str() {
-                    "one" => (icons.repeat_one, "Repeat: One"),
-                    "all" => (icons.repeat_all, "Repeat: All"),
-                    _ => (icons.repeat_off, "Repeat: Off"),
-                };
-                let buttons = [
-                    make_button(BTN_SHUFFLE_ID, shuffle_icon, shuffle_tip),
-                    make_button(BTN_PLAY_PAUSE_ID, play_icon, play_tip),
-                    make_button(BTN_REPEAT_ID, repeat_icon, repeat_tip),
-                ];
-                let _ = tb.ThumbBarUpdateButtons(win_hwnd, &buttons);
-            }
-        }
+        with_taskbar_list(|tb| {
+            let icons = get_or_init_icons();
+            let (play_icon, play_tip) = if is_loading {
+                let frame = LOADING_FRAME.load(Ordering::Relaxed) % icons.loading_frames.len();
+                (icons.loading_frames[frame], "Loading...")
+            } else if is_playing {
+                (icons.pause, "Pause")
+            } else {
+                (icons.play, "Play")
+            };
+            let (shuffle_icon, shuffle_tip) = if is_shuffled {
+                (icons.shuffle_on, "Shuffle: On")
+            } else {
+                (icons.shuffle_off, "Shuffle: Off")
+            };
+            let (repeat_icon, repeat_tip) = match repeat_mode.as_str() {
+                "one" => (icons.repeat_one, "Repeat: One"),
+                "all" => (icons.repeat_all, "Repeat: All"),
+                _ => (icons.repeat_off, "Repeat: Off"),
+            };
+            let buttons = [
+                make_button(BTN_SHUFFLE_ID, shuffle_icon, shuffle_tip),
+                make_button(BTN_PLAY_PAUSE_ID, play_icon, play_tip),
+                make_button(BTN_REPEAT_ID, repeat_icon, repeat_tip),
+            ];
+            let _ = tb.ThumbBarUpdateButtons(win_hwnd, &buttons);
+        });
     });
 
     if is_loading
@@ -458,10 +479,20 @@ pub fn update_playback_state(
             .is_ok()
     {
         std::thread::spawn(move || {
+            let mut ticks = 0usize;
             loop {
                 std::thread::sleep(std::time::Duration::from_millis(90));
-                if !IS_LOADING.load(Ordering::SeqCst) {
+                ticks += 1;
+                if !IS_LOADING.load(Ordering::SeqCst) || ticks >= SPINNER_MAX_TICKS {
                     SPINNER_RUNNING.store(false, Ordering::SeqCst);
+                    if IS_LOADING.load(Ordering::SeqCst)
+                        && SPINNER_RUNNING
+                            .compare_exchange(false, true, Ordering::SeqCst, Ordering::SeqCst)
+                            .is_ok()
+                        && ticks < SPINNER_MAX_TICKS
+                    {
+                        continue;
+                    }
                     break;
                 }
                 let frame = LOADING_FRAME.fetch_add(1, Ordering::Relaxed).wrapping_add(1) % 8;
@@ -477,20 +508,15 @@ pub fn update_playback_state(
                         return;
                     };
                     let win_hwnd = HWND(hwnd.0);
-                    let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
-                    let taskbar: Result<ITaskbarList3, _> =
-                        CoCreateInstance(&TaskbarList, None, CLSCTX_INPROC_SERVER);
-                    if let Ok(tb) = taskbar {
-                        if tb.HrInit().is_ok() {
-                            let icons = get_or_init_icons();
-                            let buttons = [make_button(
-                                BTN_PLAY_PAUSE_ID,
-                                icons.loading_frames[frame],
-                                "Loading...",
-                            )];
-                            let _ = tb.ThumbBarUpdateButtons(win_hwnd, &buttons);
-                        }
-                    }
+                    with_taskbar_list(|tb| {
+                        let icons = get_or_init_icons();
+                        let buttons = [make_button(
+                            BTN_PLAY_PAUSE_ID,
+                            icons.loading_frames[frame],
+                            "Loading...",
+                        )];
+                        let _ = tb.ThumbBarUpdateButtons(win_hwnd, &buttons);
+                    });
                 });
             }
         });

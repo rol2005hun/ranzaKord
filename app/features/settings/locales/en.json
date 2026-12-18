@@ -101,6 +101,7 @@
       "preset": "Preset",
       "presets": {
         "flat": "Flat",
+        "dynamic": "Dynamic (Hi-Fi)",
         "bassBoost": "Bass Boost",
         "electronic": "Electronic",
         "acoustic": "Acoustic",

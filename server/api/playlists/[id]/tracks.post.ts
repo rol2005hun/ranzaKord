@@ -1,3 +1,5 @@
+import mongoose from 'mongoose';
+
 import { PlaylistModel } from '../../../models/Playlist';
 import { useAppSession } from '../../../utils/session';
 
@@ -29,6 +31,10 @@ export default defineEventHandler(async (event): Promise<{ success: boolean }> =
 
   const id = getRouterParam(event, 'id');
   if (!id) throw createError({ statusCode: 400, message: t('playlists.errors.missingId') });
+
+  if (!mongoose.isValidObjectId(id)) {
+    throw createError({ statusCode: 404, message: t('playlists.errors.notFound') });
+  }
 
   const body = await readBody<Partial<AddTrackBody>>(event);
   if (!body?.videoId || !body.title) {

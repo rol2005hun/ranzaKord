@@ -60,15 +60,19 @@ export default defineEventHandler(async (event) => {
     let coverUrl = '';
     const headerThumbnails = header?.thumbnails || [];
     if (headerThumbnails && headerThumbnails.length > 0) {
-      coverUrl = headerThumbnails.sort((a, b) => (b.width || 0) - (a.width || 0))[0]?.url || '';
+      coverUrl =
+        [...headerThumbnails].sort((a, b) => (b.width || 0) - (a.width || 0))[0]?.url || '';
     }
 
     const tracks: Track[] = [];
 
     let currentPlaylist = playlist;
     const items = [...(playlist.items || [])];
+    const MAX_CONTINUATION_PAGES = 25;
+    let continuationPages = 0;
 
-    while (currentPlaylist.has_continuation) {
+    while (currentPlaylist.has_continuation && continuationPages < MAX_CONTINUATION_PAGES) {
+      continuationPages++;
       currentPlaylist = await currentPlaylist.getContinuation();
       if (currentPlaylist.items) {
         items.push(...currentPlaylist.items);
@@ -98,7 +102,7 @@ export default defineEventHandler(async (event) => {
 
       const trackThumbnails = video.thumbnails || [];
       const bestThumbnail = trackThumbnails.length
-        ? trackThumbnails.sort((a, b) => (b.width || 0) - (a.width || 0))[0]?.url || ''
+        ? [...trackThumbnails].sort((a, b) => (b.width || 0) - (a.width || 0))[0]?.url || ''
         : '';
 
       if (!coverUrl && bestThumbnail) {

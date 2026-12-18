@@ -27,13 +27,36 @@ export const usePlaylistsStore = defineStore('playlists', () => {
   const nuxtApp = useNuxtApp();
   const t = nuxtApp.$i18n.t;
 
+  const playlistTrackSetMap = computed(() => {
+    const map = new Map<string, Set<string>>();
+    for (const p of playlists.value) {
+      map.set(p.id, new Set(p.trackIds));
+    }
+    for (const p of sharedPlaylists.value) {
+      if (!map.has(p.id)) {
+        map.set(p.id, new Set(p.trackIds));
+      }
+    }
+    return map;
+  });
+
+  const allPlaylistTrackIdsSet = computed(() => {
+    const set = new Set<string>();
+    for (const p of playlists.value) {
+      for (const id of p.trackIds) set.add(id);
+    }
+    for (const p of sharedPlaylists.value) {
+      for (const id of p.trackIds) set.add(id);
+    }
+    return set;
+  });
+
   function isTrackInPlaylist(playlistId: string, videoId: string): boolean {
-    const p = [...playlists.value, ...sharedPlaylists.value].find((x) => x.id === playlistId);
-    return p ? p.trackIds.includes(videoId) : false;
+    return playlistTrackSetMap.value.get(playlistId)?.has(videoId) ?? false;
   }
 
   function isTrackInAnyPlaylist(videoId: string): boolean {
-    return [...playlists.value, ...sharedPlaylists.value].some((p) => p.trackIds.includes(videoId));
+    return allPlaylistTrackIdsSet.value.has(videoId);
   }
 
   function withAuthOptions<

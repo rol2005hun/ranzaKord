@@ -7,6 +7,7 @@ const { applyReverbPreset, setStereoWidener, setBassBoost } = useAudioVisualizer
 
 const presets = {
   flat: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+  dynamic: [3, 4, 2, -1, 0, 1, 2, 3, 3, 2],
   bassBoost: [6, 5, 4, 2, 0, 0, 0, 0, 0, 0],
   electronic: [5, 4, 1, 0, -2, -1, 1, 3, 4, 5],
   acoustic: [2, 2, 1, 1, 1, 0, 2, 2, 2, 1],
@@ -220,6 +221,11 @@ function resetSpeed() {
             class="settings-select"
             :options="[
               { label: $t('settings.audio.eq.presets.flat'), value: 'flat', icon: 'ph:minus-bold' },
+              {
+                label: $t('settings.audio.eq.presets.dynamic'),
+                value: 'dynamic',
+                icon: 'ph:sparkle-bold'
+              },
               {
                 label: $t('settings.audio.eq.presets.bassBoost'),
                 value: 'bassBoost',

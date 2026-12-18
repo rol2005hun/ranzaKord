@@ -1,3 +1,5 @@
+import type { ComputedRef, Ref } from 'vue';
+
 export interface PlaylistSummary {
   id: string;
   name: string;
@@ -15,8 +17,10 @@ export interface MusicTrack {
   title: string;
   artist: string;
   artistId?: string;
+  artists?: PlaylistTrackArtist[];
   thumbnailUrl?: string | null;
   durationSeconds: number;
+  plays?: string;
   isPlaying?: boolean;
 }
 
@@ -91,4 +95,31 @@ export interface ImportResult {
   failedTracks: FailedTrack[];
   skippedTracks: SkippedTrackEntry[];
   alreadyExistsTracks: SkippedTrackEntry[];
+}
+
+export interface VirtualPlaylistVisibleItem {
+  index: number;
+  track: PlaylistTrack | null;
+}
+
+export interface UseVirtualPlaylistOptions {
+  trackCount: Ref<number>;
+  fetchChunk: (offset: number, limit: number) => Promise<PlaylistTrack[]>;
+  chunkSize?: number;
+  itemHeight?: number;
+  debounceMs?: number;
+}
+
+export interface UseVirtualPlaylistReturn {
+  virtualTracks: Ref<(PlaylistTrack | null)[]>;
+  containerRef: Ref<HTMLElement | null>;
+  visibleItems: ComputedRef<VirtualPlaylistVisibleItem[]>;
+  totalHeight: ComputedRef<number>;
+  offsetY: ComputedRef<number>;
+  onScroll: (event: Event) => void;
+  resetVirtualChunks: () => void;
+  isLoadingChunk: Ref<boolean>;
+  scrollTop: Ref<number>;
+  visibleCount: Ref<number>;
+  overscan: number;
 }

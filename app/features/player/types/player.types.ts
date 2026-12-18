@@ -32,6 +32,12 @@ export interface StreamResponse {
   durationMs: number;
 }
 
+export type ListenSourceType = 'playlist' | 'radio' | 'search' | 'album' | 'artist' | 'direct';
+
+export type ListenModeType = 'normal' | 'minimalist' | 'musicvideo' | 'karaoke' | 'lyrics';
+
+export type ListenDeviceType = 'desktop' | 'mobile' | 'web';
+
 export interface TrackStatPayload {
   trackId: string;
   title: string;
@@ -40,6 +46,13 @@ export interface TrackStatPayload {
   durationSeconds: number;
   listeningSeconds: number;
   skipped: boolean;
+  hour?: number;
+  dayOfWeek?: number;
+  dateKey?: string;
+  source?: ListenSourceType;
+  mode?: ListenModeType;
+  device?: ListenDeviceType;
+  effects?: string[];
 }
 
 export type CrossfadeType = 'linear' | 'dj';

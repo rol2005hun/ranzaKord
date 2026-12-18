@@ -9,7 +9,7 @@ definePageMeta({
 });
 
 const route = useRoute();
-const id = route.params.id as string;
+const id = computed(() => route.params.id as string);
 const { t } = useI18n();
 
 const headers = useRequestHeaders(['cookie']);
@@ -18,8 +18,9 @@ const {
   status,
   error
 } = useFetch<AlbumDetail>('/api/album', {
+  key: () => `album-${id.value}`,
   headers,
-  query: { id },
+  query: computed(() => ({ id: id.value })),
   lazy: true,
   getCachedData(key) {
     const nuxtApp = useNuxtApp();
@@ -58,7 +59,7 @@ const isAlbumPlaying = computed(() => {
   if (!isMounted.value) return false;
   if (
     playerStore.playbackContext?.type === 'album' &&
-    playerStore.playbackContext?.sourceId === id
+    playerStore.playbackContext?.sourceId === id.value
   ) {
     return isPlaying.value;
   }
@@ -70,7 +71,7 @@ const isAlbumPlaying = computed(() => {
 const isAlbumLoading = computed(() => {
   if (
     playerStore.playbackContext?.type === 'album' &&
-    playerStore.playbackContext?.sourceId === id
+    playerStore.playbackContext?.sourceId === id.value
   ) {
     return playerStore.isLoading;
   }
@@ -89,8 +90,7 @@ const mappedTracks = computed<MusicTrack[]>(() => {
     artistId: t.artistId,
     thumbnailUrl: t.thumbnailUrl,
     durationSeconds: t.durationSeconds || 0,
-    plays: t.plays,
-    isPlaying: player.currentTrack.value?.videoId === t.id
+    plays: t.plays
   }));
 });
 
@@ -105,8 +105,11 @@ watch(searchQuery, (newVal) => {
   }, 300);
 });
 
+let focusSearchTimeout: ReturnType<typeof setTimeout> | null = null;
+
 onBeforeUnmount(() => {
   if (searchTimeout) clearTimeout(searchTimeout);
+  if (focusSearchTimeout) clearTimeout(focusSearchTimeout);
 });
 
 const filteredMappedTracks = computed(() => {
@@ -120,18 +123,45 @@ const filteredMappedTracks = computed(() => {
 const searchInputRef = ref<SearchInputExpose | null>(null);
 
 function focusSearch(): void {
-  setTimeout(() => {
+  if (focusSearchTimeout) clearTimeout(focusSearchTimeout);
+  focusSearchTimeout = setTimeout(() => {
     searchInputRef.value?.focus();
   }, 100);
 }
 
+function buildAlbumQueue(): Track[] {
+  if (!album.value) return [];
+  return album.value.tracks.map((t: SearchResult) => ({
+    videoId: t.id,
+    title: t.title,
+    artist: t.artist,
+    artistId: t.artistId,
+    artists: t.artists?.map((a) => ({ name: a.name, id: a.id })),
+    thumbnailUrl: t.thumbnailUrl || '',
+    durationSeconds: t.durationSeconds || 0
+  }));
+}
+
 function onPlaySong(track: MusicTrack): void {
+  if (currentTrack.value?.videoId === track.id && !playerStore.isLoading && !playerStore.error) {
+    togglePlay();
+    return;
+  }
+
+  const queue = buildAlbumQueue();
   playerStore.playbackContext = {
     type: 'album',
-    sourceId: id,
-    currentOffset: album.value?.tracks.length || 0,
-    totalItems: album.value?.tracks.length || 0
+    sourceId: id.value,
+    currentOffset: queue.length,
+    totalItems: queue.length
   };
+
+  if (queue.length > 0) {
+    const startIndex = queue.findIndex((item) => item.videoId === track.id);
+    player.playQueue(queue, startIndex >= 0 ? startIndex : 0, true);
+    return;
+  }
+
   playTrack({
     videoId: track.id,
     title: track.title,
@@ -150,49 +180,40 @@ function onPlayAlbum(): void {
     return;
   }
 
-  const queue: Track[] = album.value.tracks.map((t: SearchResult) => ({
-    videoId: t.id,
-    title: t.title,
-    artist: t.artist,
-    artistId: t.artistId,
-    thumbnailUrl: t.thumbnailUrl || '',
-    durationSeconds: t.durationSeconds || 0
-  }));
+  const queue = buildAlbumQueue();
 
   playerStore.playbackContext = {
     type: 'album',
-    sourceId: id,
+    sourceId: id.value,
     currentOffset: queue.length,
     totalItems: queue.length
   };
 
-  playerStore.setQueue(queue);
-  if (queue[0]) playTrack(queue[0]);
+  player.playQueue(queue, 0, true);
 }
 
 function onShuffleAlbum(): void {
   if (!album.value || album.value.tracks.length === 0) return;
 
-  const queue: Track[] = album.value.tracks
-    .map((t: SearchResult) => ({
-      videoId: t.id,
-      title: t.title,
-      artist: t.artist,
-      artistId: t.artistId,
-      thumbnailUrl: t.thumbnailUrl || '',
-      durationSeconds: t.durationSeconds || 0
-    }))
-    .sort(() => Math.random() - 0.5);
+  const queue = buildAlbumQueue();
+  for (let i = queue.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    const temp = queue[i];
+    const swap = queue[j];
+    if (temp && swap) {
+      queue[i] = swap;
+      queue[j] = temp;
+    }
+  }
 
   playerStore.playbackContext = {
     type: 'album',
-    sourceId: id,
+    sourceId: id.value,
     currentOffset: queue.length,
     totalItems: queue.length
   };
 
-  playerStore.setQueue(queue);
-  if (queue[0]) playTrack(queue[0]);
+  player.playQueue(queue, 0, true);
 }
 </script>
 

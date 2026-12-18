@@ -6,7 +6,9 @@ use discord_rich_presence::{activity, DiscordIpc, DiscordIpcClient};
 #[cfg(desktop)]
 use std::sync::mpsc::{self, Sender};
 #[cfg(desktop)]
-use tauri::{Manager, State};
+use std::time::{Duration, Instant};
+#[cfg(desktop)]
+use tauri::{Manager, RunEvent, State};
 
 #[cfg(desktop)]
 enum DiscordCommand {
@@ -22,6 +24,7 @@ enum DiscordCommand {
         end_timestamp: Option<i64>,
     },
     ClearPresence,
+    Shutdown,
 }
 
 #[cfg(desktop)]
@@ -39,7 +42,7 @@ fn build_and_set_activity(
     button_url: Option<&str>,
     start_timestamp: Option<i64>,
     end_timestamp: Option<i64>,
-) {
+) -> bool {
     let mut act = activity::Activity::new()
         .details(details)
         .state(state_str)
@@ -87,13 +90,18 @@ fn build_and_set_activity(
         let _ = client.close();
         if let Err(e2) = client.connect() {
             eprintln!("[Discord RPC] Failed to connect: {:?}", e2);
-        } else if let Err(e3) = client.set_activity(act) {
+            return false;
+        }
+        if let Err(e3) = client.set_activity(act) {
             eprintln!(
                 "[Discord RPC] Failed to set activity after connect: {:?}",
                 e3
             );
+            let _ = client.close();
+            return false;
         }
     }
+    true
 }
 
 #[cfg(desktop)]
@@ -156,19 +164,42 @@ pub fn run() {
         .plugin(tauri_plugin_process::init());
 
     #[cfg(desktop)]
+    let discord_tx: Option<Sender<DiscordCommand>>;
+
+    #[cfg(desktop)]
     {
         let (tx, rx) = mpsc::channel::<DiscordCommand>();
+        discord_tx = Some(tx.clone());
 
         std::thread::spawn(move || {
             let mut client = DiscordIpcClient::new("1510265493443973140");
             let mut connected = client.connect().is_ok();
+            let mut last_reconnect_attempt = Instant::now();
+            let reconnect_cooldown = Duration::from_secs(15);
 
             while let Ok(mut cmd) = rx.recv() {
+                let mut should_shutdown = matches!(cmd, DiscordCommand::Shutdown);
                 while let Ok(newer) = rx.try_recv() {
+                    if matches!(newer, DiscordCommand::Shutdown) {
+                        should_shutdown = true;
+                        break;
+                    }
                     cmd = newer;
                 }
 
+                if should_shutdown {
+                    if connected {
+                        let _ = client.clear_activity();
+                        let _ = client.close();
+                    }
+                    break;
+                }
+
                 if !connected {
+                    if last_reconnect_attempt.elapsed() < reconnect_cooldown {
+                        continue;
+                    }
+                    last_reconnect_attempt = Instant::now();
                     connected = client.connect().is_ok();
                 }
 
@@ -188,7 +219,7 @@ pub fn run() {
                         start_timestamp,
                         end_timestamp,
                     } => {
-                        build_and_set_activity(
+                        connected = build_and_set_activity(
                             &mut client,
                             &details,
                             &state_str,
@@ -200,19 +231,25 @@ pub fn run() {
                             start_timestamp,
                             end_timestamp,
                         );
+                        if !connected {
+                            last_reconnect_attempt = Instant::now();
+                        }
                     }
                     DiscordCommand::ClearPresence => {
                         if let Err(e) = client.clear_activity() {
                             eprintln!("[Discord RPC] Failed to clear activity: {:?}", e);
                             let _ = client.close();
+                            last_reconnect_attempt = Instant::now();
                             if let Err(e2) = client.connect() {
                                 eprintln!("[Discord RPC] Failed to reconnect on clear: {:?}", e2);
                                 connected = false;
-                            } else {
-                                let _ = client.clear_activity();
+                            } else if client.clear_activity().is_err() {
+                                let _ = client.close();
+                                connected = false;
                             }
                         }
                     }
+                    DiscordCommand::Shutdown => break,
                 }
             }
         });
@@ -234,7 +271,7 @@ pub fn run() {
             ]);
     }
 
-    builder
+    let app = builder
         .plugin(tauri_plugin_deep_link::init())
         .setup(|_app| {
             #[cfg(any(windows, target_os = "linux"))]
@@ -248,6 +285,17 @@ pub fn run() {
             }
             Ok(())
         })
-        .run(tauri::generate_context!())
-        .expect("error while running tauri application");
+        .build(tauri::generate_context!())
+        .expect("error while building tauri application");
+
+    app.run(move |_app_handle, event| {
+        #[cfg(desktop)]
+        if let RunEvent::Exit = event {
+            if let Some(ref tx) = discord_tx {
+                let _ = tx.send(DiscordCommand::Shutdown);
+            }
+        }
+        #[cfg(not(desktop))]
+        let _ = event;
+    });
 }

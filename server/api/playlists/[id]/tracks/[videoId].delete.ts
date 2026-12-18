@@ -1,3 +1,4 @@
+import mongoose from 'mongoose';
 import type { H3Event } from 'h3';
 
 import { PlaylistModel } from '../../../../models/Playlist';
@@ -33,6 +34,10 @@ export default defineEventHandler(async (event): Promise<{ success: boolean }> =
   const videoId = resolveParam(event, 'videoId');
   if (!id || !videoId) {
     throw createError({ statusCode: 400, message: t('playlists.errors.missingParams') });
+  }
+
+  if (!mongoose.isValidObjectId(id)) {
+    throw createError({ statusCode: 404, message: t('playlists.errors.notFound') });
   }
 
   const playlist = await PlaylistModel.findOne(

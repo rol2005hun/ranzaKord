@@ -1,4 +1,5 @@
 import { UserModel } from '../../models/User';
+import { escapeRegExp } from '../../utils/origin';
 import { useAppSession } from '../../utils/session';
 
 import type { ServerSession } from '../../types/auth.server.types';
@@ -13,16 +14,18 @@ export default defineEventHandler(async (event) => {
   }
 
   const query = getQuery(event);
-  const search = (query.q as string) || '';
+  const search = ((query.q as string) || '').trim();
 
   if (!search || search.length < 2) {
     return { users: [] };
   }
 
+  const escapedSearch = escapeRegExp(search);
+
   const users = await UserModel.find({
     isPublicProfile: { $ne: false },
     sub: { $ne: sessionData.user.sub },
-    name: { $regex: search, $options: 'i' }
+    name: { $regex: escapedSearch, $options: 'i' }
   })
     .select('sub name picture')
     .limit(10)
