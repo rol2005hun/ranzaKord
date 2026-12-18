@@ -5,6 +5,26 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.2-alpha.4] - 2026-12-18
+
+### Added
+
+- **Wrapped Story & Rich Listening Analytics**: Expanded ranzaKord Wrapped with `ListenEvent` tracking, listening rhythm and streak stats, time-of-day personas, seasonal breakdowns, binge records, Music Twin compatibility matching, and clickable artists on both sides of the dashboard.
+- **Dynamic (Hi-Fi) Equalizer Preset**: Added a new balanced 10-band Hi-Fi EQ preset (`+3 / +4 / +2 / -1 / 0 / +1 / +2 / +3 / +3 / +2 dB`) in Audio Settings.
+- **Minimalist View Auto-Hide Titlebar**: Automatically hides the desktop window titlebar alongside Minimalist View controls on idle inactivity and restores controls reliably.
+
+### Changed
+
+- **Performance & Memory Audit**: Eliminated Home page lag by stopping idle 60fps `--audio-bass` CSS updates and hidden canvas rAF loops, removing 4x/sec full-queue `localStorage` serialization, deduplicating `usePlayer()` watchers/computeds, switching playlist membership checks to `Set` lookups, bounding client/server/Nitro LRU caches, parallelizing Home discovery `getUpNext` batches, adding MongoDB indexes/TTLs, and caching Windows taskbar COM interfaces.
+- **Home Slider Whole-Card Sizing**: Dynamically sized Home slider cards to fit exact whole columns in the viewport without edge clipping.
+- **Updater Markdown Notes**: Formatted release notes inside the update modal using clean markdown rendering.
+
+### Fixed
+
+- **Streaming & Playback Reliability**: Buffered and verified 1 MB range chunks in `/api/stream` before sending headers to prevent `MEDIA_ERR_NETWORK` / `PIPELINE_ERROR_READ` dropouts, prioritized audio-only formats over combined `video/mp4`, added `Cache-Control: no-store` headers, fixed crossfade `0:00` duration, paused stale audio elements, added transient network recovery without retry loops, and expanded playback error console diagnostics.
+- **Auth, SSR & Web Update**: Deferred `localStorage` auth restoration until after SSR hydration to eliminate `auth-layout` / `music` hydration mismatches, prevented Tauri refresh login flashes, and fixed web app update handling.
+- **Tauri Desktop Permissions & Lifecycle**: Granted explicit `global-shortcut:allow-*` permissions, fixed shortcut registration/cleanup serialization, and added Discord RPC reconnect cooldowns and clean shutdown.
+
 ## [0.2.2-alpha.3] - 2026-12-05
 
 ### Added
