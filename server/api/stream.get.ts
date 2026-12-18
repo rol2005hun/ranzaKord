@@ -1,6 +1,6 @@
 import { StreamSpeedStat } from '../models/StreamSpeedStat';
 import { mintPoTokenForVideo } from '../utils/botguard';
-import { createInnertube } from '../utils/innertube';
+import { createInnertube, createPoInnertube } from '../utils/innertube';
 
 import type { H3Event } from 'h3';
 import type { Innertube } from 'youtubei.js';
@@ -218,7 +218,12 @@ async function fetchYouTubeStream(
   if (client === 'YTMUSIC') {
     headers['Origin'] = 'https://music.youtube.com';
     headers['Referer'] = 'https://music.youtube.com/';
-  } else if (client === 'MWEB' || client === 'WEB') {
+  } else if (
+    client === 'MWEB' ||
+    client === 'WEB' ||
+    client === 'WEB_CREATOR' ||
+    client === 'TV_EMBEDDED'
+  ) {
     headers['Origin'] = 'https://www.youtube.com';
     headers['Referer'] = 'https://www.youtube.com/';
   }
@@ -715,6 +720,8 @@ async function discoverStream(
           { client: 'MWEB', useAuth: false },
           { client: 'WEB', useAuth: false },
           { client: 'TV_SIMPLY' as ClientType, useAuth: false },
+          { client: 'TV_EMBEDDED', useAuth: false },
+          { client: 'WEB_CREATOR', useAuth: false },
           { client: 'ANDROID_VR', useAuth: false },
           ...(isTvOAuth ? [{ client: 'TV' as ClientType, useAuth: true }] : [])
         ]
@@ -726,6 +733,8 @@ async function discoverStream(
           { client: 'YTMUSIC', useAuth: false },
           { client: 'WEB', useAuth: false },
           { client: 'TV_SIMPLY' as ClientType, useAuth: false },
+          { client: 'TV_EMBEDDED', useAuth: false },
+          { client: 'WEB_CREATOR', useAuth: false },
           { client: 'ANDROID_VR', useAuth: false },
           ...(isTvOAuth ? [{ client: 'TV' as ClientType, useAuth: true }] : [])
         ];
@@ -736,16 +745,15 @@ async function discoverStream(
   const trySpec = async (
     spec: CandidateSpec,
     poToken?: string,
-    signal?: AbortSignal
+    signal?: AbortSignal,
+    overrideInnertube?: Innertube
   ): Promise<DiscoveryCandidateResult | null> => {
     const isMobileClient = ['IOS', 'VISIONOS', 'ANDROID', 'ANDROID_VR', 'TV_SIMPLY'].includes(
       spec.client
     );
-    const targetInnertube = spec.useAuth
-      ? innertube
-      : isMobileClient
-        ? cleanInnertube
-        : webInnertube;
+    const targetInnertube =
+      overrideInnertube ??
+      (spec.useAuth ? innertube : isMobileClient ? cleanInnertube : webInnertube);
     try {
       return await resolveCandidate(
         spec,
@@ -767,14 +775,20 @@ async function discoverStream(
 
   const raceSpecs = async (
     specs: CandidateSpec[],
-    poToken?: string
+    poToken?: string,
+    overrideInnertube?: Innertube
   ): Promise<DiscoveryCandidateResult | null> => {
     const resolvedCandidates: DiscoveryCandidateResult[] = [];
     const raceController = new AbortController();
     try {
       const winner = await Promise.any(
         specs.map(async (spec) => {
-          const candidateResult = await trySpec(spec, poToken, raceController.signal);
+          const candidateResult = await trySpec(
+            spec,
+            poToken,
+            raceController.signal,
+            overrideInnertube
+          );
           if (!candidateResult) {
             throw new Error(`No stream from ${spec.client}`);
           }
@@ -831,19 +845,21 @@ async function discoverStream(
 
   if (!result) {
     const poData = await mintPoTokenForVideo(vid);
-    if (poData?.poToken) {
-      result = await trySpec({ client: 'VISIONOS', useAuth: false }, poData.poToken);
-      if (result) {
-        recordStreamStat(event, {
-          videoId: vid,
-          client: result.client,
-          durationMs: result.durationMs,
-          status: 'resolved',
-          isDeciphered: result.isDeciphered,
-          formatsCount: result.formatsCount,
-          contentLength: result.cached.contentLength
-        });
-      }
+    if (poData?.poToken && poData?.visitorData) {
+      const poInnertube = await createPoInnertube(poData.visitorData, poData.poToken);
+      const rawPoSpecs: CandidateSpec[] = [
+        { client: 'MWEB', useAuth: false },
+        { client: 'WEB', useAuth: false },
+        { client: 'YTMUSIC', useAuth: false },
+        { client: 'TV_SIMPLY', useAuth: false },
+        { client: 'TV_EMBEDDED', useAuth: false },
+        { client: 'WEB_CREATOR', useAuth: false },
+        { client: 'IOS', useAuth: false },
+        { client: 'VISIONOS', useAuth: false }
+      ];
+      const poSpecs = rawPoSpecs.filter((s) => !excludedClients?.has(s.client));
+
+      result = await raceSpecs(poSpecs, poData.poToken, poInnertube);
     }
   }
 
