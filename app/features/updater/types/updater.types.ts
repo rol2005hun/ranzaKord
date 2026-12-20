@@ -43,3 +43,17 @@ export interface ReleaseNoteBlock {
   kind: ReleaseNoteBlockKind;
   segments: ReleaseNoteSegment[];
 }
+
+export interface AndroidUpdateProgressDetail {
+  progress: number;
+  total: number;
+}
+
+export interface AndroidUpdateErrorDetail {
+  message?: string;
+}
+
+export interface AndroidUpdaterBridge {
+  downloadAndInstall: (url: string) => void;
+  installPendingApk: () => void;
+}

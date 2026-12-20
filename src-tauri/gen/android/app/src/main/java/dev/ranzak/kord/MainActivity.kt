@@ -1,9 +1,18 @@
 package dev.ranzak.kord
 
+import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.content.Intent
+import android.provider.Settings
 import android.util.Log
 import androidx.activity.enableEdgeToEdge
+import androidx.core.content.FileProvider
+import org.json.JSONObject
+import java.io.File
+import java.io.FileOutputStream
+import java.net.HttpURLConnection
+import java.net.URL
 
 class MainActivity : TauriActivity() {
   override fun onCreate(savedInstanceState: Bundle?) {
@@ -45,6 +54,7 @@ class MainActivity : TauriActivity() {
           val webView = findWebView(root)
           if (webView != null) {
               webView.addJavascriptInterface(MediaInterface(this), "AndroidMedia")
+              webView.addJavascriptInterface(UpdaterInterface(this, webView), "AndroidUpdater")
               MediaService.webViewRef = java.lang.ref.WeakReference(webView)
               isInterfaceAdded = true
           }
@@ -90,6 +100,135 @@ class MainActivity : TauriActivity() {
           } else {
               context.startService(intent)
           }
+      }
+  }
+
+  class UpdaterInterface(
+      private val context: android.content.Context,
+      private val webView: android.webkit.WebView
+  ) {
+      private val webViewRef = java.lang.ref.WeakReference(webView)
+
+      private fun emitEvent(name: String, detailJson: String = "{}") {
+          val wv = webViewRef.get() ?: return
+          val js = "window.dispatchEvent(new CustomEvent('$name', { detail: $detailJson }));"
+          wv.post {
+              wv.evaluateJavascript(js, null)
+          }
+      }
+
+      private fun followRedirects(startUrl: String, maxRedirects: Int = 6): HttpURLConnection {
+          var currentUrl = startUrl
+          var redirects = 0
+          while (redirects < maxRedirects) {
+              val conn = (URL(currentUrl).openConnection() as HttpURLConnection).apply {
+                  instanceFollowRedirects = true
+                  connectTimeout = 15000
+                  readTimeout = 30000
+                  setRequestProperty("User-Agent", "ranzaKord-Android-Updater")
+              }
+              val code = conn.responseCode
+              if (code in 300..399) {
+                  val location = conn.getHeaderField("Location")
+                  conn.disconnect()
+                  if (location.isNullOrBlank()) {
+                      throw IllegalStateException("Redirect missing Location header")
+                  }
+                  currentUrl = location
+                  redirects++
+                  continue
+              }
+              if (code !in 200..299) {
+                  conn.disconnect()
+                  throw IllegalStateException("HTTP $code")
+              }
+              return conn
+          }
+          throw IllegalStateException("Too many redirects")
+      }
+
+      @android.webkit.JavascriptInterface
+      fun downloadAndInstall(url: String) {
+          Thread {
+              try {
+                  val apkFile = File(context.cacheDir, "update.apk")
+                  if (apkFile.exists()) {
+                      apkFile.delete()
+                  }
+
+                  val conn = followRedirects(url)
+                  val totalBytes = conn.contentLengthLong
+                  var downloadedBytes = 0L
+                  var lastEmitTime = 0L
+
+                  conn.inputStream.use { input ->
+                      FileOutputStream(apkFile).use { output ->
+                          val buffer = ByteArray(16384)
+                          var read: Int
+                          while (input.read(buffer).also { read = it } != -1) {
+                              output.write(buffer, 0, read)
+                              downloadedBytes += read
+                              val now = System.currentTimeMillis()
+                              if (now - lastEmitTime >= 150L || (totalBytes > 0 && downloadedBytes >= totalBytes)) {
+                                  lastEmitTime = now
+                                  val detail = JSONObject()
+                                      .put("progress", downloadedBytes)
+                                      .put("total", if (totalBytes > 0) totalBytes else downloadedBytes)
+                                      .toString()
+                                  emitEvent("android_update_progress", detail)
+                              }
+                          }
+                          output.flush()
+                      }
+                  }
+                  conn.disconnect()
+
+                  launchInstaller(apkFile)
+              } catch (e: Exception) {
+                  val detail = JSONObject()
+                      .put("message", e.message ?: "Download failed")
+                      .toString()
+                  emitEvent("android_update_error", detail)
+              }
+          }.start()
+      }
+
+      @android.webkit.JavascriptInterface
+      fun installPendingApk() {
+          val apkFile = File(context.cacheDir, "update.apk")
+          if (!apkFile.exists()) {
+              val detail = JSONObject()
+                  .put("message", "APK file not found")
+                  .toString()
+              emitEvent("android_update_error", detail)
+              return
+          }
+          launchInstaller(apkFile)
+      }
+
+      private fun launchInstaller(apkFile: File) {
+          if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !context.packageManager.canRequestPackageInstalls()) {
+              val settingsIntent = Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES).apply {
+                  data = Uri.parse("package:${context.packageName}")
+                  addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+              }
+              context.startActivity(settingsIntent)
+              emitEvent("android_update_permission_required")
+              return
+          }
+
+          val apkUri = FileProvider.getUriForFile(
+              context,
+              "${context.packageName}.fileprovider",
+              apkFile
+          )
+          val installIntent = Intent(Intent.ACTION_VIEW).apply {
+              setDataAndType(apkUri, "application/vnd.android.package-archive")
+              addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+              addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+          }
+          context.startActivity(installIntent)
+          emitEvent("android_update_ready")
       }
   }
 }

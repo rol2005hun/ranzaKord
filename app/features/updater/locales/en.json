@@ -18,5 +18,8 @@
   "restartNow": "Restart now",
   "webUpdateTitle": "New version available",
   "webUpdateSubtitle": "Refresh to load the latest changes.",
-  "webUpdateAction": "Update"
+  "webUpdateAction": "Update",
+  "installNow": "Install",
+  "androidReadyToInstall": "Download complete! Tap Install to continue.",
+  "androidPermissionRequired": "Allow installing unknown apps in Settings, then tap Install to continue."
 }

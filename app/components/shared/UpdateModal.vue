@@ -3,7 +3,7 @@ import { openUrl } from '@tauri-apps/plugin-opener';
 
 import type { ReleaseNoteBlock, ReleaseNoteSegment } from '@/features/updater/types/updater.types';
 
-const { updateInfo, installUpdate, dismissUpdate } = useAppUpdate();
+const { updateInfo, hasNativeAndroidUpdater, installUpdate, dismissUpdate } = useAppUpdate();
 
 const props = defineProps<{
   modelValue: boolean;
@@ -17,6 +17,9 @@ const config = useRuntimeConfig();
 
 const isExternalUpdate = computed(() => !!updateInfo.value.externalDownloadUrl);
 const isAndroid = import.meta.client && /android/i.test(navigator.userAgent);
+const useExternalButton = computed(
+  () => isExternalUpdate.value && !(isAndroid && hasNativeAndroidUpdater.value)
+);
 
 function formatBytes(bytes: number): string {
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
@@ -224,7 +227,13 @@ async function downloadExternal() {
         v-if="updateInfo.readyToInstall && !updateInfo.downloading"
         class="update-modal__ready-badge">
         <AppIcon name="ph:check-circle" />
-        <span>{{ $t('updater.readyToInstall', 'Letöltés kész! Újraindítással frissül.') }}</span>
+        <span>
+          {{
+            isAndroid && hasNativeAndroidUpdater
+              ? $t('updater.androidReadyToInstall')
+              : $t('updater.readyToInstall', 'Letöltés kész! Újraindítással frissül.')
+          }}
+        </span>
       </div>
     </div>
 
@@ -233,7 +242,7 @@ async function downloadExternal() {
         {{ $t('updater.skip') }}
       </AppButton>
 
-      <AppButton v-if="isExternalUpdate" variant="primary" @click="downloadExternal">
+      <AppButton v-if="useExternalButton" variant="primary" @click="downloadExternal">
         <AppIcon name="ph:download-simple" />
         {{
           isAndroid
@@ -251,7 +260,9 @@ async function downloadExternal() {
         <AppIcon :name="updateInfo.readyToInstall ? 'ph:arrow-clockwise' : 'ph:download-simple'" />
         {{
           updateInfo.readyToInstall
-            ? $t('updater.restartNow', 'Újraindítás most')
+            ? isAndroid && hasNativeAndroidUpdater
+              ? $t('updater.installNow')
+              : $t('updater.restartNow', 'Újraindítás most')
             : updateInfo.downloading
               ? $t('updater.installing')
               : $t('updater.installAndRestart')
