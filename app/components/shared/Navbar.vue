@@ -1,6 +1,6 @@
 <script setup lang="ts">
 const { currentUser, logout, isAuthenticated } = useAuth();
-const { updateInfo, showUpdateModal } = useAppUpdate();
+const { updateInfo, showUpdateModal, installUpdate } = useAppUpdate();
 const { isOffline } = useNetworkStatus();
 const { isStandalone, isInstalled } = usePwaInstall();
 const { primeTitlebarMeta } = useTitlebarMeta();
@@ -19,6 +19,14 @@ function syncHistoryState() {
   const state = window.history.state as { back?: string | null; forward?: string | null } | null;
   canGoBack.value = Boolean(state?.back);
   canGoForward.value = Boolean(state?.forward);
+}
+
+function handleUpdateClick() {
+  if (!isTauri.value && updateInfo.value.readyToInstall) {
+    installUpdate();
+    return;
+  }
+  showUpdateModal.value = true;
 }
 
 function goBack() {
@@ -109,7 +117,7 @@ function closeDropdown() {
         class="app-navbar__update-btn"
         :aria-label="$t('updater.updateAvailable')"
         data-tooltip-position="bottom"
-        @click="showUpdateModal = true">
+        @click="handleUpdateClick">
         <AppIcon name="ph:download-simple" />
         <span class="app-navbar__update-text">{{ $t('updater.updateAvailable') }}</span>
       </button>

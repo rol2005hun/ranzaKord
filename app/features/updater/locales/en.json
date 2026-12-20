@@ -15,5 +15,8 @@
   "installAndRestart": "Install & Restart",
   "downloadApk": "Download Update",
   "openInBrowser": "Download from browser",
-  "restartNow": "Restart now"
+  "restartNow": "Restart now",
+  "webUpdateTitle": "New version available",
+  "webUpdateSubtitle": "Refresh to load the latest changes.",
+  "webUpdateAction": "Update"
 }

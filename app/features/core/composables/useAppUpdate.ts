@@ -61,7 +61,7 @@ function isMajorOrMinorBump(latest: string, current: string): boolean {
 
 export function useAppUpdate() {
   const store = useUpdaterStore();
-  const { info, showModal } = storeToRefs(store);
+  const { info, showModal, showWebBanner } = storeToRefs(store);
   const config = useRuntimeConfig();
   const isTauri = import.meta.client && '__TAURI_INTERNALS__' in window;
 
@@ -257,9 +257,11 @@ export function useAppUpdate() {
   return {
     updateInfo: info,
     showUpdateModal: showModal,
+    showWebBanner,
     checkForUpdates,
     installUpdate,
     applyUpdate,
-    dismissUpdate: store.dismiss
+    dismissUpdate: store.dismiss,
+    dismissWebBanner: store.dismissWebBanner
   };
 }

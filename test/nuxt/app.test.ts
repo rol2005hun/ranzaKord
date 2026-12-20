@@ -39,8 +39,11 @@ mockNuxtImport('useI18n', () => {
 mockNuxtImport('useAppUpdate', () => {
   return () => ({
     showUpdateModal: ref(false),
+    showWebBanner: ref(false),
     updateInfo: ref({ available: false }),
-    checkForUpdates: vi.fn()
+    checkForUpdates: vi.fn(),
+    installUpdate: vi.fn(),
+    dismissWebBanner: vi.fn()
   });
 });
 
