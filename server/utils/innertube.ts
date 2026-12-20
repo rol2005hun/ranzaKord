@@ -87,7 +87,10 @@ Platform.shim.eval = evaluateScript;
 let anonymousInstance: Innertube | null = null;
 let authenticatedInstance: Innertube | null = null;
 let cleanInstance: Innertube | null = null;
+let poInstance: Innertube | null = null;
+let poVisitorData: string | undefined = undefined;
 let cleanPromise: Promise<Innertube> | null = null;
+let poPromise: Promise<Innertube> | null = null;
 let authPromise: Promise<Innertube> | null = null;
 let anonPromise: Promise<Innertube> | null = null;
 let lastAuthCheck = 0;
@@ -166,10 +169,52 @@ async function getStoredPoData(): Promise<StoredPoData> {
 export function resetAnonymousInnertube(): void {
   anonymousInstance = null;
   cleanInstance = null;
+  poInstance = null;
+  poVisitorData = undefined;
   cleanPromise = null;
+  poPromise = null;
   anonPromise = null;
   lastAnonCheck = 0;
   lastCachedCookies = undefined;
+}
+
+export async function createPoInnertube(visitorData: string, poToken?: string): Promise<Innertube> {
+  Platform.shim.eval = evaluateScript;
+
+  if (poInstance && poVisitorData === visitorData) {
+    return poInstance;
+  }
+  if (poPromise && poVisitorData === visitorData) {
+    return poPromise;
+  }
+
+  poVisitorData = visitorData;
+  poPromise = (async () => {
+    try {
+      poInstance = await Innertube.create({
+        cache: new SafeCache(),
+        retrieve_player: true,
+        lang: 'en',
+        visitor_data: visitorData,
+        po_token: poToken,
+        generate_session_locally: true
+      });
+    } catch {
+      poInstance = await Innertube.create({
+        cache: new SafeCache(),
+        retrieve_player: false,
+        lang: 'en',
+        visitor_data: visitorData,
+        po_token: poToken,
+        generate_session_locally: true
+      });
+    }
+    return poInstance;
+  })().finally(() => {
+    poPromise = null;
+  });
+
+  return poPromise;
 }
 
 export function resetAllInnertube(): void {

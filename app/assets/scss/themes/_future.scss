@@ -334,6 +334,13 @@ html[data-theme='future']:root {
       background: color-mix(in srgb, var(--color-primary) 16%, rgba(255, 255, 255, 0.04));
       border: 1px solid color-mix(in srgb, var(--color-primary) 40%, transparent);
       border-radius: 10px;
+
+      &:hover {
+        background: color-mix(in srgb, var(--color-primary) 28%, rgba(255, 255, 255, 0.08));
+        color: var(--color-text-primary);
+        border-color: color-mix(in srgb, var(--color-primary) 70%, transparent);
+        box-shadow: 0 4px 16px var(--color-primary-glow);
+      }
     }
 
     &__avatar {

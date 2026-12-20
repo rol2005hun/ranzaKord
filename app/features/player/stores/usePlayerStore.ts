@@ -1,4 +1,6 @@
-import type { Track, CrossfadeType, PlaybackContext } from '../types/player.types';
+import { invoke, isTauri } from '@tauri-apps/api/core';
+
+import type { CrossfadeType, PlaybackContext, Track } from '@/features/player/types/player.types';
 
 export const usePlayerStore = defineStore(
   'player',
@@ -502,7 +504,6 @@ export const usePlayerStore = defineStore(
     let lastIsPlaying: boolean | null = null;
     let lastEndTimestamp: number | null = null;
     let lastPausedText = '';
-    let tauriCoreCache: typeof import('@tauri-apps/api/core') | null = null;
     let discordSyncCallId = 0;
 
     const formatRpcTime = (seconds: number): string => {
@@ -513,18 +514,10 @@ export const usePlayerStore = defineStore(
       return `${mins}:${secs.toString().padStart(2, '0')}`;
     };
 
-    const getTauriCore = async (): Promise<typeof import('@tauri-apps/api/core')> => {
-      if (!tauriCoreCache) {
-        tauriCoreCache = await import('@tauri-apps/api/core');
-      }
-      return tauriCoreCache;
-    };
-
     const doSyncDiscord = async (force: boolean = false): Promise<void> => {
       if (!import.meta.client) return;
       const callId = ++discordSyncCallId;
       try {
-        const { isTauri, invoke } = await getTauriCore();
         if (!isTauri()) return;
         if (callId !== discordSyncCallId) return;
 

@@ -1,5 +1,27 @@
 [
   {
+    "version": "v0.2.2-alpha.4",
+    "date": "2026-12-18",
+    "changes": {
+      "en": [
+        "Expanded ranzaKord Wrapped with listening rhythm, streaks, time-of-day personas, seasonal breakdowns, binge records, Music Twin matching, and clickable artist links",
+        "Added a new Dynamic (Hi-Fi) 10-band equalizer preset for a cleaner, punchier, and more balanced sound",
+        "Major performance and memory optimization across Home, player, server, and Tauri: stopped idle 60fps canvas/CSS visualizer loops, eliminated 4x/sec queue serialization, bounded client/server/Nitro caches, parallelized Home discovery, and added MongoDB indexes",
+        "Home slider cards now dynamically snap to whole visible columns so cards never clip at the edge of the viewport",
+        "Fixed mid-stream playback dropouts (MEDIA_ERR_NETWORK / PIPELINE_ERROR_READ) with verified 1 MB range chunk buffering, audio-only format prioritization, Cache-Control: no-store headers, crossfade duration sync, and detailed console diagnostics",
+        "Fixed SSR layout hydration mismatch, Tauri refresh login flash, auto-hiding desktop titlebar in Minimalist View, web app update handling, and desktop global shortcut permissions"
+      ],
+      "hu": [
+        "Bővített ranzaKord Wrapped élmény: hallgatási ritmus, leghosszabb szériák, napszakos személyiség, évszakos bontás, maratoni rekord, Zenei Ikerpárosítás és kattintható előadók",
+        "Új Dinamikus (Hi-Fi) 10-sávos equalizer preset a tisztább, teltebb és ütősebb hangzásért",
+        "Teljesítmény- és memóriaszivárgás-optimalizálás a főoldalon, a lejátszóban, a szerveren és a Tauri rétegben: felesleges 60fps ciklusok és 4x/mp-es localStorage írások megszüntetése, korlátos LRU cache-ek, párhuzamos felfedezés és MongoDB indexek",
+        "A kezdőlap csúszkáin a kártyák szélessége dinamikusan egész oszlopokhoz igazodik, így nem lógnak ki félbevágva a szélén",
+        "Javítva a lejátszás közbeni véletlenszerű megszakadások (MEDIA_ERR_NETWORK / PIPELINE_ERROR_READ) ellenőrzött 1 MB-os chunk puffereléssel, audio-only formátumprioritással, crossfade időtartam-szinkronnal és részletes konzol diagnosztikával",
+        "Javítva az SSR hidratálási eltérés, a Tauri frissítéskori bejelentkező villanás, a Minimalista nézetben automatikusan elrejtődő asztali címsor, a webes frissítéskezelő és a globális gyorsbillentyű jogosultságok"
+      ]
+    }
+  },
+  {
     "version": "v0.2.2-alpha.3",
     "date": "2026-12-05",
     "changes": {
