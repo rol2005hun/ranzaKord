@@ -15,5 +15,11 @@
   "installAndRestart": "Install & Restart",
   "downloadApk": "Download Update",
   "openInBrowser": "Download from browser",
-  "restartNow": "Restart now"
+  "restartNow": "Restart now",
+  "webUpdateTitle": "New version available",
+  "webUpdateSubtitle": "Refresh to load the latest changes.",
+  "webUpdateAction": "Update",
+  "installNow": "Install",
+  "androidReadyToInstall": "Download complete! Tap Install to continue.",
+  "androidPermissionRequired": "Allow installing unknown apps in Settings, then tap Install to continue."
 }

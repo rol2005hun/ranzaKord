@@ -19,6 +19,7 @@ export const useUpdaterStore = defineStore('updater', () => {
   });
 
   const showModal = ref(false);
+  const showWebBanner = ref(false);
   const hasChecked = ref(false);
 
   function patch(data: Partial<UpdateInfo>) {
@@ -31,5 +32,9 @@ export const useUpdaterStore = defineStore('updater', () => {
     }
   }
 
-  return { info, showModal, hasChecked, patch, dismiss };
+  function dismissWebBanner() {
+    showWebBanner.value = false;
+  }
+
+  return { info, showModal, showWebBanner, hasChecked, patch, dismiss, dismissWebBanner };
 });

@@ -1,12 +1,25 @@
 import { check } from '@tauri-apps/plugin-updater';
 import { relaunch } from '@tauri-apps/plugin-process';
 
-import type { GithubRelease, GithubReleaseAsset } from '@/features/updater/types/updater.types';
+import type {
+  AndroidUpdateErrorDetail,
+  AndroidUpdateProgressDetail,
+  AndroidUpdaterBridge,
+  GithubRelease,
+  GithubReleaseAsset
+} from '@/features/updater/types/updater.types';
 
 const GITHUB_REPO = 'rol2005hun/ranzaKord';
 const APK_ASSET_SUFFIX = '.apk';
 
 let pendingNativeUpdate: Awaited<ReturnType<typeof check>> = null;
+let androidListenersBound = false;
+
+function getAndroidUpdater(): AndroidUpdaterBridge | null {
+  if (!import.meta.client) return null;
+  const candidate = (window as unknown as { AndroidUpdater?: AndroidUpdaterBridge }).AndroidUpdater;
+  return candidate && typeof candidate.downloadAndInstall === 'function' ? candidate : null;
+}
 
 function parseVersion(v: string) {
   const [main = '', pre] = v.replace(/^v/, '').split('-');
@@ -61,9 +74,56 @@ function isMajorOrMinorBump(latest: string, current: string): boolean {
 
 export function useAppUpdate() {
   const store = useUpdaterStore();
-  const { info, showModal } = storeToRefs(store);
+  const { info, showModal, showWebBanner } = storeToRefs(store);
   const config = useRuntimeConfig();
+  const nuxtApp = useNuxtApp();
   const isTauri = import.meta.client && '__TAURI_INTERNALS__' in window;
+  const hasNativeAndroidUpdater = computed(() => Boolean(getAndroidUpdater()));
+
+  function translate(key: string): string {
+    const i18n = nuxtApp.$i18n as { t?: (k: string) => string } | undefined;
+    return typeof i18n?.t === 'function' ? i18n.t(key) : key;
+  }
+
+  function bindAndroidUpdaterListeners(): void {
+    if (!import.meta.client || androidListenersBound) return;
+    androidListenersBound = true;
+
+    window.addEventListener('android_update_progress', (event: Event) => {
+      const detail = (event as CustomEvent<AndroidUpdateProgressDetail>).detail;
+      if (!detail) return;
+      store.patch({
+        downloading: true,
+        progress: detail.progress,
+        total: detail.total,
+        error: null
+      });
+    });
+
+    window.addEventListener('android_update_ready', () => {
+      store.patch({
+        downloading: false,
+        readyToInstall: true,
+        error: null
+      });
+    });
+
+    window.addEventListener('android_update_permission_required', () => {
+      store.patch({
+        downloading: false,
+        readyToInstall: true,
+        error: translate('updater.androidPermissionRequired')
+      });
+    });
+
+    window.addEventListener('android_update_error', (event: Event) => {
+      const detail = (event as CustomEvent<AndroidUpdateErrorDetail>).detail;
+      store.patch({
+        downloading: false,
+        error: detail?.message || translate('updater.noReleaseNotes')
+      });
+    });
+  }
 
   async function checkViaGithub() {
     try {
@@ -235,6 +295,27 @@ export function useAppUpdate() {
       });
       return;
     }
+
+    const androidUpdater = getAndroidUpdater();
+    if (androidUpdater && store.info.available && store.info.externalDownloadUrl) {
+      if (store.info.readyToInstall) {
+        store.patch({ error: null });
+        androidUpdater.installPendingApk();
+        return;
+      }
+      if (!store.info.downloading) {
+        store.patch({
+          downloading: true,
+          readyToInstall: false,
+          progress: 0,
+          total: store.info.downloadSize ?? 0,
+          error: null
+        });
+        androidUpdater.downloadAndInstall(store.info.externalDownloadUrl);
+      }
+      return;
+    }
+
     if (!isTauri || !store.info.available || store.info.externalDownloadUrl) return;
     if (store.info.readyToInstall) {
       await applyUpdate();
@@ -251,15 +332,19 @@ export function useAppUpdate() {
   }
 
   onMounted(() => {
+    bindAndroidUpdaterListeners();
     checkForUpdates();
   });
 
   return {
     updateInfo: info,
     showUpdateModal: showModal,
+    showWebBanner,
+    hasNativeAndroidUpdater,
     checkForUpdates,
     installUpdate,
     applyUpdate,
-    dismissUpdate: store.dismiss
+    dismissUpdate: store.dismiss,
+    dismissWebBanner: store.dismissWebBanner
   };
 }

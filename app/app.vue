@@ -146,6 +146,7 @@ onMounted(async () => {
     <ClientOnly>
       <AppGlobalTooltip />
       <AppUpdateModal v-model="showUpdateModal" />
+      <AppWebUpdateToast />
       <SettingsModal />
       <AppSnowEffect v-if="themeId === 'christmas'" />
     </ClientOnly>

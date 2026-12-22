@@ -15,5 +15,11 @@
   "installAndRestart": "Telepítés és Újraindítás",
   "downloadApk": "Frissítés letöltése",
   "openInBrowser": "Letöltés böngészőből",
-  "restartNow": "Újraindítás most"
+  "restartNow": "Újraindítás most",
+  "webUpdateTitle": "Új verzió érhető el",
+  "webUpdateSubtitle": "Frissítsd az oldalt a legújabb módosításokért.",
+  "webUpdateAction": "Frissítés",
+  "installNow": "Telepítés",
+  "androidReadyToInstall": "Letöltés kész! Kattints a Telepítés gombra a folytatáshoz.",
+  "androidPermissionRequired": "Engedélyezd az ismeretlen forrásból történő telepítést a beállításokban, majd kattints a Telepítés gombra."
 }

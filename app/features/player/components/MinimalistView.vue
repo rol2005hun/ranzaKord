@@ -197,15 +197,44 @@ const {
 } = useMusicVideo();
 
 const isVideoReady = ref(false);
-const hasRetriedVideoError = ref(false);
+const videoErrorRetries = ref(0);
+let videoRetryTimer: number | null = null;
+let lastVideoSeekAt = 0;
+const MAX_VIDEO_RETRIES = 3;
+const VIDEO_RETRY_DELAYS_MS = [1500, 3000, 5000];
+
+function clearVideoRetryTimer() {
+  if (videoRetryTimer !== null) {
+    window.clearTimeout(videoRetryTimer);
+    videoRetryTimer = null;
+  }
+}
 
 function onVideoError() {
+  const video = musicVideoRef.value;
+  if (!video || !video.getAttribute('src')) return;
   isVideoReady.value = false;
-  resetMusicVideo();
-  if (!hasRetriedVideoError.value && isMusicVideoMode.value && player.currentTrack.value) {
-    hasRetriedVideoError.value = true;
-    fetchMusicVideo(player.currentTrack.value);
+  clearVideoRetryTimer();
+
+  const track = player.currentTrack.value;
+  if (videoErrorRetries.value < MAX_VIDEO_RETRIES && isMusicVideoMode.value && track) {
+    const attempt = videoErrorRetries.value;
+    const delay = VIDEO_RETRY_DELAYS_MS[attempt] ?? 5000;
+    videoErrorRetries.value = attempt + 1;
+    videoRetryTimer = window.setTimeout(() => {
+      videoRetryTimer = null;
+      if (!isMusicVideoMode.value || player.currentTrack.value?.videoId !== track.videoId) return;
+      if (attempt === 0 && musicVideoRef.value && musicVideoUrl.value) {
+        musicVideoRef.value.load();
+      } else {
+        resetMusicVideo();
+        fetchMusicVideo(track);
+      }
+    }, delay);
+    return;
   }
+
+  resetMusicVideo();
 }
 const musicVideoRef = ref<HTMLVideoElement | null>(null);
 
@@ -213,15 +242,23 @@ function syncVideoWithAudio(force = false) {
   const video = musicVideoRef.value;
   if (!video) return;
 
+  if (!force && (video.seeking || video.readyState < 2)) {
+    return;
+  }
+
   const audioTime = player.currentTimeSeconds.value;
   const targetTime =
     video.duration > 0 && audioTime >= video.duration ? audioTime % video.duration : audioTime;
 
   const diff = Math.abs(video.currentTime - targetTime);
-  const threshold = force || !player.isPlaying.value ? 0.05 : 0.3;
+  const threshold = force || !player.isPlaying.value ? 0.05 : 1.0;
 
   if (diff > threshold) {
-    video.currentTime = targetTime;
+    const now = Date.now();
+    if (force || now - lastVideoSeekAt >= 2000) {
+      lastVideoSeekAt = now;
+      video.currentTime = targetTime;
+    }
   }
 
   const rate = player.audioElement.value?.playbackRate || 1;
@@ -249,6 +286,8 @@ function onVideoCanPlay() {
 
 function onVideoPlaying() {
   isVideoReady.value = true;
+  videoErrorRetries.value = 0;
+  clearVideoRetryTimer();
   syncVideoWithAudio(false);
 }
 
@@ -256,7 +295,9 @@ watch(
   () => player.currentTrack.value,
   (track) => {
     isVideoReady.value = false;
-    hasRetriedVideoError.value = false;
+    videoErrorRetries.value = 0;
+    lastVideoSeekAt = 0;
+    clearVideoRetryTimer();
     if (musicVideoRef.value) {
       musicVideoRef.value.pause();
       musicVideoRef.value.removeAttribute('src');
@@ -496,6 +537,7 @@ onMounted(() => {
 
 onUnmounted(() => {
   stopMinimalistCanvas();
+  clearVideoRetryTimer();
   if (ro) {
     ro.disconnect();
     ro = null;

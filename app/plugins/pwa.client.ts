@@ -24,7 +24,7 @@ export default defineNuxtPlugin(() => {
                     body: '',
                     readyToInstall: true
                   });
-                  updaterStore.showModal = true;
+                  updaterStore.showWebBanner = true;
                 }
               });
             });
