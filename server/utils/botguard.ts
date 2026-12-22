@@ -1,7 +1,5 @@
 import { Innertube } from 'youtubei.js';
 
-import { SystemConfig } from '../models/SystemConfig';
-
 import type { WebPoMinter } from 'bgutils-js/webpo';
 
 interface CachedMinter {
@@ -168,16 +166,6 @@ async function initMinter(): Promise<CachedMinter | null> {
 
     if (!minter) {
       return null;
-    }
-
-    try {
-      await SystemConfig.findOneAndUpdate(
-        { key: 'youtube_visitor_data' },
-        { value: visitorData },
-        { upsert: true }
-      );
-    } catch {
-      void 0;
     }
 
     return {
