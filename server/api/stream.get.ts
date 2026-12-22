@@ -1,6 +1,11 @@
 import { StreamSpeedStat } from '../models/StreamSpeedStat';
 import { mintPoTokenForVideo } from '../utils/botguard';
-import { createInnertube, createPoInnertube } from '../utils/innertube';
+import {
+  createInnertube,
+  createPoInnertube,
+  onInnertubeReset,
+  resetAuthenticatedInnertube
+} from '../utils/innertube';
 
 import type { H3Event } from 'h3';
 import type { Innertube } from 'youtubei.js';
@@ -72,6 +77,11 @@ interface CandidateFormat {
 const streamCache = new Map<string, CachedStream>();
 const inFlightDiscovery = new Map<string, Promise<CachedStream | null>>();
 const recentHitLogTimestamps = new Map<string, number>();
+
+onInnertubeReset(() => {
+  streamCache.clear();
+  recentHitLogTimestamps.clear();
+});
 const MAX_STREAM_CACHE_ENTRIES = 1500;
 const STREAM_CACHE_TTL = 2 * 60 * 60 * 1000;
 const HIT_LOG_DEDUPE_MS = 15_000;
@@ -895,6 +905,7 @@ export default defineEventHandler(async (event) => {
   const vid = videoId.trim();
   const cacheKey = streamType === 'video' ? `${vid}_video` : `${vid}_${streamType}`;
   const cached = getCachedStreamEntry(cacheKey);
+  let failedCachedClient: ClientType | null = null;
 
   if (cached) {
     if (parsedRange.start === 0) {
@@ -957,6 +968,7 @@ export default defineEventHandler(async (event) => {
 
     if (cachedFetch.isFatalError) {
       streamCache.delete(cacheKey);
+      failedCachedClient = cached.client;
     }
   }
 
@@ -971,6 +983,9 @@ export default defineEventHandler(async (event) => {
 
   const debugInfo: Record<string, string> = {};
   const excludedClients = new Set<ClientType>();
+  if (failedCachedClient) {
+    excludedClients.add(failedCachedClient);
+  }
 
   for (let attempt = 0; attempt < 2; attempt++) {
     let discoveryPromise = attempt === 0 ? inFlightDiscovery.get(cacheKey) : undefined;
@@ -1028,6 +1043,10 @@ export default defineEventHandler(async (event) => {
     excludedClients.add(discovered.client);
     debugInfo[discovered.client] =
       `Stream fetch failed: ${streamFetch.statusText || 'unknown error'}`;
+  }
+
+  if (debugInfo['TV']?.includes('page needs to be reloaded')) {
+    resetAuthenticatedInnertube();
   }
 
   const isBotChallenge = Object.values(debugInfo).some(

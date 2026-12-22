@@ -217,11 +217,24 @@ export async function createPoInnertube(visitorData: string, poToken?: string): 
   return poPromise;
 }
 
-export function resetAllInnertube(): void {
-  resetAnonymousInnertube();
+const resetListeners = new Set<() => void>();
+
+export function onInnertubeReset(listener: () => void): void {
+  resetListeners.add(listener);
+}
+
+export function resetAuthenticatedInnertube(): void {
   authenticatedInstance = null;
   authPromise = null;
   lastAuthCheck = 0;
+}
+
+export function resetAllInnertube(): void {
+  resetAnonymousInnertube();
+  resetAuthenticatedInnertube();
+  for (const listener of resetListeners) {
+    listener();
+  }
 }
 
 export async function createInnertube(withAuth = false, withCookie = true): Promise<Innertube> {
