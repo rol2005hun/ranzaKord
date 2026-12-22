@@ -77,10 +77,17 @@ interface CandidateFormat {
 const streamCache = new Map<string, CachedStream>();
 const inFlightDiscovery = new Map<string, Promise<CachedStream | null>>();
 const recentHitLogTimestamps = new Map<string, number>();
+const failedDiscoveries = new Map<
+  string,
+  { at: number; message: string; debugInfo: Record<string, string> }
+>();
+const FAILED_DISCOVERY_TTL_MS = 15_000;
+const MAX_FAILED_DISCOVERY_ENTRIES = 200;
 
 onInnertubeReset(() => {
   streamCache.clear();
   recentHitLogTimestamps.clear();
+  failedDiscoveries.clear();
 });
 const MAX_STREAM_CACHE_ENTRIES = 1500;
 const STREAM_CACHE_TTL = 2 * 60 * 60 * 1000;
@@ -314,9 +321,22 @@ async function fetchYouTubeStream(
             }
           }
 
+          let payload = new Uint8Array(arrayBuf);
+          if (res.status === 200 && !upstreamRange) {
+            parsedTotal = payload.byteLength;
+            payload = payload.subarray(range.start, Math.min(range.end + 1, payload.byteLength));
+            if (payload.byteLength === 0) {
+              return {
+                res: null,
+                statusText: 'Range Not Satisfiable',
+                isRangeNotSatisfiable: true
+              };
+            }
+          }
+
           return {
             res,
-            buffer: new Uint8Array(arrayBuf),
+            buffer: payload,
             contentType: res.headers.get('content-type') || 'audio/mp4',
             contentRange: upstreamRange,
             totalContentLength: parsedTotal,
@@ -966,6 +986,10 @@ export default defineEventHandler(async (event) => {
       return sendRangeNotSatisfiable(event, cached.contentLength, cached.mimeType);
     }
 
+    if (cachedFetch.statusText === 'Aborted' || clientAbortController.signal.aborted) {
+      return send(event, new Uint8Array(0));
+    }
+
     if (cachedFetch.isFatalError) {
       streamCache.delete(cacheKey);
       failedCachedClient = cached.client;
@@ -985,6 +1009,18 @@ export default defineEventHandler(async (event) => {
   const excludedClients = new Set<ClientType>();
   if (failedCachedClient) {
     excludedClients.add(failedCachedClient);
+  }
+
+  const recentFailure = failedDiscoveries.get(cacheKey);
+  if (recentFailure) {
+    if (Date.now() - recentFailure.at < FAILED_DISCOVERY_TTL_MS) {
+      throw createError({
+        statusCode: 500,
+        message: t('player.errors.extractFailed', { msg: recentFailure.message }),
+        data: { debugInfo: recentFailure.debugInfo }
+      });
+    }
+    failedDiscoveries.delete(cacheKey);
   }
 
   for (let attempt = 0; attempt < 2; attempt++) {
@@ -1007,6 +1043,7 @@ export default defineEventHandler(async (event) => {
     }
 
     setCachedStreamEntry(cacheKey, discovered);
+    failedDiscoveries.delete(cacheKey);
 
     const validRange = getValidRange(parsedRange, discovered.contentLength, discovered.client);
     if (!validRange) {
@@ -1039,6 +1076,10 @@ export default defineEventHandler(async (event) => {
       return sendRangeNotSatisfiable(event, discovered.contentLength, discovered.mimeType);
     }
 
+    if (streamFetch.statusText === 'Aborted' || clientAbortController.signal.aborted) {
+      return send(event, new Uint8Array(0));
+    }
+
     streamCache.delete(cacheKey);
     excludedClients.add(discovered.client);
     debugInfo[discovered.client] =
@@ -1065,6 +1106,18 @@ export default defineEventHandler(async (event) => {
       : isBotChallenge
         ? 'YouTube bot protection active (LOGIN_REQUIRED). Please authorize via pnpm youtube:login.'
         : 'All clients failed';
+
+  if (failedDiscoveries.size >= MAX_FAILED_DISCOVERY_ENTRIES) {
+    const oldestKey = failedDiscoveries.keys().next().value;
+    if (oldestKey !== undefined) {
+      failedDiscoveries.delete(oldestKey);
+    }
+  }
+  failedDiscoveries.set(cacheKey, {
+    at: Date.now(),
+    message: failureReason,
+    debugInfo: { ...debugInfo }
+  });
 
   throw createError({
     statusCode: 500,
