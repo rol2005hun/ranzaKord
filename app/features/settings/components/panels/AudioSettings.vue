@@ -6,7 +6,7 @@ const playerStore = usePlayerStore();
 const { applyReverbPreset, setStereoWidener, setBassBoost } = useAudioVisualizer();
 
 const presets = {
-  default: [2, 3.5, 2, 0, -0.5, 0, 1, 2, 2.5, 1.5],
+  default: [-2, -1, -1, -2, 0, 1, 2, 2, 1, 1],
   flat: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
   dynamic: [3, 4, 2, -1, 0, 1, 2, 3, 3, 2],
   bassBoost: [6, 5, 4, 2, 0, 0, 0, 0, 0, 0],

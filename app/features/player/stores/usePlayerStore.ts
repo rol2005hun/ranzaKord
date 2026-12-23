@@ -328,7 +328,7 @@ export const usePlayerStore = defineStore(
     const isAudioReactiveLyrics = ref(true);
     const eqEnabled = ref(true);
     const eqPreset = ref('default');
-    const eqBands = ref<number[]>([2, 3.5, 2, 0, -0.5, 0, 1, 2, 2.5, 1.5]);
+    const eqBands = ref<number[]>([-2, -1, -1, -2, 0, 1, 2, 2, 1, 1]);
 
     const playbackContext = ref<PlaybackContext | null>(null);
     const autoplayEnabled = ref(false);
