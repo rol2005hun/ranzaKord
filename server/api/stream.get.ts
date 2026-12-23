@@ -30,6 +30,8 @@ interface CachedStream {
   mimeType?: string;
   height?: number;
   hasVideo?: boolean;
+  itag?: number;
+  isDrc?: boolean;
   expiresAt: number;
 }
 
@@ -403,13 +405,22 @@ function sendBufferedChunk(
     'Access-Control-Allow-Origin': '*',
     'Access-Control-Allow-Methods': 'GET, HEAD, OPTIONS',
     'Access-Control-Allow-Headers': 'Range, Accept, Origin, Content-Type',
-    'Access-Control-Expose-Headers': 'Content-Range, Content-Length, Accept-Ranges',
+    'Access-Control-Expose-Headers':
+      'Content-Range, Content-Length, Accept-Ranges, X-Selected-Client, X-Selected-Itag, X-Selected-Drc',
     'Cross-Origin-Resource-Policy': 'cross-origin',
     'Cache-Control': 'no-store, no-cache, must-revalidate',
     Vary: 'Range',
     'Accept-Ranges': 'bytes',
     'Content-Type': result.contentType || cachedEntry?.mimeType || 'audio/mp4'
   });
+
+  if (cachedEntry) {
+    setResponseHeader(event, 'X-Selected-Client', cachedEntry.client);
+    if (cachedEntry.itag !== undefined) {
+      setResponseHeader(event, 'X-Selected-Itag', String(cachedEntry.itag));
+    }
+    setResponseHeader(event, 'X-Selected-Drc', cachedEntry.isDrc ? '1' : '0');
+  }
 
   const finalTotal = result.totalContentLength || contentLength;
   if (finalTotal && cachedEntry) {
@@ -720,6 +731,8 @@ async function resolveCandidate(
         mimeType: format.mime_type,
         height: format.height,
         hasVideo: Boolean(format.has_video),
+        itag: format.itag,
+        isDrc: Boolean(format.is_drc),
         expiresAt: parseCacheExpiry(candidateUrl)
       },
       client: candidate.client,
