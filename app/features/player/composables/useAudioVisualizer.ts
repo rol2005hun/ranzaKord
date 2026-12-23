@@ -22,6 +22,7 @@ let reverbWetGain: GainNode | null = null;
 let muffledFilter: BiquadFilterNode | null = null;
 const impulseCache = new Map<string, AudioBuffer>();
 let eqFilters: BiquadFilterNode[] = [];
+let eqPreampNode: GainNode | null = null;
 let isConnected = false;
 
 if (typeof window !== 'undefined') {
@@ -188,7 +189,9 @@ export function useAudioVisualizer() {
         muffledFilter.Q.value = 0.7;
 
         reverbCombinerNode.connect(muffledFilter);
-        muffledFilter.connect(masterGainNode);
+        eqPreampNode = audioCtx.createGain();
+        eqPreampNode.gain.value = 1;
+        muffledFilter.connect(eqPreampNode);
 
         const splitter = audioCtx.createChannelSplitter(2);
         karaokeInput.connect(splitter);
@@ -211,14 +214,20 @@ export function useAudioVisualizer() {
 
         upmixMerger.connect(wetGainNode);
 
-        let prevNode: AudioNode = masterGainNode;
+        let prevNode: AudioNode = eqPreampNode;
         eqFilters = [];
 
-        EQ_FREQUENCIES.forEach((freq) => {
+        EQ_FREQUENCIES.forEach((freq, index) => {
           const filter = (audioCtx as AudioContext).createBiquadFilter();
-          filter.type = 'peaking';
+          if (index === 0) {
+            filter.type = 'lowshelf';
+          } else if (index === EQ_FREQUENCIES.length - 1) {
+            filter.type = 'highshelf';
+          } else {
+            filter.type = 'peaking';
+            filter.Q.value = 1.41;
+          }
           filter.frequency.value = freq;
-          filter.Q.value = 1.41;
           filter.gain.value = 0;
           eqFilters.push(filter);
 
@@ -226,7 +235,8 @@ export function useAudioVisualizer() {
           prevNode = filter;
         });
 
-        prevNode.connect(audioCtx.destination);
+        prevNode.connect(masterGainNode);
+        masterGainNode.connect(audioCtx.destination);
 
         isConnected = true;
         setGains(1, 0, currentVolume, audioEl1, audioEl2);
@@ -275,14 +285,26 @@ export function useAudioVisualizer() {
 
   function setEqGains(gains: number[], enabled: boolean) {
     if (!eqFilters.length) return;
+    let maxBoost = 0;
     eqFilters.forEach((filter, index) => {
       const targetGain = enabled ? (gains[index] ?? 0) : 0;
+      if (targetGain > maxBoost) {
+        maxBoost = targetGain;
+      }
       if (audioCtx) {
         filter.gain.setTargetAtTime(targetGain, audioCtx.currentTime, 0.1);
       } else {
         filter.gain.value = targetGain;
       }
     });
+    if (eqPreampNode) {
+      const preampGain = Math.pow(10, -maxBoost / 20);
+      if (audioCtx) {
+        eqPreampNode.gain.setTargetAtTime(preampGain, audioCtx.currentTime, 0.1);
+      } else {
+        eqPreampNode.gain.value = preampGain;
+      }
+    }
   }
 
   function setKaraoke(enabled: boolean) {
