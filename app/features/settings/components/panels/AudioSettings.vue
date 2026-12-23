@@ -6,6 +6,7 @@ const playerStore = usePlayerStore();
 const { applyReverbPreset, setStereoWidener, setBassBoost } = useAudioVisualizer();
 
 const presets = {
+  default: [2, 3.5, 2, 0, -0.5, 0, 1, 2, 2.5, 1.5],
   flat: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
   dynamic: [3, 4, 2, -1, 0, 1, 2, 3, 3, 2],
   bassBoost: [6, 5, 4, 2, 0, 0, 0, 0, 0, 0],
@@ -220,6 +221,11 @@ function resetSpeed() {
             v-model="playerStore.eqPreset"
             class="settings-select"
             :options="[
+              {
+                label: $t('settings.audio.eq.presets.default'),
+                value: 'default',
+                icon: 'ph:equalizer-bold'
+              },
               { label: $t('settings.audio.eq.presets.flat'), value: 'flat', icon: 'ph:minus-bold' },
               {
                 label: $t('settings.audio.eq.presets.dynamic'),
@@ -263,7 +269,7 @@ function resetSpeed() {
               type="range"
               min="-12"
               max="12"
-              step="1"
+              step="0.5"
               class="eq-slider"
               :style="{ '--val': `${(((playerStore.eqBands[idx] || 0) + 12) / 24) * 100}%` }"
               :aria-label="`EQ Band ${bands[idx]}`"
