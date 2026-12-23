@@ -71,6 +71,7 @@ interface CandidateFormat {
   itag?: number;
   bitrate?: number;
   average_bitrate?: number;
+  is_drc?: boolean;
   decipher?: (player: unknown) => Promise<string>;
 }
 
@@ -513,6 +514,7 @@ interface DiscoveryCandidateResult {
   client: ClientType;
   durationMs: number;
   isDeciphered: boolean;
+  isDrc: boolean;
   formatsCount: number;
 }
 
@@ -604,13 +606,15 @@ async function resolveCandidate(
     const getAudioScore = (f: CandidateFormat): number => {
       const itag = f.itag;
       const bitrate = f.bitrate || f.average_bitrate || 0;
-      if (itag === 141) return 4000000 + bitrate;
-      if (itag === 251) return 3000000 + bitrate;
-      if (itag === 140) return 2000000 + bitrate;
-      if (itag === 250) return 1000000 + bitrate;
-      if (itag === 249) return 500000 + bitrate;
-      if (itag === 139) return 10;
-      return bitrate;
+      const drcPenalty = f.is_drc ? -5_000_000 : 0;
+      if (itag === 774) return 4_500_000 + bitrate + drcPenalty;
+      if (itag === 141) return 4_000_000 + bitrate + drcPenalty;
+      if (itag === 251) return 3_000_000 + bitrate + drcPenalty;
+      if (itag === 140) return 2_000_000 + bitrate + drcPenalty;
+      if (itag === 250) return 1_000_000 + bitrate + drcPenalty;
+      if (itag === 249) return 500_000 + bitrate + drcPenalty;
+      if (itag === 139) return 10 + drcPenalty;
+      return bitrate + drcPenalty;
     };
     const audioOnly = formats.filter((f) => f.has_audio && !f.has_video && isPlayableFormat(f));
     const audioCombined = formats.filter((f) => f.has_audio && isPlayableFormat(f));
@@ -721,6 +725,7 @@ async function resolveCandidate(
       client: candidate.client,
       durationMs: Date.now() - startTime,
       isDeciphered: isDecipheredUsed,
+      isDrc: Boolean(format.is_drc),
       formatsCount: formats.length
     };
   }
@@ -829,6 +834,9 @@ async function discoverStream(
           if (streamType === 'audio' && candidateResult.cached.hasVideo) {
             throw new Error(`Combined video+audio format from ${spec.client}`);
           }
+          if (streamType === 'audio' && candidateResult.isDrc) {
+            throw new Error(`DRC audio format from ${spec.client}`);
+          }
           return candidateResult;
         })
       );
@@ -848,7 +856,9 @@ async function discoverStream(
           resolvedCandidates.sort((a, b) => (b.cached.height || 0) - (a.cached.height || 0));
         } else {
           resolvedCandidates.sort(
-            (a, b) => Number(Boolean(a.cached.hasVideo)) - Number(Boolean(b.cached.hasVideo))
+            (a, b) =>
+              Number(Boolean(a.cached.hasVideo)) - Number(Boolean(b.cached.hasVideo)) ||
+              Number(a.isDrc) - Number(b.isDrc)
           );
         }
         const best = resolvedCandidates[0];
