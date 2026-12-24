@@ -5,6 +5,27 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.2-alpha.5] - 2026-12-24
+
+### Added
+
+- **Native Android In-App APK Updater**: Added an `AndroidUpdater` Kotlin bridge with `REQUEST_INSTALL_PACKAGES` and `FileProvider` support to download APKs with live progress inside `UpdateModal` and launch the native Android installer directly (keeping browser download fallback for older APKs).
+- **Floating Web Update Banner**: Replaced the desktop-style software update modal on web with a sleek floating `AppWebUpdateToast` notification banner and direct navbar update action.
+- **Default Equalizer Preset**: Added a new 10-band Default equalizer preset (`-2 / -1 / -1 / -2 / 0 / +1 / +2 / +2 / +1 / +1 dB`) enabled by default with `0.5 dB` slider precision.
+- **Stream Debug Headers**: Exposed `X-Selected-Client`, `X-Selected-Itag`, and `X-Selected-Drc` response headers on `/api/stream` (including CORS `Access-Control-Expose-Headers`).
+
+### Changed
+
+- **Audio Signal Chain & Quality**: Added automatic `eqPreampNode` headroom scaling to prevent clipping on positive EQ boosts, switched the outer EQ bands (`32 Hz`, `16 kHz`) to `lowshelf` / `highshelf`, deprioritized DRC (`is_drc: true`) audio formats in favor of clean streams, and prioritized Opus `itag 774`.
+- **Dependencies & Cleanup**: Updated project dependencies (including `sass` 2.x and `ssh2` 2.x) and removed ineffective dynamic imports in the player.
+
+### Fixed
+
+- **Spatial Audio HRTF Bypass**: Bypassed the `HRTF` `PannerNode` with strict `0`/`1` dry/wet gain switching when Spatial Audio is disabled, eliminating mono downmixing, muffled highs, and comb-filtering phase artifacts.
+- **Streaming & Recovery Reliability**: Raced WebPO-compatible clients (`MWEB`, `WEB`, `YTMUSIC`, `TV_SIMPLY`, `TV_EMBEDDED`, `WEB_CREATOR`, `IOS`, `VISIONOS`) with matched `visitorData` on fallback, pinned Node networking to IPv4, stopped BotGuard from overwriting stored `visitor_data`, cleared `streamCache` on credential reset, auto-reset stale `TV` sessions, stopped aborted requests from poisoning the cache, added failed-discovery negative caching, sliced `200` upstream responses for range requests, added up to 3 transient network retries with backoff and broken crossfade preload recovery, and silenced non-fatal retry/probe console logs.
+- **Music Video Stability**: Prevented buffering sync seek storms (`1.0s` drift threshold, `2s` cooldown, skipping seeks while buffering/seeking) and added 3× delayed retries on video errors in both `MinimalistView` and `PlayerRightSidebar`.
+- **Future Theme & Service Worker**: Fixed Future theme navbar download button hover contrast, centered the Daily Mix card play button, ignored non-`http(s)` requests in `sw.js`, and disabled service worker caching in local dev mode.
+
 ## [0.2.2-alpha.4] - 2026-12-18
 
 ### Added
