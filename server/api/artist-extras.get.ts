@@ -76,6 +76,83 @@ interface MusicBrainzEventsResponse {
   events?: MusicBrainzEventItem[];
 }
 
+interface SetlistFmCity {
+  name?: string;
+  country?: {
+    name?: string;
+  };
+}
+
+interface SetlistFmVenue {
+  name?: string;
+  city?: SetlistFmCity;
+}
+
+interface SetlistFmItem {
+  id: string;
+  eventDate?: string;
+  tour?: {
+    name?: string;
+  };
+  venue?: SetlistFmVenue;
+  url?: string;
+}
+
+interface SetlistFmResponse {
+  setlist?: SetlistFmItem[];
+}
+
+function parseSetlistDate(eventDate?: string): string | null {
+  if (!eventDate) return null;
+  const match = /^(\d{2})-(\d{2})-(\d{4})$/.exec(eventDate.trim());
+  if (!match) return null;
+  return `${match[3]}-${match[2]}-${match[1]}`;
+}
+
+async function fetchConcertsFromSetlistFm(
+  mbid: string,
+  apiKey: string,
+  fallbackName: string
+): Promise<ArtistConcert[]> {
+  if (!mbid || !apiKey) return [];
+  const res = await fetch(
+    `https://api.setlist.fm/rest/1.0/artist/${encodeURIComponent(mbid)}/setlists?p=1`,
+    {
+      signal: AbortSignal.timeout(4500),
+      headers: {
+        Accept: 'application/json',
+        'x-api-key': apiKey
+      }
+    }
+  );
+  if (!res.ok) {
+    console.warn(`[artist-extras] setlist.fm HTTP ${res.status} for mbid=${mbid}`);
+    return [];
+  }
+  const data = (await res.json()) as SetlistFmResponse;
+  const list = data.setlist || [];
+  if (list.length === 0) return [];
+
+  const today = new Date().toISOString().slice(0, 10);
+  const upcoming = list
+    .map((item) => ({ item, isoDate: parseSetlistDate(item.eventDate) }))
+    .filter((entry): entry is { item: SetlistFmItem; isoDate: string } =>
+      Boolean(entry.isoDate && entry.isoDate >= today)
+    )
+    .sort((a, b) => a.isoDate.localeCompare(b.isoDate))
+    .slice(0, 6);
+
+  return upcoming.map(({ item, isoDate }) => ({
+    id: item.id,
+    title: item.tour?.name || item.venue?.name || fallbackName,
+    datetime: isoDate,
+    venueName: item.venue?.name || '',
+    city: item.venue?.city?.name || '',
+    country: item.venue?.city?.country?.name || '',
+    url: item.url || `https://www.setlist.fm/setlist/${item.id}.html`
+  }));
+}
+
 const MUSICBRAINZ_HEADERS = {
   Accept: 'application/json',
   'User-Agent': 'ranzaKord/1.0 (https://kord.ranzak.dev)'
@@ -345,6 +422,11 @@ export default defineCachedEventHandler(
     const encodedName = encodeURIComponent(cleanName);
     const config = useRuntimeConfig(event);
     const rapidapiKey = (config.rapidapiKey || process.env.NUXT_RAPIDAPI_KEY || '').trim();
+    const setlistFmApiKey = (
+      config.setlistFmApiKey ||
+      process.env.NUXT_SETLIST_FM_API_KEY ||
+      ''
+    ).trim();
 
     const [wikiResult, mbResult, concertsResult] = await Promise.allSettled([
       fetchWikipediaBio(cleanName),
@@ -402,6 +484,14 @@ export default defineCachedEventHandler(
       }
     }
 
+    if (concerts.length === 0 && artistMbid && setlistFmApiKey) {
+      try {
+        concerts = await fetchConcertsFromSetlistFm(artistMbid, setlistFmApiKey, cleanName);
+      } catch {
+        concerts = [];
+      }
+    }
+
     return {
       bio,
       origin,
@@ -413,7 +503,7 @@ export default defineCachedEventHandler(
   },
   {
     maxAge: 60 * 60 * 6,
-    name: 'artist-extras-v5',
+    name: 'artist-extras-v6',
     getKey: (event) => {
       const query = getQuery(event);
       return String(query['name'] || '')
