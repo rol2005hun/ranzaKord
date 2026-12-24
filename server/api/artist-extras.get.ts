@@ -25,6 +25,7 @@ interface WikipediaSearchResponse {
 }
 
 interface MusicBrainzArtistItem {
+  id?: string;
   name?: string;
   country?: string;
   area?: {
@@ -39,6 +40,114 @@ interface MusicBrainzArtistItem {
     name?: string;
     count?: number;
   }>;
+}
+
+interface MusicBrainzEventRelation {
+  type?: string;
+  place?: {
+    name?: string;
+    area?: {
+      name?: string;
+    };
+  };
+  area?: {
+    name?: string;
+  };
+  url?: {
+    resource?: string;
+  };
+}
+
+interface MusicBrainzEventItem {
+  id: string;
+  name?: string;
+  type?: string;
+  time?: string;
+  cancelled?: boolean;
+  'life-span'?: {
+    begin?: string;
+    end?: string;
+    ended?: boolean;
+  };
+  relations?: MusicBrainzEventRelation[];
+}
+
+interface MusicBrainzEventsResponse {
+  events?: MusicBrainzEventItem[];
+}
+
+const MUSICBRAINZ_HEADERS = {
+  Accept: 'application/json',
+  'User-Agent': 'ranzaKord/1.0 (https://kord.ranzak.dev)'
+};
+const MUSICBRAINZ_MIN_INTERVAL_MS = 1100;
+let musicBrainzQueue: Promise<void> = Promise.resolve();
+let lastMusicBrainzRequestAt = 0;
+
+function fetchMusicBrainz<T>(url: string, timeoutMs = 4000): Promise<T | null> {
+  const run = async (): Promise<T | null> => {
+    const elapsed = Date.now() - lastMusicBrainzRequestAt;
+    if (elapsed < MUSICBRAINZ_MIN_INTERVAL_MS) {
+      await new Promise((resolve) => setTimeout(resolve, MUSICBRAINZ_MIN_INTERVAL_MS - elapsed));
+    }
+    lastMusicBrainzRequestAt = Date.now();
+    const res = await fetch(url, {
+      signal: AbortSignal.timeout(timeoutMs),
+      headers: MUSICBRAINZ_HEADERS
+    });
+    if (!res.ok) {
+      console.warn(`[artist-extras] MusicBrainz HTTP ${res.status} for ${url}`);
+      return null;
+    }
+    return (await res.json()) as T;
+  };
+
+  const result = musicBrainzQueue.then(run, run);
+  musicBrainzQueue = result.then(
+    () => undefined,
+    () => undefined
+  );
+  return result;
+}
+
+async function fetchConcertsFromMusicBrainz(mbid: string): Promise<ArtistConcert[]> {
+  if (!mbid) return [];
+  const data = await fetchMusicBrainz<MusicBrainzEventsResponse>(
+    `https://musicbrainz.org/ws/2/event?artist=${encodeURIComponent(mbid)}&limit=100&inc=place-rels+area-rels+url-rels&fmt=json`,
+    5000
+  );
+  const events = data?.events || [];
+  if (events.length === 0) return [];
+
+  const today = new Date().toISOString().slice(0, 10);
+  const upcoming = events
+    .filter((ev) => {
+      if (ev.cancelled) return false;
+      const begin = ev['life-span']?.begin;
+      return Boolean(begin && begin >= today);
+    })
+    .sort((a, b) => (a['life-span']?.begin || '').localeCompare(b['life-span']?.begin || ''))
+    .slice(0, 6);
+
+  return upcoming.map((ev) => {
+    const begin = ev['life-span']?.begin || '';
+    const datetime = ev.time ? `${begin}T${ev.time}:00` : begin;
+    const relations = ev.relations || [];
+    const placeRel = relations.find((r) => Boolean(r.place?.name));
+    const areaRel = relations.find((r) => Boolean(r.area?.name));
+    const urlRel = relations.find((r) => Boolean(r.url?.resource));
+    const venueName = placeRel?.place?.name || '';
+    const city = placeRel?.place?.area?.name || areaRel?.area?.name || '';
+    return {
+      id: ev.id,
+      title: ev.name || venueName || ev.type || 'Concert',
+      datetime,
+      venueName,
+      city,
+      country: '',
+      url: urlRel?.url?.resource || `https://musicbrainz.org/event/${ev.id}`
+    };
+  });
 }
 
 interface MusicBrainzSearchResponse {
@@ -172,7 +281,10 @@ async function fetchConcertsFromTracker(
       headers
     }
   );
-  if (!searchRes.ok) return [];
+  if (!searchRes.ok) {
+    console.warn(`[artist-extras] RapidAPI search HTTP ${searchRes.status} for "${cleanName}"`);
+    return [];
+  }
   const searchData = (await searchRes.json()) as TrackerSearchResponse;
   const artists = searchData.artists || [];
   if (artists.length === 0) return [];
@@ -189,7 +301,10 @@ async function fetchConcertsFromTracker(
       headers
     }
   );
-  if (!eventsRes.ok) return [];
+  if (!eventsRes.ok) {
+    console.warn(`[artist-extras] RapidAPI events HTTP ${eventsRes.status} for "${cleanName}"`);
+    return [];
+  }
   const eventsData = (await eventsRes.json()) as TrackerArtistEventsResponse;
   const venueMap = new Map<number, TrackerVenue>();
   for (const v of eventsData.venues || []) {
@@ -233,16 +348,10 @@ export default defineCachedEventHandler(
 
     const [wikiResult, mbResult, concertsResult] = await Promise.allSettled([
       fetchWikipediaBio(cleanName),
-      fetch(`https://musicbrainz.org/ws/2/artist/?query=artist:"${encodedName}"&fmt=json&limit=1`, {
-        signal: AbortSignal.timeout(3500),
-        headers: {
-          Accept: 'application/json',
-          'User-Agent': 'ranzaKord/1.0 (https://kord.ranzak.dev)'
-        }
-      }).then(async (res) => {
-        if (!res.ok) return null;
-        return (await res.json()) as MusicBrainzSearchResponse;
-      }),
+      fetchMusicBrainz<MusicBrainzSearchResponse>(
+        `https://musicbrainz.org/ws/2/artist/?query=artist:"${encodedName}"&fmt=json&limit=1`,
+        3500
+      ),
       fetchConcertsFromTracker(cleanName, rapidapiKey)
     ]);
 
@@ -262,9 +371,11 @@ export default defineCachedEventHandler(
     let origin: string | undefined;
     let activeYears: string | undefined;
     let genres: string[] = [];
+    let artistMbid: string | undefined;
 
     if (mbResult.status === 'fulfilled' && mbResult.value?.artists?.[0]) {
       const mb = mbResult.value.artists[0];
+      artistMbid = mb.id;
       origin = mb.area?.name || mb.country || undefined;
       const begin = mb['life-span']?.begin?.slice(0, 4);
       const end = mb['life-span']?.end?.slice(0, 4);
@@ -280,8 +391,16 @@ export default defineCachedEventHandler(
       }
     }
 
-    const concerts: ArtistConcert[] =
+    let concerts: ArtistConcert[] =
       concertsResult.status === 'fulfilled' ? concertsResult.value : [];
+
+    if (concerts.length === 0 && artistMbid) {
+      try {
+        concerts = await fetchConcertsFromMusicBrainz(artistMbid);
+      } catch {
+        concerts = [];
+      }
+    }
 
     return {
       bio,
@@ -293,8 +412,8 @@ export default defineCachedEventHandler(
     };
   },
   {
-    maxAge: 60 * 60,
-    name: 'artist-extras-v4',
+    maxAge: 60 * 60 * 6,
+    name: 'artist-extras-v5',
     getKey: (event) => {
       const query = getQuery(event);
       return String(query['name'] || '')
