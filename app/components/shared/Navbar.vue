@@ -196,6 +196,20 @@ function closeDropdown() {
             </span>
           </button>
 
+          <button
+            v-if="!isTauri && !isStandalone && !isInstalled"
+            type="button"
+            class="app-navbar__dropdown-item app-navbar__dropdown-item--mobile-only"
+            @click="
+              () => {
+                showDownloadModal = true;
+                closeDropdown();
+              }
+            ">
+            <AppIcon name="ph:download-simple-bold" class="app-navbar__dropdown-icon" />
+            <span class="app-navbar__dropdown-label">{{ $t('core.nav.downloadApp') }}</span>
+          </button>
+
           <div class="app-navbar__dropdown-divider" style="margin: var(--space-2) 0"></div>
 
           <button
@@ -307,12 +321,7 @@ function closeDropdown() {
     }
 
     @media (max-width: 768px) {
-      padding: var(--space-2);
-      gap: 0;
-
-      .app-navbar__download-text {
-        display: none;
-      }
+      display: none;
     }
   }
 
@@ -494,6 +503,13 @@ function closeDropdown() {
   }
 
   &__dropdown-item {
+    &--mobile-only {
+      display: none !important;
+
+      @media (max-width: 768px) {
+        display: flex !important;
+      }
+    }
     display: flex;
     align-items: center;
     gap: var(--space-3);

@@ -4,7 +4,7 @@
   "type": "module",
   "private": true,
   "scripts": {
-    "bump": "git add . && pnpm exec bumpp package.json src-tauri/tauri.conf.json --commit \"build: bump version to v%s\" --all --no-tag --no-push",
+    "bumpp": "git add . && pnpm exec bumpp package.json src-tauri/tauri.conf.json --commit \"build: bumpp version to v%s\" --all --no-tag --no-push",
     "build": "nuxt build",
     "build:prod": "nuxt build --dotenv .env.prod",
     "dev": "nuxt dev",

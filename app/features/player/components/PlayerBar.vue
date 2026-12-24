@@ -274,8 +274,8 @@ function onVolumeInput(event: Event) {
             </div>
             <template #fallback>
               <div class="player-bar__info player-bar__info--skeleton">
-                <AppSkeleton height="12px" width="120px" border-radius="var(--radius-sm)" />
-                <AppSkeleton height="10px" width="80px" border-radius="var(--radius-sm)" />
+                <AppSkeleton height="12px" width="100%" border-radius="var(--radius-sm)" />
+                <AppSkeleton height="10px" width="66%" border-radius="var(--radius-sm)" />
               </div>
             </template>
           </ClientOnly>
@@ -302,7 +302,10 @@ function onVolumeInput(event: Event) {
               class="player-bar__download-btn" />
           </div>
           <template #fallback>
-            <AppSkeleton width="48px" height="24px" border-radius="var(--radius-full)" />
+            <div class="player-bar__actions">
+              <AppSkeleton width="24px" height="24px" border-radius="var(--radius-full)" />
+              <AppSkeleton width="24px" height="24px" border-radius="var(--radius-full)" />
+            </div>
           </template>
         </ClientOnly>
       </div>
@@ -700,6 +703,11 @@ function onVolumeInput(event: Event) {
     &--skeleton {
       justify-content: center;
       gap: 6px;
+      flex: 1 1 120px;
+      width: 120px;
+      max-width: 140px;
+      min-width: 0;
+      overflow: hidden;
     }
   }
 
@@ -1102,6 +1110,12 @@ function onVolumeInput(event: Event) {
     &__info {
       flex: 0 1 auto;
       min-width: 0;
+
+      &--skeleton {
+        flex: 1 1 120px;
+        width: auto;
+        max-width: 140px;
+      }
     }
 
     &__center {

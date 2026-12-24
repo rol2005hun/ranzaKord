@@ -63,7 +63,12 @@ defineExpose({ focus, blur });
 </script>
 
 <template>
-  <div class="app-search-input" :class="{ 'app-search-input--disabled': props.disabled }">
+  <div
+    class="app-search-input"
+    :class="{
+      'app-search-input--disabled': props.disabled,
+      'app-search-input--has-clear': Boolean(props.modelValue && !props.disabled)
+    }">
     <AppIcon
       v-if="props.loading"
       name="ph:spinner-gap"
@@ -115,6 +120,10 @@ defineExpose({ focus, blur });
     }
   }
 
+  &--has-clear &__field {
+    padding-right: 2.75rem;
+  }
+
   &__icon {
     position: absolute;
     left: var(--space-4);
@@ -130,7 +139,8 @@ defineExpose({ focus, blur });
 
   &__field {
     width: 100%;
-    padding: var(--space-3) 2.75rem var(--space-3) calc(var(--space-4) + 1.5rem + var(--space-2));
+    padding: var(--space-3) var(--space-4) var(--space-3)
+      calc(var(--space-4) + 1.5rem + var(--space-2));
     background: color-mix(in srgb, var(--color-surface) 90%, transparent);
     border: 1px solid var(--color-border);
     border-radius: var(--radius-full);

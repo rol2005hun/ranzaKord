@@ -453,5 +453,39 @@ const openConnections = (type: 'followers' | 'following') => {
     color: var(--color-text-secondary);
     margin: 0;
   }
+
+  @media (max-width: 600px) {
+    &__content {
+      padding: var(--space-4);
+    }
+
+    &__section-title {
+      font-size: var(--text-xl);
+      margin-bottom: var(--space-4);
+    }
+
+    &__grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: var(--space-3);
+    }
+
+    &__playlist-card {
+      padding: var(--space-3);
+      border-radius: var(--radius-lg);
+    }
+
+    &__playlist-cover {
+      margin-bottom: var(--space-2);
+      border-radius: var(--radius-md);
+    }
+
+    &__playlist-name {
+      font-size: var(--text-sm);
+    }
+
+    &__playlist-count {
+      font-size: var(--text-xs);
+    }
+  }
 }
 </style>

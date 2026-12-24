@@ -361,6 +361,11 @@ onMounted(() => {
     padding: var(--space-4) var(--space-6);
     flex-shrink: 0;
 
+    @container (max-width: 768px) {
+      min-height: 0;
+      padding: var(--space-3) var(--space-4);
+    }
+
     &-backgrounds {
       position: absolute;
       inset: 0;
@@ -397,8 +402,8 @@ onMounted(() => {
       @container (max-width: 768px) {
         flex-direction: column;
         text-align: center;
-        gap: var(--space-4);
-        padding-top: var(--space-4);
+        gap: var(--space-2);
+        padding-top: 0;
       }
     }
   }
@@ -535,6 +540,7 @@ onMounted(() => {
       align-items: center;
       flex: none;
       max-width: 100%;
+      gap: var(--space-1);
     }
   }
 

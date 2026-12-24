@@ -391,7 +391,18 @@ function playTrack(index: number) {
 .stats-header-meta {
   display: flex;
   align-items: center;
-  gap: var(--space-4);
+  flex-wrap: wrap;
+  gap: var(--space-3) var(--space-4);
+  max-width: 100%;
+
+  @media (max-width: 600px) {
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    gap: var(--space-2);
+    width: 100%;
+  }
 
   &__label {
     text-transform: uppercase;

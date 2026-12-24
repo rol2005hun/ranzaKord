@@ -387,7 +387,7 @@ html[data-theme='future']:root {
 
     &__field {
       height: 38px;
-      padding: 0 40px 0 40px;
+      padding: 0 14px 0 40px;
       background: rgba(11, 15, 26, 0.84);
       border: 1px solid rgba(255, 255, 255, 0.1);
       border-radius: 11px;
@@ -407,6 +407,10 @@ html[data-theme='future']:root {
         border-color: var(--color-primary);
         box-shadow: 0 0 0 3px var(--color-ring);
       }
+    }
+
+    &--has-clear &__field {
+      padding-right: 40px;
     }
 
     &__clear {
@@ -1326,6 +1330,19 @@ html[data-theme='future']:root {
       border-radius: 18px;
       border: 1px solid rgba(255, 255, 255, 0.14);
       box-shadow: 0 18px 42px rgba(0, 0, 0, 0.58);
+    }
+
+    @media (max-width: 600px) {
+      &__header {
+        margin: 10px 12px 6px;
+        border-radius: 20px;
+      }
+
+      &__cover {
+        width: 112px !important;
+        height: 112px !important;
+        border-radius: 14px;
+      }
     }
   }
 

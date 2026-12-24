@@ -88,7 +88,16 @@ function onNavClick(e: MouseEvent) {
       </button>
 
       <div class="settings-modal__sidebar">
-        <h2 class="settings-modal__sidebar-title">{{ $t('settings.title') }}</h2>
+        <div class="settings-modal__sidebar-header">
+          <h2 class="settings-modal__sidebar-title">{{ $t('settings.title') }}</h2>
+          <button
+            type="button"
+            class="settings-modal__mobile-close"
+            :aria-label="$t('core.actions.close')"
+            @click="layoutStore.closeSettings()">
+            <AppIcon name="ph:x-bold" />
+          </button>
+        </div>
         <div class="settings-modal__nav-wrapper">
           <button
             type="button"
@@ -159,14 +168,25 @@ function onNavClick(e: MouseEvent) {
     border-right: 1px solid var(--color-border);
   }
 
+  &__sidebar-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: var(--space-4);
+    padding: 0 var(--space-4);
+  }
+
   &__sidebar-title {
     font-size: var(--text-xs);
     font-weight: var(--font-weight-bold);
     text-transform: uppercase;
     color: var(--color-text-secondary);
     letter-spacing: 0.05em;
-    margin-bottom: var(--space-4);
-    padding: 0 var(--space-4);
+    margin: 0;
+  }
+
+  &__mobile-close {
+    display: none;
   }
 
   &__nav-wrapper {
@@ -297,7 +317,11 @@ function onNavClick(e: MouseEvent) {
   .settings-modal {
     &__container {
       flex-direction: column;
-      padding-top: max(32px, var(--safe-area-top));
+      padding-top: 0;
+    }
+
+    &__close {
+      display: none;
     }
 
     &__sidebar {
@@ -305,15 +329,43 @@ function onNavClick(e: MouseEvent) {
       height: auto;
       border-right: none;
       border-bottom: 1px solid var(--color-border);
-      padding: var(--space-4) 0;
+      padding: calc(max(var(--safe-area-top, 0px), env(safe-area-inset-top, 0px)) + var(--space-3))
+        0 var(--space-3);
+      flex-shrink: 0;
+    }
+
+    &__sidebar-header {
+      margin-bottom: var(--space-3);
+      padding: 0 var(--space-4);
+      gap: var(--space-3);
     }
 
     &__sidebar-title {
-      margin-top: var(--space-2);
-      margin-bottom: var(--space-3);
       font-size: var(--text-sm);
-      padding: 0 var(--space-4);
-      padding-right: 60px; /* Leave space for close button only on the title row */
+      color: var(--color-text-primary);
+    }
+
+    &__mobile-close {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 36px;
+      height: 36px;
+      border-radius: var(--radius-full);
+      border: 1px solid var(--color-border);
+      background: color-mix(in srgb, var(--color-text-primary) 6%, transparent);
+      color: var(--color-text-primary);
+      cursor: pointer;
+      flex-shrink: 0;
+      font-size: 18px;
+      transition:
+        background-color 0.15s ease,
+        color 0.15s ease;
+
+      &:hover,
+      &:active {
+        background: color-mix(in srgb, var(--color-text-primary) 14%, transparent);
+      }
     }
 
     &__nav-wrapper {
@@ -370,16 +422,7 @@ function onNavClick(e: MouseEvent) {
 
     &__content-wrap {
       padding: var(--space-4);
-    }
-
-    &__close {
-      top: max(16px, var(--safe-area-top));
-      right: var(--space-3);
-
-      .icon {
-        width: 28px;
-        height: 28px;
-      }
+      padding-bottom: calc(var(--space-6) + env(safe-area-inset-bottom, 0px));
     }
   }
 }
@@ -401,8 +444,10 @@ function onNavClick(e: MouseEvent) {
   .settings-modal-override {
     width: 100vw !important;
     height: 100vh !important;
+    height: 100dvh !important;
     max-width: 100vw !important;
     max-height: 100vh !important;
+    max-height: 100dvh !important;
     border-radius: 0 !important;
   }
 }
