@@ -37,7 +37,7 @@ export default defineNuxtConfig({
         }
       ],
       script: [
-        { src: 'https://ranzak.dev/merry-xmas.js', defer: true },
+        { src: 'https://ranzak.dev/global-inject.js', defer: true },
         {
           innerHTML: `
             (function() {
