@@ -61,3 +61,15 @@
   --z-player: 150;
   --z-sidebar: 120;
 }
+
+@media (max-width: 860px) {
+  :root {
+    --player-height: 140px;
+  }
+}
+
+@media (max-width: 600px) {
+  :root {
+    --player-height: 172px;
+  }
+}
