@@ -421,11 +421,9 @@ export default defineCachedEventHandler(
     const cleanName = rawName.replace(/\s*-\s*(topic|téma)$/i, '').trim();
     const encodedName = encodeURIComponent(cleanName);
     const config = useRuntimeConfig(event);
-    const rapidapiKey = (config.rapidapiKey || process.env.NUXT_RAPIDAPI_KEY || '').trim();
-    const setlistFmApiKey = (
-      config.setlistFmApiKey ||
-      process.env.NUXT_SETLIST_FM_API_KEY ||
-      ''
+    const rapidapiKey = String(config.rapidapiKey || process.env.NUXT_RAPIDAPI_KEY || '').trim();
+    const setlistFmApiKey = String(
+      config.setlistFmApiKey || process.env.NUXT_SETLIST_FM_API_KEY || ''
     ).trim();
 
     const [wikiResult, mbResult, concertsResult] = await Promise.allSettled([
