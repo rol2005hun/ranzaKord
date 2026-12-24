@@ -6,6 +6,28 @@ export default defineNuxtPlugin(() => {
     usePwaInstall();
 
     if ('serviceWorker' in navigator) {
+      if (import.meta.dev) {
+        navigator.serviceWorker
+          .getRegistrations()
+          .then((registrations) => {
+            for (const registration of registrations) {
+              registration.unregister().catch(() => {});
+            }
+          })
+          .catch(() => {});
+        if ('caches' in window) {
+          caches
+            .keys()
+            .then((keys) => {
+              for (const key of keys) {
+                caches.delete(key).catch(() => {});
+              }
+            })
+            .catch(() => {});
+        }
+        return;
+      }
+
       window.addEventListener('load', () => {
         navigator.serviceWorker
           .register('/sw.js')

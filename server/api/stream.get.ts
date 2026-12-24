@@ -1,6 +1,11 @@
 import { StreamSpeedStat } from '../models/StreamSpeedStat';
 import { mintPoTokenForVideo } from '../utils/botguard';
-import { createInnertube, createPoInnertube } from '../utils/innertube';
+import {
+  createInnertube,
+  createPoInnertube,
+  onInnertubeReset,
+  resetAuthenticatedInnertube
+} from '../utils/innertube';
 
 import type { H3Event } from 'h3';
 import type { Innertube } from 'youtubei.js';
@@ -25,6 +30,8 @@ interface CachedStream {
   mimeType?: string;
   height?: number;
   hasVideo?: boolean;
+  itag?: number;
+  isDrc?: boolean;
   expiresAt: number;
 }
 
@@ -66,12 +73,25 @@ interface CandidateFormat {
   itag?: number;
   bitrate?: number;
   average_bitrate?: number;
+  is_drc?: boolean;
   decipher?: (player: unknown) => Promise<string>;
 }
 
 const streamCache = new Map<string, CachedStream>();
 const inFlightDiscovery = new Map<string, Promise<CachedStream | null>>();
 const recentHitLogTimestamps = new Map<string, number>();
+const failedDiscoveries = new Map<
+  string,
+  { at: number; message: string; debugInfo: Record<string, string> }
+>();
+const FAILED_DISCOVERY_TTL_MS = 15_000;
+const MAX_FAILED_DISCOVERY_ENTRIES = 200;
+
+onInnertubeReset(() => {
+  streamCache.clear();
+  recentHitLogTimestamps.clear();
+  failedDiscoveries.clear();
+});
 const MAX_STREAM_CACHE_ENTRIES = 1500;
 const STREAM_CACHE_TTL = 2 * 60 * 60 * 1000;
 const HIT_LOG_DEDUPE_MS = 15_000;
@@ -304,9 +324,22 @@ async function fetchYouTubeStream(
             }
           }
 
+          let payload = new Uint8Array(arrayBuf);
+          if (res.status === 200 && !upstreamRange) {
+            parsedTotal = payload.byteLength;
+            payload = payload.subarray(range.start, Math.min(range.end + 1, payload.byteLength));
+            if (payload.byteLength === 0) {
+              return {
+                res: null,
+                statusText: 'Range Not Satisfiable',
+                isRangeNotSatisfiable: true
+              };
+            }
+          }
+
           return {
             res,
-            buffer: new Uint8Array(arrayBuf),
+            buffer: payload,
             contentType: res.headers.get('content-type') || 'audio/mp4',
             contentRange: upstreamRange,
             totalContentLength: parsedTotal,
@@ -372,13 +405,22 @@ function sendBufferedChunk(
     'Access-Control-Allow-Origin': '*',
     'Access-Control-Allow-Methods': 'GET, HEAD, OPTIONS',
     'Access-Control-Allow-Headers': 'Range, Accept, Origin, Content-Type',
-    'Access-Control-Expose-Headers': 'Content-Range, Content-Length, Accept-Ranges',
+    'Access-Control-Expose-Headers':
+      'Content-Range, Content-Length, Accept-Ranges, X-Selected-Client, X-Selected-Itag, X-Selected-Drc',
     'Cross-Origin-Resource-Policy': 'cross-origin',
     'Cache-Control': 'no-store, no-cache, must-revalidate',
     Vary: 'Range',
     'Accept-Ranges': 'bytes',
     'Content-Type': result.contentType || cachedEntry?.mimeType || 'audio/mp4'
   });
+
+  if (cachedEntry) {
+    setResponseHeader(event, 'X-Selected-Client', cachedEntry.client);
+    if (cachedEntry.itag !== undefined) {
+      setResponseHeader(event, 'X-Selected-Itag', String(cachedEntry.itag));
+    }
+    setResponseHeader(event, 'X-Selected-Drc', cachedEntry.isDrc ? '1' : '0');
+  }
 
   const finalTotal = result.totalContentLength || contentLength;
   if (finalTotal && cachedEntry) {
@@ -483,6 +525,7 @@ interface DiscoveryCandidateResult {
   client: ClientType;
   durationMs: number;
   isDeciphered: boolean;
+  isDrc: boolean;
   formatsCount: number;
 }
 
@@ -574,13 +617,15 @@ async function resolveCandidate(
     const getAudioScore = (f: CandidateFormat): number => {
       const itag = f.itag;
       const bitrate = f.bitrate || f.average_bitrate || 0;
-      if (itag === 141) return 4000000 + bitrate;
-      if (itag === 251) return 3000000 + bitrate;
-      if (itag === 140) return 2000000 + bitrate;
-      if (itag === 250) return 1000000 + bitrate;
-      if (itag === 249) return 500000 + bitrate;
-      if (itag === 139) return 10;
-      return bitrate;
+      const drcPenalty = f.is_drc ? -5_000_000 : 0;
+      if (itag === 774) return 4_500_000 + bitrate + drcPenalty;
+      if (itag === 141) return 4_000_000 + bitrate + drcPenalty;
+      if (itag === 251) return 3_000_000 + bitrate + drcPenalty;
+      if (itag === 140) return 2_000_000 + bitrate + drcPenalty;
+      if (itag === 250) return 1_000_000 + bitrate + drcPenalty;
+      if (itag === 249) return 500_000 + bitrate + drcPenalty;
+      if (itag === 139) return 10 + drcPenalty;
+      return bitrate + drcPenalty;
     };
     const audioOnly = formats.filter((f) => f.has_audio && !f.has_video && isPlayableFormat(f));
     const audioCombined = formats.filter((f) => f.has_audio && isPlayableFormat(f));
@@ -686,11 +731,14 @@ async function resolveCandidate(
         mimeType: format.mime_type,
         height: format.height,
         hasVideo: Boolean(format.has_video),
+        itag: format.itag,
+        isDrc: Boolean(format.is_drc),
         expiresAt: parseCacheExpiry(candidateUrl)
       },
       client: candidate.client,
       durationMs: Date.now() - startTime,
       isDeciphered: isDecipheredUsed,
+      isDrc: Boolean(format.is_drc),
       formatsCount: formats.length
     };
   }
@@ -799,6 +847,9 @@ async function discoverStream(
           if (streamType === 'audio' && candidateResult.cached.hasVideo) {
             throw new Error(`Combined video+audio format from ${spec.client}`);
           }
+          if (streamType === 'audio' && candidateResult.isDrc) {
+            throw new Error(`DRC audio format from ${spec.client}`);
+          }
           return candidateResult;
         })
       );
@@ -818,7 +869,9 @@ async function discoverStream(
           resolvedCandidates.sort((a, b) => (b.cached.height || 0) - (a.cached.height || 0));
         } else {
           resolvedCandidates.sort(
-            (a, b) => Number(Boolean(a.cached.hasVideo)) - Number(Boolean(b.cached.hasVideo))
+            (a, b) =>
+              Number(Boolean(a.cached.hasVideo)) - Number(Boolean(b.cached.hasVideo)) ||
+              Number(a.isDrc) - Number(b.isDrc)
           );
         }
         const best = resolvedCandidates[0];
@@ -895,6 +948,7 @@ export default defineEventHandler(async (event) => {
   const vid = videoId.trim();
   const cacheKey = streamType === 'video' ? `${vid}_video` : `${vid}_${streamType}`;
   const cached = getCachedStreamEntry(cacheKey);
+  let failedCachedClient: ClientType | null = null;
 
   if (cached) {
     if (parsedRange.start === 0) {
@@ -955,8 +1009,13 @@ export default defineEventHandler(async (event) => {
       return sendRangeNotSatisfiable(event, cached.contentLength, cached.mimeType);
     }
 
+    if (cachedFetch.statusText === 'Aborted' || clientAbortController.signal.aborted) {
+      return send(event, new Uint8Array(0));
+    }
+
     if (cachedFetch.isFatalError) {
       streamCache.delete(cacheKey);
+      failedCachedClient = cached.client;
     }
   }
 
@@ -971,6 +1030,21 @@ export default defineEventHandler(async (event) => {
 
   const debugInfo: Record<string, string> = {};
   const excludedClients = new Set<ClientType>();
+  if (failedCachedClient) {
+    excludedClients.add(failedCachedClient);
+  }
+
+  const recentFailure = failedDiscoveries.get(cacheKey);
+  if (recentFailure) {
+    if (Date.now() - recentFailure.at < FAILED_DISCOVERY_TTL_MS) {
+      throw createError({
+        statusCode: 500,
+        message: t('player.errors.extractFailed', { msg: recentFailure.message }),
+        data: { debugInfo: recentFailure.debugInfo }
+      });
+    }
+    failedDiscoveries.delete(cacheKey);
+  }
 
   for (let attempt = 0; attempt < 2; attempt++) {
     let discoveryPromise = attempt === 0 ? inFlightDiscovery.get(cacheKey) : undefined;
@@ -992,6 +1066,7 @@ export default defineEventHandler(async (event) => {
     }
 
     setCachedStreamEntry(cacheKey, discovered);
+    failedDiscoveries.delete(cacheKey);
 
     const validRange = getValidRange(parsedRange, discovered.contentLength, discovered.client);
     if (!validRange) {
@@ -1024,10 +1099,18 @@ export default defineEventHandler(async (event) => {
       return sendRangeNotSatisfiable(event, discovered.contentLength, discovered.mimeType);
     }
 
+    if (streamFetch.statusText === 'Aborted' || clientAbortController.signal.aborted) {
+      return send(event, new Uint8Array(0));
+    }
+
     streamCache.delete(cacheKey);
     excludedClients.add(discovered.client);
     debugInfo[discovered.client] =
       `Stream fetch failed: ${streamFetch.statusText || 'unknown error'}`;
+  }
+
+  if (debugInfo['TV']?.includes('page needs to be reloaded')) {
+    resetAuthenticatedInnertube();
   }
 
   const isBotChallenge = Object.values(debugInfo).some(
@@ -1046,6 +1129,18 @@ export default defineEventHandler(async (event) => {
       : isBotChallenge
         ? 'YouTube bot protection active (LOGIN_REQUIRED). Please authorize via pnpm youtube:login.'
         : 'All clients failed';
+
+  if (failedDiscoveries.size >= MAX_FAILED_DISCOVERY_ENTRIES) {
+    const oldestKey = failedDiscoveries.keys().next().value;
+    if (oldestKey !== undefined) {
+      failedDiscoveries.delete(oldestKey);
+    }
+  }
+  failedDiscoveries.set(cacheKey, {
+    at: Date.now(),
+    message: failureReason,
+    debugInfo: { ...debugInfo }
+  });
 
   throw createError({
     statusCode: 500,

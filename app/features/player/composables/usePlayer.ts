@@ -57,6 +57,13 @@ let lastErrorToastTime = 0;
 let lastPrevClickTime = 0;
 let networkRecoveryTrackId: string | null = null;
 let networkRecoveryCount = 0;
+let networkRecoveryLastAt = 0;
+let lastProbeTrackId: string | null = null;
+let lastProbeAt = 0;
+const MAX_NETWORK_RECOVERIES = 3;
+const NETWORK_RECOVERY_RESET_MS = 45_000;
+const NETWORK_RECOVERY_DELAYS_MS = [0, 1500, 4000];
+const PROBE_THROTTLE_MS = 10_000;
 
 const initializedPlayerStores = new WeakSet<object>();
 const cachedStoreRefs = new WeakMap<object, CachedPlayerRefs>();
@@ -125,6 +132,13 @@ export function usePlayer() {
     if (!src || src.startsWith('blob:') || src.startsWith('data:')) return;
     if (!src.includes('/api/stream')) return;
 
+    const probeNow = Date.now();
+    if (trackId && trackId === lastProbeTrackId && probeNow - lastProbeAt < PROBE_THROTTLE_MS) {
+      return;
+    }
+    lastProbeTrackId = trackId;
+    lastProbeAt = probeNow;
+
     try {
       const res = await fetch(src, {
         method: 'GET',
@@ -165,17 +179,6 @@ export function usePlayer() {
       if (res.body && typeof res.body.cancel === 'function') {
         res.body.cancel().catch(() => {});
       }
-
-      console.info(
-        `[Player] Stream diagnostic probe response | status=${res.status} | type=${headersInfo.contentType} | range=${headersInfo.contentRange} | len=${headersInfo.contentLength}`,
-        {
-          trackId,
-          src,
-          status: res.status,
-          statusText: res.statusText,
-          headers: headersInfo
-        }
-      );
     } catch (probeErr) {
       console.error('[Player] Stream diagnostic probe network error', {
         trackId,
@@ -364,6 +367,12 @@ export function usePlayer() {
     }
 
     return Math.max(0, effectiveEnd - currentTime - skippedAhead);
+  }
+
+  function withCacheBust(url: string): string {
+    if (!url.includes('/api/stream')) return url;
+    const base = url.replace(/&_cb=\d+/, '');
+    return `${base}&_cb=${Date.now()}`;
   }
 
   async function preloadNextTrack(track: Track): Promise<void> {
@@ -689,8 +698,6 @@ export function usePlayer() {
         'error',
         () => {
           if (index === activeAudioIndex.value) {
-            logPlaybackError('Audio element error event', undefined, el);
-
             const current = store.currentTrack;
             const mediaErrCode = el.error?.code;
             const isRecoverableNetwork =
@@ -699,23 +706,29 @@ export function usePlayer() {
               (typeof navigator === 'undefined' || navigator.onLine);
 
             if (isRecoverableNetwork) {
-              if (networkRecoveryTrackId !== current.videoId) {
+              const recoveryNow = Date.now();
+              if (
+                networkRecoveryTrackId !== current.videoId ||
+                recoveryNow - networkRecoveryLastAt > NETWORK_RECOVERY_RESET_MS
+              ) {
                 networkRecoveryTrackId = current.videoId;
                 networkRecoveryCount = 0;
               }
-              if (networkRecoveryCount < 1) {
+              if (networkRecoveryCount < MAX_NETWORK_RECOVERIES) {
+                const delay = NETWORK_RECOVERY_DELAYS_MS[networkRecoveryCount] ?? 4000;
                 networkRecoveryCount++;
+                networkRecoveryLastAt = recoveryNow;
                 const resumeAt = el.currentTime > 0 ? el.currentTime : store.currentTimeSeconds;
-                console.warn('[Player] Retrying playback after transient network error', {
-                  trackId: current.videoId,
-                  resumeAt,
-                  attempt: networkRecoveryCount
-                });
-                playTrack(current, false, true, resumeAt, true);
+                store.isLoading = true;
+                setTimeout(() => {
+                  if (store.currentTrack?.videoId !== current.videoId) return;
+                  playTrack(current, false, true, resumeAt, true);
+                }, delay);
                 return;
               }
             }
 
+            logPlaybackError('Audio element error event', undefined, el);
             store.isLoading = false;
             store.isPlaying = false;
             setPlaybackError(t('player.errors.playback'));
@@ -886,9 +899,11 @@ export function usePlayer() {
 
     getStreamUrl(nextTrack.videoId)
       .then((url) => {
-        const isNewSrc = inAudio.src !== url;
+        const hadBrokenPreload = Boolean(inAudio.error);
+        const effectiveUrl = hadBrokenPreload ? withCacheBust(url) : url;
+        const isNewSrc = hadBrokenPreload || inAudio.src !== url;
         if (isNewSrc) {
-          inAudio.src = url;
+          inAudio.src = effectiveUrl;
           inAudio.load();
         }
 
@@ -920,6 +935,13 @@ export function usePlayer() {
             return;
           }
           logPlaybackError('startCrossfade play failed', err, inAudio);
+          setTimeout(() => {
+            if (store.currentTrack?.videoId !== nextTrack.videoId) return;
+            if (inAudio.currentTime > 0 && !inAudio.error) return;
+            inAudio.src = withCacheBust(url);
+            inAudio.load();
+            inAudio.play().catch(() => {});
+          }, 1500);
         });
       })
       .catch((err) => {

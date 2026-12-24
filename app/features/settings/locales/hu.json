@@ -100,6 +100,7 @@
       "description": "Állítsd be a 10-sávos hangszínszabályzót a saját ízlésed szerint.",
       "preset": "Előbeállítás (Preset)",
       "presets": {
+        "default": "Alapértelmezett",
         "flat": "Lapos (Flat)",
         "dynamic": "Dinamikus (Hi-Fi)",
         "bassBoost": "Basszus kiemelés",

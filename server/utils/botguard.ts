@@ -1,7 +1,5 @@
 import { Innertube } from 'youtubei.js';
 
-import { SystemConfig } from '../models/SystemConfig';
-
 import type { WebPoMinter } from 'bgutils-js/webpo';
 
 interface CachedMinter {
@@ -12,7 +10,9 @@ interface CachedMinter {
 
 let cachedMinter: CachedMinter | null = null;
 let minterPromise: Promise<CachedMinter | null> | null = null;
+let lastInitFailureAt = 0;
 const MINTER_TTL_MS = 3 * 60 * 60 * 1000;
+const MINTER_RETRY_COOLDOWN_MS = 60_000;
 
 async function initMinter(): Promise<CachedMinter | null> {
   try {
@@ -170,16 +170,6 @@ async function initMinter(): Promise<CachedMinter | null> {
       return null;
     }
 
-    try {
-      await SystemConfig.findOneAndUpdate(
-        { key: 'youtube_visitor_data' },
-        { value: visitorData },
-        { upsert: true }
-      );
-    } catch {
-      void 0;
-    }
-
     return {
       minter,
       visitorData,
@@ -199,12 +189,19 @@ async function getOrRefreshMinter(): Promise<CachedMinter | null> {
     return minterPromise;
   }
 
+  if (Date.now() - lastInitFailureAt < MINTER_RETRY_COOLDOWN_MS) {
+    return cachedMinter;
+  }
+
   minterPromise = initMinter()
     .then((result) => {
       if (result) {
         cachedMinter = result;
+        lastInitFailureAt = 0;
+        return result;
       }
-      return result;
+      lastInitFailureAt = Date.now();
+      return cachedMinter;
     })
     .finally(() => {
       minterPromise = null;

@@ -10,6 +10,8 @@ let masterGainNode: GainNode | null = null;
 let dryGainNode: GainNode | null = null;
 let wetGainNode: GainNode | null = null;
 let spatialPannerNode: PannerNode | null = null;
+let spatialDryGain: GainNode | null = null;
+let spatialWetGain: GainNode | null = null;
 let widenerDryGain: GainNode | null = null;
 let widenerWetGain: GainNode | null = null;
 let bassLowShelf: BiquadFilterNode | null = null;
@@ -22,6 +24,7 @@ let reverbWetGain: GainNode | null = null;
 let muffledFilter: BiquadFilterNode | null = null;
 const impulseCache = new Map<string, AudioBuffer>();
 let eqFilters: BiquadFilterNode[] = [];
+let eqPreampNode: GainNode | null = null;
 let isConnected = false;
 
 if (typeof window !== 'undefined') {
@@ -112,11 +115,22 @@ export function useAudioVisualizer() {
           audioCtx.listener.setPosition(0, 0, 0);
         }
 
-        dryGainNode.connect(spatialPannerNode);
-        wetGainNode.connect(spatialPannerNode);
+        const spatialInput = audioCtx.createGain();
+        dryGainNode.connect(spatialInput);
+        wetGainNode.connect(spatialInput);
+
+        spatialDryGain = audioCtx.createGain();
+        spatialWetGain = audioCtx.createGain();
+        spatialDryGain.gain.value = 1;
+        spatialWetGain.gain.value = 0;
 
         const widenerInput = audioCtx.createGain();
-        spatialPannerNode.connect(widenerInput);
+        spatialInput.connect(spatialDryGain);
+        spatialDryGain.connect(widenerInput);
+
+        spatialInput.connect(spatialPannerNode);
+        spatialPannerNode.connect(spatialWetGain);
+        spatialWetGain.connect(widenerInput);
 
         widenerDryGain = audioCtx.createGain();
         widenerWetGain = audioCtx.createGain();
@@ -188,7 +202,9 @@ export function useAudioVisualizer() {
         muffledFilter.Q.value = 0.7;
 
         reverbCombinerNode.connect(muffledFilter);
-        muffledFilter.connect(masterGainNode);
+        eqPreampNode = audioCtx.createGain();
+        eqPreampNode.gain.value = 1;
+        muffledFilter.connect(eqPreampNode);
 
         const splitter = audioCtx.createChannelSplitter(2);
         karaokeInput.connect(splitter);
@@ -211,14 +227,20 @@ export function useAudioVisualizer() {
 
         upmixMerger.connect(wetGainNode);
 
-        let prevNode: AudioNode = masterGainNode;
+        let prevNode: AudioNode = eqPreampNode;
         eqFilters = [];
 
-        EQ_FREQUENCIES.forEach((freq) => {
+        EQ_FREQUENCIES.forEach((freq, index) => {
           const filter = (audioCtx as AudioContext).createBiquadFilter();
-          filter.type = 'peaking';
+          if (index === 0) {
+            filter.type = 'lowshelf';
+          } else if (index === EQ_FREQUENCIES.length - 1) {
+            filter.type = 'highshelf';
+          } else {
+            filter.type = 'peaking';
+            filter.Q.value = 1.41;
+          }
           filter.frequency.value = freq;
-          filter.Q.value = 1.41;
           filter.gain.value = 0;
           eqFilters.push(filter);
 
@@ -226,7 +248,8 @@ export function useAudioVisualizer() {
           prevNode = filter;
         });
 
-        prevNode.connect(audioCtx.destination);
+        prevNode.connect(masterGainNode);
+        masterGainNode.connect(audioCtx.destination);
 
         isConnected = true;
         setGains(1, 0, currentVolume, audioEl1, audioEl2);
@@ -237,6 +260,7 @@ export function useAudioVisualizer() {
         }
         setEqGains(playerStore.eqBands, playerStore.eqEnabled);
         setStereoWidener(playerStore.isStereoWidener);
+        setSpatialBypass(playerStore.isSpatialAudio);
         setBassBoost(playerStore.bassBoostEnabled);
         applyReverbPreset(playerStore.reverbPreset);
 
@@ -275,14 +299,26 @@ export function useAudioVisualizer() {
 
   function setEqGains(gains: number[], enabled: boolean) {
     if (!eqFilters.length) return;
+    let maxBoost = 0;
     eqFilters.forEach((filter, index) => {
       const targetGain = enabled ? (gains[index] ?? 0) : 0;
+      if (targetGain > maxBoost) {
+        maxBoost = targetGain;
+      }
       if (audioCtx) {
         filter.gain.setTargetAtTime(targetGain, audioCtx.currentTime, 0.1);
       } else {
         filter.gain.value = targetGain;
       }
     });
+    if (eqPreampNode) {
+      const preampGain = Math.pow(10, -maxBoost / 20);
+      if (audioCtx) {
+        eqPreampNode.gain.setTargetAtTime(preampGain, audioCtx.currentTime, 0.1);
+      } else {
+        eqPreampNode.gain.value = preampGain;
+      }
+    }
   }
 
   function setKaraoke(enabled: boolean) {
@@ -447,7 +483,17 @@ export function useAudioVisualizer() {
   let cachedPlayerStore: ReturnType<typeof usePlayerStore> | null = null;
   let cachedLayoutStore: ReturnType<typeof useLayoutStore> | null = null;
 
+  function setSpatialBypass(enabled: boolean) {
+    if (!spatialDryGain || !spatialWetGain) return;
+    const now = audioCtx?.currentTime ?? 0;
+    spatialDryGain.gain.cancelScheduledValues(now);
+    spatialWetGain.gain.cancelScheduledValues(now);
+    spatialDryGain.gain.setTargetAtTime(enabled ? 0 : 1, now, 0.05);
+    spatialWetGain.gain.setTargetAtTime(enabled ? 1 : 0, now, 0.05);
+  }
+
   function resetSpatialPanner() {
+    setSpatialBypass(false);
     if (!spatialPannerNode) return;
     if (spatialPannerNode.positionX) {
       const now = audioCtx?.currentTime ?? 0;
@@ -494,6 +540,7 @@ export function useAudioVisualizer() {
   }
 
   function syncAudioReactiveLoop() {
+    setSpatialBypass(Boolean(cachedPlayerStore?.isSpatialAudio));
     if (shouldRunAudioLoop()) {
       if (rAFId === null) {
         runLoop();
@@ -533,6 +580,7 @@ export function useAudioVisualizer() {
       if (spatialPannerNode) {
         if (cachedPlayerStore?.isSpatialAudio) {
           spatialWasActive = true;
+          setSpatialBypass(true);
           const t = performance.now() / 2000;
           const x = Math.sin(t) * 2;
           const z = Math.cos(t) * 2;

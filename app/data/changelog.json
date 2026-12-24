@@ -1,5 +1,27 @@
 [
   {
+    "version": "v0.2.2-alpha.5",
+    "date": "2026-12-24",
+    "changes": {
+      "en": [
+        "Fixed flat/muffled audio by bypassing the HRTF Spatial PannerNode when Spatial Audio is disabled, restoring clean full stereo width and clarity",
+        "Improved audio quality with automatic EQ preamp headroom, lowshelf/highshelf outer EQ bands, a new Default 10-band EQ preset (0.5 dB steps), DRC audio format deprioritization, and Opus itag 774 priority",
+        "Added native in-app APK updates for Android with live download progress and direct installer launch, plus a sleek floating update notification banner on web",
+        "Hardened streaming and playback reliability with matched-visitorData WebPO multi-client fallback, IPv4 pinning, cache resets on credential updates, aborted-request cache protection, negative caching, 3× network recovery retries, and crossfade preload recovery",
+        "Exposed X-Selected-Client, X-Selected-Itag, and X-Selected-Drc headers on /api/stream and silenced non-fatal retry/probe console logs",
+        "Fixed Music Video sync seek storms with error retries, Future theme download button hover contrast, centered Daily Mix play buttons, and disabled Service Worker caching in local dev mode"
+      ],
+      "hu": [
+        "Javítva a tompa, szűk hangzás: kikapcsolt Spatial Audio mellett teljesen kikerüljük a HRTF PannerNode-ot, így visszatért a tiszta, széles sztereó hangkép",
+        "Javított hangzás és EQ: automatikus EQ preamp headroom a torzítás ellen, lowshelf/highshelf szélső sávok, új Alapértelmezett 10-sávos preset (0.5 dB lépésköz), DRC-s hangformátumok hátrasorolása és Opus itag 774 prioritás",
+        "Natív, alkalmazáson belüli APK frissítő Androidon élő letöltési csíkkal és közvetlen telepítő-indítással, valamint lebegő frissítés-értesítő kártya weben",
+        "Stabilabb streaming és lejátszás: visitorData-val párosított WebPO kliensverseny fallback, IPv4 rögzítés, streamCache ürítés hitelesítés-frissítéskor, megszakított kérések elleni cache-védelem, 3× újrapróbálás és hibás crossfade preload helyreállítás",
+        "X-Selected-Client, X-Selected-Itag és X-Selected-Drc fejlécek a /api/stream válaszon, és csak a végleges hibák logolása a konzolra",
+        "Javítva a zenei videó eltűnése (seek-vihar elleni védelem + 3× retry), a Future téma letöltés gomb hover kontrasztja, a Napi mix play gomb középre igazítása és a Service Worker tiltása helyi dev módban"
+      ]
+    }
+  },
+  {
     "version": "v0.2.2-alpha.4",
     "date": "2026-12-18",
     "changes": {

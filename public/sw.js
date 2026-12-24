@@ -38,6 +38,10 @@ self.addEventListener('fetch', (event) => {
 
   if (event.request.method !== 'GET') return;
 
+  if (url.protocol !== 'http:' && url.protocol !== 'https:') return;
+
+  if (url.hostname === 'localhost' || url.hostname === '127.0.0.1') return;
+
   if (url.pathname.startsWith('/api/') || url.pathname === '/up') return;
 
   if (event.request.mode === 'navigate') {
@@ -46,7 +50,7 @@ self.addEventListener('fetch', (event) => {
         .then((response) => {
           if (response.ok) {
             const clone = response.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
+            caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone).catch(() => {}));
           }
           return response;
         })
@@ -71,7 +75,7 @@ self.addEventListener('fetch', (event) => {
         return fetch(event.request).then((response) => {
           if (response.ok) {
             const clone = response.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
+            caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone).catch(() => {}));
           }
           return response;
         });
