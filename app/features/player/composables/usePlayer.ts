@@ -179,17 +179,6 @@ export function usePlayer() {
       if (res.body && typeof res.body.cancel === 'function') {
         res.body.cancel().catch(() => {});
       }
-
-      console.info(
-        `[Player] Stream diagnostic probe response | status=${res.status} | type=${headersInfo.contentType} | range=${headersInfo.contentRange} | len=${headersInfo.contentLength}`,
-        {
-          trackId,
-          src,
-          status: res.status,
-          statusText: res.statusText,
-          headers: headersInfo
-        }
-      );
     } catch (probeErr) {
       console.error('[Player] Stream diagnostic probe network error', {
         trackId,
@@ -709,8 +698,6 @@ export function usePlayer() {
         'error',
         () => {
           if (index === activeAudioIndex.value) {
-            logPlaybackError('Audio element error event', undefined, el);
-
             const current = store.currentTrack;
             const mediaErrCode = el.error?.code;
             const isRecoverableNetwork =
@@ -732,12 +719,6 @@ export function usePlayer() {
                 networkRecoveryCount++;
                 networkRecoveryLastAt = recoveryNow;
                 const resumeAt = el.currentTime > 0 ? el.currentTime : store.currentTimeSeconds;
-                console.warn('[Player] Retrying playback after transient network error', {
-                  trackId: current.videoId,
-                  resumeAt,
-                  attempt: networkRecoveryCount,
-                  delayMs: delay
-                });
                 store.isLoading = true;
                 setTimeout(() => {
                   if (store.currentTrack?.videoId !== current.videoId) return;
@@ -747,6 +728,7 @@ export function usePlayer() {
               }
             }
 
+            logPlaybackError('Audio element error event', undefined, el);
             store.isLoading = false;
             store.isPlaying = false;
             setPlaybackError(t('player.errors.playback'));
