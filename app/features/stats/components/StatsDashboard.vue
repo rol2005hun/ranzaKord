@@ -560,7 +560,7 @@ function playTrack(index: number) {
 
   &__rank {
     font-weight: 700;
-    color: var(--color-primary);
+    color: var(--color-text-primary);
     width: 48px;
     margin-right: var(--space-2);
     font-size: var(--text-lg);

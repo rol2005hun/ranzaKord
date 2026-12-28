@@ -158,7 +158,7 @@ onMounted(() => {
         </div>
       </div>
 
-      <div class="music-page__scroll-area" @scroll="onContentScroll">
+      <div class="music-page__scroll-area" tabindex="0" @scroll="onContentScroll">
         <div ref="headerRef" class="music-page__header">
           <div class="music-page__header-backgrounds">
             <div
