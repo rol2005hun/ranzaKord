@@ -454,6 +454,38 @@ const openConnections = (type: 'followers' | 'following') => {
     margin: 0;
   }
 
+  @media (max-width: 768px) {
+    :deep(.music-page__header-content) {
+      flex-wrap: nowrap;
+      align-items: center;
+    }
+
+    :deep(.music-page__info) {
+      flex: 1 1 0;
+      max-width: none;
+      min-width: 0;
+    }
+
+    :deep(.music-page__actions) {
+      flex: 0 0 auto;
+      width: auto;
+      margin-left: auto;
+      gap: var(--space-1);
+    }
+
+    &__refresh-btn {
+      width: 36px;
+      height: 36px;
+    }
+
+    &__follow-btn {
+      min-width: 0;
+      padding: 0 var(--space-3);
+      height: 32px;
+      font-size: var(--text-xs);
+    }
+  }
+
   @media (max-width: 600px) {
     &__content {
       padding: var(--space-4);

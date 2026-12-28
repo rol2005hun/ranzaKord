@@ -13,6 +13,21 @@ const { lyricsData, isLoading: lyricsLoading, fetchLyrics, getActiveLine } = use
 
 const isHydrated = ref(false);
 const isNativeFullscreen = ref(false);
+const isMobilePlayerOpen = ref(false);
+
+function onTrackTriggerClick(): void {
+  if (typeof window !== 'undefined' && window.innerWidth <= 600) {
+    if (displayTrack.value) {
+      isMobilePlayerOpen.value = true;
+    }
+    return;
+  }
+  toggleLyrics();
+}
+
+function closeMobilePlayer(): void {
+  isMobilePlayerOpen.value = false;
+}
 
 const isTauri = computed(
   () => isHydrated.value && typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window
@@ -26,6 +41,12 @@ const isDesktopTauri = computed(
 );
 
 const displayTrack = computed(() => (isHydrated.value ? player.currentTrack.value : null));
+
+watch(displayTrack, (next) => {
+  if (!next) {
+    isMobilePlayerOpen.value = false;
+  }
+});
 const displayVolume = computed(() => (isHydrated.value ? player.volume.value : 1));
 const isDraggingSeek = ref(false);
 const localSeekTime = ref(0);
@@ -242,8 +263,15 @@ function onVolumeInput(event: Event) {
     <audio ref="audioEl1" preload="metadata" playsinline crossorigin="anonymous" />
     <audio ref="audioEl2" preload="metadata" playsinline crossorigin="anonymous" />
     <aside class="player-bar" :aria-label="$t('player.playerBar')">
+      <div class="player-bar__mobile-progress" aria-hidden="true">
+        <div
+          class="player-bar__mobile-progress-fill"
+          :style="{
+            width: `${displayDuration > 0 ? Math.min(100, (displayTime / displayDuration) * 100) : 0}%`
+          }"></div>
+      </div>
       <div class="player-bar__left">
-        <div class="player-bar__track-trigger" @click="toggleLyrics">
+        <div class="player-bar__track-trigger" @click="onTrackTriggerClick">
           <ClientOnly>
             <div class="player-bar__artwork">
               <img
@@ -300,6 +328,15 @@ function onVolumeInput(event: Event) {
               :track="displayTrack"
               size="sm"
               class="player-bar__download-btn" />
+            <button
+              class="player-bar__mobile-play-btn"
+              :disabled="!displayTrack"
+              :aria-label="player.isPlaying.value ? $t('player.pause') : $t('player.play')"
+              @click.stop="player.togglePlay()">
+              <AppSpinner v-if="player.isLoading.value" size="sm" />
+              <AppIcon v-else-if="player.isPlaying.value" name="ph:pause-fill" />
+              <AppIcon v-else name="ph:play-fill" />
+            </button>
           </div>
           <template #fallback>
             <div class="player-bar__actions">
@@ -522,6 +559,184 @@ function onVolumeInput(event: Event) {
     </aside>
 
     <Teleport to="body">
+      <Transition name="mobile-player-sheet">
+        <div
+          v-if="isMobilePlayerOpen && displayTrack"
+          class="mobile-player-sheet"
+          role="dialog"
+          aria-modal="true"
+          :aria-label="$t('player.playerBar')">
+          <div
+            class="mobile-player-sheet__bg"
+            :style="
+              displayTrack.thumbnailUrl || displayTrack.videoId
+                ? {
+                    backgroundImage: `url('${displayTrack.thumbnailUrl || `https://i.ytimg.com/vi/${displayTrack.videoId}/hqdefault.jpg`}')`
+                  }
+                : undefined
+            "></div>
+          <div class="mobile-player-sheet__overlay"></div>
+
+          <div class="mobile-player-sheet__content">
+            <div class="mobile-player-sheet__header">
+              <button
+                class="mobile-player-sheet__icon-btn"
+                :aria-label="$t('player.closeInfoPanel')"
+                @click="closeMobilePlayer">
+                <AppIcon name="ph:caret-down-bold" />
+              </button>
+              <span class="mobile-player-sheet__label">{{ $t('player.playerBar') }}</span>
+              <div class="mobile-player-sheet__header-spacer"></div>
+            </div>
+
+            <div class="mobile-player-sheet__artwork-wrap">
+              <img
+                v-if="displayTrack.thumbnailUrl || displayTrack.videoId"
+                :src="
+                  displayTrack.thumbnailUrl ||
+                  `https://i.ytimg.com/vi/${displayTrack.videoId}/hqdefault.jpg`
+                "
+                :alt="displayTrack.title"
+                class="mobile-player-sheet__artwork" />
+              <div v-else class="mobile-player-sheet__artwork mobile-player-sheet__artwork--empty">
+                <AppIcon name="ph:music-notes-simple" />
+              </div>
+            </div>
+
+            <div class="mobile-player-sheet__track-row">
+              <div class="mobile-player-sheet__track-info">
+                <span class="mobile-player-sheet__title">{{ displayTrack.title }}</span>
+                <AppTrackArtists :track="displayTrack" class="mobile-player-sheet__artist" />
+              </div>
+              <div class="mobile-player-sheet__track-actions">
+                <button
+                  class="mobile-player-sheet__icon-btn"
+                  :aria-label="$t('playlists.addToPlaylist')"
+                  @click="layoutStore.toggleAddToPlaylist()">
+                  <AppIcon
+                    v-if="isInAnyPlaylist"
+                    name="ph:check-circle-fill"
+                    class="text-success" />
+                  <AppIcon v-else name="ph:plus-circle" />
+                </button>
+                <OfflineDownloadButton :track="displayTrack" size="sm" />
+              </div>
+            </div>
+
+            <div class="mobile-player-sheet__progress">
+              <div class="player-bar__slider-wrap">
+                <input
+                  class="player-bar__slider player-bar__slider--seek mobile-player-sheet__seek"
+                  type="range"
+                  min="0"
+                  :max="displayDuration || 1"
+                  :value="displayTime"
+                  step="any"
+                  :aria-label="$t('player.seek')"
+                  :style="{
+                    '--progress': (displayTime / (displayDuration || 1)) * 100 + '%',
+                    '--progress-ratio': displayTime / (displayDuration || 1)
+                  }"
+                  @input="onSeekInput"
+                  @change="onSeekChange" />
+              </div>
+              <div class="mobile-player-sheet__times">
+                <span>{{ formatTime(displayTime) }}</span>
+                <span>{{ formatTime(displayDuration) }}</span>
+              </div>
+            </div>
+
+            <div class="mobile-player-sheet__controls">
+              <button
+                class="mobile-player-sheet__ctrl"
+                :class="{
+                  'mobile-player-sheet__ctrl--active': player.playbackOrder.value === 'random'
+                }"
+                :aria-label="$t('player.shuffle')"
+                @click="player.toggleShuffle()">
+                <AppIcon name="ph:shuffle" />
+              </button>
+
+              <button
+                class="mobile-player-sheet__ctrl mobile-player-sheet__ctrl--skip"
+                :aria-label="$t('player.prev')"
+                @click="player.playPrev()">
+                <AppIcon name="ph:skip-back-fill" />
+              </button>
+
+              <button
+                class="mobile-player-sheet__play"
+                :aria-label="player.isPlaying.value ? $t('player.pause') : $t('player.play')"
+                @click="player.togglePlay()">
+                <AppSpinner v-if="player.isLoading.value" size="md" />
+                <AppIcon v-else-if="player.isPlaying.value" name="ph:pause-fill" />
+                <AppIcon v-else name="ph:play-fill" />
+              </button>
+
+              <button
+                class="mobile-player-sheet__ctrl mobile-player-sheet__ctrl--skip"
+                :disabled="!player.hasNext.value"
+                :aria-label="$t('player.next')"
+                @click="player.playNext()">
+                <AppIcon name="ph:skip-forward-fill" />
+              </button>
+
+              <button
+                class="mobile-player-sheet__ctrl"
+                :class="{
+                  'mobile-player-sheet__ctrl--active': player.repeatMode.value !== 'off'
+                }"
+                :aria-label="$t('player.repeat')"
+                @click="player.toggleRepeat()">
+                <AppIcon
+                  :name="player.repeatMode.value === 'one' ? 'ph:repeat-once' : 'ph:repeat'" />
+              </button>
+            </div>
+
+            <div class="mobile-player-sheet__extras">
+              <SleepTimerButton />
+              <button
+                class="mobile-player-sheet__icon-btn"
+                :class="{ 'mobile-player-sheet__icon-btn--active': player.isKaraoke.value }"
+                :aria-label="$t('player.karaokeMode')"
+                @click="player.toggleKaraoke()">
+                <AppIcon name="ph:magic-wand" />
+              </button>
+              <button
+                class="mobile-player-sheet__icon-btn"
+                :class="{
+                  'mobile-player-sheet__icon-btn--active':
+                    isLyricsActive || layoutStore.isMobileLyricsOpen
+                }"
+                :aria-label="$t('player.lyrics')"
+                @click="toggleLyrics">
+                <AppIcon name="ph:microphone-stage" />
+              </button>
+              <button
+                class="mobile-player-sheet__icon-btn"
+                :class="{ 'mobile-player-sheet__icon-btn--active': layoutStore.isMinimalistView }"
+                :aria-label="$t('player.minimalistView')"
+                @click="
+                  closeMobilePlayer();
+                  layoutStore.toggleMinimalistView();
+                ">
+                <AppIcon name="ph:monitor-play-bold" />
+              </button>
+              <button
+                class="mobile-player-sheet__icon-btn"
+                :class="{ 'mobile-player-sheet__icon-btn--active': isNativeFullscreen }"
+                :aria-label="
+                  $t(isNativeFullscreen ? 'player.exitFullscreen' : 'player.enterFullscreen')
+                "
+                @click="toggleNativeFullscreen()">
+                <AppIcon
+                  :name="isNativeFullscreen ? 'ph:corners-in-bold' : 'ph:corners-out-bold'" />
+              </button>
+            </div>
+          </div>
+        </div>
+      </Transition>
+
       <Transition name="mobile-lyrics">
         <div
           v-if="layoutStore.isMobileLyricsOpen"
@@ -1077,38 +1292,66 @@ function onVolumeInput(event: Event) {
     }
   }
 
+  &__mobile-progress {
+    display: none;
+  }
+
+  &__mobile-play-btn {
+    display: none;
+  }
+
   @media (max-width: 600px) {
     display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    align-content: space-evenly;
-    justify-content: space-between;
-    gap: var(--space-3);
-    padding: var(--space-3);
-    padding-bottom: calc(20px + env(safe-area-inset-bottom, 0px));
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: center;
+    gap: 0;
+    padding: 0;
+    padding-bottom: env(safe-area-inset-bottom, 0px);
     height: auto !important;
-    min-height: 156px !important;
+    min-height: 68px !important;
+
+    &__mobile-progress {
+      display: block;
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 2px;
+      background: color-mix(in srgb, var(--color-text-secondary) 22%, transparent);
+      overflow: hidden;
+    }
+
+    &__mobile-progress-fill {
+      height: 100%;
+      background: var(--color-primary);
+      transition: width 0.15s linear;
+    }
 
     &__left {
       width: 100%;
-      flex: 1 1 100%;
-      position: relative;
-      order: 1;
+      flex: 1 1 auto;
+      display: flex;
+      align-items: center;
+      gap: var(--space-2);
+      padding: var(--space-2) var(--space-3);
       min-width: 0;
     }
 
     &__track-trigger {
-      flex: 1;
+      flex: 1 1 0;
       min-width: 0;
+      gap: var(--space-3);
     }
 
-    &__actions {
-      margin-left: auto;
-      flex-shrink: 0;
+    &__artwork {
+      width: 44px;
+      height: 44px;
+      border-radius: var(--radius-md);
     }
 
     &__info {
-      flex: 0 1 auto;
+      flex: 1 1 0;
       min-width: 0;
 
       &--skeleton {
@@ -1118,74 +1361,58 @@ function onVolumeInput(event: Event) {
       }
     }
 
-    &__center {
-      display: flex;
-      flex-direction: column;
-      width: 100%;
-      order: 2;
-      margin-top: var(--space-1);
+    &__title {
+      font-size: var(--text-sm);
     }
 
-    &__controls {
-      width: 100%;
-      justify-content: center;
-      gap: var(--space-4);
+    &__artist {
+      font-size: var(--text-xs);
     }
 
-    &__right {
-      width: 100%;
-      flex: 1 1 100%;
-      flex-wrap: wrap;
-      justify-content: center;
-      gap: var(--space-1);
-      order: 3;
-    }
-
-    &__volume {
+    &__actions {
+      margin-left: auto;
+      flex-shrink: 0;
       gap: var(--space-1);
     }
 
-    &__progress {
-      position: absolute;
-      top: -1px;
-      left: 0;
-      width: 100%;
-      margin: 0;
-      grid-area: auto;
-
-      .player-bar__time {
-        display: none;
-      }
-
-      input[type='range'] {
-        height: 3px;
-        background: transparent;
-
-        &::-webkit-slider-thumb {
-          width: 12px;
-          height: 12px;
-        }
-
-        &::-webkit-slider-runnable-track {
-          height: 3px;
-          border-radius: 0;
-        }
-      }
+    &__download-btn {
+      display: none !important;
     }
 
-    .player-bar__btn {
-      width: 30px;
-      height: 30px;
-      font-size: var(--text-lg);
+    &__add-btn {
+      width: 36px;
+      height: 36px;
+      font-size: 1.35rem;
     }
-    .player-bar__btn--play {
+
+    &__mobile-play-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
       width: 40px;
       height: 40px;
-      font-size: var(--text-xl);
+      border-radius: 50%;
+      border: none;
+      background: var(--color-primary);
+      color: var(--color-primary-foreground);
+      --spinner-color: var(--color-primary-foreground);
+      font-size: 1.25rem;
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: transform var(--transition-fast);
+
+      &:active:not(:disabled) {
+        transform: scale(0.94);
+      }
+
+      &:disabled {
+        opacity: 0.45;
+      }
     }
-    &__slider--volume {
-      display: block;
-      width: 64px;
+
+    &__center,
+    &__right {
+      display: none !important;
     }
   }
 }
@@ -1398,6 +1625,261 @@ function onVolumeInput(event: Event) {
     align-self: flex-start;
     color: var(--color-text-secondary);
   }
+}
+
+.mobile-player-sheet {
+  position: fixed;
+  inset: 0;
+  z-index: calc(var(--z-player) + 5);
+  background: var(--color-bg);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  overscroll-behavior: contain;
+
+  &__bg {
+    position: absolute;
+    inset: -40px;
+    background-size: cover;
+    background-position: center;
+    filter: blur(48px) saturate(1.2);
+    opacity: 0.45;
+    transform: scale(1.1);
+    pointer-events: none;
+  }
+
+  &__overlay {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(
+      to bottom,
+      color-mix(in srgb, var(--color-bg) 55%, transparent) 0%,
+      color-mix(in srgb, var(--color-bg) 88%, transparent) 60%,
+      var(--color-bg) 100%
+    );
+    pointer-events: none;
+  }
+
+  &__content {
+    position: relative;
+    z-index: 1;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    padding: calc(max(var(--safe-area-top, 0px), var(--space-2)) + var(--space-3)) var(--space-5)
+      calc(env(safe-area-inset-bottom, 0px) + var(--space-6));
+    gap: var(--space-4);
+    min-height: 0;
+    overflow-y: auto;
+  }
+
+  &__header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-shrink: 0;
+  }
+
+  &__label {
+    font-size: var(--text-xs);
+    font-weight: var(--font-weight-bold);
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    color: var(--color-text-secondary);
+  }
+
+  &__header-spacer {
+    width: 40px;
+    height: 40px;
+  }
+
+  &__icon-btn {
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    border: none;
+    background: transparent;
+    color: var(--color-text-primary);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.35rem;
+    cursor: pointer;
+    flex-shrink: 0;
+    transition:
+      background-color var(--transition-fast),
+      color var(--transition-fast);
+
+    &:hover,
+    &:active {
+      background: var(--color-surface-hover);
+    }
+
+    &--active {
+      color: var(--color-primary);
+    }
+  }
+
+  &__artwork-wrap {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 0;
+    padding: var(--space-2) 0;
+  }
+
+  &__artwork {
+    width: min(82vw, 340px);
+    aspect-ratio: 1;
+    object-fit: cover;
+    border-radius: var(--radius-xl);
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.5);
+
+    &--empty {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: var(--color-surface-raised);
+      color: var(--color-text-secondary);
+      font-size: 4rem;
+    }
+  }
+
+  &__track-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+    flex-shrink: 0;
+  }
+
+  &__track-info {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+    flex: 1;
+  }
+
+  &__title {
+    font-size: var(--text-xl);
+    font-weight: var(--font-weight-bold);
+    color: var(--color-text-primary);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  &__artist {
+    font-size: var(--text-sm);
+    color: var(--color-text-secondary);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  &__track-actions {
+    display: flex;
+    align-items: center;
+    gap: var(--space-1);
+    flex-shrink: 0;
+  }
+
+  &__progress {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    flex-shrink: 0;
+  }
+
+  &__seek {
+    width: 100%;
+    height: 5px;
+  }
+
+  &__times {
+    display: flex;
+    justify-content: space-between;
+    font-size: var(--text-xs);
+    color: var(--color-text-secondary);
+    font-variant-numeric: tabular-nums;
+  }
+
+  &__controls {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: var(--space-1) var(--space-2);
+    flex-shrink: 0;
+  }
+
+  &__ctrl {
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    border: none;
+    background: transparent;
+    color: var(--color-text-secondary);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.35rem;
+    cursor: pointer;
+
+    &--skip {
+      font-size: 1.75rem;
+      color: var(--color-text-primary);
+    }
+
+    &--active {
+      color: var(--color-primary);
+    }
+
+    &:disabled {
+      opacity: 0.35;
+    }
+  }
+
+  &__play {
+    width: 68px;
+    height: 68px;
+    border-radius: 50%;
+    border: none;
+    background: var(--color-primary);
+    color: var(--color-primary-foreground);
+    --spinner-color: var(--color-primary-foreground);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 2rem;
+    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.35);
+    cursor: pointer;
+    transition: transform var(--transition-fast);
+
+    &:active {
+      transform: scale(0.95);
+    }
+  }
+
+  &__extras {
+    display: flex;
+    align-items: center;
+    justify-content: space-around;
+    padding-top: var(--space-2);
+    flex-shrink: 0;
+  }
+}
+
+.mobile-player-sheet-enter-active,
+.mobile-player-sheet-leave-active {
+  transition: transform 0.32s cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+.mobile-player-sheet-enter-from,
+.mobile-player-sheet-leave-to {
+  transform: translateY(100%);
 }
 
 .mobile-lyrics-enter-active,
