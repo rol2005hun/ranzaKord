@@ -197,7 +197,7 @@ function focusSearch(): void {
 
         <template #skeleton-tracks>
           <div class="artist-page__skeleton">
-            <div class="artist-page__skeleton-title" />
+            <div class="artist-page__skeleton-title app-skeleton" />
             <AppTrackList
               :is-loading="true"
               :columns="['index', 'title', 'time']"
@@ -214,7 +214,7 @@ function focusSearch(): void {
             "
             class="artist-page__skeleton-tracks-wrapper">
             <div class="artist-page__section">
-              <div class="artist-page__skeleton-title" />
+              <div class="artist-page__skeleton-title app-skeleton" />
               <AppTrackList
                 :is-loading="true"
                 :columns="['index', 'title', 'plays', 'time']"
@@ -303,14 +303,17 @@ function focusSearch(): void {
     flex-direction: column;
     gap: 1.5rem;
     padding: 0 var(--space-6);
+
+    @media (max-width: 768px) {
+      gap: 1rem;
+      padding: 0 var(--space-4);
+    }
   }
 
   &__skeleton-title {
     height: 1.5rem;
-    width: 180px;
+    width: min(180px, 60%);
     border-radius: var(--radius-md);
-    background: var(--color-bg-elevated);
-    animation: shimmer 1.5s infinite;
   }
 
   &__section {

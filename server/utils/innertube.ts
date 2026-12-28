@@ -1,9 +1,11 @@
-import { Innertube, UniversalCache, Platform } from 'youtubei.js';
+import { Innertube, Log, UniversalCache, Platform } from 'youtubei.js';
 
 import { SystemConfig } from '../models/SystemConfig';
 
 import type { OAuth2Tokens } from 'youtubei.js';
 import type { InnertubeCache } from '../types/innertube.types';
+
+Log.setLevel(Log.Level.ERROR);
 
 const MAX_MEMORY_CACHE_ITEMS = 100;
 

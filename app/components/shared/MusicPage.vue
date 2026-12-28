@@ -83,20 +83,20 @@ onMounted(() => {
     <div v-if="isLoading" class="music-page__skeleton" aria-hidden="true">
       <div class="music-page__skeleton-header">
         <div
-          class="music-page__skeleton-cover skeleton-box"
+          class="music-page__skeleton-cover app-skeleton"
           :class="{ 'music-page__skeleton-cover--rounded': roundedImage }"></div>
         <div class="music-page__skeleton-info">
-          <div class="skeleton-line skeleton-line--badge"></div>
-          <div class="skeleton-line skeleton-line--title"></div>
-          <div class="skeleton-line skeleton-line--meta"></div>
+          <div class="skeleton-line skeleton-line--badge app-skeleton"></div>
+          <div class="skeleton-line skeleton-line--title app-skeleton"></div>
+          <div class="skeleton-line skeleton-line--meta app-skeleton"></div>
         </div>
         <div v-if="$slots['skeleton-center-header']" class="music-page__skeleton-center-header">
           <slot name="skeleton-center-header" />
         </div>
         <div v-if="showPlayButton" class="music-page__skeleton-actions">
-          <div class="skeleton-btn skeleton-btn--play"></div>
-          <div class="skeleton-btn" style="width: 48px; height: 48px; opacity: 0.5"></div>
-          <div class="skeleton-btn" style="width: 48px; height: 48px; opacity: 0.5"></div>
+          <div class="skeleton-btn skeleton-btn--play app-skeleton"></div>
+          <div class="skeleton-btn skeleton-btn--secondary app-skeleton"></div>
+          <div class="skeleton-btn skeleton-btn--secondary app-skeleton"></div>
         </div>
       </div>
       <div class="music-page__skeleton-tracks">
@@ -263,10 +263,12 @@ onMounted(() => {
     min-height: 160px;
 
     @container (max-width: 768px) {
-      flex-direction: column;
-      text-align: center;
-      gap: var(--space-4);
-      padding-top: var(--space-4);
+      flex-wrap: wrap;
+      align-items: center;
+      text-align: left;
+      gap: var(--space-2) var(--space-3);
+      padding: var(--space-3) var(--space-4);
+      min-height: 0;
     }
   }
 
@@ -281,9 +283,13 @@ onMounted(() => {
     }
 
     @container (max-width: 768px) {
-      width: 160px;
-      height: 160px;
-      margin: 0 auto;
+      width: 72px;
+      height: 72px;
+      border-radius: var(--radius-md);
+
+      &--rounded {
+        border-radius: 50%;
+      }
     }
   }
 
@@ -292,11 +298,13 @@ onMounted(() => {
     flex-direction: column;
     gap: var(--space-3);
     flex: 1;
+    min-width: 0;
 
     @container (max-width: 768px) {
-      align-items: center;
-      flex: none;
-      width: 100%;
+      align-items: flex-start;
+      flex: 1 1 calc(100% - 88px);
+      max-width: calc(100% - 84px);
+      gap: var(--space-1);
     }
   }
 
@@ -733,65 +741,90 @@ onMounted(() => {
   }
 
   .skeleton-box {
-    background: var(--color-surface-raised);
-    animation: pulse 1.5s infinite ease-in-out;
+    background: linear-gradient(
+      90deg,
+      var(--skeleton-base) 25%,
+      var(--skeleton-highlight) 50%,
+      var(--skeleton-base) 75%
+    );
+    background-size: 200% 100%;
+    animation: app-skeleton-loading var(--skeleton-duration) infinite linear;
   }
 
   .skeleton-line {
-    background: var(--color-surface-raised);
+    background: linear-gradient(
+      90deg,
+      var(--skeleton-base) 25%,
+      var(--skeleton-highlight) 50%,
+      var(--skeleton-base) 75%
+    );
+    background-size: 200% 100%;
     height: 12px;
     border-radius: var(--radius-sm);
-    animation: pulse 1.5s infinite ease-in-out;
+    animation: app-skeleton-loading var(--skeleton-duration) infinite linear;
     margin-bottom: var(--space-2);
 
     &--badge {
       width: 60px;
-      height: 14px;
-      margin-bottom: var(--space-3);
+      height: 12px;
+      margin-bottom: var(--space-1);
     }
 
     &--title {
-      width: min(400px, 70vw);
-      height: 48px;
-      margin-bottom: var(--space-3);
+      width: min(360px, 100%);
+      height: 36px;
+      margin-bottom: var(--space-1);
+
+      @container (max-width: 768px) {
+        width: 82%;
+        height: 22px;
+      }
     }
 
     &--meta {
-      width: 250px;
-      height: 14px;
+      width: min(240px, 100%);
+      height: 12px;
+      margin-bottom: 0;
+
+      @container (max-width: 768px) {
+        width: 58%;
+      }
     }
 
     &--track-title {
-      width: 140px;
+      width: min(140px, 100%);
       margin-bottom: 4px;
     }
 
     &--artist {
-      width: 90px;
+      width: min(90px, 70%);
       height: 10px;
     }
   }
 
   .skeleton-btn {
-    background: var(--color-surface-raised);
-    animation: pulse 1.5s infinite ease-in-out;
     border-radius: 50%;
+    flex-shrink: 0;
 
     &--play {
       width: 64px;
       height: 64px;
-    }
-  }
 
-  @keyframes pulse {
-    0% {
-      opacity: 0.5;
+      @container (max-width: 768px) {
+        width: 44px;
+        height: 44px;
+      }
     }
-    50% {
-      opacity: 0.8;
-    }
-    100% {
-      opacity: 0.5;
+
+    &--secondary {
+      width: 44px;
+      height: 44px;
+      opacity: 0.65;
+
+      @container (max-width: 768px) {
+        width: 36px;
+        height: 36px;
+      }
     }
   }
 }

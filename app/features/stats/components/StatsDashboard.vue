@@ -56,6 +56,16 @@ onMounted(() => {
 const totalHours = computed(() => Math.floor(statsStore.totalListeningSeconds / 3600));
 const totalMinutes = computed(() => Math.floor((statsStore.totalListeningSeconds % 3600) / 60));
 
+const podiumArtists = computed(() => statsStore.topArtists.slice(0, 3));
+const restArtists = computed(() => statsStore.topArtists.slice(3, 10));
+const maxTrackPlays = computed(() =>
+  Math.max(1, ...statsStore.topTracks.slice(0, 10).map((track) => track.playCount))
+);
+
+function trackBarWidth(playCount: number): string {
+  return `${Math.max(6, Math.round((playCount / maxTrackPlays.value) * 100))}%`;
+}
+
 const player = usePlayer();
 
 function playTrack(index: number) {
@@ -223,13 +233,40 @@ function playTrack(index: number) {
               <AppIcon name="ph:microphone-stage-duotone" />
               {{ t('stats.topArtists') }}
             </h2>
-            <div class="stats-list">
+            <div class="stats-podium">
               <NuxtLink
-                v-for="(artist, index) in statsStore.topArtists.slice(0, 10)"
+                v-for="(artist, index) in podiumArtists"
+                :key="artist.name"
+                :to="`/artist/${encodeURIComponent(artist.name)}`"
+                class="stats-podium__item"
+                :class="`stats-podium__item--${index + 1}`">
+                <div class="stats-podium__avatar-wrap">
+                  <NuxtImg
+                    v-if="artistImages[artist.name]"
+                    :src="artistImages[artist.name]"
+                    :alt="artist.name"
+                    class="stats-podium__avatar"
+                    width="96"
+                    height="96"
+                    loading="eager" />
+                  <div v-else class="stats-podium__avatar stats-podium__avatar--placeholder">
+                    <AppIcon name="ph:microphone-stage-fill" />
+                  </div>
+                  <span class="stats-podium__badge">{{ index + 1 }}</span>
+                </div>
+                <span class="stats-podium__name">{{ artist.name }}</span>
+                <span class="stats-podium__plays">
+                  {{ t('stats.plays', { count: artist.playCount }) }}
+                </span>
+              </NuxtLink>
+            </div>
+            <div v-if="restArtists.length > 0" class="stats-list">
+              <NuxtLink
+                v-for="(artist, index) in restArtists"
                 :key="artist.name"
                 :to="`/artist/${encodeURIComponent(artist.name)}`"
                 class="stats-artist">
-                <span class="stats-artist__rank">#{{ index + 1 }}</span>
+                <span class="stats-artist__rank">#{{ index + 4 }}</span>
                 <NuxtImg
                   v-if="artistImages[artist.name]"
                   :src="artistImages[artist.name]"
@@ -323,6 +360,9 @@ function playTrack(index: number) {
                 <div class="stats-track__info">
                   <span class="stats-track__title">{{ track.title }}</span>
                   <span class="stats-track__artist"><AppTrackArtists :track="track" /></span>
+                  <div class="stats-track__bar" aria-hidden="true">
+                    <span :style="{ width: trackBarWidth(track.playCount) }"></span>
+                  </div>
                 </div>
 
                 <div class="stats-track__stats">
@@ -397,10 +437,10 @@ function playTrack(index: number) {
 
   @media (max-width: 600px) {
     flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    text-align: center;
-    gap: var(--space-2);
+    align-items: flex-start;
+    justify-content: flex-start;
+    text-align: left;
+    gap: var(--space-1);
     width: 100%;
   }
 
@@ -413,12 +453,13 @@ function playTrack(index: number) {
   }
 
   &__value {
-    font-size: var(--text-base);
-    font-weight: 800;
+    font-size: var(--text-2xl);
+    font-weight: 900;
     display: flex;
     gap: var(--space-2);
     align-items: baseline;
     color: var(--color-primary);
+    letter-spacing: -0.02em;
 
     small {
       font-size: var(--text-sm);
@@ -434,9 +475,14 @@ function playTrack(index: number) {
     gap: var(--space-2);
     padding: var(--space-2) var(--space-4);
     border-radius: var(--radius-full);
-    border: 1px solid hsla(var(--color-primary-h), var(--color-primary-s), 60%, 0.4);
-    background: hsla(var(--color-primary-h), var(--color-primary-s), 60%, 0.12);
-    color: hsl(var(--color-primary-h), var(--color-primary-s), 70%);
+    border: none;
+    background: linear-gradient(
+      135deg,
+      var(--color-primary),
+      hsl(calc(var(--color-primary-h) + 40), var(--color-primary-s), 58%)
+    );
+    color: var(--color-primary-foreground);
+    box-shadow: 0 6px 20px hsla(var(--color-primary-h), var(--color-primary-s), 50%, 0.35);
     font-size: var(--text-sm);
     font-weight: var(--font-weight-semibold);
     cursor: pointer;
@@ -444,9 +490,8 @@ function playTrack(index: number) {
     white-space: nowrap;
 
     &:hover {
-      background: hsla(var(--color-primary-h), var(--color-primary-s), 60%, 0.22);
-      border-color: hsla(var(--color-primary-h), var(--color-primary-s), 60%, 0.6);
       transform: scale(1.04);
+      box-shadow: 0 8px 26px hsla(var(--color-primary-h), var(--color-primary-s), 50%, 0.5);
     }
 
     &:active {
@@ -466,12 +511,12 @@ function playTrack(index: number) {
 }
 
 .stats-dashboard {
-  padding: 0 var(--space-6) var(--space-8);
+  padding: var(--space-3) var(--space-6) var(--space-8);
   width: 100%;
   box-sizing: border-box;
 
   @media (max-width: 768px) {
-    padding: 0 var(--space-4) var(--space-8);
+    padding: var(--space-3) var(--space-4) var(--space-8);
   }
 
   &__empty {
@@ -491,38 +536,182 @@ function playTrack(index: number) {
 
   &__content {
     display: grid;
-    grid-template-columns: 1fr 2fr;
-    gap: var(--space-6);
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);
+    gap: var(--space-5);
     width: 100%;
     min-width: 0;
 
     @media (max-width: 1024px) {
       grid-template-columns: 1fr;
     }
+
+    @media (max-width: 600px) {
+      gap: var(--space-4);
+    }
   }
 }
 
 .stats-section {
-  background: var(--color-surface);
+  background: linear-gradient(
+    160deg,
+    color-mix(in srgb, var(--color-primary) 7%, var(--color-surface)) 0%,
+    var(--color-surface) 55%
+  );
   border-radius: var(--radius-xl);
-  padding: var(--space-6);
-  border: 1px solid var(--color-surface-raised);
+  padding: var(--space-5);
+  border: 1px solid var(--color-border);
   min-width: 0;
   align-self: start;
+
+  @media (max-width: 600px) {
+    padding: var(--space-4);
+  }
 
   &__title {
     display: flex;
     align-items: center;
     gap: var(--space-3);
-    font-size: var(--text-xl);
-    font-weight: 700;
-    margin: 0 0 var(--space-6) 0;
-    padding-bottom: var(--space-4);
-    border-bottom: 1px solid var(--color-surface-raised);
+    font-size: var(--text-sm);
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.12em;
+    margin: 0 0 var(--space-5) 0;
+    color: var(--color-text-secondary);
 
     svg {
+      font-size: 1.25rem;
       color: var(--color-primary);
     }
+  }
+}
+
+.stats-podium {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: end;
+  gap: var(--space-3);
+  margin-bottom: var(--space-5);
+
+  &__item {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--space-1);
+    min-width: 0;
+    padding: var(--space-3) var(--space-2) var(--space-4);
+    border-radius: var(--radius-xl);
+    text-decoration: none;
+    color: inherit;
+    background: color-mix(in srgb, var(--color-text-primary) 4%, transparent);
+    transition:
+      transform var(--transition-fast),
+      background var(--transition-fast);
+
+    &:hover {
+      transform: translateY(-3px);
+      background: color-mix(in srgb, var(--color-text-primary) 8%, transparent);
+    }
+
+    &--1 {
+      order: 2;
+      padding-top: var(--space-5);
+      background: linear-gradient(
+        180deg,
+        color-mix(in srgb, var(--color-primary) 22%, transparent),
+        color-mix(in srgb, var(--color-text-primary) 4%, transparent)
+      );
+      box-shadow: 0 10px 30px color-mix(in srgb, var(--color-primary) 22%, transparent);
+    }
+
+    &--2 {
+      order: 1;
+    }
+
+    &--3 {
+      order: 3;
+    }
+  }
+
+  &__avatar-wrap {
+    position: relative;
+    margin-bottom: var(--space-2);
+  }
+
+  &__avatar {
+    width: 64px;
+    height: 64px;
+    border-radius: var(--radius-full);
+    object-fit: cover;
+    display: block;
+    border: 2px solid var(--color-surface-raised);
+
+    &--placeholder {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: var(--color-surface-raised);
+      color: var(--color-text-secondary);
+      font-size: 1.5rem;
+    }
+  }
+
+  &__item--1 &__avatar {
+    width: 84px;
+    height: 84px;
+    border-color: var(--color-primary);
+
+    @media (max-width: 420px) {
+      width: 68px;
+      height: 68px;
+    }
+  }
+
+  &__item--2 &__avatar,
+  &__item--3 &__avatar {
+    @media (max-width: 420px) {
+      width: 52px;
+      height: 52px;
+    }
+  }
+
+  &__badge {
+    position: absolute;
+    bottom: -6px;
+    left: 50%;
+    transform: translateX(-50%);
+    min-width: 22px;
+    height: 22px;
+    padding: 0 6px;
+    border-radius: var(--radius-full);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: var(--text-xs);
+    font-weight: 900;
+    background: var(--color-surface-raised);
+    color: var(--color-text-primary);
+    border: 2px solid var(--color-surface);
+  }
+
+  &__item--1 &__badge {
+    background: var(--color-primary);
+    color: var(--color-primary-foreground);
+  }
+
+  &__name {
+    width: 100%;
+    text-align: center;
+    font-weight: 700;
+    font-size: var(--text-sm);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  &__plays {
+    font-size: var(--text-xs);
+    color: var(--color-text-secondary);
+    text-align: center;
   }
 }
 
@@ -537,7 +726,7 @@ function playTrack(index: number) {
   align-items: center;
   padding: var(--space-3) var(--space-4);
   border-radius: var(--radius-lg);
-  background: rgba(255, 255, 255, 0.02);
+  background: color-mix(in srgb, var(--color-text-primary) 3%, transparent);
   transition: all 0.2s ease;
   min-width: 0;
   text-decoration: none;
@@ -545,7 +734,7 @@ function playTrack(index: number) {
   cursor: pointer;
 
   &:hover {
-    background: var(--color-surface-raised);
+    background: color-mix(in srgb, var(--color-text-primary) 7%, transparent);
     transform: translateX(4px);
   }
 
@@ -559,11 +748,12 @@ function playTrack(index: number) {
   }
 
   &__rank {
-    font-weight: 700;
-    color: var(--color-text-primary);
-    width: 48px;
-    margin-right: var(--space-2);
-    font-size: var(--text-lg);
+    font-weight: 800;
+    color: var(--color-text-secondary);
+    width: 40px;
+    margin-right: var(--space-1);
+    font-size: var(--text-base);
+    font-variant-numeric: tabular-nums;
   }
 
   &__info {
@@ -609,7 +799,7 @@ function playTrack(index: number) {
   align-items: center;
   padding: var(--space-3) var(--space-4);
   border-radius: var(--radius-lg);
-  background: rgba(255, 255, 255, 0.02);
+  background: color-mix(in srgb, var(--color-text-primary) 3%, transparent);
   transition: all 0.2s ease;
   cursor: pointer;
   position: relative;
@@ -648,13 +838,33 @@ function playTrack(index: number) {
   }
 
   &__rank {
-    font-weight: 700;
-    color: var(--color-primary);
-    font-size: var(--text-lg);
+    font-weight: 800;
+    color: var(--color-text-secondary);
+    font-size: var(--text-base);
+    font-variant-numeric: tabular-nums;
     transition: opacity 0.2s ease;
 
     &--active {
       color: var(--color-primary);
+    }
+  }
+
+  &__bar {
+    height: 3px;
+    border-radius: var(--radius-full);
+    background: color-mix(in srgb, var(--color-text-primary) 8%, transparent);
+    overflow: hidden;
+    margin-top: var(--space-1);
+
+    span {
+      display: block;
+      height: 100%;
+      border-radius: inherit;
+      background: linear-gradient(
+        90deg,
+        var(--color-primary),
+        color-mix(in srgb, var(--color-primary) 40%, transparent)
+      );
     }
   }
 
@@ -754,14 +964,16 @@ function playTrack(index: number) {
   }
 
   &__card {
+    position: relative;
+    overflow: hidden;
     background: var(--color-surface);
     border: 1px solid var(--color-border);
     border-radius: var(--radius-xl);
-    padding: var(--space-4);
+    padding: var(--space-4) var(--space-4) var(--space-4);
     display: flex;
     flex-direction: column;
     align-items: flex-start;
-    gap: var(--space-1);
+    gap: 2px;
     transition:
       transform var(--transition-fast),
       border-color var(--transition-fast);
@@ -774,30 +986,56 @@ function playTrack(index: number) {
     &--accent {
       background: linear-gradient(
         135deg,
-        hsla(var(--color-primary-h), var(--color-primary-s), 50%, 0.16),
-        var(--color-surface)
+        var(--color-primary),
+        hsl(calc(var(--color-primary-h) + 40), var(--color-primary-s), 52%)
       );
-      border-color: hsla(var(--color-primary-h), var(--color-primary-s), 60%, 0.35);
+      border-color: transparent;
+      box-shadow: 0 10px 28px hsla(var(--color-primary-h), var(--color-primary-s), 50%, 0.35);
+
+      .stats-bento__icon {
+        background: rgba(255, 255, 255, 0.2);
+        color: var(--color-primary-foreground);
+      }
+
+      .stats-bento__value,
+      .stats-bento__label {
+        color: var(--color-primary-foreground);
+      }
     }
   }
 
   &__icon {
-    font-size: 1.4rem;
+    width: 36px;
+    height: 36px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: var(--radius-lg);
+    background: color-mix(in srgb, var(--color-primary) 16%, transparent);
+    font-size: 1.25rem;
     color: var(--color-primary);
-    margin-bottom: var(--space-1);
+    margin-bottom: var(--space-2);
   }
 
   &__value {
-    font-size: var(--text-xl);
-    font-weight: var(--font-weight-extrabold);
+    font-size: var(--text-3xl);
+    line-height: 1.1;
+    font-weight: 900;
+    letter-spacing: -0.02em;
     color: var(--color-text-primary);
     font-variant-numeric: tabular-nums;
+
+    @media (max-width: 600px) {
+      font-size: var(--text-2xl);
+    }
   }
 
   &__label {
     font-size: var(--text-xs);
     color: var(--color-text-secondary);
-    font-weight: var(--font-weight-medium);
+    font-weight: var(--font-weight-semibold);
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
   }
 }
 

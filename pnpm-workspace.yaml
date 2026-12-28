@@ -25,7 +25,7 @@ minimumReleaseAgeExclude:
   - '@intlify/message-compiler@11.4.19'
   - '@intlify/shared@11.4.19'
   - prettier@3.10.1
-  - vue-i18n@11.4.19 || 11.4.25
+  - vue-i18n@11.4.19 || 11.4.25 || 11.7.2
   - '@intlify/core@11.4.19'
   - '@playwright/test@1.65.2'
   - playwright-core@1.65.2
@@ -34,6 +34,28 @@ minimumReleaseAgeExclude:
   - '@vue/language-core@3.4.0'
   - vue-tsc@3.4.0
   - '@pinia/colada-nuxt@1.2.2'
+  - '@iconify-json/flag@1.2.19'
+  - '@oxlint/binding-android-arm-eabi@1.100.0'
+  - '@oxlint/binding-android-arm64@1.100.0'
+  - '@oxlint/binding-darwin-arm64@1.100.0'
+  - '@oxlint/binding-darwin-x64@1.100.0'
+  - '@oxlint/binding-freebsd-x64@1.100.0'
+  - '@oxlint/binding-linux-arm-gnueabihf@1.100.0'
+  - '@oxlint/binding-linux-arm-musleabihf@1.100.0'
+  - '@oxlint/binding-linux-arm64-gnu@1.100.0'
+  - '@oxlint/binding-linux-arm64-musl@1.100.0'
+  - '@oxlint/binding-linux-ppc64-gnu@1.100.0'
+  - '@oxlint/binding-linux-riscv64-gnu@1.100.0'
+  - '@oxlint/binding-linux-riscv64-musl@1.100.0'
+  - '@oxlint/binding-linux-s390x-gnu@1.100.0'
+  - '@oxlint/binding-linux-x64-gnu@1.100.0'
+  - '@oxlint/binding-linux-x64-musl@1.100.0'
+  - '@oxlint/binding-openharmony-arm64@1.100.0'
+  - '@oxlint/binding-win32-arm64-msvc@1.100.0'
+  - '@oxlint/binding-win32-ia32-msvc@1.100.0'
+  - '@oxlint/binding-win32-x64-msvc@1.100.0'
+  - eslint-plugin-oxlint@1.100.0
+  - oxlint@1.100.0
 
 allowBuilds:
   '@parcel/watcher': true

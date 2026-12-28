@@ -92,8 +92,6 @@ const collageItems = computed<CollageRect[]>(() => {
   position: relative;
   width: 100%;
   height: 100%;
-  min-height: 140px;
-  min-width: 140px;
   background: var(--color-surface-raised);
   border-radius: var(--radius-xl);
   overflow: hidden;
@@ -107,9 +105,11 @@ const collageItems = computed<CollageRect[]>(() => {
 
     &:hover {
       z-index: 10;
-      transform: scale(1.05);
       box-shadow: var(--shadow-lg);
-      border-radius: var(--radius-md);
+
+      .stats-collage__img {
+        transform: scale(1.08);
+      }
 
       .stats-collage__overlay {
         opacity: 1;
@@ -121,7 +121,9 @@ const collageItems = computed<CollageRect[]>(() => {
     width: 100%;
     height: 100%;
     object-fit: cover;
+    object-position: center 20%;
     display: block;
+    transition: transform 0.3s ease;
   }
 
   &__placeholder {
