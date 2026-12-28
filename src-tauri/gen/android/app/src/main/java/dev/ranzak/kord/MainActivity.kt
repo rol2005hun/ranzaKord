@@ -122,7 +122,7 @@ class MainActivity : TauriActivity() {
           var redirects = 0
           while (redirects < maxRedirects) {
               val conn = (URL(currentUrl).openConnection() as HttpURLConnection).apply {
-                  instanceFollowRedirects = true
+                  instanceFollowRedirects = false
                   connectTimeout = 15000
                   readTimeout = 30000
                   setRequestProperty("User-Agent", "ranzaKord-Android-Updater")
@@ -134,7 +134,7 @@ class MainActivity : TauriActivity() {
                   if (location.isNullOrBlank()) {
                       throw IllegalStateException("Redirect missing Location header")
                   }
-                  currentUrl = location
+                  currentUrl = URL(URL(currentUrl), location).toString()
                   redirects++
                   continue
               }
@@ -195,15 +195,22 @@ class MainActivity : TauriActivity() {
 
       @android.webkit.JavascriptInterface
       fun installPendingApk() {
-          val apkFile = File(context.cacheDir, "update.apk")
-          if (!apkFile.exists()) {
+          try {
+              val apkFile = File(context.cacheDir, "update.apk")
+              if (!apkFile.exists()) {
+                  val detail = JSONObject()
+                      .put("message", "APK file not found")
+                      .toString()
+                  emitEvent("android_update_error", detail)
+                  return
+              }
+              launchInstaller(apkFile)
+          } catch (e: Exception) {
               val detail = JSONObject()
-                  .put("message", "APK file not found")
+                  .put("message", e.message ?: "Install failed")
                   .toString()
               emitEvent("android_update_error", detail)
-              return
           }
-          launchInstaller(apkFile)
       }
 
       private fun launchInstaller(apkFile: File) {
