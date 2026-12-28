@@ -158,7 +158,7 @@ onMounted(() => {
         </div>
       </div>
 
-      <div class="music-page__scroll-area" @scroll="onContentScroll">
+      <div class="music-page__scroll-area" tabindex="0" @scroll="onContentScroll">
         <div ref="headerRef" class="music-page__header">
           <div class="music-page__header-backgrounds">
             <div
@@ -308,8 +308,9 @@ onMounted(() => {
     min-width: 0;
 
     @container (max-width: 768px) {
-      flex: none;
-      width: 100%;
+      flex: 1 1 0;
+      min-width: 0;
+      justify-content: flex-start;
     }
   }
 
@@ -320,9 +321,12 @@ onMounted(() => {
     padding: var(--space-2) 0;
 
     @container (max-width: 768px) {
-      width: 100%;
-      justify-content: center;
-      flex-wrap: wrap;
+      flex: 0 0 auto;
+      width: auto;
+      gap: var(--space-2);
+      margin-left: auto;
+      justify-content: flex-end;
+      flex-wrap: nowrap;
     }
   }
 
@@ -400,9 +404,10 @@ onMounted(() => {
       width: 100%;
 
       @container (max-width: 768px) {
-        flex-direction: column;
-        text-align: center;
-        gap: var(--space-2);
+        flex-wrap: wrap;
+        align-items: center;
+        text-align: left;
+        gap: var(--space-2) var(--space-3);
         padding-top: 0;
       }
     }
@@ -517,9 +522,10 @@ onMounted(() => {
     }
 
     @container (max-width: 768px) {
-      width: 140px;
-      height: 140px;
-      font-size: 2.5rem;
+      width: 72px;
+      height: 72px;
+      border-radius: var(--radius-md);
+      font-size: 1.75rem;
     }
 
     img {
@@ -537,10 +543,11 @@ onMounted(() => {
     min-width: 0;
 
     @container (max-width: 768px) {
-      align-items: center;
-      flex: none;
-      max-width: 100%;
-      gap: var(--space-1);
+      align-items: flex-start;
+      text-align: left;
+      flex: 1 1 calc(100% - 88px);
+      max-width: calc(100% - 84px);
+      gap: 2px;
     }
   }
 
@@ -577,7 +584,8 @@ onMounted(() => {
     flex-wrap: wrap;
 
     @container (max-width: 768px) {
-      justify-content: center;
+      justify-content: flex-start;
+      font-size: var(--text-xs);
     }
   }
 
@@ -602,8 +610,9 @@ onMounted(() => {
     min-width: 0;
 
     @container (max-width: 768px) {
-      flex: none;
-      width: 100%;
+      flex: 1 1 0;
+      min-width: 0;
+      justify-content: flex-start;
     }
   }
 
@@ -614,9 +623,12 @@ onMounted(() => {
     flex-shrink: 0;
 
     @container (max-width: 768px) {
-      width: 100%;
-      justify-content: center;
-      flex-wrap: wrap;
+      flex: 0 0 auto;
+      width: auto;
+      gap: var(--space-2);
+      margin-left: auto;
+      justify-content: flex-end;
+      flex-wrap: nowrap;
     }
   }
 
@@ -658,6 +670,12 @@ onMounted(() => {
     &:disabled {
       opacity: 0.4;
       cursor: not-allowed;
+    }
+
+    @container (max-width: 768px) {
+      width: 44px;
+      height: 44px;
+      font-size: 1.4rem;
     }
   }
 
