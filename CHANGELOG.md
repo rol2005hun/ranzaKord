@@ -5,6 +5,24 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.2-alpha.6] - 2026-12-28
+
+### Added
+
+- **Artist Concerts Fallbacks**: Added rate-limited MusicBrainz and `setlist.fm` fallbacks (with `NUXT_SETLIST_FM_API_KEY` env config and warning logs) when RapidAPI concert lookups are unavailable or quota-limited.
+- **Seasonal Christmas Animation**: Integrated the external scheduled Christmas greeting script (`https://ranzak.dev/merry-xmas.js`).
+
+### Changed
+
+- **Compact Mobile Layout**: Reworked the `MusicPage` hero header on mobile into a sleek horizontal layout (`72×72` cover beside title/meta, inline search bar next to a compact `44×44` play button and menu), compacted the user profile hero card with a 2-column mobile playlists grid, and wrapped the Wrapped hero meta cleanly on narrow screens.
+- **Env & Tooling Cleanup**: Tidied `.env.example` / `.env.vps.example` and renamed the release script to `bumpp`.
+
+### Fixed
+
+- **Mobile Settings Modal & Navbar**: Fixed the `SettingsModal` mobile header/close button (`36×36`), `100dvh` height, and safe-area insets; matched `--player-height` to the responsive mobile player bar height; removed trailing empty padding in `SearchInput` when no clear button is shown; and moved the mobile download action into the user dropdown menu.
+- **Mobile Player Skeleton**: Fixed the `PlayerBar` skeleton layout by rendering two separate circular action skeletons and preventing the title/artist bars from overlapping or collapsing on narrow screens.
+- **Production Build Type Safety**: Cast `rapidapiKey` and `setlistFmApiKey` runtime config values to `string` in `server/api/artist-extras.get.ts` to prevent `TS2339` build errors in production.
+
 ## [0.2.2-alpha.5] - 2026-12-24
 
 ### Added

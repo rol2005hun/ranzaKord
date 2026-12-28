@@ -1,5 +1,27 @@
 [
   {
+    "version": "v0.2.2-alpha.6",
+    "date": "2026-12-28",
+    "changes": {
+      "en": [
+        "Added rate-limited MusicBrainz and setlist.fm fallbacks for artist concerts with warning logs and NUXT_SETLIST_FM_API_KEY configuration",
+        "Compacted the mobile playlist/artist/album hero header into a sleek horizontal layout with a 72×72 cover, left-aligned title/meta, and inline search bar beside a 44×44 play button",
+        "Improved mobile responsiveness across SettingsModal (header, 36×36 close button, 100dvh, safe-area), user profile (2-column playlist grid), Wrapped hero meta, SearchInput padding, Navbar download menu item, and --player-height",
+        "Fixed the mobile PlayerBar skeleton layout with two separate circular action skeletons and responsive title/artist bars that never overlap or collapse",
+        "Cast rapidapiKey and setlistFmApiKey runtime config values to string in artist-extras.get.ts to fix production Nitro build errors",
+        "Integrated the scheduled Christmas greeting script and tidied environment examples and the bumpp release script"
+      ],
+      "hu": [
+        "MusicBrainz és setlist.fm tartalék források az előadói koncertekhez (rate-limit, figyelmeztető logok és NUXT_SETLIST_FM_API_KEY konfiguráció)",
+        "Kompaktabb mobil lejátszási lista / előadó / album fejléc: 72×72 borító balra igazított cím/meta mellett, egy sorban a keresővel és a 44×44 lejátszás gombbal",
+        "Jobb mobil reszponzivitás a Beállítások ablakban (fejléc, 36×36 bezáró gomb, 100dvh, safe-area), a profiloldalon (2 oszlopos listarács), a Wrapped fejlécben, a keresőmezőben, a menübe költöztetett letöltés gombnál és a --player-height változónál",
+        "Javított mobil PlayerBar skeleton: két külön kör az ovális helyett és szépen illeszkedő, nem eltűnő cím/előadó sávok",
+        "Javítva a prod build TS2339 hiba az artist-extras.get.ts fájlban a runtime config API kulcsok stringgé alakításával",
+        "Bekötve az időzített karácsonyi animáció script, valamint rendbe tett .env példafájlok és átnevezett bumpp verziófrissítő parancs"
+      ]
+    }
+  },
+  {
     "version": "v0.2.2-alpha.5",
     "date": "2026-12-24",
     "changes": {
