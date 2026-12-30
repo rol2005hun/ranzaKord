@@ -703,6 +703,10 @@ function onVisualizerScroll() {
   }
 }
 
+function scrollToPlayer(): void {
+  containerRef.value?.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
 function scrollToInsights() {
   if (!containerRef.value) return;
   containerRef.value.scrollTo({
@@ -1118,9 +1122,9 @@ function scrollToInsights() {
       </div>
 
       <FullscreenArtistInsights
-        v-if="player.currentTrack.value"
+        v-if="player.currentTrack.value && artistInsights.length > 0"
         :artists="artistInsights"
-        :loading="isArtistInsightsLoading"
+        @back="scrollToPlayer"
         @navigate="closeMinimalistView" />
     </div>
   </Transition>

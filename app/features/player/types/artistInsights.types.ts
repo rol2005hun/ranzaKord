@@ -43,13 +43,11 @@ export interface ArtistInsight {
   isLoading?: boolean;
 }
 
-export interface FormattedConcertDate {
-  month: string;
+export interface FormattedArtistConcert {
+  id: string;
   day: string;
-  time: string;
-}
-
-export interface FormattedArtistConcert extends ArtistConcert {
-  formattedDate: FormattedConcertDate;
-  locationLabel: string;
+  month: string;
+  venue: string;
+  place: string;
+  url: string;
 }
