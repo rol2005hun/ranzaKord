@@ -28,6 +28,16 @@ interface UserSummaryDoc {
   isPublicProfile?: boolean;
 }
 
+interface LeaderboardEntry {
+  rank: number;
+  userId: string;
+  name: string;
+  picture: string;
+  totalListenSeconds: number;
+  totalPlays: number;
+  isCurrentUser: boolean;
+}
+
 interface TopTrackDoc {
   trackId: string;
   playCount: number;
@@ -51,6 +61,7 @@ interface CachedCommunityStats {
 
 const COMMUNITY_CACHE_TTL_MS = 15 * 60 * 1000;
 const MAX_COMMUNITY_CACHE_YEARS = 5;
+const LEADERBOARD_SIZE = 5;
 const communityStatsCache = new Map<number, CachedCommunityStats>();
 const communityStatsInFlight = new Map<number, Promise<CachedCommunityStats>>();
 
@@ -315,7 +326,7 @@ export default defineEventHandler(async (event) => {
           },
           totalPlays: { $sum: '$playCount' },
           totalSkips: { $sum: '$skipCount' },
-          uniqueTracks: { $sum: 1 }
+          uniqueTracks: { $sum: { $cond: [{ $gt: ['$playCount', 0] }, 1, 0] } }
         }
       }
     ]),
@@ -384,6 +395,7 @@ export default defineEventHandler(async (event) => {
       }
     }
 
+    if (stat.playCount <= 0) continue;
     for (const a of splitArtists(stat.artist)) {
       artistMap.set(a, (artistMap.get(a) || 0) + stat.playCount);
     }
@@ -391,6 +403,7 @@ export default defineEventHandler(async (event) => {
 
   const activeDateKeys = new Set<string>();
   const hourSeconds = new Array<number>(24).fill(0);
+  const monthSeconds = new Array<number>(12).fill(0);
   const dayCounts = new Array<number>(7).fill(0);
   const sourceCounts = new Map<string, number>();
   const modeCounts = new Map<string, number>();
@@ -420,6 +433,10 @@ export default defineEventHandler(async (event) => {
 
     if (ev.hour >= 0 && ev.hour < 24) {
       hourSeconds[ev.hour] = (hourSeconds[ev.hour] ?? 0) + ev.listeningSeconds;
+    }
+
+    if (ev.month >= 0 && ev.month < 12) {
+      monthSeconds[ev.month] = (monthSeconds[ev.month] ?? 0) + ev.listeningSeconds;
     }
 
     const season = getSeasonForMonth(ev.month);
@@ -611,8 +628,15 @@ export default defineEventHandler(async (event) => {
     }
   }
 
-  const topCommunitySlice = communityUsers.slice(0, 5);
-  const userIdsToFetch = new Set<string>(topCommunitySlice.map((u) => u._id));
+  const neighborsStart = Math.max(
+    0,
+    Math.min(rank - 1 - Math.floor(LEADERBOARD_SIZE / 2), totalUsers - LEADERBOARD_SIZE)
+  );
+  const topCommunitySlice = communityUsers.slice(0, LEADERBOARD_SIZE);
+  const neighborsSlice = communityUsers.slice(neighborsStart, neighborsStart + LEADERBOARD_SIZE);
+  const userIdsToFetch = new Set<string>(
+    [...topCommunitySlice, ...neighborsSlice].map((u) => u._id)
+  );
   if (bestTwin) userIdsToFetch.add(bestTwin.userId);
   const topUserIds = Array.from(userIdsToFetch);
 
@@ -624,28 +648,33 @@ export default defineEventHandler(async (event) => {
       : [];
   const userMap = new Map<string, UserSummaryDoc>(userDocs.map((u) => [u.sub, u]));
 
-  const leaderboard = topCommunitySlice.map((entry, idx) => {
+  function toLeaderboardEntry(entry: CommunityUserAggregate, entryRank: number): LeaderboardEntry {
     const isCurrentUser = entry._id === userId;
     const doc = userMap.get(entry._id);
-    const canReveal = isCurrentUser || doc?.isPublicProfile !== false;
+    const canReveal = isCurrentUser || (doc !== undefined && doc.isPublicProfile !== false);
 
     return {
-      rank: idx + 1,
-      userId: canReveal ? entry._id : `hidden-${idx + 1}`,
-      name: canReveal && doc?.name ? doc.name : `Listener #${idx + 1}`,
-      picture: canReveal && doc?.picture ? doc.picture : '',
+      rank: entryRank,
+      userId: canReveal ? entry._id : `hidden-${entryRank}`,
+      name: canReveal ? (doc?.name ?? '') : '',
+      picture: canReveal ? (doc?.picture ?? '') : '',
       totalListenSeconds: Math.round(entry.totalListenSeconds),
       totalPlays: entry.totalPlays,
       isCurrentUser
     };
-  });
+  }
+
+  const leaderboard = topCommunitySlice.map((entry, idx) => toLeaderboardEntry(entry, idx + 1));
+  const neighbors = neighborsSlice.map((entry, idx) =>
+    toLeaderboardEntry(entry, neighborsStart + idx + 1)
+  );
 
   const twinDoc = bestTwin ? userMap.get(bestTwin.userId) : undefined;
   const twinPrivate = twinDoc?.isPublicProfile === false;
   const musicTwin = bestTwin
     ? {
         userId: twinPrivate ? 'hidden-twin' : bestTwin.userId,
-        name: !twinPrivate && twinDoc?.name ? twinDoc.name : t('stats.wrapped.twin.anonymousName'),
+        name: !twinPrivate && twinDoc?.name ? twinDoc.name : '',
         picture: !twinPrivate && twinDoc?.picture ? twinDoc.picture : '',
         matchPercent: bestTwin.matchPercent,
         sharedArtists: bestTwin.sharedArtists,
@@ -671,7 +700,9 @@ export default defineEventHandler(async (event) => {
         activeDaysCount: activeDateKeys.size,
         peakHour,
         timeOfDayPersona: resolveTimeOfDayPersona(peakHour),
-        peakDayOfWeek
+        peakDayOfWeek,
+        hourlyListenSeconds: hourSeconds.map(Math.round),
+        monthlyListenSeconds: monthSeconds.map(Math.round)
       },
       seasons,
       bingeRecord,
@@ -690,6 +721,7 @@ export default defineEventHandler(async (event) => {
       topPercentile,
       averageListenSeconds,
       leaderboard,
+      neighbors,
       topArtistPercentile,
       musicTwin
     }

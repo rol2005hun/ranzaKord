@@ -34,6 +34,8 @@ export interface ListeningRhythm {
   peakHour: number | null;
   timeOfDayPersona: TimeOfDayPersona | null;
   peakDayOfWeek: number | null;
+  hourlyListenSeconds?: number[];
+  monthlyListenSeconds?: number[];
 }
 
 export interface BingeRecord {
@@ -92,6 +94,7 @@ export interface StatsCommunity {
   topPercentile: number;
   averageListenSeconds: number;
   leaderboard: CommunityLeaderboardEntry[];
+  neighbors?: CommunityLeaderboardEntry[];
   topArtistPercentile?: number | null;
   musicTwin?: MusicTwinMatch | null;
 }
@@ -123,4 +126,42 @@ export type ArtistImageMap = Partial<Record<string, string>>;
 export interface UseArtistImages {
   images: Ref<ArtistImageMap>;
   load: (names: string[]) => Promise<void>;
+}
+
+export type WrappedSlideAlign = 'center' | 'between' | 'end';
+
+export type WrappedTitleSize = 'md' | 'lg' | 'xl';
+
+export interface WrappedBar {
+  key: number;
+  heightPercent: number;
+  isHighlighted: boolean;
+  label?: string;
+}
+
+export interface WrappedListItem {
+  key: string;
+  title: string;
+  subtitle?: string;
+  imageUrl?: string;
+  isPending?: boolean;
+  value: string;
+}
+
+export interface WrappedCardColumn {
+  heading: string;
+  items: string[];
+}
+
+export interface WrappedCardContent {
+  title: string;
+  total: string;
+  imageUrls: string[];
+  columns: WrappedCardColumn[];
+}
+
+export interface UseWrappedFormat {
+  formatNumber: (value: number) => string;
+  formatListenTime: (seconds: number) => string;
+  formatDate: (date: Date, options: Intl.DateTimeFormatOptions) => string;
 }

@@ -236,11 +236,11 @@ function playTrack(index: number): void {
                   <div
                     v-else
                     class="stats-row__image stats-row__image--round stats-row__image--placeholder">
-                    {{ entry.name.charAt(0).toUpperCase() }}
+                    {{ (entry.name || String(entry.rank)).charAt(0).toUpperCase() }}
                   </div>
                   <div class="stats-row__info">
                     <span class="stats-row__title">
-                      {{ entry.name }}
+                      {{ entry.name || t('stats.wrapped.hiddenListener', { rank: entry.rank }) }}
                       <template v-if="entry.isCurrentUser">({{ t('stats.youTag') }})</template>
                     </span>
                     <span class="stats-row__subtitle">
@@ -262,6 +262,7 @@ function playTrack(index: number): void {
   <Transition name="wrapped-fade">
     <WrappedExperience
       v-if="isWrappedOpen"
+      :year="statsStore.year"
       :top-tracks="statsStore.topTracks"
       :top-artists="statsStore.topArtists"
       :total-listening-seconds="statsStore.totalListeningSeconds"
