@@ -1,4 +1,6 @@
 import { getRequiredAccess, hasAppAccess } from '../utils/access';
+import { getSessionSecret } from '../utils/session';
+import { readStreamTicket } from '../utils/streamTicket';
 
 import type { ServerSession } from '../types/auth.server.types';
 
@@ -13,6 +15,18 @@ export default defineEventHandler(async (event) => {
   }
 
   const { t } = useServerTranslation(event);
+
+  if (requiredAccess === 'stream') {
+    const { ticket } = getQuery(event);
+    const sub = typeof ticket === 'string' ? readStreamTicket(ticket, getSessionSecret()) : null;
+    if (sub) {
+      if (await hasAppAccess(sub)) {
+        return;
+      }
+      throw createError({ statusCode: 403, message: t('core.errors.noAccess') });
+    }
+  }
+
   let sessionData: Partial<ServerSession>;
 
   try {
@@ -30,7 +44,7 @@ export default defineEventHandler(async (event) => {
     throw createError({ statusCode: 401, statusMessage: t('core.errors.unauthorized') });
   }
 
-  if (requiredAccess === 'member' && !(await hasAppAccess(sessionData.user.sub))) {
+  if (requiredAccess !== 'session' && !(await hasAppAccess(sessionData.user.sub))) {
     throw createError({ statusCode: 403, message: t('core.errors.noAccess') });
   }
 });

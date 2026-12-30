@@ -3,6 +3,7 @@ import { effectScope } from 'vue';
 
 import { useMusicVideo } from '@/features/player/composables/useMusicVideo';
 import { useSponsorBlock } from '@/features/player/composables/useSponsorBlock';
+import { signStreamUrl } from '@/features/player/utils/streamUrl';
 
 import type {
   PlaybackContext,
@@ -309,7 +310,7 @@ export function usePlayer() {
       if (objectUrl) return objectUrl;
     }
     const suffix = cacheBust ? `&_cb=${Date.now()}` : '';
-    return getApiUrl(`/api/stream?v=${finalVideoId}${suffix}`);
+    return signStreamUrl(getApiUrl(`/api/stream?v=${finalVideoId}${suffix}`));
   }
 
   function getEffectiveTrackStart(): number {
@@ -1410,11 +1411,12 @@ export function usePlayer() {
     }
   }
 
-  function prefetchNextTrack() {
+  async function prefetchNextTrack(): Promise<void> {
     if (!import.meta.client) return;
     const next = store.nextTrack();
     if (next?.videoId) {
-      fetch(getApiUrl(`/api/stream?v=${next.videoId}`), {
+      const url = await signStreamUrl(getApiUrl(`/api/stream?v=${next.videoId}`));
+      fetch(url, {
         headers: { Range: 'bytes=0-0' }
       }).catch(() => {});
     }

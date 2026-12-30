@@ -87,3 +87,14 @@ export type SkipSegment = [number, number];
 export interface SponsorBlockApiResponse {
   segments: SkipSegment[];
 }
+
+export interface StreamTicketResponse {
+  ticket: string;
+  expiresInMs: number;
+}
+
+export interface StoredStreamTicket {
+  owner: string;
+  value: string;
+  refreshAt: number;
+}

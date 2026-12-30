@@ -13,12 +13,17 @@ describe('getRequiredAccess', () => {
     expect(getRequiredAccess(path)).toBe('public');
   });
 
-  it.each(['/api/up', '/api/health', '/api/stream?v=abc', '/api/updater?target=windows'])(
+  it.each(['/api/up', '/api/health', '/api/updater?target=windows'])(
     'leaves the endpoint %s open',
     (path) => {
       expect(getRequiredAccess(path)).toBe('public');
     }
   );
+
+  it('asks for a ticket on the audio stream', () => {
+    expect(getRequiredAccess('/api/stream?v=abc')).toBe('stream');
+    expect(getRequiredAccess('/api/stream/ticket')).toBe('member');
+  });
 
   it('lets a signed-in user without access read only their own account', () => {
     expect(getRequiredAccess('/api/me')).toBe('session');

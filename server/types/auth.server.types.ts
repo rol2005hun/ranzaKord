@@ -23,4 +23,4 @@ export interface ServerSession {
   user: OAuthUser;
 }
 
-export type AccessLevel = 'public' | 'session' | 'member';
+export type AccessLevel = 'public' | 'stream' | 'session' | 'member';

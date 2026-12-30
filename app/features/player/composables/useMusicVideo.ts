@@ -1,3 +1,5 @@
+import { signStreamUrl } from '@/features/player/utils/streamUrl';
+
 import type {
   MusicVideoSearchResponse,
   MusicVideoTrackInput
@@ -56,7 +58,7 @@ async function requestVideoUrl(track: MusicVideoTrackInput): Promise<string | nu
   if (data.results.length > 0) {
     const vidId = data.results[0]?.videoId;
     if (vidId) {
-      const streamUrl = useApiUrl(`/api/stream?v=${vidId}&type=video`);
+      const streamUrl = await signStreamUrl(useApiUrl(`/api/stream?v=${vidId}&type=video`));
       fetch(streamUrl, {
         method: 'GET',
         headers: { Range: 'bytes=0-1024' }
@@ -111,7 +113,9 @@ export function useMusicVideo() {
     if (cachedUrl) {
       videoCache.delete(key);
       videoCache.set(key, cachedUrl);
-      musicVideoUrl.value = cachedUrl;
+      const signedUrl = await signStreamUrl(cachedUrl);
+      if (lastTrackKey.value !== key) return;
+      musicVideoUrl.value = signedUrl;
       isLoading.value = false;
       return;
     }

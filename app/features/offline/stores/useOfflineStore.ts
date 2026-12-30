@@ -1,3 +1,5 @@
+import { signStreamUrl } from '@/features/player/utils/streamUrl';
+
 import {
   saveTrack,
   getTrackBlob,
@@ -105,7 +107,7 @@ export const useOfflineStore = defineStore('offline', () => {
     downloadProgress.value[track.videoId] = 0;
 
     try {
-      const streamUrl = useApiUrl(`/api/stream?v=${track.videoId}`);
+      const streamUrl = await signStreamUrl(useApiUrl(`/api/stream?v=${track.videoId}`));
       const chunks: Uint8Array[] = [];
       let received = 0;
       let offset = 0;

@@ -5,16 +5,19 @@ import { UserModel } from '../models/User';
 import type { H3Event, Session, SessionConfig } from 'h3';
 import type { ServerSession } from '../types/auth.server.types';
 
-export function getSessionConfig(event: H3Event): SessionConfig {
+export function getSessionSecret(): string {
   const config = useRuntimeConfig();
+  const rawSecret = (config.sessionSecret as string) || process.env.NUXT_SESSION_SECRET || '';
+  return rawSecret.length >= 32 ? rawSecret : 'dev-secret-min-32-characters-long';
+}
+
+export function getSessionConfig(event: H3Event): SessionConfig {
   const host = getRequestHeader(event, 'host') || '';
   const isSecure = !host.includes('localhost') && !host.match(/^\d{1,3}\./);
-  const rawSecret = (config.sessionSecret as string) || process.env.NUXT_SESSION_SECRET || '';
-  const sessionSecret = rawSecret.length >= 32 ? rawSecret : 'dev-secret-min-32-characters-long';
 
   return {
     name: 'h3',
-    password: sessionSecret,
+    password: getSessionSecret(),
     maxAge: 60 * 60 * 24 * 365,
     cookie: {
       sameSite: (isSecure ? 'none' : 'lax') as 'none' | 'lax',
