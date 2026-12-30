@@ -15,9 +15,10 @@ import HomeSectionSlider from './HomeSectionSlider.vue';
 const { currentUser } = useAuth();
 const themeStore = useThemeStore();
 
-const isWalker = computed(() => themeStore.themeId === 'walker');
-const isWc2026 = computed(() => false);
-const isChristmas = computed(() => themeStore.themeId === 'christmas');
+const season = computed(() => (themeStore.activeDecor === 'none' ? null : themeStore.activeDecor));
+const isWalker = computed(() => season.value === 'walker');
+const isFootball = computed(() => season.value === 'football');
+const isChristmas = computed(() => season.value === 'christmas');
 
 const {
   data: discoveryData,
@@ -69,7 +70,7 @@ if (!currentUser.value?.isDemo) {
 }
 
 watch(
-  [isWalker, isWc2026, isChristmas],
+  [isWalker, isFootball, isChristmas],
   ([walker, wc, christmas]) => {
     if (currentUser.value?.isDemo) return;
     if (walker) {
@@ -128,7 +129,7 @@ const featuredTracks: Ref<SearchResult[] | null> = computed(() => {
   }
   let tracks: SearchResult[] | null = null;
   if (isWalker.value) tracks = topTracks.value ?? null;
-  else if (isWc2026.value) tracks = wcTracks.value ?? null;
+  else if (isFootball.value) tracks = wcTracks.value ?? null;
   else if (isChristmas.value) tracks = christmasTracks.value ?? null;
   else tracks = featuredTracksData.value ?? null;
   if (!Array.isArray(tracks)) return null;
@@ -178,13 +179,15 @@ const listenAgainTracks = computed<SearchResult[]>(() => {
 
 const pending = computed(() => {
   if (isWalker.value) return topTracksPending.value;
-  if (isWc2026.value) return wcPending.value;
+  if (isFootball.value) return wcPending.value;
   if (isChristmas.value) return christmasPending.value;
   return featuredPending.value;
 });
 
 const recommendedTrack = computed(() => featuredTracks.value?.[0]);
-const otherFeaturedTracks = computed(() => featuredTracks.value?.slice(1));
+const otherFeaturedTracks = computed(() =>
+  season.value ? featuredTracks.value : featuredTracks.value?.slice(1)
+);
 
 const { playQueue, togglePlay, currentTrack, startRadio, startDailyMix } = usePlayer();
 
@@ -203,6 +206,11 @@ function onPlayFromList(track: SearchResult, list?: SearchResult[]) {
   }));
   const index = tracksToPlay.findIndex((t) => t.videoId === track.id);
   playQueue(tracksToPlay, index >= 0 ? index : 0);
+}
+
+function onPlaySeason() {
+  const [firstTrack] = featuredTracks.value ?? [];
+  if (firstTrack) onPlayFromList(firstTrack, featuredTracks.value ?? undefined);
 }
 
 function onPlayMix(mix: DailyMix) {
@@ -228,9 +236,7 @@ function onPlayRadio(radio: RecommendedRadio) {
   <div class="home-dashboard">
     <section
       class="home-dashboard__hero"
-      :class="{
-        'home-dashboard__hero--christmas': isChristmas
-      }">
+      :class="season ? `home-dashboard__hero--season home-dashboard__hero--${season}` : ''">
       <div class="home-dashboard__hero-content">
         <i18n-t keypath="home.greeting" tag="p" class="home-dashboard__greeting" scope="global">
           <template #name>
@@ -239,22 +245,24 @@ function onPlayRadio(radio: RecommendedRadio) {
             </span>
           </template>
         </i18n-t>
-        <h1 v-if="isChristmas" class="home-dashboard__title">
-          {{ $t('home.christmasTitle') }}
+        <h1 class="home-dashboard__title">
+          {{ season ? $t(`home.${season}Title`) : $t('home.title') }}
         </h1>
-        <h1 v-else-if="false" class="home-dashboard__title">
-          {{ $t('home.wcTitle') }}
-        </h1>
-        <h1 v-else class="home-dashboard__title">{{ $t('home.title') }}</h1>
-        <p v-if="isChristmas" class="home-dashboard__subtitle">
-          {{ $t('home.christmasSubtitle') }}
+        <p class="home-dashboard__subtitle">
+          {{ season ? $t(`home.${season}Subtitle`) : $t('home.subtitle') }}
         </p>
-        <p v-else-if="false" class="home-dashboard__subtitle">
-          {{ $t('home.wcSubtitle') }}
-        </p>
-        <p v-else class="home-dashboard__subtitle">{{ $t('home.subtitle') }}</p>
+        <button
+          v-if="season"
+          type="button"
+          class="home-dashboard__cta"
+          :disabled="!featuredTracks?.length"
+          @click="onPlaySeason">
+          <AppIcon name="ph:play-fill" />
+          {{ $t('home.playSeason') }}
+        </button>
       </div>
-      <div class="home-dashboard__hero-visual">
+      <HomeSeasonArt v-if="season" :decor="season" class="home-dashboard__season-art" />
+      <div v-else class="home-dashboard__hero-visual">
         <ClientOnly>
           <div v-if="pending || !recommendedTrack" class="home-dashboard__skeleton-visual">
             <div class="skeleton skeleton--thumb" />
@@ -389,7 +397,7 @@ function onPlayRadio(radio: RecommendedRadio) {
         <HomeSectionSlider variant="tracks">
           <template #header>
             <h2 class="home-dashboard__section-title">
-              {{ isChristmas ? $t('home.christmasFeatured') : $t('home.featured') }}
+              {{ season ? $t(`home.${season}Featured`) : $t('home.featured') }}
             </h2>
           </template>
           <template v-if="pending">
@@ -414,7 +422,7 @@ function onPlayRadio(radio: RecommendedRadio) {
           <HomeSectionSlider variant="tracks">
             <template #header>
               <h2 class="home-dashboard__section-title">
-                {{ isChristmas ? $t('home.christmasFeatured') : $t('home.featured') }}
+                {{ season ? $t(`home.${season}Featured`) : $t('home.featured') }}
               </h2>
             </template>
             <div v-for="i in 14" :key="i" class="home-dashboard__skeleton">
@@ -441,33 +449,49 @@ function onPlayRadio(radio: RecommendedRadio) {
     grid-template-columns: 1fr auto;
     align-items: center;
     gap: var(--space-8);
-    padding: var(--space-6) var(--space-8);
+    padding: var(--hero-padding);
     border-radius: var(--radius-xl);
-    background: var(
-      --gradient-hero,
-      linear-gradient(135deg, var(--color-surface) 0%, var(--color-bg) 100%)
-    );
-    border: 1px solid var(--color-border);
+    background: var(--hero-background);
+    color: var(--hero-foreground);
     overflow: hidden;
     margin-bottom: var(--space-10);
 
-    &--wc2026 {
-      background:
-        linear-gradient(135deg, rgba(3, 20, 14, 0.9) 0%, rgba(10, 33, 25, 0.8) 100%),
-        url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" viewBox="0 0 100 100"><circle cx="50" cy="50" r="40" fill="none" stroke="%23ffffff22" stroke-width="2"/><line x1="50" y1="0" x2="50" y2="100" stroke="%23ffffff22" stroke-width="2"/><rect x="0" y="25" width="20" height="50" fill="none" stroke="%23ffffff22" stroke-width="2"/><rect x="80" y="25" width="20" height="50" fill="none" stroke="%23ffffff22" stroke-width="2"/></svg>')
-          center/150px;
-      border: 1px solid var(--color-primary);
-      box-shadow: 0 0 20px rgba(74, 222, 128, 0.2);
+    &--season {
+      --hero-foreground: #ffffff;
+      --hero-muted: #ffffff;
+      --hero-button: #ffffff;
+      --hero-button-foreground: #111111;
+
+      grid-template-columns: minmax(0, 1fr) minmax(0, 460px);
+      min-height: 240px;
+      padding: 0 0 0 var(--space-8);
     }
 
     &--christmas {
-      background:
-        radial-gradient(ellipse at 85% 20%, rgba(225, 29, 72, 0.28) 0%, transparent 65%),
-        radial-gradient(ellipse at 15% 80%, rgba(16, 185, 129, 0.2) 0%, transparent 65%),
-        linear-gradient(135deg, #12241e 0%, #1a0f16 100%);
-      border: 1px solid rgba(225, 29, 72, 0.35);
-      box-shadow: 0 0 25px rgba(225, 29, 72, 0.15);
+      background: #12392c;
     }
+
+    &--football {
+      background: #1a6b41;
+    }
+
+    &--walker {
+      --hero-foreground: #0a0a0a;
+      --hero-muted: #0a0a0a;
+      --hero-button: #0a0a0a;
+      --hero-button-foreground: #ffde00;
+
+      background: #ffde00;
+    }
+  }
+
+  &__season-art {
+    align-self: stretch;
+    height: 100%;
+  }
+
+  &__hero--season &__hero-content {
+    padding: var(--space-6) 0;
   }
 
   &__hero-content {
@@ -479,23 +503,21 @@ function onPlayRadio(radio: RecommendedRadio) {
   }
 
   &__greeting {
-    font-size: var(--text-sm);
-    color: var(--color-text-secondary);
-    text-transform: uppercase;
-    letter-spacing: 0.1em;
-    font-weight: var(--font-weight-medium);
+    font-family: var(--font-greeting);
+    font-size: var(--text-lg);
+    color: var(--hero-muted);
   }
 
   &__title {
-    font-size: var(--text-3xl);
-    font-weight: var(--font-weight-bold);
-    color: var(--color-text-primary);
-    line-height: var(--leading-tight);
+    font-size: clamp(2rem, 3.4vw, 3rem);
+    font-weight: var(--font-weight-heading);
+    color: var(--hero-foreground);
+    line-height: 1.08;
   }
 
   &__subtitle {
     font-size: var(--text-lg);
-    color: var(--color-text-secondary);
+    color: var(--hero-muted);
     max-width: 400px;
   }
 
@@ -504,22 +526,21 @@ function onPlayRadio(radio: RecommendedRadio) {
     align-items: center;
     gap: var(--space-2);
     padding: var(--space-3) var(--space-6);
-    background: var(--color-primary);
-    color: #ffffff;
-    border-radius: var(--radius-full);
-    text-decoration: none;
+    background: var(--hero-button);
+    color: var(--hero-button-foreground);
+    border: 0;
+    border-radius: var(--radius-control);
+    cursor: pointer;
     font-weight: var(--font-weight-semibold);
     font-size: var(--text-base);
-    transition:
-      background var(--transition-fast),
-      transform var(--transition-fast),
-      box-shadow var(--transition-fast);
     width: fit-content;
 
-    &:hover {
-      background: var(--color-primary-hover);
-      transform: translateY(-2px);
-      box-shadow: var(--glow-primary, var(--shadow-lg));
+    &:hover:not(:disabled) {
+      opacity: 0.88;
+    }
+
+    &:disabled {
+      cursor: not-allowed;
     }
   }
 
@@ -533,13 +554,7 @@ function onPlayRadio(radio: RecommendedRadio) {
 
   &__recommended-card {
     width: 100%;
-    box-shadow: var(--shadow-xl);
-    transform: translateY(0);
-    transition: transform var(--transition-normal);
-
-    &:hover {
-      transform: translateY(-4px);
-    }
+    text-align: left;
   }
 
   &__skeleton-visual {
@@ -565,8 +580,8 @@ function onPlayRadio(radio: RecommendedRadio) {
   }
 
   &__section-title {
-    font-size: var(--text-2xl);
-    font-weight: var(--font-weight-bold);
+    font-size: var(--text-xl);
+    font-weight: var(--font-weight-heading);
     color: var(--color-text-primary);
     margin-bottom: 0;
   }
@@ -586,10 +601,6 @@ function onPlayRadio(radio: RecommendedRadio) {
   &__mix-skeleton {
     display: flex;
     flex-direction: column;
-    padding: var(--space-4);
-    background: var(--color-surface);
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-xl);
   }
 
   &__grid {
@@ -610,7 +621,7 @@ function onPlayRadio(radio: RecommendedRadio) {
     display: flex;
     flex-direction: column;
     gap: var(--space-2);
-    padding: var(--space-2) var(--space-3) var(--space-3);
+    padding: var(--space-3) 0;
   }
 }
 
@@ -628,7 +639,7 @@ function onPlayRadio(radio: RecommendedRadio) {
   &--thumb {
     width: 100%;
     aspect-ratio: 1;
-    border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+    border-radius: var(--radius-md);
   }
 
   &--title {
@@ -670,7 +681,15 @@ function onPlayRadio(radio: RecommendedRadio) {
       grid-template-columns: 1fr;
       text-align: center;
       gap: var(--space-6);
-      padding: var(--space-6) var(--space-4);
+
+      &--season {
+        gap: 0;
+        padding: 0;
+      }
+    }
+
+    &__season-art {
+      height: 170px;
     }
 
     &__hero-content {

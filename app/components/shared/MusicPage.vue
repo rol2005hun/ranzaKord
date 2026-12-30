@@ -563,8 +563,6 @@ onMounted(() => {
     font-size: var(--text-xs);
     font-weight: var(--font-weight-bold);
     color: var(--color-text-primary);
-    text-transform: uppercase;
-    letter-spacing: 0.1em;
   }
 
   &__title {

@@ -222,7 +222,9 @@ onMounted(() => {
                 class="music-layout__library-header music-layout__library-header--expanded"
                 :style="{ marginTop: '0.5rem', marginBottom: '0.25rem' }">
                 <div class="music-layout__library-title-wrapper" style="display: flex">
-                  <span class="music-layout__library-title app-sidebar__text">Közös listák</span>
+                  <span class="music-layout__library-title app-sidebar__text">
+                    {{ $t('playlists.sharedPlaylists') }}
+                  </span>
                 </div>
               </div>
               <div v-else class="app-sidebar__divider" :style="{ marginTop: '1rem' }"></div>
@@ -250,6 +252,13 @@ onMounted(() => {
             </template>
           </template>
         </div>
+      </template>
+
+      <template #footer>
+        <AppSidebarItem
+          icon="ph:palette"
+          :label="$t('theme.title')"
+          @click="layoutStore.openSettings('appearance')" />
       </template>
     </AppSidebar>
 
@@ -478,7 +487,6 @@ onMounted(() => {
     display: flex;
     flex-direction: column;
     padding: var(--space-2) 0;
-    border-bottom: 1px solid var(--color-border);
     margin-bottom: var(--space-2);
   }
 
@@ -535,8 +543,6 @@ onMounted(() => {
     font-size: var(--text-xs);
     font-weight: var(--font-weight-semibold);
     color: inherit;
-    text-transform: uppercase;
-    letter-spacing: 0.08em;
   }
 
   &__library-actions {

@@ -1,16 +1,62 @@
 {
-  "dark": "Dark",
-  "light": "Light",
-  "ocean": "Ocean",
-  "rose": "Rose",
-  "walker": "Walker",
-  "wc2026": "World Cup 2026",
-  "christmas": "Christmas",
-  "future": "Future",
+  "title": "Appearance",
+  "themes": {
+    "black": "Black",
+    "graphite": "Graphite",
+    "light": "Light"
+  },
+  "layouts": {
+    "calm": {
+      "name": "Calm",
+      "description": "Few elements, large covers"
+    },
+    "cover": {
+      "name": "Cover",
+      "description": "Colorful header, narrow menu"
+    },
+    "studio": {
+      "name": "Studio",
+      "description": "Dense lists, queue on the side"
+    }
+  },
+  "decor": {
+    "auto": {
+      "name": "Automatic",
+      "description": "Follows the calendar"
+    },
+    "christmas": {
+      "name": "Christmas",
+      "description": "Dec 1 to Jan 6"
+    },
+    "football": {
+      "name": "Football",
+      "description": "During Euros and World Cups"
+    },
+    "walker": {
+      "name": "Walker",
+      "description": "Turn on any time"
+    },
+    "none": {
+      "name": "None",
+      "description": "No decoration"
+    }
+  },
+  "accents": {
+    "decor": "Matches the decoration",
+    "neutral": "Neutral",
+    "cover": "From the current cover",
+    "coral": "Coral",
+    "blue": "Blue",
+    "green": "Green",
+    "custom": "Custom",
+    "pick": "Pick a custom color"
+  },
   "picker": {
     "preview": "Preview page",
-    "darkThemes": "Dark themes",
-    "lightThemes": "Light themes",
+    "layout": "Layout",
+    "theme": "Theme",
+    "decor": "Seasonal decoration",
+    "accent": "Accent color",
     "pages": {
       "home": "Home",
       "playlist": "Playlist",

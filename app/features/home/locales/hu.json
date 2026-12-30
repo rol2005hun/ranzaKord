@@ -6,8 +6,6 @@
   "cta": "Zene Keresése",
   "featured": "Kiemelt Zenék",
   "recentlyPlayed": "Legutóbb Lejátszott",
-  "wcTitle": "WC 2026 Himnuszok",
-  "wcSubtitle": "Készülj a bajnokságra a legjobb slágerekkel!",
   "christmasTitle": "Karácsonyi dallamok",
   "christmasSubtitle": "Hangolódj az ünnepekre a legszebb karácsonyi slágerekkel!",
   "christmasFeatured": "Ünnepi karácsonyi slágerek",
@@ -23,5 +21,12 @@
   "andMore": "és még mások",
   "andOthers": "és továbbiak...",
   "scrollLeft": "Görgetés balra",
-  "scrollRight": "Görgetés jobbra"
+  "scrollRight": "Görgetés jobbra",
+  "footballTitle": "Stadionhimnuszok",
+  "footballSubtitle": "Készülj a meccsre a legjobb himnuszokkal.",
+  "footballFeatured": "Focihimnuszok",
+  "walkerTitle": "Walker válogatás",
+  "walkerSubtitle": "A legtöbbet játszott dalok egy helyen.",
+  "walkerFeatured": "Legtöbbet játszott",
+  "playSeason": "Lejátszás"
 }

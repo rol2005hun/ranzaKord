@@ -1,6 +1,8 @@
+import type { AppearanceSettings } from '@/features/theme/types/theme.types';
 import type { ComputedRef } from 'vue';
 
 export interface UserSettings {
+  appearance?: AppearanceSettings;
   theme?: string;
   customColor?: string;
   customColors?: Record<string, string>;

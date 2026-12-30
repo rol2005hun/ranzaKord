@@ -109,12 +109,15 @@ const props = withDefaults(defineProps<Props>(), { disabled: false });
 
 ### SCSS & Theme System
 
-- Themes → `app/assets/scss/themes/`, one file per theme
-- Each theme: `[data-theme='<name>']` with HSL primary color components (`--color-primary-h/s/l`)
+- Appearance has four independent settings in `useThemeStore`: theme, layout, accent, decoration
+- Options and colors live in `app/features/theme/constants/appearance.ts`
+- Themes → `app/assets/scss/themes/` (`[data-theme]`): only surface, text, border and status colors
+- Layouts → `app/assets/scss/layouts/` (`[data-layout]`): fonts, radii, hero and divider tokens
+- Decorations → `app/assets/scss/decor/` (`[data-decor]`): seasonal ornaments that work on any theme and layout
 - `_variables.scss` = **only** spacing, typography, radii (never colors)
-- User custom color → override H/S/L via `useThemeStore.setCustomColor(hex)` (hex→HSL in `app/utils/color.ts`)
-- Adding a theme: SCSS file → `ThemeId` union → `THEME_OPTIONS` → `main.scss` import
-- `app/plugins/theme.client.ts` initializes theme from localStorage
+- Accent color → H/S/L is set on `<html>` by the store; custom colors go through `setCustomColor(hex)` and are adjusted for contrast
+- Adding a theme, layout or decoration: SCSS file → id union in `theme.types.ts` → entry in `constants/appearance.ts` → `main.scss` import → locale keys
+- Season dates: `YEARLY_SEASONS` and `DATED_SEASONS` in the constants file
 - Components: `<style scoped lang="scss">` in this exact order, BEM naming, CSS vars only
 
 ## Nuxt Auto-Imports

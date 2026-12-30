@@ -9,6 +9,7 @@ const ALLOWED_SETTINGS_KEYS = new Set<string>([
   'isKaraoke',
   'isAudioReactiveLyrics',
   'isAdaptiveThemeEnabled',
+  'appearance',
   'theme',
   'customColor',
   'customColors',

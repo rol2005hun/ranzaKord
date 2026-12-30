@@ -1,237 +1,201 @@
 import { defineStore } from 'pinia';
-import { ref, computed, watch } from 'vue';
+import { computed, ref, watch } from 'vue';
 
-import { hexToHsl, hslToHex, getContrastColor } from '@/utils/color';
+import { getContrastColor, hexToHsl } from '@/utils/color';
 
-import type { ThemeId, CustomPalette } from '../types/theme.types';
+import { resolveAccent } from '../utils/accent';
+import { migrateLegacyAppearance, normalizeAppearance } from '../utils/appearance';
+import { resolveDecor } from '../utils/season';
+
+import type {
+  AccentId,
+  ActiveDecor,
+  AppearanceSettings,
+  CustomPalette,
+  DecorMode,
+  LayoutId,
+  ThemeId
+} from '../types/theme.types';
 import type { ColorPalette } from '@/utils/colorExtraction';
 
-const DEFAULT_THEME_COLORS: Record<ThemeId, string> = {
-  dark: '#7430e8',
-  light: '#4b1dd9',
-  ocean: '#0982ae',
-  rose: '#cd143d',
-  walker: '#ffcc00',
-  christmas: '#dc2626',
-  future: '#2cb5fb'
-};
+const COOKIE_OPTIONS = { maxAge: 31536000, path: '/', sameSite: 'lax' } as const;
 
 export const useThemeStore = defineStore('theme', () => {
-  const cookieThemeId = useCookie<ThemeId>('theme-id', {
-    default: () => 'dark',
-    maxAge: 31536000,
-    path: '/',
-    sameSite: 'lax'
+  const appearanceCookie = useCookie<AppearanceSettings | null>('appearance', {
+    ...COOKIE_OPTIONS,
+    default: () => null
   });
-  const cookieCustomColors = useCookie<Record<string, string>>('theme-custom-colors', {
-    default: () => ({}),
-    maxAge: 31536000,
-    path: '/',
-    sameSite: 'lax'
+  const adaptivePaletteCookie = useCookie<ColorPalette | null>('theme-adaptive-palette', {
+    ...COOKIE_OPTIONS,
+    default: () => null
   });
+  const legacyTheme = useCookie<string | null>('theme-id', { default: () => null });
+  const legacyAdaptive = useCookie<boolean | null>('theme-adaptive', { default: () => null });
 
-  const cookieIsAdaptive = useCookie<boolean>('theme-adaptive', {
-    default: () => false,
-    maxAge: 31536000,
-    path: '/',
-    sameSite: 'lax'
-  });
+  const initial = appearanceCookie.value
+    ? normalizeAppearance(appearanceCookie.value)
+    : migrateLegacyAppearance({
+        theme: legacyTheme.value ?? undefined,
+        isAdaptive: Boolean(legacyAdaptive.value)
+      });
 
-  const cookieAdaptivePalette = useCookie<ColorPalette | null>('theme-adaptive-palette', {
-    default: () => null,
-    maxAge: 31536000,
-    path: '/',
-    sameSite: 'lax'
-  });
+  const themeId = ref<ThemeId>(initial.theme);
+  const layoutId = ref<LayoutId>(initial.layout);
+  const accentId = ref<AccentId>(initial.accent);
+  const customColor = ref<string>(initial.customColor);
+  const decorMode = ref<DecorMode>(initial.decor);
+  const isDecorAccent = ref<boolean>(initial.isDecorAccent);
+  const adaptivePalette = ref<ColorPalette | null>(adaptivePaletteCookie.value);
+  const today = ref<Date>(new Date());
 
-  const themeId = ref<ThemeId>(cookieThemeId.value);
-  const customColors = ref<Record<string, string>>(cookieCustomColors.value || {});
-  const isAdaptiveThemeEnabled = ref<boolean>(cookieIsAdaptive.value);
-  const adaptivePalette = ref<ColorPalette | null>(cookieAdaptivePalette.value);
-
-  const currentCustomPalette = computed<CustomPalette | null>(() => {
-    if (isAdaptiveThemeEnabled.value && adaptivePalette.value) {
-      const rawPrimary = hexToHsl(adaptivePalette.value.primary);
-      const rawSecondary = hexToHsl(adaptivePalette.value.secondary);
-
-      const isGreyscale = rawPrimary.s < 10;
-      const tunedPrimaryHsl = {
-        h: rawPrimary.h,
-        s: isGreyscale ? 0 : Math.max(60, Math.min(rawPrimary.s, 95)),
-        l: isGreyscale ? 85 : Math.max(54, Math.min(rawPrimary.l, 68))
-      };
-      const tunedPrimaryHex = hslToHex(tunedPrimaryHsl.h, tunedPrimaryHsl.s, tunedPrimaryHsl.l);
-
-      return {
-        primary: {
-          hex: tunedPrimaryHex,
-          ...tunedPrimaryHsl
-        },
-        secondary: {
-          hex: adaptivePalette.value.secondary,
-          ...rawSecondary
-        }
-      };
-    }
-    const hex = customColors.value[themeId.value] || DEFAULT_THEME_COLORS[themeId.value];
-    if (hex) {
-      const color = { hex, ...hexToHsl(hex) };
-      return { primary: color, secondary: color };
-    }
-    return null;
-  });
-
-  watch(themeId, (val) => {
-    cookieThemeId.value = val;
-    if (import.meta.client && currentCustomPalette.value) {
-      applyPaletteToDom(currentCustomPalette.value);
-    }
-  });
-
-  watch(
-    customColors,
-    (val) => {
-      cookieCustomColors.value = val;
-    },
-    { deep: true }
+  const activeDecor = computed<ActiveDecor>(() => resolveDecor(decorMode.value, today.value));
+  const hasDecorAccent = computed(() => isDecorAccent.value && activeDecor.value !== 'none');
+  const isAdaptiveThemeEnabled = computed(
+    () => accentId.value === 'cover' && !hasDecorAccent.value
   );
 
-  watch(isAdaptiveThemeEnabled, (val) => {
-    cookieIsAdaptive.value = val;
-    if (import.meta.client) {
-      if (currentCustomPalette.value) {
-        applyPaletteToDom(currentCustomPalette.value);
-      }
-      if (!val) {
-        clearAdaptiveStyles();
-      }
-    }
-  });
+  const appearance = computed<AppearanceSettings>(() => ({
+    theme: themeId.value,
+    layout: layoutId.value,
+    accent: accentId.value,
+    customColor: customColor.value,
+    decor: decorMode.value,
+    isDecorAccent: isDecorAccent.value
+  }));
 
-  watch(adaptivePalette, (val) => {
-    cookieAdaptivePalette.value = val;
-    if (isAdaptiveThemeEnabled.value && import.meta.client && currentCustomPalette.value) {
-      applyPaletteToDom(currentCustomPalette.value);
-    }
-  });
+  const accentTokens = computed(() =>
+    resolveAccent({
+      theme: themeId.value,
+      accent: accentId.value,
+      decor: hasDecorAccent.value ? activeDecor.value : 'none',
+      customColor: customColor.value,
+      coverColor: adaptivePalette.value?.primary ?? null
+    })
+  );
 
-  function applyThemeToDom(id: ThemeId) {
-    document.documentElement.setAttribute('data-theme', id);
-  }
-
-  function applyPaletteToDom(palette: CustomPalette) {
-    if (!import.meta.client) return;
-    const el = document.documentElement;
-
-    // Set primary color
-    el.style.setProperty('--color-primary-h', String(palette.primary.h));
-    el.style.setProperty('--color-primary-s', `${palette.primary.s}%`);
-    el.style.setProperty('--color-primary-l', `${palette.primary.l}%`);
-    el.style.setProperty('--color-primary-foreground', getContrastColor(palette.primary.hex));
-
-    if (isAdaptiveThemeEnabled.value) {
-      // Dynamic app-wide tinting based on primary color
-      const h = palette.primary.h;
-      // Backgrounds (deep dark)
-      el.style.setProperty('--color-bg', `hsl(${h} 20% 4%)`);
-      el.style.setProperty('--color-surface', `hsl(${h} 20% 8%)`);
-      el.style.setProperty('--color-surface-hover', `hsl(${h} 20% 12%)`);
-      el.style.setProperty('--color-surface-raised', `hsl(${h} 20% 16%)`);
-      el.style.setProperty('--color-surface-glass', `hsl(${h} 20% 8% / 0.78)`);
-      // Borders
-      el.style.setProperty('--color-border', `hsl(${h} 20% 16%)`);
-      el.style.setProperty('--color-border-hover', `hsl(${h} 20% 24%)`);
-      // Texts
-      el.style.setProperty('--color-text-primary', `hsl(${h} 10% 95%)`);
-      el.style.setProperty('--color-text-secondary', `hsl(${h} 15% 75%)`);
-      el.style.setProperty('--color-text-tertiary', `hsl(${h} 15% 55%)`);
-
-      // Gradients using secondary color
-      el.style.setProperty(
-        '--gradient-hero',
-        `linear-gradient(135deg, hsl(${palette.secondary.h} 30% 12%) 0%, hsl(${h} 20% 4%) 100%)`
-      );
-    } else {
-      clearAdaptiveStyles();
-    }
-  }
-
-  function clearAdaptiveStyles() {
-    if (!import.meta.client) return;
-    const el = document.documentElement;
-    const vars = [
-      '--color-bg',
-      '--color-surface',
-      '--color-surface-hover',
-      '--color-surface-raised',
-      '--color-surface-glass',
-      '--color-border',
-      '--color-border-hover',
-      '--color-text-primary',
-      '--color-text-secondary',
-      '--color-text-tertiary',
-      '--gradient-hero'
-    ];
-    vars.forEach((v) => el.style.removeProperty(v));
-  }
-
-  function setTheme(id: ThemeId) {
-    themeId.value = id;
-    if (import.meta.client) {
-      document.documentElement.classList.add('no-transition');
-      applyThemeToDom(id);
-      requestAnimationFrame(() => {
-        requestAnimationFrame(() => {
-          document.documentElement.classList.remove('no-transition');
-        });
-      });
-    }
-  }
-
-  function setCustomColor(hex: string) {
-    if (isAdaptiveThemeEnabled.value) {
-      isAdaptiveThemeEnabled.value = false;
-    }
-    customColors.value = {
-      ...customColors.value,
-      [themeId.value]: hex
+  const currentCustomPalette = computed<CustomPalette>(() => {
+    const { color } = accentTokens.value;
+    const secondary = isAdaptiveThemeEnabled.value
+      ? (adaptivePalette.value?.secondary ?? color)
+      : color;
+    return {
+      primary: { hex: color, ...hexToHsl(color) },
+      secondary: { hex: secondary, ...hexToHsl(secondary) }
     };
-    if (import.meta.client && currentCustomPalette.value)
-      applyPaletteToDom(currentCustomPalette.value);
-  }
+  });
 
-  function resetCustomColor() {
-    const { [themeId.value]: _removed, ...rest } = customColors.value;
-    customColors.value = rest;
-    if (import.meta.client) {
-      if (currentCustomPalette.value) {
-        applyPaletteToDom(currentCustomPalette.value);
-      } else {
-        const el = document.documentElement;
-        el.style.removeProperty('--color-primary-h');
-        el.style.removeProperty('--color-primary-s');
-        el.style.removeProperty('--color-primary-l');
-        clearAdaptiveStyles();
-      }
+  const cssVariables = computed<Record<string, string>>(() => {
+    const { h, s, l, hex } = currentCustomPalette.value.primary;
+    const { hero } = accentTokens.value;
+    return {
+      '--color-primary-h': String(h),
+      '--color-primary-s': `${s}%`,
+      '--color-primary-l': `${l}%`,
+      '--color-primary-foreground': getContrastColor(hex),
+      '--color-hero': hero,
+      '--color-hero-foreground': getContrastColor(hero)
+    };
+  });
+
+  const htmlAttributes = computed<Record<string, string>>(() => ({
+    'data-theme': themeId.value,
+    'data-layout': layoutId.value,
+    'data-decor': activeDecor.value
+  }));
+
+  watch(appearance, (value) => {
+    appearanceCookie.value = value;
+    applyToDom();
+  });
+
+  watch(adaptivePalette, (value) => {
+    adaptivePaletteCookie.value = value;
+    applyToDom();
+  });
+
+  function applyToDom(): void {
+    if (!import.meta.client) return;
+    const root = document.documentElement;
+    for (const [name, value] of Object.entries(htmlAttributes.value)) {
+      root.setAttribute(name, value);
+    }
+    for (const [name, value] of Object.entries(cssVariables.value)) {
+      root.style.setProperty(name, value);
     }
   }
 
-  function initialize() {
+  function setTheme(id: ThemeId): void {
+    themeId.value = id;
     if (!import.meta.client) return;
-    applyThemeToDom(themeId.value);
-    if (currentCustomPalette.value) applyPaletteToDom(currentCustomPalette.value);
+    const root = document.documentElement;
+    root.classList.add('no-transition');
+    applyToDom();
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => root.classList.remove('no-transition'));
+    });
+  }
+
+  function setLayout(id: LayoutId): void {
+    layoutId.value = id;
+  }
+
+  function setAccent(id: AccentId): void {
+    accentId.value = id;
+    isDecorAccent.value = false;
+  }
+
+  function setCustomColor(hex: string): void {
+    customColor.value = hex;
+    setAccent('custom');
+  }
+
+  function setDecor(mode: DecorMode): void {
+    decorMode.value = mode;
+    isDecorAccent.value = true;
+  }
+
+  function enableDecorAccent(): void {
+    isDecorAccent.value = true;
+  }
+
+  function applyAppearance(value: unknown): void {
+    const next = normalizeAppearance(value);
+    themeId.value = next.theme;
+    layoutId.value = next.layout;
+    accentId.value = next.accent;
+    customColor.value = next.customColor;
+    decorMode.value = next.decor;
+    isDecorAccent.value = next.isDecorAccent;
+  }
+
+  function initialize(): void {
+    today.value = new Date();
+    applyToDom();
   }
 
   return {
     themeId,
-    customColors,
-    currentCustomPalette,
-    isAdaptiveThemeEnabled,
+    layoutId,
+    accentId,
+    customColor,
+    decorMode,
+    isDecorAccent,
     adaptivePalette,
-    DEFAULT_THEME_COLORS,
+    today,
+    activeDecor,
+    hasDecorAccent,
+    isAdaptiveThemeEnabled,
+    appearance,
+    currentCustomPalette,
+    cssVariables,
+    htmlAttributes,
     setTheme,
+    setLayout,
+    setAccent,
     setCustomColor,
-    resetCustomColor,
+    setDecor,
+    enableDecorAccent,
+    applyAppearance,
     initialize
   };
 });

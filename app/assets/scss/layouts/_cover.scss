@@ -1,0 +1,24 @@
+[data-layout='cover'] {
+  --font-sans: 'Onest', ui-sans-serif, system-ui, sans-serif;
+  --font-heading: var(--font-sans);
+  --font-weight-heading: 800;
+
+  --radius-sm: 0.625rem;
+  --radius-md: 0.875rem;
+  --radius-lg: 1rem;
+  --radius-xl: 2rem;
+  --radius-control: 9999px;
+  --radius-play: 50%;
+
+  --heading-spacing: -0.025em;
+  --text-display: clamp(2.625rem, 6.4vw, 6rem);
+
+  --hero-background: var(--color-hero);
+  --hero-foreground: var(--color-hero-foreground);
+  --hero-muted: var(--color-hero-foreground);
+  --hero-button: var(--color-hero-foreground);
+  --hero-button-foreground: var(--color-hero);
+  --hero-padding: var(--space-8);
+  --shell-divider: transparent;
+  --row-divider: transparent;
+}

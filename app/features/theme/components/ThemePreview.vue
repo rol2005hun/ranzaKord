@@ -1,68 +1,79 @@
 <script setup lang="ts">
 import { getContrastColor } from '@/utils/color';
 
-import type { ThemeId, ThemePreviewPage } from '../types/theme.types';
+import { resolveAccent } from '../utils/accent';
+
+import type {
+  AccentId,
+  ActiveDecor,
+  LayoutId,
+  ThemeId,
+  ThemePreviewPage
+} from '../types/theme.types';
 
 interface Props {
   theme: ThemeId;
+  layout: LayoutId;
   page: ThemePreviewPage;
-  customColor?: string;
+  accent: AccentId;
+  decor?: ActiveDecor;
+  customColor: string;
+  coverColor?: string | null;
 }
 
-const props = withDefaults(defineProps<Props>(), { customColor: '' });
+const props = withDefaults(defineProps<Props>(), { decor: 'none', coverColor: null });
 
-const colorOverride = computed(() =>
-  props.customColor
-    ? {
-        '--color-primary': props.customColor,
-        '--color-primary-foreground': getContrastColor(props.customColor)
-      }
-    : undefined
-);
+const accentStyle = computed(() => {
+  const { color, hero } = resolveAccent(props);
+  return {
+    '--color-primary': color,
+    '--color-primary-foreground': getContrastColor(color),
+    '--color-hero': hero
+  };
+});
 </script>
 
 <template>
-  <div class="theme-preview" :data-theme="theme" :style="colorOverride" aria-hidden="true">
+  <div
+    class="theme-preview"
+    :class="[`theme-preview--${layout}`, `theme-preview--${decor}`]"
+    :data-theme="theme"
+    :style="accentStyle"
+    aria-hidden="true">
     <div class="theme-preview__sidebar">
-      <span class="theme-preview__logo" />
-      <span v-for="item in 3" :key="item" class="theme-preview__nav" />
+      <span v-for="item in 5" :key="item" class="theme-preview__nav" />
     </div>
 
     <div class="theme-preview__main">
-      <div class="theme-preview__search" />
-
-      <div v-if="page === 'home'" class="theme-preview__page">
-        <span class="theme-preview__heading" />
+      <template v-if="page === 'home'">
+        <span class="theme-preview__banner" />
         <div class="theme-preview__cards">
-          <div v-for="item in 3" :key="item" class="theme-preview__card">
-            <span class="theme-preview__cover" />
-            <span class="theme-preview__line" />
-            <span class="theme-preview__line theme-preview__line--muted" />
-          </div>
+          <span v-for="item in 8" :key="item" class="theme-preview__cover" />
         </div>
-      </div>
+      </template>
 
-      <div v-else-if="page === 'playlist'" class="theme-preview__page">
+      <template v-else-if="page === 'playlist'">
         <div class="theme-preview__hero">
           <span class="theme-preview__cover" />
-          <div class="theme-preview__lines">
-            <span class="theme-preview__heading" />
-            <span class="theme-preview__line theme-preview__line--muted" />
-          </div>
-          <span class="theme-preview__play" />
+          <span class="theme-preview__heading" />
         </div>
-        <div v-for="item in 3" :key="item" class="theme-preview__row">
+        <div v-for="item in 5" :key="item" class="theme-preview__row">
           <span class="theme-preview__thumb" />
           <span class="theme-preview__line" />
           <span class="theme-preview__line theme-preview__line--muted" />
         </div>
-      </div>
+      </template>
 
-      <div v-else class="theme-preview__page theme-preview__page--player">
+      <div v-else class="theme-preview__now">
         <span class="theme-preview__cover" />
         <span class="theme-preview__heading" />
         <span class="theme-preview__line theme-preview__line--muted" />
       </div>
+    </div>
+
+    <div v-if="layout === 'studio'" class="theme-preview__queue">
+      <span class="theme-preview__cover" />
+      <span v-for="item in 4" :key="item" class="theme-preview__line theme-preview__line--muted" />
     </div>
 
     <div class="theme-preview__player">
@@ -75,9 +86,11 @@ const colorOverride = computed(() =>
 
 <style scoped lang="scss">
 .theme-preview {
+  --preview-radius: 2px;
+  --preview-block: var(--color-border-hover);
+
   display: grid;
-  grid-template-rows: minmax(0, 1fr) 18%;
-  grid-template-columns: 12% minmax(0, 1fr);
+  grid-template: minmax(0, 1fr) 18% / 22% minmax(0, 1fr) auto;
   width: 100%;
   aspect-ratio: 16 / 10;
   overflow: hidden;
@@ -88,248 +101,217 @@ const colorOverride = computed(() =>
     flex-shrink: 0;
   }
 
+  &--cover {
+    --preview-radius: 4px;
+    grid-template-columns: 11% minmax(0, 1fr) auto;
+  }
+
+  &--walker {
+    --preview-radius: 0;
+  }
+
   &__sidebar {
     display: flex;
     flex-direction: column;
-    align-items: center;
-    gap: 6px;
-    padding-top: 8px;
-    border-right: 1px solid var(--color-border);
-    background: var(--color-surface);
+    gap: 7%;
+    padding: 12% 14%;
+    padding-block: 10px;
   }
 
-  &__logo {
-    width: 9px;
-    height: 9px;
-    margin-bottom: 3px;
-    border-radius: 50%;
-    background: var(--color-primary);
+  &--studio &__sidebar {
+    border-right: 1px solid var(--color-border);
   }
 
   &__nav {
-    width: 9px;
-    height: 3px;
-    border-radius: 2px;
-    background: var(--color-text-secondary);
-    opacity: 0.6;
+    height: 4px;
+    border-radius: var(--preview-radius);
+    background: var(--color-border-hover);
 
-    &:nth-child(2) {
-      background: var(--color-primary);
-      opacity: 1;
+    &:first-child {
+      background: var(--color-text-secondary);
     }
+  }
+
+  &--cover &__nav {
+    height: 7px;
+  }
+
+  &--walker &__nav:first-child {
+    background: #ffde00;
   }
 
   &__main {
     display: flex;
     flex-direction: column;
-    gap: 8px;
+    gap: 6px;
     min-width: 0;
-    padding: 7px 9px;
+    padding: 8px;
     overflow: hidden;
   }
 
-  &__search {
-    flex-shrink: 0;
-    width: 55%;
-    height: 8px;
-    border: 1px solid var(--color-border);
-    border-radius: 4px;
-    background: var(--color-surface);
-  }
-
-  &__page {
-    display: flex;
-    flex: 1;
-    flex-direction: column;
-    gap: 6px;
-    min-height: 0;
-
-    &--player {
-      align-items: center;
-      justify-content: center;
-      gap: 5px;
-
-      .theme-preview__cover {
-        width: 34%;
-      }
-    }
-  }
-
+  &__banner,
   &__heading {
-    width: 42%;
-    height: 6px;
-    border-radius: 3px;
+    width: 46%;
+    height: 8px;
+    border-radius: var(--preview-radius);
     background: var(--color-text-primary);
+  }
+
+  &--cover &__banner {
+    width: 100%;
+    height: 36%;
+    background: var(--color-hero);
+  }
+
+  &--christmas &__banner,
+  &--football &__banner,
+  &--walker &__banner {
+    width: 100%;
+    height: 36%;
+  }
+
+  &--christmas &__banner {
+    background: linear-gradient(transparent 76%, #ffffff 76%), #12392c;
+  }
+
+  &--football &__banner {
+    background: repeating-linear-gradient(90deg, #1f7a4b 0 12px, #1a6b41 12px 24px);
+  }
+
+  &--walker &__banner {
+    background: linear-gradient(115deg, #ffde00 58%, #1c1c1c 58%);
   }
 
   &__cards {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 6px;
-  }
-
-  &__card {
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-    padding: 4px;
-    border: 1px solid var(--color-border);
-    border-radius: 5px;
-    background: var(--color-surface);
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 5px;
   }
 
   &__cover {
     width: 100%;
     aspect-ratio: 1;
-    border-radius: 4px;
-    background: linear-gradient(135deg, var(--color-primary), var(--color-surface-raised));
-  }
-
-  &__line {
-    width: 80%;
-    height: 3px;
-    border-radius: 2px;
-    background: var(--color-text-primary);
-
-    &--muted {
-      width: 50%;
-      background: var(--color-text-secondary);
-      opacity: 0.7;
-    }
+    border-radius: var(--preview-radius);
+    background: var(--preview-block);
   }
 
   &__hero {
     display: flex;
-    align-items: center;
+    align-items: flex-end;
     gap: 6px;
+    padding: 4px;
+    border-radius: var(--preview-radius);
 
     .theme-preview__cover {
-      width: 26px;
+      width: 22%;
     }
   }
 
-  &__lines {
-    display: flex;
-    flex: 1;
-    flex-direction: column;
-    gap: 4px;
+  &--cover &__hero {
+    background: var(--color-hero);
+
+    .theme-preview__heading {
+      background: #ffffff;
+    }
   }
 
   &__row {
     display: flex;
     align-items: center;
-    gap: 6px;
+    gap: 5px;
+  }
 
-    .theme-preview__line {
-      width: 38%;
-
-      &--muted {
-        width: 14%;
-        margin-left: auto;
-      }
-    }
+  &--studio &__row {
+    padding-bottom: 3px;
+    border-bottom: 1px solid var(--color-border);
   }
 
   &__thumb {
-    width: 10px;
-    height: 10px;
+    width: 7px;
+    height: 7px;
+    border-radius: var(--preview-radius);
+    background: var(--preview-block);
+  }
+
+  &__line {
+    width: 34%;
+    height: 3px;
     border-radius: 2px;
-    background: var(--color-surface-raised);
-    box-shadow: inset 0 0 0 1px var(--color-border);
+    background: var(--color-text-primary);
+
+    &--muted {
+      width: 24%;
+      background: var(--color-text-secondary);
+      opacity: 0.6;
+    }
+  }
+
+  &__now {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    height: 100%;
+
+    .theme-preview__cover {
+      width: 34%;
+    }
+  }
+
+  &__queue {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    width: 34px;
+    padding: 8px 6px;
+    border-left: 1px solid var(--color-border);
+
+    .theme-preview__line {
+      width: 100%;
+    }
   }
 
   &__player {
-    display: flex;
+    position: relative;
     grid-column: 1 / -1;
+    display: flex;
     align-items: center;
-    gap: 8px;
+    gap: 6px;
     padding: 0 8px;
     border-top: 1px solid var(--color-border);
-    background: var(--color-surface);
+  }
+
+  &--christmas &__player {
+    border-top: 2px dotted #e0323c;
+  }
+
+  &--football &__player {
+    border-top-color: #2c8a57;
+    border-top-width: 2px;
+  }
+
+  &--walker &__player {
+    border-top-color: #ffde00;
+    border-top-width: 2px;
   }
 
   &__progress {
     flex: 1;
-    height: 3px;
-    border-radius: 2px;
-    background: linear-gradient(90deg, var(--color-primary) 40%, var(--color-surface-raised) 40%);
+    height: 2px;
+    background: linear-gradient(90deg, var(--color-primary) 40%, var(--color-border-hover) 40%);
   }
 
   &__play {
-    width: 12px;
-    height: 12px;
+    order: -1;
+    width: 9px;
+    height: 9px;
     border-radius: 50%;
-    background: var(--color-primary-foreground);
-    box-shadow: inset 0 0 0 4px var(--color-primary);
+    background: var(--color-primary);
   }
 
-  &[data-theme='walker'],
-  &[data-theme='walker'] * {
+  &--walker &__play {
     border-radius: 0;
-  }
-
-  &[data-theme='christmas'] {
-    .theme-preview__main {
-      background-image:
-        radial-gradient(circle, rgb(255 255 255 / 0.75) 1px, transparent 1.5px),
-        radial-gradient(circle, rgb(255 255 255 / 0.4) 1px, transparent 1.5px);
-      background-position:
-        6px 4px,
-        20px 17px;
-      background-size:
-        37px 31px,
-        29px 41px;
-    }
-
-    .theme-preview__player {
-      border-top: 2px solid var(--color-text-primary);
-    }
-  }
-
-  &[data-theme='future'] {
-    background:
-      radial-gradient(
-        ellipse 75% 65% at 15% 0%,
-        color-mix(in srgb, var(--color-primary) 32%, transparent),
-        transparent 70%
-      ),
-      radial-gradient(
-        ellipse 60% 55% at 95% 90%,
-        hsl(calc(var(--color-primary-h) + 52) 85% 55% / 0.24),
-        transparent 70%
-      ),
-      var(--color-bg);
-
-    .theme-preview__search {
-      align-self: center;
-      width: 45%;
-      background: rgb(255 255 255 / 0.05);
-    }
-
-    .theme-preview__nav:nth-child(2) {
-      box-shadow: 0 0 6px 1px var(--color-primary);
-    }
-
-    .theme-preview__card,
-    .theme-preview__hero {
-      border: 1px solid var(--future-glass-border-strong);
-      border-radius: 8px;
-      background: var(--future-card-bg);
-      box-shadow: var(--future-specular);
-    }
-
-    .theme-preview__hero {
-      padding: 5px;
-    }
-
-    .theme-preview__cover {
-      border-radius: 6px;
-      box-shadow: 0 0 10px color-mix(in srgb, var(--color-primary) 35%, transparent);
-    }
-
-    .theme-preview__progress {
-      box-shadow: 0 0 6px color-mix(in srgb, var(--color-primary) 40%, transparent);
-    }
   }
 }
 </style>

@@ -19,7 +19,7 @@ const { isAuthenticated, currentUser, logout } = useAuth();
               setTheme(($event.target as HTMLSelectElement).value as (typeof themes)[number]['id'])
             ">
             <option v-for="theme in themes" :key="theme.id" :value="theme.id">
-              {{ theme.label }}
+              {{ $t(`theme.themes.${theme.id}`) }}
             </option>
           </select>
 

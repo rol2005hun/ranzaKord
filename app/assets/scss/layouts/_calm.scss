@@ -1,0 +1,24 @@
+[data-layout='calm'] {
+  --font-sans: 'Geist', ui-sans-serif, system-ui, sans-serif;
+  --font-heading: var(--font-sans);
+  --font-weight-heading: 500;
+
+  --radius-sm: 0.25rem;
+  --radius-md: 0.25rem;
+  --radius-lg: 0.5rem;
+  --radius-xl: 0.5rem;
+  --radius-control: 9999px;
+  --radius-play: 50%;
+
+  --heading-spacing: -0.025em;
+  --text-display: clamp(2.5rem, 5vw, 4.5rem);
+
+  --hero-background: transparent;
+  --hero-foreground: var(--color-text-primary);
+  --hero-muted: var(--color-text-secondary);
+  --hero-button: var(--color-primary);
+  --hero-button-foreground: var(--color-primary-foreground);
+  --hero-padding: 0;
+  --shell-divider: transparent;
+  --row-divider: transparent;
+}

@@ -24,7 +24,9 @@
     "language": "Nyelv",
     "downloadApp": "Alkalmazás letöltése",
     "signOut": "Kijelentkezés",
-    "new": "Új"
+    "new": "Új",
+    "collapseMenu": "Menü összecsukása",
+    "expandMenu": "Menü kinyitása"
   },
   "downloadModal": {
     "title": "Alkalmazás letöltése & telepítése",

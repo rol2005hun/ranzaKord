@@ -28,23 +28,9 @@
   },
   "appearance": {
     "title": "Appearance",
-    "theme": {
-      "title": "Theme",
-      "description": "Choose the application's color theme."
-    },
     "language": {
       "title": "Language",
       "description": "Choose the application's interface language."
-    },
-    "adaptiveTheme": {
-      "title": "Adaptive Theme Color",
-      "description": "Dynamically match the primary color to the current album art."
-    },
-    "customColor": {
-      "title": "Custom Color",
-      "description": "Customize the primary color of the active theme.",
-      "reset": "Reset",
-      "hint": "Pick a custom color"
     },
     "visualizerStyle": {
       "title": "Visualizer Style",

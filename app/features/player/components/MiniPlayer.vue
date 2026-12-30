@@ -21,17 +21,8 @@ let primaryS = '0';
 
 function syncThemeColors() {
   if (!import.meta.client) return;
-  if (themeStore.currentCustomPalette) {
-    primaryH = String(themeStore.currentCustomPalette.primary.h);
-    primaryS = String(themeStore.currentCustomPalette.primary.s) + '%';
-  } else {
-    const raw = themeStore.DEFAULT_THEME_COLORS[themeStore.themeId] || '158 85% 65%';
-    const m = raw.match(/(\d+(?:\.\d+)?)\s+(\d+(?:\.\d+)?)%\s+(\d+(?:\.\d+)?)%/);
-    if (m) {
-      primaryH = m[1] || '0';
-      primaryS = (m[2] || '0') + '%';
-    }
-  }
+  primaryH = String(themeStore.currentCustomPalette.primary.h);
+  primaryS = `${themeStore.currentCustomPalette.primary.s}%`;
 }
 
 function handleResize() {

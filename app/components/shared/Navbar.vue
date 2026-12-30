@@ -238,8 +238,8 @@ function closeDropdown() {
   gap: var(--space-4);
   height: 4.5rem;
   padding: 0 var(--space-6);
-  background-color: var(--color-surface);
-  border-bottom: 1px solid var(--color-border);
+  background-color: var(--color-bg);
+  border-bottom: 1px solid var(--shell-divider);
   position: sticky;
   top: 0;
   z-index: var(--z-fixed, 100);

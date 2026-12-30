@@ -98,34 +98,22 @@ const isInAnyPlaylist = computed(() => playlistsStore.isTrackInAnyPlaylist(props
 .track-card {
   display: flex;
   flex-direction: column;
-  border-radius: var(--radius-lg);
-  background: var(--color-surface);
-  border: 1px solid var(--color-border);
   cursor: pointer;
-  overflow: hidden;
-  transition:
-    transform var(--transition-base),
-    border-color var(--transition-base),
-    box-shadow var(--transition-base);
 
   &:hover {
-    transform: translateY(-4px);
-    border-color: var(--color-border-focus);
-    box-shadow: var(--glow-primary, var(--shadow-lg));
-
     .track-card__overlay {
       opacity: 1;
     }
   }
 
-  &--active {
-    border-color: var(--color-primary);
-    box-shadow: var(--glow-primary, var(--shadow-md));
+  &--active .track-card__title {
+    color: var(--color-primary);
   }
 
   &__thumbnail {
     position: relative;
     aspect-ratio: 1;
+    border-radius: var(--radius-md);
     overflow: hidden;
     background: var(--color-surface-hover);
   }
@@ -196,7 +184,7 @@ const isInAnyPlaylist = computed(() => playlistsStore.isTrackInAnyPlaylist(props
 
     &:hover {
       background: var(--color-primary);
-      color: #fff;
+      color: var(--color-primary-foreground);
       transform: scale(1.1);
     }
   }
@@ -204,7 +192,7 @@ const isInAnyPlaylist = computed(() => playlistsStore.isTrackInAnyPlaylist(props
   &__play-btn {
     width: 44px;
     height: 44px;
-    border-radius: var(--radius-full);
+    border-radius: var(--radius-play);
     border: none;
     background: var(--color-primary);
     color: var(--color-primary-foreground);
@@ -232,7 +220,7 @@ const isInAnyPlaylist = computed(() => playlistsStore.isTrackInAnyPlaylist(props
   }
 
   &__info {
-    padding: var(--space-3);
+    padding: var(--space-3) 0 0;
     display: flex;
     flex-direction: column;
     gap: 2px;
@@ -240,7 +228,7 @@ const isInAnyPlaylist = computed(() => playlistsStore.isTrackInAnyPlaylist(props
 
   &__title {
     font-size: var(--text-sm);
-    font-weight: var(--font-weight-semibold);
+    font-weight: var(--font-weight-medium);
     color: var(--color-text-primary);
     white-space: nowrap;
     overflow: hidden;

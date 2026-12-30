@@ -39,7 +39,7 @@ function onCardClick() {
     :class="{ 'home-radio-card--active': isCurrentRadio }"
     @click="onCardClick">
     <div class="home-radio-card__cover-wrap">
-      <div class="home-radio-card__cover" :style="{ '--radio-accent': radio.color }">
+      <div class="home-radio-card__cover">
         <img
           v-if="radio.thumbnailUrl"
           :src="radio.thumbnailUrl"
@@ -79,32 +79,17 @@ function onCardClick() {
 .home-radio-card {
   display: flex;
   flex-direction: column;
-  padding: var(--space-4);
-  background: var(--color-surface);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-xl);
   cursor: pointer;
-  transition:
-    background var(--transition-fast),
-    transform var(--transition-fast),
-    box-shadow var(--transition-fast),
-    border-color var(--transition-fast);
 
   &:hover {
-    background: var(--color-surface-hover);
-    transform: translateY(-4px);
-    box-shadow: var(--shadow-lg);
-    border-color: var(--color-primary);
-
     .home-radio-card__play-btn {
       opacity: 1;
       transform: translateY(0);
     }
   }
 
-  &--active {
-    border-color: var(--color-primary);
-    background: var(--color-surface-hover);
+  &--active .home-radio-card__title {
+    color: var(--color-primary);
   }
 
   &__cover-wrap {
@@ -118,10 +103,9 @@ function onCardClick() {
     position: relative;
     width: 100%;
     height: 100%;
-    border-radius: var(--radius-lg);
+    border-radius: var(--radius-md);
     overflow: hidden;
     background: var(--color-surface-raised);
-    box-shadow: var(--shadow-md);
   }
 
   &__img {
@@ -151,17 +135,14 @@ function onCardClick() {
     padding: 3px 8px;
     background: rgba(0, 0, 0, 0.65);
     backdrop-filter: blur(8px);
-    border: 1px solid rgba(255, 255, 255, 0.15);
     border-radius: var(--radius-full);
     font-size: 10px;
     font-weight: var(--font-weight-bold);
     color: #ffffff;
-    letter-spacing: 0.08em;
   }
 
   &__badge-icon {
     font-size: 12px;
-    color: var(--radio-accent, var(--color-primary));
   }
 
   &__play-btn {
@@ -170,9 +151,10 @@ function onCardClick() {
     bottom: var(--space-3);
     width: 44px;
     height: 44px;
-    border-radius: var(--radius-full);
-    background: var(--radio-accent, var(--color-primary));
-    color: #ffffff;
+    border-radius: var(--radius-play);
+    background: var(--color-primary);
+    color: var(--color-primary-foreground);
+    --spinner-color: var(--color-primary-foreground);
     border: none;
     display: flex;
     align-items: center;
@@ -207,7 +189,9 @@ function onCardClick() {
 
   &__title {
     font-size: var(--text-sm);
-    font-weight: var(--font-weight-bold);
+    font-weight: var(--font-weight-medium);
+    letter-spacing: normal;
+    font-family: inherit;
     color: var(--color-text-primary);
     white-space: nowrap;
     overflow: hidden;

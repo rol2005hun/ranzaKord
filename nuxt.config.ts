@@ -58,8 +58,14 @@ export default defineNuxtConfig({
                   window.isPwa = true;
                   document.documentElement.classList.add('is-pwa');
                 }
-                var theme = document.cookie.match(/theme-id=([^;]+)/)?.[1] || 'dark';
-                document.documentElement.setAttribute('data-theme', theme);
+                var appearance = {};
+                try {
+                  appearance = JSON.parse(decodeURIComponent(document.cookie.match(/(?:^|; )appearance=([^;]+)/)?.[1] || '{}')) || {};
+                } catch (e) {}
+                var legacyTheme = document.cookie.match(/(?:^|; )theme-id=([^;]+)/)?.[1];
+                var isLegacyLight = legacyTheme === 'light' || legacyTheme === 'ocean' || legacyTheme === 'rose';
+                document.documentElement.setAttribute('data-theme', appearance.theme || (isLegacyLight ? 'light' : 'black'));
+                document.documentElement.setAttribute('data-layout', appearance.layout || 'calm');
                 
                 if (!window.crypto) window.crypto = {};
                 if (!window.crypto.randomUUID) {
@@ -80,6 +86,14 @@ export default defineNuxtConfig({
           `
         }
       ]
+    }
+  },
+
+  fonts: {
+    defaults: {
+      weights: ['400 900'],
+      styles: ['normal'],
+      subsets: ['latin', 'latin-ext']
     }
   },
 

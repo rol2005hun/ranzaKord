@@ -1,5 +1,7 @@
 import mongoose, { Schema, type Document, type Model } from 'mongoose';
 
+import type { UserAppearance } from '../types/user.types';
+
 export interface IUser extends Document {
   sub: string;
   name: string;
@@ -22,6 +24,7 @@ export interface IUser extends Document {
     isKaraoke?: boolean;
     isAudioReactiveLyrics?: boolean;
     isAdaptiveThemeEnabled?: boolean;
+    appearance?: UserAppearance;
     theme?: string;
     customColor?: string;
     customColors?: Record<string, string>;
@@ -73,6 +76,19 @@ const userSchema = new Schema<IUser>(
       isKaraoke: { type: Boolean },
       isAudioReactiveLyrics: { type: Boolean },
       isAdaptiveThemeEnabled: { type: Boolean },
+      appearance: {
+        type: new Schema<UserAppearance>(
+          {
+            theme: { type: String },
+            layout: { type: String },
+            accent: { type: String },
+            customColor: { type: String },
+            decor: { type: String },
+            isDecorAccent: { type: Boolean }
+          },
+          { _id: false }
+        )
+      },
       theme: { type: String },
       customColor: { type: String },
       customColors: { type: Map, of: String },

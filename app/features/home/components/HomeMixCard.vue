@@ -39,7 +39,7 @@ function onCardClick() {
     :class="{ 'home-mix-card--active': isCurrentMix }"
     @click="onCardClick">
     <div class="home-mix-card__cover-wrap">
-      <div class="home-mix-card__cover" :style="{ '--mix-accent': mix.color }">
+      <div class="home-mix-card__cover">
         <img
           v-if="mix.thumbnailUrl"
           :src="mix.thumbnailUrl"
@@ -49,10 +49,6 @@ function onCardClick() {
           decoding="async" />
         <div v-else class="home-mix-card__placeholder">
           <AppIcon name="ph:music-notes-duotone" />
-        </div>
-
-        <div class="home-mix-card__brand-strip">
-          <span class="home-mix-card__brand-tag">{{ mix.title }}</span>
         </div>
 
         <button
@@ -78,32 +74,17 @@ function onCardClick() {
 .home-mix-card {
   display: flex;
   flex-direction: column;
-  padding: var(--space-4);
-  background: var(--color-surface);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-xl);
   cursor: pointer;
-  transition:
-    background var(--transition-fast),
-    transform var(--transition-fast),
-    box-shadow var(--transition-fast),
-    border-color var(--transition-fast);
 
   &:hover {
-    background: var(--color-surface-hover);
-    transform: translateY(-4px);
-    box-shadow: var(--shadow-lg);
-    border-color: var(--color-primary);
-
     .home-mix-card__play-btn {
       opacity: 1;
       transform: translateY(0);
     }
   }
 
-  &--active {
-    border-color: var(--color-primary);
-    background: var(--color-surface-hover);
+  &--active .home-mix-card__title {
+    color: var(--color-primary);
   }
 
   &__cover-wrap {
@@ -117,10 +98,9 @@ function onCardClick() {
     position: relative;
     width: 100%;
     height: 100%;
-    border-radius: var(--radius-lg);
+    border-radius: var(--radius-md);
     overflow: hidden;
     background: var(--color-surface-raised);
-    box-shadow: var(--shadow-md);
   }
 
   &__img {
@@ -140,39 +120,16 @@ function onCardClick() {
     color: var(--color-text-muted);
   }
 
-  &__brand-strip {
-    position: absolute;
-    bottom: 0;
-    left: 0;
-    right: 0;
-    height: 32px;
-    background: linear-gradient(
-      to top,
-      var(--mix-accent, var(--color-primary)) 0%,
-      transparent 100%
-    );
-    display: flex;
-    align-items: flex-end;
-    padding: var(--space-2) var(--space-3);
-  }
-
-  &__brand-tag {
-    font-size: var(--text-xs);
-    font-weight: var(--font-weight-bold);
-    color: #ffffff;
-    text-shadow: 0 1px 3px rgba(0, 0, 0, 0.8);
-    letter-spacing: 0.05em;
-  }
-
   &__play-btn {
     position: absolute;
     right: var(--space-3);
     bottom: var(--space-3);
     width: 44px;
     height: 44px;
-    border-radius: var(--radius-full);
-    background: var(--mix-accent, var(--color-primary));
-    color: #ffffff;
+    border-radius: var(--radius-play);
+    background: var(--color-primary);
+    color: var(--color-primary-foreground);
+    --spinner-color: var(--color-primary-foreground);
     border: none;
     display: flex;
     align-items: center;
@@ -207,7 +164,9 @@ function onCardClick() {
 
   &__title {
     font-size: var(--text-sm);
-    font-weight: var(--font-weight-bold);
+    font-weight: var(--font-weight-medium);
+    letter-spacing: normal;
+    font-family: inherit;
     color: var(--color-text-primary);
     white-space: nowrap;
     overflow: hidden;

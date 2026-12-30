@@ -16,26 +16,13 @@ const handleError = () => {
   clearError({ redirect: '/' });
 };
 
-const themeDataAttr = computed(() => themeStore.themeId || 'dark');
-
-const customColorStyle = computed(() => {
-  const palette = themeStore.currentCustomPalette;
-  if (!palette) return '';
-  const cc = palette.primary;
-  return `html[data-theme] { --color-primary-h: ${cc.h}; --color-primary-s: ${cc.s}%; --color-primary-l: ${cc.l}%; }`;
-});
-
 useHead(() => ({
   htmlAttrs: {
-    'data-theme': themeDataAttr.value
-  },
-  style: [
-    {
-      textContent: customColorStyle.value,
-      innerHTML: customColorStyle.value,
-      id: 'theme-custom-color'
-    }
-  ]
+    ...themeStore.htmlAttributes,
+    style: Object.entries(themeStore.cssVariables)
+      .map(([name, value]) => `${name}: ${value}`)
+      .join('; ')
+  }
 }));
 
 const is404 = computed(() => props.error.status === 404 || props.error.statusCode === 404);

@@ -28,8 +28,7 @@ describe('settings-sync.client plugin', () => {
     authStore.setUser(null);
 
     const themeStore = useThemeStore();
-    themeStore.themeId = 'dark';
-    themeStore.customColors = {};
+    themeStore.themeId = 'black';
 
     const playerStore = usePlayerStore();
     playerStore.$patch({ crossfadeEnabled: false, eqEnabled: false });
@@ -69,7 +68,7 @@ describe('settings-sync.client plugin', () => {
       email: 'test@example.com',
       hasAccess: true,
       settings: {
-        theme: 'light',
+        appearance: { theme: 'light', layout: 'studio' },
         crossfadeEnabled: true,
         eqEnabled: true,
         isSlowedReverb: true,
@@ -81,6 +80,7 @@ describe('settings-sync.client plugin', () => {
     await nextTick();
 
     expect(themeStore.themeId).toBe('light');
+    expect(themeStore.layoutId).toBe('studio');
     expect(playerStore.crossfadeEnabled).toBe(true);
     expect(playerStore.eqEnabled).toBe(true);
     expect(playerStore.isSlowedReverb).toBe(true);
@@ -111,7 +111,7 @@ describe('settings-sync.client plugin', () => {
 
     const playerStore = usePlayerStore();
     playerStore.$patch({ isSlowedReverb: true });
-    themeStore.$patch({ themeId: 'ocean' });
+    themeStore.$patch({ themeId: 'graphite' });
 
     await nextTick();
 
@@ -125,7 +125,7 @@ describe('settings-sync.client plugin', () => {
       expect.objectContaining({
         method: 'PATCH',
         body: expect.objectContaining({
-          theme: 'ocean',
+          appearance: expect.objectContaining({ theme: 'graphite' }),
           isSlowedReverb: true
         })
       })

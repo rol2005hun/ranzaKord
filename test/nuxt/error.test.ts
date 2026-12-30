@@ -24,7 +24,7 @@ describe('error.vue', () => {
     vi.clearAllMocks();
     setActivePinia(createPinia());
     const themeStore = useThemeStore();
-    themeStore.themeId = 'dark';
+    themeStore.themeId = 'black';
   });
 
   const mountError = (statusCode: number, message?: string, stack?: string) => {

@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import type { SettingsTab, SettingsTabId } from '@/features/settings/types/settings.types';
+import type { SettingsTab } from '@/features/settings/types/settings.types';
 
 const authStore = useAuthStore();
 const layoutStore = useLayoutStore();
-const activeTab = ref<SettingsTabId>('account');
+const { settingsTab: activeTab } = storeToRefs(layoutStore);
 
 const tabs = computed<SettingsTab[]>(() => {
   const base: SettingsTab[] = [

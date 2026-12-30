@@ -6,8 +6,6 @@
   "cta": "Search Music",
   "featured": "Featured Tracks",
   "recentlyPlayed": "Recently Played",
-  "wcTitle": "WC 2026 Anthems",
-  "wcSubtitle": "Get ready for the tournament with the best hits!",
   "christmasTitle": "Christmas Melodies",
   "christmasSubtitle": "Get into the holiday spirit with Christmas hits!",
   "christmasFeatured": "Festive Holiday Hits",
@@ -23,5 +21,12 @@
   "andMore": "and more",
   "andOthers": "and others...",
   "scrollLeft": "Scroll left",
-  "scrollRight": "Scroll right"
+  "scrollRight": "Scroll right",
+  "footballTitle": "Stadium Anthems",
+  "footballSubtitle": "Get ready for the match with the best anthems.",
+  "footballFeatured": "Football anthems",
+  "walkerTitle": "Walker Selection",
+  "walkerSubtitle": "The most played tracks in one place.",
+  "walkerFeatured": "Most played",
+  "playSeason": "Play"
 }

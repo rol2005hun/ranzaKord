@@ -1,16 +1,62 @@
 {
-  "dark": "Sötét",
-  "light": "Világos",
-  "ocean": "Óceán",
-  "rose": "Rózsa",
-  "walker": "Walker",
-  "wc2026": "Foci VB 2026",
-  "christmas": "Karácsony",
-  "future": "Jövő",
+  "title": "Megjelenés",
+  "themes": {
+    "black": "Fekete",
+    "graphite": "Grafit",
+    "light": "Világos"
+  },
+  "layouts": {
+    "calm": {
+      "name": "Csend",
+      "description": "Kevés elem, nagy borítók"
+    },
+    "cover": {
+      "name": "Borító",
+      "description": "Színes fejléc, keskeny menü"
+    },
+    "studio": {
+      "name": "Stúdió",
+      "description": "Sűrű listák, várólista oldalt"
+    }
+  },
+  "decor": {
+    "auto": {
+      "name": "Automatikus",
+      "description": "A naptár szerint"
+    },
+    "christmas": {
+      "name": "Karácsony",
+      "description": "Dec. 1. és jan. 6. között"
+    },
+    "football": {
+      "name": "Foci",
+      "description": "Eb és vb idején"
+    },
+    "walker": {
+      "name": "Walker",
+      "description": "Bármikor bekapcsolható"
+    },
+    "none": {
+      "name": "Nincs",
+      "description": "Dísz nélkül"
+    }
+  },
+  "accents": {
+    "decor": "A díszhez illő",
+    "neutral": "Semleges",
+    "cover": "Az aktuális borítóból",
+    "coral": "Korall",
+    "blue": "Kék",
+    "green": "Zöld",
+    "custom": "Egyedi",
+    "pick": "Egyedi szín kiválasztása"
+  },
   "picker": {
     "preview": "Előnézet oldala",
-    "darkThemes": "Sötét témák",
-    "lightThemes": "Világos témák",
+    "layout": "Elrendezés",
+    "theme": "Téma",
+    "decor": "Szezonális dísz",
+    "accent": "Kiemelőszín",
     "pages": {
       "home": "Kezdőlap",
       "playlist": "Lejátszási lista",

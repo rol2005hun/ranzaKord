@@ -24,7 +24,9 @@
     "language": "Language",
     "downloadApp": "Download App",
     "signOut": "Sign out",
-    "new": "New"
+    "new": "New",
+    "collapseMenu": "Collapse menu",
+    "expandMenu": "Expand menu"
   },
   "downloadModal": {
     "title": "Download & Install App",

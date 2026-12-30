@@ -1,15 +1,10 @@
 <script setup lang="ts">
-const sidebarWidth = useCookie<number>('app-sidebar-width', {
-  default: () => 72
-});
+const layoutStore = useLayoutStore();
+const { sidebarWidth, isSidebarExpanded: isExpanded } = storeToRefs(layoutStore);
 
 const isDragging = ref(false);
 
-const MIN_WIDTH = 72; // 4.5rem
-const EXPANDED_MIN_WIDTH = 240; // 15rem
-const MAX_WIDTH = 600;
-
-function startDrag() {
+function startDrag(): void {
   isDragging.value = true;
   document.body.style.cursor = 'ew-resize';
   document.body.style.userSelect = 'none';
@@ -17,23 +12,11 @@ function startDrag() {
   window.addEventListener('mouseup', stopDrag);
 }
 
-function onDrag(e: MouseEvent) {
-  if (!isDragging.value) return;
-
-  const newWidth = e.clientX;
-
-  if (newWidth < 120) {
-    sidebarWidth.value = MIN_WIDTH;
-  } else if (newWidth >= 120 && newWidth < EXPANDED_MIN_WIDTH) {
-    sidebarWidth.value = EXPANDED_MIN_WIDTH;
-  } else if (newWidth > MAX_WIDTH) {
-    sidebarWidth.value = MAX_WIDTH;
-  } else {
-    sidebarWidth.value = newWidth;
-  }
+function onDrag(event: MouseEvent): void {
+  if (isDragging.value) layoutStore.setSidebarWidth(event.clientX);
 }
 
-function stopDrag() {
+function stopDrag(): void {
   isDragging.value = false;
   document.body.style.cursor = '';
   document.body.style.userSelect = '';
@@ -41,7 +24,6 @@ function stopDrag() {
   window.removeEventListener('mouseup', stopDrag);
 }
 
-const isExpanded = computed(() => sidebarWidth.value > MIN_WIDTH);
 provide('sidebarExpanded', isExpanded);
 </script>
 
@@ -61,6 +43,21 @@ provide('sidebarExpanded', isExpanded);
       <slot name="default" :is-expanded="isExpanded" />
     </nav>
 
+    <div class="app-sidebar__footer">
+      <slot name="footer" :is-expanded="isExpanded" />
+      <button
+        type="button"
+        class="app-sidebar-item app-sidebar__toggle"
+        :aria-label="$t(isExpanded ? 'core.nav.collapseMenu' : 'core.nav.expandMenu')"
+        :aria-expanded="isExpanded"
+        :data-tooltip="isExpanded ? '' : $t('core.nav.expandMenu')"
+        data-tooltip-position="right"
+        @click="layoutStore.toggleSidebar()">
+        <AppIcon name="ph:sidebar-simple" class="app-sidebar-item__icon" />
+        <span class="app-sidebar__text">{{ $t('core.nav.collapseMenu') }}</span>
+      </button>
+    </div>
+
     <div class="app-sidebar__resizer" @mousedown.prevent="startDrag"></div>
   </aside>
 </template>
@@ -70,8 +67,8 @@ provide('sidebarExpanded', isExpanded);
   width: 4.5rem;
   max-width: 4.5rem;
   flex-shrink: 0;
-  background-color: var(--color-surface);
-  border-right: 1px solid var(--color-border);
+  background-color: var(--color-bg);
+  border-right: 1px solid var(--shell-divider);
   display: flex;
   flex-direction: column;
   position: sticky;
@@ -159,10 +156,17 @@ provide('sidebarExpanded', isExpanded);
     width: 100%;
     height: 4.5rem;
     padding: 0 0 0 1.18rem;
-    border-bottom: 1px solid var(--color-border);
     display: flex;
     flex-direction: column;
     justify-content: center;
+  }
+
+  &__footer {
+    position: sticky;
+    bottom: 0;
+    width: 100%;
+    padding: var(--space-2) 0;
+    background-color: var(--color-bg);
   }
 
   &__header-top {
@@ -260,7 +264,8 @@ provide('sidebarExpanded', isExpanded);
       padding: 0;
     }
 
-    .app-sidebar__resizer {
+    .app-sidebar__resizer,
+    .app-sidebar__footer {
       display: none;
     }
   }
@@ -294,9 +299,8 @@ provide('sidebarExpanded', isExpanded);
   }
 
   &--active {
-    background-color: var(--color-primary-subtle);
+    background-color: var(--color-surface-raised);
     color: var(--color-text-primary);
-    font-weight: var(--font-weight-bold);
   }
 
   &__icon {

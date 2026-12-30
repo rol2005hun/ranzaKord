@@ -1,72 +1,157 @@
 <script setup lang="ts">
-import { THEME_OPTIONS } from '../composables/useTheme';
-import { useThemeStore } from '../stores/useThemeStore';
+import { ACCENT_IDS, ACCENT_SHADES, DECOR_MODES } from '../constants/appearance';
+import { resolveDecor } from '../utils/season';
 
-import type { ThemePreviewPage } from '../types/theme.types';
+import type { AccentId, DecorMode, ThemePreviewPage } from '../types/theme.types';
 
+import ThemeOptionCard from './ThemeOptionCard.vue';
 import ThemePreview from './ThemePreview.vue';
 
 const themeStore = useThemeStore();
+const { themes, layouts, setTheme, setLayout } = useTheme();
 
 const previewPages: ThemePreviewPage[] = ['home', 'playlist', 'player'];
 const previewPage = ref<ThemePreviewPage>('home');
 
-const themeGroups = [
-  { id: 'darkThemes', themes: THEME_OPTIONS.filter(({ dark }) => dark) },
-  { id: 'lightThemes', themes: THEME_OPTIONS.filter(({ dark }) => !dark) }
-];
+const customColorValue = computed({
+  get: () => themeStore.customColor,
+  set: (hex: string) => themeStore.setCustomColor(hex)
+});
+
+const previewDecor = computed(() => (themeStore.hasDecorAccent ? themeStore.activeDecor : 'none'));
+
+const previewAccent = computed(() => ({
+  accent: themeStore.accentId,
+  customColor: themeStore.customColor,
+  coverColor: themeStore.adaptivePalette?.primary ?? null
+}));
+
+function getSwatch(id: AccentId): string {
+  if (id === 'custom') return themeStore.customColor;
+  if (id === 'cover') return themeStore.adaptivePalette?.primary ?? 'transparent';
+  if (id === 'neutral') return 'var(--color-text-primary)';
+  return ACCENT_SHADES[id].dark;
+}
+
+function isAccentActive(id: AccentId): boolean {
+  return !themeStore.hasDecorAccent && themeStore.accentId === id;
+}
+
+function getDecor(mode: DecorMode) {
+  return resolveDecor(mode, themeStore.today);
+}
 </script>
 
 <template>
   <div class="theme-picker">
-    <div class="theme-picker__header">
-      <div>
-        <h3 class="theme-picker__title">{{ $t('settings.appearance.theme.title') }}</h3>
-        <p class="theme-picker__description">{{ $t('settings.appearance.theme.description') }}</p>
-      </div>
-      <div class="theme-picker__pages" role="group" :aria-label="$t('theme.picker.preview')">
-        <button
-          v-for="page in previewPages"
-          :key="page"
-          type="button"
-          class="theme-picker__page"
-          :class="{ 'theme-picker__page--active': previewPage === page }"
-          :aria-pressed="previewPage === page"
-          @click="previewPage = page">
-          {{ $t(`theme.picker.pages.${page}`) }}
-        </button>
-      </div>
+    <div class="theme-picker__pages" role="group" :aria-label="$t('theme.picker.preview')">
+      <span class="theme-picker__pages-label">{{ $t('theme.picker.preview') }}</span>
+      <button
+        v-for="page in previewPages"
+        :key="page"
+        type="button"
+        class="theme-picker__chip theme-picker__page"
+        :class="{ 'theme-picker__chip--active': previewPage === page }"
+        :aria-pressed="previewPage === page"
+        @click="previewPage = page">
+        {{ $t(`theme.picker.pages.${page}`) }}
+      </button>
     </div>
 
-    <fieldset v-for="group in themeGroups" :key="group.id" class="theme-picker__group">
-      <legend class="theme-picker__legend">{{ $t(`theme.picker.${group.id}`) }}</legend>
+    <fieldset class="theme-picker__group">
+      <legend class="theme-picker__legend">{{ $t('theme.picker.layout') }}</legend>
       <div class="theme-picker__grid">
-        <label
-          v-for="theme in group.themes"
+        <ThemeOptionCard
+          v-for="layout in layouts"
+          :key="layout.id"
+          name="app-layout"
+          :value="layout.id"
+          :label="$t(`theme.layouts.${layout.id}.name`)"
+          :description="$t(`theme.layouts.${layout.id}.description`)"
+          :checked="themeStore.layoutId === layout.id"
+          @select="setLayout(layout.id)">
+          <ThemePreview
+            :theme="themeStore.themeId"
+            :layout="layout.id"
+            :page="previewPage"
+            :decor="previewDecor"
+            v-bind="previewAccent" />
+        </ThemeOptionCard>
+      </div>
+    </fieldset>
+
+    <fieldset class="theme-picker__group">
+      <legend class="theme-picker__legend">{{ $t('theme.picker.theme') }}</legend>
+      <div class="theme-picker__grid">
+        <ThemeOptionCard
+          v-for="theme in themes"
           :key="theme.id"
-          class="theme-picker__option"
-          :class="{ 'theme-picker__option--active': themeStore.themeId === theme.id }">
-          <input
-            class="theme-picker__input"
-            type="radio"
-            name="app-theme"
-            :value="theme.id"
-            :checked="themeStore.themeId === theme.id"
-            @change="themeStore.setTheme(theme.id)" />
-          <span class="theme-picker__frame" :class="`theme-picker__frame--${theme.id}`">
-            <ThemePreview
-              :theme="theme.id"
-              :page="previewPage"
-              :custom-color="themeStore.customColors[theme.id]" />
-          </span>
-          <span class="theme-picker__name">
-            {{ $t(`theme.${theme.id}`) }}
-            <AppIcon
-              v-if="themeStore.themeId === theme.id"
-              name="ph:check-circle-fill"
-              class="theme-picker__check" />
-          </span>
-        </label>
+          name="app-theme"
+          :value="theme.id"
+          :label="$t(`theme.themes.${theme.id}`)"
+          :checked="themeStore.themeId === theme.id"
+          @select="setTheme(theme.id)">
+          <ThemePreview
+            :theme="theme.id"
+            :layout="themeStore.layoutId"
+            :page="previewPage"
+            :decor="previewDecor"
+            v-bind="previewAccent" />
+        </ThemeOptionCard>
+      </div>
+    </fieldset>
+
+    <fieldset class="theme-picker__group">
+      <legend class="theme-picker__legend">{{ $t('theme.picker.decor') }}</legend>
+      <div class="theme-picker__grid theme-picker__grid--decor">
+        <ThemeOptionCard
+          v-for="mode in DECOR_MODES"
+          :key="mode"
+          name="app-decor"
+          :value="mode"
+          :label="$t(`theme.decor.${mode}.name`)"
+          :description="$t(`theme.decor.${mode}.description`)"
+          :checked="themeStore.decorMode === mode"
+          @select="themeStore.setDecor(mode)">
+          <ThemePreview
+            :theme="themeStore.themeId"
+            :layout="themeStore.layoutId"
+            page="home"
+            :decor="getDecor(mode)"
+            v-bind="previewAccent" />
+        </ThemeOptionCard>
+      </div>
+    </fieldset>
+
+    <fieldset class="theme-picker__group">
+      <legend class="theme-picker__legend">{{ $t('theme.picker.accent') }}</legend>
+      <div class="theme-picker__chips">
+        <button
+          v-if="themeStore.activeDecor !== 'none'"
+          type="button"
+          class="theme-picker__chip"
+          :class="{ 'theme-picker__chip--active': themeStore.hasDecorAccent }"
+          :aria-pressed="themeStore.hasDecorAccent"
+          @click="themeStore.enableDecorAccent()">
+          {{ $t('theme.accents.decor') }}
+        </button>
+        <button
+          v-for="accent in ACCENT_IDS"
+          :key="accent"
+          type="button"
+          class="theme-picker__chip"
+          :class="{ 'theme-picker__chip--active': isAccentActive(accent) }"
+          :aria-pressed="isAccentActive(accent)"
+          @click="themeStore.setAccent(accent)">
+          <span class="theme-picker__swatch" :style="{ background: getSwatch(accent) }" />
+          {{ $t(`theme.accents.${accent}`) }}
+        </button>
+        <input
+          v-if="isAccentActive('custom')"
+          v-model="customColorValue"
+          type="color"
+          class="theme-picker__color"
+          :aria-label="$t('theme.accents.pick')" />
       </div>
     </fieldset>
   </div>
@@ -76,144 +161,103 @@ const themeGroups = [
 .theme-picker {
   display: flex;
   flex-direction: column;
-  gap: var(--space-5);
-  padding: var(--space-6);
+  gap: var(--space-8);
 
-  @media (max-width: 600px) {
-    padding: var(--space-4);
-  }
-
-  &__header {
+  &__pages,
+  &__chips {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    justify-content: space-between;
-    gap: var(--space-4);
+    gap: var(--space-2);
   }
 
-  &__title {
-    margin: 0 0 var(--space-1);
-    font-size: var(--text-base);
-    font-weight: var(--font-weight-semibold);
-    color: var(--color-text-primary);
-  }
-
-  &__description {
-    margin: 0;
+  &__pages-label {
+    margin-right: var(--space-2);
     font-size: var(--text-sm);
     color: var(--color-text-secondary);
-  }
-
-  &__pages {
-    display: flex;
-    gap: 2px;
-    padding: 3px;
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-lg);
-    background: var(--color-bg);
-  }
-
-  &__page {
-    padding: var(--space-1) var(--space-3);
-    border: none;
-    border-radius: var(--radius-md);
-    background: transparent;
-    color: var(--color-text-secondary);
-    font-size: var(--text-sm);
-    font-weight: var(--font-weight-medium);
-    cursor: pointer;
-
-    &:hover {
-      color: var(--color-text-primary);
-    }
-
-    &--active {
-      background: var(--color-surface-raised);
-      color: var(--color-text-primary);
-    }
   }
 
   &__group {
     min-width: 0;
     margin: 0;
     padding: 0;
-    border: none;
+    border: 0;
   }
 
   &__legend {
     margin-bottom: var(--space-3);
     padding: 0;
-    font-size: var(--text-sm);
-    color: var(--color-text-secondary);
+    font-family: var(--font-heading);
+    font-size: var(--text-lg);
+    font-weight: var(--font-weight-heading);
+    color: var(--color-text-primary);
   }
 
   &__grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
-    gap: var(--space-4);
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--space-3);
 
-    @media (max-width: 600px) {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: var(--space-3);
+    &--decor {
+      grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
     }
   }
 
-  &__option {
-    position: relative;
-    display: flex;
-    flex-direction: column;
+  &__chip {
+    display: inline-flex;
+    align-items: center;
     gap: var(--space-2);
-    min-width: 0;
+    min-height: 40px;
+    padding: 0 var(--space-4);
+    border: 0;
+    border-radius: var(--radius-control);
+    background: var(--color-surface-hover);
+    color: var(--color-text-primary);
+    font: inherit;
+    font-size: var(--text-sm);
+    font-weight: var(--font-weight-medium);
+    cursor: pointer;
+
+    &:hover {
+      background: var(--color-surface-raised);
+    }
+
+    &--active,
+    &--active:hover {
+      background: var(--color-text-primary);
+      color: var(--color-bg);
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--color-text-primary);
+      outline-offset: 2px;
+    }
+  }
+
+  &__swatch {
+    width: 16px;
+    height: 16px;
+    border: 1px solid var(--color-neutral);
+    border-radius: 50%;
+  }
+
+  &__color {
+    width: 40px;
+    height: 40px;
+    padding: 0;
+    border: 0;
+    background: none;
     cursor: pointer;
   }
 
-  &__input {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    opacity: 0;
-  }
-
-  &__frame {
-    display: block;
-    overflow: hidden;
-    border-radius: 12px;
-    box-shadow: 0 0 0 1px var(--color-border);
-    transition: box-shadow var(--transition-fast);
-
-    &--walker {
-      border-radius: 0;
+  @media (max-width: 600px) {
+    &__grid {
+      gap: var(--space-2);
     }
-  }
 
-  &__option:hover &__frame {
-    box-shadow: 0 0 0 2px var(--color-border-hover);
-  }
-
-  &__option--active &__frame,
-  &__option--active:hover &__frame {
-    box-shadow: 0 0 0 2px var(--color-primary);
-  }
-
-  &__input:focus-visible + &__frame {
-    outline: 2px solid var(--color-text-primary);
-    outline-offset: 4px;
-  }
-
-  &__name {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    min-height: 1.25rem;
-    font-size: var(--text-sm);
-    font-weight: var(--font-weight-medium);
-    color: var(--color-text-primary);
-  }
-
-  &__check {
-    flex-shrink: 0;
-    font-size: var(--text-lg);
-    color: var(--color-primary);
+    &__grid--decor {
+      grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+    }
   }
 }
 </style>

@@ -273,16 +273,18 @@ function onVolumeInput(event: Event) {
       <div class="player-bar__left">
         <div class="player-bar__track-trigger" @click="onTrackTriggerClick">
           <ClientOnly>
-            <div class="player-bar__artwork">
-              <img
-                v-if="displayTrack?.thumbnailUrl || displayTrack?.videoId"
-                :src="
-                  displayTrack.thumbnailUrl ||
-                  `https://i.ytimg.com/vi/${displayTrack.videoId}/hqdefault.jpg`
-                "
-                :alt="displayTrack?.title"
-                class="player-bar__img" />
-              <AppIcon v-else name="ph:music-notes-simple" class="player-bar__img-placeholder" />
+            <div class="player-bar__artwork-frame">
+              <div class="player-bar__artwork">
+                <img
+                  v-if="displayTrack?.thumbnailUrl || displayTrack?.videoId"
+                  :src="
+                    displayTrack.thumbnailUrl ||
+                    `https://i.ytimg.com/vi/${displayTrack.videoId}/hqdefault.jpg`
+                  "
+                  :alt="displayTrack?.title"
+                  class="player-bar__img" />
+                <AppIcon v-else name="ph:music-notes-simple" class="player-bar__img-placeholder" />
+              </div>
             </div>
             <template #fallback>
               <div class="player-bar__artwork">
@@ -831,7 +833,7 @@ function onVolumeInput(event: Event) {
   align-items: center;
   gap: var(--space-4);
   padding: 0 var(--space-6);
-  background: var(--color-surface);
+  background: var(--color-bg);
   border-top: 1px solid var(--color-border);
   height: var(--player-height, 90px);
 
@@ -879,6 +881,11 @@ function onVolumeInput(event: Event) {
     display: flex;
     align-items: center;
     gap: var(--space-2);
+  }
+
+  &__artwork-frame {
+    position: relative;
+    flex-shrink: 0;
   }
 
   &__artwork {
@@ -1070,24 +1077,22 @@ function onVolumeInput(event: Event) {
       width: 40px;
       height: 40px;
       font-size: var(--text-xl);
-      background: var(--color-text-primary);
-      color: var(--color-bg);
-      --spinner-color: var(--color-bg);
-      border-radius: var(--radius-full);
+      background: var(--color-primary);
+      color: var(--color-primary-foreground);
+      --spinner-color: var(--color-primary-foreground);
+      border-radius: var(--radius-play);
       flex-shrink: 0;
       transition:
         background-color var(--transition-fast),
         filter var(--transition-fast);
 
       :deep(.spinner) {
-        color: var(--color-bg);
+        color: var(--color-primary-foreground);
       }
 
       &:hover:not(:disabled) {
-        background: var(--color-text-primary);
-        filter: brightness(0.9);
-        color: var(--color-bg);
-        --spinner-color: var(--color-bg);
+        background: var(--color-primary-hover);
+        color: var(--color-primary-foreground);
       }
     }
   }
@@ -1143,6 +1148,7 @@ function onVolumeInput(event: Event) {
     -webkit-appearance: none;
     appearance: none;
     height: 4px;
+    margin: 0;
     border-radius: var(--radius-full);
     background: var(--color-surface-hover);
     outline: none;
@@ -1391,7 +1397,7 @@ function onVolumeInput(event: Event) {
       justify-content: center;
       width: 40px;
       height: 40px;
-      border-radius: 50%;
+      border-radius: var(--radius-play);
       border: none;
       background: var(--color-primary);
       color: var(--color-primary-foreground);

@@ -619,8 +619,6 @@ onMounted(() => {
     font-weight: var(--font-weight-semibold);
     line-height: 1;
     border-bottom: 1px solid var(--color-border);
-    text-transform: uppercase;
-    letter-spacing: 0.08em;
     flex-shrink: 0;
   }
 
@@ -694,6 +692,8 @@ onMounted(() => {
   }
 
   &__track {
+    background: linear-gradient(var(--row-divider), var(--row-divider)) bottom center /
+      calc(100% - var(--space-8)) 1px no-repeat;
     display: grid;
     align-items: center;
     margin: 0 var(--space-2);

@@ -1,3 +1,5 @@
+import type { SettingsTabId } from '@/features/settings/types/settings.types';
+import type { SidebarPreset } from '@/features/theme/types/theme.types';
 import type { SidebarMode } from '@/features/player/types/sidebar.types';
 import type {
   VisualizerStyle,
@@ -8,6 +10,10 @@ import type {
 const RIGHT_SIDEBAR_DEFAULT_WIDTH = 300;
 const RIGHT_SIDEBAR_MIN_WIDTH = 220;
 const RIGHT_SIDEBAR_MAX_PERCENT = 0.3;
+const SIDEBAR_RAIL_WIDTH = 72;
+const SIDEBAR_WIDE_WIDTH = 240;
+const SIDEBAR_MAX_WIDTH = 600;
+const SIDEBAR_SNAP_WIDTH = 120;
 
 export const useLayoutStore = defineStore(
   'layout',
@@ -28,7 +34,40 @@ export const useLayoutStore = defineStore(
       { debounce: 500 }
     );
 
+    const sidebarCookie = useCookie<number | null>('app-sidebar-width', { maxAge: 31536000 });
+    const sidebarWidth = ref<number>(Number(sidebarCookie.value) || SIDEBAR_WIDE_WIDTH);
+    const isSidebarExpanded = computed(() => sidebarWidth.value > SIDEBAR_RAIL_WIDTH);
+
+    watchDebounced(
+      sidebarWidth,
+      (value) => {
+        sidebarCookie.value = value;
+      },
+      { debounce: 200 }
+    );
+
+    function setSidebarWidth(width: number) {
+      sidebarWidth.value =
+        width < SIDEBAR_SNAP_WIDTH
+          ? SIDEBAR_RAIL_WIDTH
+          : Math.min(Math.max(width, SIDEBAR_WIDE_WIDTH), SIDEBAR_MAX_WIDTH);
+    }
+
+    function setSidebarPreset(preset: SidebarPreset) {
+      sidebarWidth.value = preset === 'rail' ? SIDEBAR_RAIL_WIDTH : SIDEBAR_WIDE_WIDTH;
+    }
+
+    function toggleSidebar() {
+      setSidebarPreset(isSidebarExpanded.value ? 'rail' : 'wide');
+    }
+
+    function applyLayoutPreset(sidebar: SidebarPreset, isQueuePanelOpen: boolean) {
+      setSidebarPreset(sidebar);
+      isRightSidebarOpen.value = isQueuePanelOpen;
+    }
+
     const isSettingsOpen = ref(false);
+    const settingsTab = ref<SettingsTabId>('account');
 
     const visualizerStyle = ref<VisualizerStyle>('circle');
     const isMinimalistView = ref(false);
@@ -69,7 +108,8 @@ export const useLayoutStore = defineStore(
       isSettingsOpen.value = !isSettingsOpen.value;
     }
 
-    function openSettings() {
+    function openSettings(tab?: SettingsTabId) {
+      if (tab) settingsTab.value = tab;
       isSettingsOpen.value = true;
     }
 
@@ -156,10 +196,17 @@ export const useLayoutStore = defineStore(
     }
 
     return {
+      sidebarWidth,
+      isSidebarExpanded,
+      setSidebarWidth,
+      setSidebarPreset,
+      toggleSidebar,
+      applyLayoutPreset,
       isRightSidebarOpen,
       rightSidebarMode,
       rightSidebarWidth,
       isSettingsOpen,
+      settingsTab,
       visualizerStyle,
       isMinimalistView,
       isMinimalistControlsHidden,

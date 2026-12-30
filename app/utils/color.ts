@@ -101,3 +101,27 @@ export function getContrastColor(hex: string): string {
 
   return contrastBlack > contrastWhite ? '#000000' : '#ffffff';
 }
+
+function getHexLuminance(hex: string): number {
+  const result = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex);
+  if (!result) return 0;
+  const [, r = '0', g = '0', b = '0'] = result;
+  return getLuminance(parseInt(r, 16), parseInt(g, 16), parseInt(b, 16));
+}
+
+export function getContrastRatio(first: string, second: string): number {
+  const a = getHexLuminance(first);
+  const b = getHexLuminance(second);
+  return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+}
+
+export function ensureContrast(hex: string, background: string, ratio = 4.5): string {
+  if (getContrastRatio(hex, background) >= ratio) return hex;
+  const { h, s, l } = hexToHsl(hex);
+  const step = getHexLuminance(background) > 0.18 ? -1 : 1;
+  for (let lightness = l; lightness >= 0 && lightness <= 100; lightness += step) {
+    const candidate = hslToHex(h, s, lightness);
+    if (getContrastRatio(candidate, background) >= ratio) return candidate;
+  }
+  return step > 0 ? '#ffffff' : '#000000';
+}

@@ -4,6 +4,7 @@ import HomeHero from '../../app/features/home/components/HomeHero.vue';
 import { createPinia, setActivePinia } from 'pinia';
 import { mockNuxtImport } from '@nuxt/test-utils/runtime';
 import { ref } from 'vue';
+import { useThemeStore } from '../../app/features/theme/stores/useThemeStore';
 
 mockNuxtImport('useI18n', () => {
   return () => ({
@@ -38,6 +39,7 @@ mockNuxtImport('useCookie', () => {
 describe('HomeHero', () => {
   beforeEach(() => {
     setActivePinia(createPinia());
+    useThemeStore().setDecor('none');
     mockData.value = null;
     mockPending.value = true;
   });

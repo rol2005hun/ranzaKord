@@ -1,14 +1,16 @@
 @use 'reset';
 @use 'variables';
 @use 'skeleton';
+@use 'themes/black';
+@use 'themes/graphite';
 @use 'themes/light';
-@use 'themes/dark';
-@use 'themes/ocean';
-@use 'themes/rose';
-@use 'themes/walker';
-@use 'themes/wc2026';
-@use 'themes/christmas';
-@use 'themes/future';
+@use 'themes/accent';
+@use 'layouts/calm';
+@use 'layouts/cover';
+@use 'layouts/studio';
+@use 'decor/christmas';
+@use 'decor/football';
+@use 'decor/walker';
 
 :root {
   --titlebar-height: 0px;
@@ -117,12 +119,18 @@ body.has-open-modal {
   }
 }
 
-/* Global Range Slider Baseline */
+h1,
+h2,
+h3 {
+  font-family: var(--font-heading);
+  letter-spacing: var(--heading-spacing);
+}
+
 input[type='range'] {
-  --thumb-offset-y: -4px;
+  --thumb-width: var(--thumb-size, 12px);
+  --thumb-radius: calc(var(--thumb-width) / 2);
+  --thumb-offset-y: calc(2px - var(--thumb-radius));
   --thumb-offset-x: 0px;
-  --thumb-width: 12px;
-  --thumb-radius: 6px;
   -webkit-appearance: none;
   appearance: none;
   background: transparent;
@@ -131,10 +139,10 @@ input[type='range'] {
   &::-webkit-slider-thumb {
     -webkit-appearance: none;
     appearance: none;
-    width: 12px;
-    height: 12px;
+    width: var(--thumb-width);
+    height: var(--thumb-width);
     border-radius: 50%;
-    background: var(--color-text-primary);
+    background: var(--thumb-image, var(--color-text-primary));
     margin-top: var(--thumb-offset-y) !important;
     margin-left: var(--thumb-offset-x) !important;
     transition: transform var(--transition-fast, 0.2s);

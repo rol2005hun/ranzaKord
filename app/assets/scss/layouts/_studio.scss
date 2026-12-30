@@ -1,0 +1,24 @@
+[data-layout='studio'] {
+  --font-sans: 'Instrument Sans', ui-sans-serif, system-ui, sans-serif;
+  --font-heading: var(--font-sans);
+  --font-weight-heading: 600;
+
+  --radius-sm: 0.3rem;
+  --radius-md: 0.375rem;
+  --radius-lg: 0.375rem;
+  --radius-xl: 0.5rem;
+  --radius-control: 0.5rem;
+  --radius-play: 50%;
+
+  --heading-spacing: -0.025em;
+  --text-display: clamp(2.25rem, 3.4vw, 3rem);
+
+  --hero-background: transparent;
+  --hero-foreground: var(--color-text-primary);
+  --hero-muted: var(--color-text-secondary);
+  --hero-button: var(--color-primary);
+  --hero-button-foreground: var(--color-primary-foreground);
+  --hero-padding: 0;
+  --shell-divider: var(--color-border);
+  --row-divider: var(--color-border);
+}

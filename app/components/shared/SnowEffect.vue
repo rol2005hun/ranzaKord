@@ -6,6 +6,10 @@ let animationFrameId: number | null = null;
 const snowflakes: Snowflake[] = [];
 const SNOWFLAKE_COUNT = 45;
 
+const themeStore = useThemeStore();
+const prefersReducedMotion = usePreferredReducedMotion();
+const snowColor = computed(() => (themeStore.themeId === 'light' ? '143 176 201' : '255 255 255'));
+
 function createSnowflake(width: number, height: number, initialY = false): Snowflake {
   return {
     x: Math.random() * width,
@@ -13,7 +17,7 @@ function createSnowflake(width: number, height: number, initialY = false): Snowf
     radius: Math.random() * 2.2 + 1.2,
     speedY: Math.random() * 0.9 + 0.5,
     speedX: Math.random() * 0.5 - 0.25,
-    opacity: Math.random() * 0.55 + 0.35,
+    opacity: Math.random() * 0.35 + 0.15,
     phase: Math.random() * Math.PI * 2,
     phaseSpeed: Math.random() * 0.02 + 0.01
   };
@@ -54,9 +58,7 @@ function updateAndDraw(ctx: CanvasRenderingContext2D, width: number, height: num
 
     ctx.beginPath();
     ctx.arc(flake.x, flake.y, flake.radius, 0, Math.PI * 2);
-    ctx.fillStyle = `rgba(255, 255, 255, ${flake.opacity})`;
-    ctx.shadowBlur = 4;
-    ctx.shadowColor = 'rgba(255, 255, 255, 0.8)';
+    ctx.fillStyle = `rgb(${snowColor.value} / ${flake.opacity})`;
     ctx.fill();
   }
 }
@@ -68,7 +70,9 @@ function animate() {
   if (ctx) {
     updateAndDraw(ctx, canvas.width, canvas.height);
   }
-  animationFrameId = requestAnimationFrame(animate);
+  if (prefersReducedMotion.value !== 'reduce') {
+    animationFrameId = requestAnimationFrame(animate);
+  }
 }
 
 onMounted(() => {
