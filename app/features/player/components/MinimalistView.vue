@@ -1489,7 +1489,7 @@ function scrollToInsights() {
     color: white;
     width: 48px;
     height: 48px;
-    border-radius: 50%;
+    border-radius: var(--radius-play);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -1535,7 +1535,7 @@ function scrollToInsights() {
     color: white;
     width: 48px;
     height: 48px;
-    border-radius: 50%;
+    border-radius: var(--radius-play);
     display: flex;
     align-items: center;
     justify-content: center;

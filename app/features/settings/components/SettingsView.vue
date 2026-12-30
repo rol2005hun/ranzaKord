@@ -195,7 +195,7 @@ watch(tabs, () => measure(), { flush: 'post' });
     width: 32px;
     height: 32px;
     border: 1px solid var(--color-border);
-    border-radius: 50%;
+    border-radius: var(--radius-play);
     background: var(--color-surface);
     color: var(--color-text-primary);
     cursor: pointer;

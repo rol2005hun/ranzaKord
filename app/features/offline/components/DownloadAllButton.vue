@@ -107,7 +107,7 @@ onBeforeUnmount(() => {
     height: 48px;
     padding: 0;
     border: 0;
-    border-radius: 50%;
+    border-radius: var(--radius-play);
     background: transparent;
     color: var(--color-text-secondary);
     font-size: 1.5rem;

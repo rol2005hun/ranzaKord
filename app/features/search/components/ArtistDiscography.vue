@@ -140,7 +140,7 @@ onBeforeUnmount(() => {
   &__nav-btn {
     width: 32px;
     height: 32px;
-    border-radius: 50%;
+    border-radius: var(--radius-play);
     border: 1px solid var(--color-border);
     background: var(--color-surface);
     color: var(--color-text-primary);
@@ -242,7 +242,7 @@ onBeforeUnmount(() => {
   &__play-btn {
     width: 44px;
     height: 44px;
-    border-radius: 50%;
+    border-radius: var(--radius-play);
     border: none;
     background: hsl(var(--color-primary-h) var(--color-primary-s) var(--color-primary-l));
     color: var(--color-primary-foreground);

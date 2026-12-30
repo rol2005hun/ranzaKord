@@ -18,8 +18,9 @@ const waveHeights = [
 <template>
   <svg
     class="season-art"
+    :class="`season-art--${decor}`"
     viewBox="0 0 460 200"
-    preserveAspectRatio="xMinYMax slice"
+    preserveAspectRatio="xMidYMax slice"
     aria-hidden="true">
     <template v-if="decor === 'christmas'">
       <circle cx="372" cy="52" r="24" fill="#f3ead2" />
@@ -62,11 +63,10 @@ const waveHeights = [
     </template>
 
     <template v-else>
-      <path d="M120 0h340v200H0z" fill="#0a0a0a" />
       <rect
         v-for="(height, index) in waveHeights"
         :key="index"
-        :x="100 + index * 6.2"
+        :x="126 + index * 6.2"
         :y="100 - height * 1.25"
         width="3.8"
         :height="height * 2.5"
@@ -80,5 +80,17 @@ const waveHeights = [
   display: block;
   width: 100%;
   height: 100%;
+
+  &--walker {
+    background: #0a0a0a;
+    clip-path: polygon(20% 0, 100% 0, 100% 100%, 0 100%);
+    transform: scale(1.02);
+  }
+}
+
+@container page (max-width: 560px) {
+  .season-art--walker {
+    clip-path: none;
+  }
 }
 </style>

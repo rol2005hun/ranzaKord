@@ -315,7 +315,7 @@ function onShuffleAlbum(): void {
   &__action-btn {
     width: 48px;
     height: 48px;
-    border-radius: 50%;
+    border-radius: var(--radius-play);
     background: transparent;
     color: var(--color-text-secondary);
     border: none;

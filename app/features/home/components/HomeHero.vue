@@ -533,7 +533,7 @@ function onPlayRadio(radio: RecommendedRadio) {
 
   &__hero {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 460px);
+    grid-template-columns: minmax(min-content, 1fr) minmax(0, min(460px, 46%));
     min-height: 200px;
     margin-bottom: var(--space-8);
     overflow: hidden;
@@ -760,7 +760,7 @@ function onPlayRadio(radio: RecommendedRadio) {
   }
 }
 
-@container page (max-width: 700px) {
+@container page (max-width: 560px) {
   .home-dashboard {
     &__hero {
       grid-template-columns: minmax(0, 1fr);
@@ -768,7 +768,8 @@ function onPlayRadio(radio: RecommendedRadio) {
 
     &__season-art {
       order: -1;
-      height: 150px;
+      height: auto;
+      aspect-ratio: 460 / 196;
     }
 
     &__hero-content {

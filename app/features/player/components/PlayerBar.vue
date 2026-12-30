@@ -1815,7 +1815,7 @@ function onVolumeInput(event: Event) {
   &__ctrl {
     width: 44px;
     height: 44px;
-    border-radius: 50%;
+    border-radius: var(--radius-play);
     border: none;
     background: transparent;
     color: var(--color-text-primary);

@@ -5,9 +5,11 @@ const canvasRef = ref<HTMLCanvasElement | null>(null);
 let animationFrameId: number | null = null;
 const snowflakes: Snowflake[] = [];
 const SNOWFLAKE_COUNT = 45;
+const BASE_FRAME_MS = 1000 / 60;
+const MAX_FRAME_STEP = 3;
+let lastFrameAt = 0;
 
 const themeStore = useThemeStore();
-const prefersReducedMotion = usePreferredReducedMotion();
 const snowColor = computed(() => (themeStore.themeId === 'light' ? '143 176 201' : '255 255 255'));
 
 function createSnowflake(width: number, height: number, initialY = false): Snowflake {
@@ -24,8 +26,10 @@ function createSnowflake(width: number, height: number, initialY = false): Snowf
 }
 
 function resizeCanvas(canvas: HTMLCanvasElement) {
-  canvas.width = window.innerWidth;
-  canvas.height = window.innerHeight;
+  const pixelRatio = window.devicePixelRatio || 1;
+  canvas.width = Math.round(window.innerWidth * pixelRatio);
+  canvas.height = Math.round(window.innerHeight * pixelRatio);
+  canvas.getContext('2d')?.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
 }
 
 function handleResize() {
@@ -34,16 +38,21 @@ function handleResize() {
   resizeCanvas(canvas);
 }
 
-function updateAndDraw(ctx: CanvasRenderingContext2D, width: number, height: number) {
+function updateAndDraw(
+  ctx: CanvasRenderingContext2D,
+  width: number,
+  height: number,
+  frameStep: number
+) {
   ctx.clearRect(0, 0, width, height);
 
   for (let i = 0; i < snowflakes.length; i++) {
     const flake = snowflakes[i];
     if (!flake) continue;
 
-    flake.phase += flake.phaseSpeed;
-    flake.y += flake.speedY;
-    flake.x += flake.speedX + Math.sin(flake.phase) * 0.4;
+    flake.phase += flake.phaseSpeed * frameStep;
+    flake.y += flake.speedY * frameStep;
+    flake.x += (flake.speedX + Math.sin(flake.phase) * 0.4) * frameStep;
 
     if (flake.y > height + 10) {
       snowflakes[i] = createSnowflake(width, height, false);
@@ -63,16 +72,16 @@ function updateAndDraw(ctx: CanvasRenderingContext2D, width: number, height: num
   }
 }
 
-function animate() {
+function animate(now: number) {
   const canvas = canvasRef.value;
   if (!canvas) return;
   const ctx = canvas.getContext('2d');
   if (ctx) {
-    updateAndDraw(ctx, canvas.width, canvas.height);
+    const frameStep = lastFrameAt ? (now - lastFrameAt) / BASE_FRAME_MS : 1;
+    updateAndDraw(ctx, window.innerWidth, window.innerHeight, Math.min(frameStep, MAX_FRAME_STEP));
   }
-  if (prefersReducedMotion.value !== 'reduce') {
-    animationFrameId = requestAnimationFrame(animate);
-  }
+  lastFrameAt = now;
+  animationFrameId = requestAnimationFrame(animate);
 }
 
 onMounted(() => {
@@ -83,7 +92,7 @@ onMounted(() => {
   window.addEventListener('resize', handleResize, { passive: true });
 
   for (let i = 0; i < SNOWFLAKE_COUNT; i++) {
-    snowflakes.push(createSnowflake(canvas.width, canvas.height, true));
+    snowflakes.push(createSnowflake(window.innerWidth, window.innerHeight, true));
   }
 
   animationFrameId = requestAnimationFrame(animate);
@@ -108,6 +117,10 @@ onBeforeUnmount(() => {
   width: 100vw;
   height: 100vh;
   pointer-events: none;
-  z-index: 9999;
+  z-index: 999;
+
+  @media (prefers-reduced-motion: reduce) {
+    display: none;
+  }
 }
 </style>

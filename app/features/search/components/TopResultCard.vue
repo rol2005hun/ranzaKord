@@ -402,7 +402,7 @@ function primeNavigation(): void {
     margin-left: auto;
     width: 48px;
     height: 48px;
-    border-radius: 50%;
+    border-radius: var(--radius-play);
     background-color: var(--color-primary);
     color: var(--color-primary-foreground, #ffffff);
     --spinner-color: var(--color-primary-foreground, #ffffff);

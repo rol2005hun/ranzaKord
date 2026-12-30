@@ -196,7 +196,7 @@ onBeforeUnmount(() => {
   &__btn {
     width: 32px;
     height: 32px;
-    border-radius: 50%;
+    border-radius: var(--radius-play);
     border: 1px solid var(--color-border);
     background: var(--color-surface);
     color: var(--color-text-primary);

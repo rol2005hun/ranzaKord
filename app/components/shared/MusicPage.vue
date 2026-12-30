@@ -158,8 +158,8 @@ onMounted(() => {
             <div class="music-page__cover" :class="{ 'music-page__cover--rounded': roundedImage }">
               <NuxtImg
                 v-if="imageUrl && !hasImageError"
-                :src="imageUrl"
                 v-skeleton
+                :src="imageUrl"
                 :alt="props.title || 'Cover'"
                 width="240"
                 height="240"
@@ -801,7 +801,7 @@ onMounted(() => {
   }
 
   .skeleton-btn {
-    border-radius: 50%;
+    border-radius: var(--radius-play);
     flex-shrink: 0;
 
     &--play {
