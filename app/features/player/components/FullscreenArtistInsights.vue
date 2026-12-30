@@ -550,15 +550,10 @@ onUnmounted(() => {
   z-index: 2;
   width: 100%;
   padding: 2rem 2rem 5rem;
-  background: linear-gradient(
-    to bottom,
-    rgba(0, 0, 0, 0.25) 0%,
-    rgba(8, 10, 16, 0.88) 120px,
-    rgba(8, 10, 16, 0.96) 100%
-  );
+  background: var(--color-bg);
   backdrop-filter: blur(20px);
   -webkit-backdrop-filter: blur(20px);
-  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  border-top: 1px solid var(--color-border);
 
   &__inner {
     max-width: 1120px;
@@ -578,7 +573,7 @@ onUnmounted(() => {
 
   &__heading {
     font-size: 1.75rem;
-    font-weight: 800;
+    font-weight: var(--font-weight-heading);
     color: white;
     margin: 0;
     letter-spacing: -0.02em;
@@ -601,9 +596,9 @@ onUnmounted(() => {
     height: 30px;
     border-radius: 50%;
     padding: 0;
-    border: 2px solid rgba(255, 255, 255, 0.2);
-    background: rgba(255, 255, 255, 0.08);
-    color: rgba(255, 255, 255, 0.8);
+    border: 2px solid var(--color-border);
+    background: var(--color-surface-hover);
+    color: var(--color-text-primary);
     font-size: 0.75rem;
     font-weight: 700;
     overflow: hidden;
@@ -635,7 +630,7 @@ onUnmounted(() => {
   &__counter {
     font-size: 0.85rem;
     font-weight: 700;
-    color: rgba(255, 255, 255, 0.75);
+    color: var(--color-text-primary);
     min-width: 2.5rem;
     text-align: center;
   }
@@ -650,8 +645,8 @@ onUnmounted(() => {
     width: 36px;
     height: 36px;
     border-radius: 50%;
-    border: 1px solid rgba(255, 255, 255, 0.16);
-    background: rgba(255, 255, 255, 0.08);
+    border: 1px solid var(--color-border);
+    background: var(--color-surface-hover);
     color: white;
     display: flex;
     align-items: center;
@@ -662,7 +657,7 @@ onUnmounted(() => {
       transform 0.2s;
 
     &:hover {
-      background: rgba(255, 255, 255, 0.2);
+      background: var(--color-surface-raised);
       transform: scale(1.05);
     }
   }
@@ -695,8 +690,8 @@ onUnmounted(() => {
 
 .artist-insight-card {
   border-radius: 1.5rem;
-  background: rgba(255, 255, 255, 0.04);
-  border: 1px solid rgba(255, 255, 255, 0.09);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
   overflow: hidden;
   display: flex;
   flex-direction: column;
@@ -707,7 +702,7 @@ onUnmounted(() => {
     position: relative;
     padding: 2rem;
     overflow: hidden;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    border-bottom: 1px solid var(--color-border);
   }
 
   &__banner {
@@ -744,12 +739,12 @@ onUnmounted(() => {
     border-radius: 50%;
     overflow: hidden;
     flex-shrink: 0;
-    background: rgba(255, 255, 255, 0.1);
-    border: 2px solid rgba(255, 255, 255, 0.2);
+    background: var(--color-surface-hover);
+    border: 2px solid var(--color-border);
     display: flex;
     align-items: center;
     justify-content: center;
-    color: rgba(255, 255, 255, 0.7);
+    color: var(--color-text-secondary);
     font-size: 2rem;
 
     img {
@@ -769,7 +764,7 @@ onUnmounted(() => {
   &__name {
     margin: 0;
     font-size: 1.6rem;
-    font-weight: 800;
+    font-weight: var(--font-weight-heading);
     color: white;
     line-height: 1.2;
   }
@@ -785,7 +780,7 @@ onUnmounted(() => {
     align-items: center;
     gap: 0.35rem;
     font-size: 0.875rem;
-    color: rgba(255, 255, 255, 0.75);
+    color: var(--color-text-primary);
   }
 
   &__genres {
@@ -801,8 +796,8 @@ onUnmounted(() => {
     text-transform: capitalize;
     padding: 0.2rem 0.65rem;
     border-radius: 9999px;
-    background: rgba(255, 255, 255, 0.1);
-    color: rgba(255, 255, 255, 0.9);
+    background: var(--color-surface-hover);
+    color: var(--color-text-primary);
   }
 
   &__profile-btn {
@@ -811,18 +806,18 @@ onUnmounted(() => {
     gap: 0.5rem;
     padding: 0.65rem 1.15rem;
     border-radius: 9999px;
-    background: rgba(255, 255, 255, 0.14);
+    background: var(--color-surface-raised);
     color: white;
     text-decoration: none;
     font-size: 0.875rem;
     font-weight: 600;
-    border: 1px solid rgba(255, 255, 255, 0.16);
+    border: 1px solid var(--color-border);
     transition:
       background 0.2s,
       transform 0.2s;
 
     &:hover {
-      background: rgba(255, 255, 255, 0.24);
+      background: var(--color-surface-raised);
       transform: translateY(-2px);
     }
   }
@@ -839,8 +834,8 @@ onUnmounted(() => {
   }
 
   &__panel {
-    background: rgba(255, 255, 255, 0.03);
-    border: 1px solid rgba(255, 255, 255, 0.07);
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
     border-radius: 1rem;
     padding: 1.25rem;
     display: flex;
@@ -862,7 +857,7 @@ onUnmounted(() => {
     margin: 0;
     font-size: 0.925rem;
     line-height: 1.65;
-    color: rgba(255, 255, 255, 0.8);
+    color: var(--color-text-primary);
     white-space: pre-line;
   }
 
@@ -880,7 +875,7 @@ onUnmounted(() => {
     align-items: center;
     gap: 0.35rem;
     font-size: 0.75rem;
-    color: rgba(255, 255, 255, 0.55);
+    color: var(--color-text-secondary);
   }
 
   &__translation-toggle {
@@ -902,7 +897,7 @@ onUnmounted(() => {
   &__empty {
     margin: 0;
     font-size: 0.9rem;
-    color: rgba(255, 255, 255, 0.48);
+    color: var(--color-text-secondary);
   }
 
   &__links {
@@ -918,8 +913,8 @@ onUnmounted(() => {
     gap: 0.35rem;
     padding: 0.4rem 0.85rem;
     border-radius: 9999px;
-    border: 1px solid rgba(255, 255, 255, 0.16);
-    background: rgba(255, 255, 255, 0.08);
+    border: 1px solid var(--color-border);
+    background: var(--color-surface-hover);
     color: white;
     font-size: 0.8rem;
     font-weight: 600;
@@ -927,7 +922,7 @@ onUnmounted(() => {
     transition: background 0.2s;
 
     &:hover {
-      background: rgba(255, 255, 255, 0.18);
+      background: var(--color-surface-raised);
     }
   }
 
@@ -950,15 +945,15 @@ onUnmounted(() => {
     gap: 0.85rem;
     padding: 0.65rem 0.75rem;
     border-radius: 0.75rem;
-    background: rgba(255, 255, 255, 0.04);
+    background: var(--color-surface);
   }
 
   &__concert-date {
     width: 44px;
     height: 44px;
     border-radius: 0.6rem;
-    background: hsla(var(--color-primary-h), var(--color-primary-s), 55%, 0.22);
-    border: 1px solid hsla(var(--color-primary-h), var(--color-primary-s), 60%, 0.4);
+    background: color-mix(in srgb, var(--color-primary) 22%, transparent);
+    border: 1px solid color-mix(in srgb, var(--color-primary) 40%, transparent);
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -969,13 +964,13 @@ onUnmounted(() => {
   &__concert-month {
     font-size: 0.625rem;
     font-weight: 700;
-    color: rgba(255, 255, 255, 0.8);
+    color: var(--color-text-primary);
     line-height: 1;
   }
 
   &__concert-day {
     font-size: 1rem;
-    font-weight: 800;
+    font-weight: var(--font-weight-heading);
     color: white;
     line-height: 1.15;
   }
@@ -996,7 +991,7 @@ onUnmounted(() => {
 
   &__concert-location {
     font-size: 0.8rem;
-    color: rgba(255, 255, 255, 0.65);
+    color: var(--color-text-secondary);
   }
 
   &__concert-btn {
@@ -1004,7 +999,7 @@ onUnmounted(() => {
     height: 34px;
     border-radius: 50%;
     border: none;
-    background: rgba(255, 255, 255, 0.1);
+    background: var(--color-surface-hover);
     color: white;
     display: flex;
     align-items: center;
@@ -1014,7 +1009,7 @@ onUnmounted(() => {
     transition: background 0.2s;
 
     &:hover {
-      background: rgba(255, 255, 255, 0.22);
+      background: var(--color-surface-raised);
     }
   }
 
@@ -1037,8 +1032,8 @@ onUnmounted(() => {
     gap: 0.75rem;
     padding: 0.55rem 0.75rem;
     border-radius: 0.75rem;
-    border: 1px solid rgba(255, 255, 255, 0.06);
-    background: rgba(255, 255, 255, 0.03);
+    border: 1px solid var(--color-border);
+    background: var(--color-surface);
     color: white;
     text-align: left;
     cursor: pointer;
@@ -1047,7 +1042,7 @@ onUnmounted(() => {
       transform 0.2s;
 
     &:hover {
-      background: rgba(255, 255, 255, 0.1);
+      background: var(--color-surface-hover);
       transform: translateY(-2px);
 
       .artist-insight-card__track-play {
@@ -1056,8 +1051,8 @@ onUnmounted(() => {
     }
 
     &--active {
-      background: hsla(var(--color-primary-h), var(--color-primary-s), 55%, 0.14);
-      border-color: hsla(var(--color-primary-h), var(--color-primary-s), 60%, 0.35);
+      background: color-mix(in srgb, var(--color-primary) 14%, transparent);
+      border-color: color-mix(in srgb, var(--color-primary) 35%, transparent);
 
       .artist-insight-card__track-title {
         color: var(--color-primary);
@@ -1072,7 +1067,7 @@ onUnmounted(() => {
     justify-content: center;
     text-align: center;
     font-size: 0.8rem;
-    color: rgba(255, 255, 255, 0.5);
+    color: var(--color-text-secondary);
     flex-shrink: 0;
   }
 
@@ -1101,7 +1096,7 @@ onUnmounted(() => {
 
   &__track-plays {
     font-size: 0.75rem;
-    color: rgba(255, 255, 255, 0.55);
+    color: var(--color-text-secondary);
   }
 
   &__track-play {
@@ -1125,14 +1120,14 @@ onUnmounted(() => {
     color: white;
     padding: 0.6rem;
     border-radius: 0.85rem;
-    background: rgba(255, 255, 255, 0.03);
-    border: 1px solid rgba(255, 255, 255, 0.06);
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
     transition:
       background 0.2s,
       transform 0.2s;
 
     &:hover {
-      background: rgba(255, 255, 255, 0.1);
+      background: var(--color-surface-hover);
       transform: translateY(-3px);
     }
   }
@@ -1142,11 +1137,11 @@ onUnmounted(() => {
     aspect-ratio: 1;
     border-radius: 0.55rem;
     overflow: hidden;
-    background: rgba(255, 255, 255, 0.08);
+    background: var(--color-surface-hover);
     display: flex;
     align-items: center;
     justify-content: center;
-    color: rgba(255, 255, 255, 0.5);
+    color: var(--color-text-secondary);
     font-size: 2rem;
 
     img {

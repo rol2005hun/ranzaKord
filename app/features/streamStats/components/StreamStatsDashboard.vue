@@ -604,22 +604,22 @@ function maxAvgDuration(averages: { avgDurationMs: number }[]): number {
 
     &--total {
       background: hsl(210 100% 50% / 0.15);
-      color: hsl(210 100% 60%);
+      color: color-mix(in srgb, hsl(210 100% 60%) 60%, var(--color-text-primary));
     }
 
     &--cache {
       background: hsl(150 100% 40% / 0.15);
-      color: hsl(150 100% 45%);
+      color: color-mix(in srgb, hsl(150 100% 45%) 60%, var(--color-text-primary));
     }
 
     &--speed {
       background: hsl(40 100% 50% / 0.15);
-      color: hsl(40 100% 55%);
+      color: color-mix(in srgb, hsl(40 100% 55%) 60%, var(--color-text-primary));
     }
 
     &--fastest {
       background: hsl(280 100% 60% / 0.15);
-      color: hsl(280 100% 70%);
+      color: color-mix(in srgb, hsl(280 100% 70%) 60%, var(--color-text-primary));
     }
   }
 

@@ -20,13 +20,13 @@
     "profiles": "Profilok"
   },
   "album": {
-    "badge": "ALBUM",
+    "badge": "Album",
     "loadError": "Album betöltése sikertelen.",
     "trackCount": "• {count} zene",
     "titleColumn": "Cím"
   },
   "artist": {
-    "badge": "ELŐADÓ",
+    "badge": "Előadó",
     "loadError": "Előadó betöltése sikertelen.",
     "topSongs": "Legnépszerűbb zenék",
     "albums": "Albumok",

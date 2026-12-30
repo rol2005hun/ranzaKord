@@ -59,12 +59,6 @@ const handleLogout = async () => {
         </template>
       </AppButton>
     </div>
-
-    <div class="login-page__bg">
-      <div class="login-page__orb login-page__orb--1" />
-      <div class="login-page__orb login-page__orb--2" />
-      <div class="login-page__orb login-page__orb--3" />
-    </div>
   </div>
 </template>
 
@@ -75,7 +69,7 @@ const handleLogout = async () => {
   display: flex;
   align-items: center;
   justify-content: center;
-  background: var(--color-bg, #09090f);
+  background: var(--color-bg);
   overflow: hidden;
 
   &__card {
@@ -86,16 +80,12 @@ const handleLogout = async () => {
     align-items: center;
     gap: var(--space-6);
     padding: var(--space-12) var(--space-10);
-    background: var(--color-surface-glass, var(--color-surface));
+    background: var(--color-surface);
     border: 1px solid var(--color-border);
     border-radius: var(--radius-xl);
-    backdrop-filter: blur(24px);
-    -webkit-backdrop-filter: blur(24px);
-    transform: translateZ(0);
     max-width: 460px;
     width: 100%;
     text-align: center;
-    box-shadow: 0 0 80px rgb(0 0 0 / 0.4);
   }
 
   &__logo {
@@ -105,23 +95,25 @@ const handleLogout = async () => {
     width: 80px;
     height: 80px;
     border-radius: var(--radius-full);
-    background: hsl(0 80% 50% / 0.1);
+    background: var(--color-danger-light);
     margin-bottom: var(--space-2);
   }
 
   &__logo-icon {
     font-size: 3rem;
-    color: var(--color-primary, #7c3aed);
+    color: var(--color-primary);
 
     &--warning {
-      color: hsl(0 80% 60%);
+      color: var(--color-danger);
     }
   }
 
   &__title {
     font-size: var(--text-2xl);
-    font-weight: var(--font-weight-bold);
-    color: var(--color-text-primary, #e8e8f0);
+    font-family: var(--font-heading);
+    font-weight: var(--font-weight-heading);
+    letter-spacing: var(--heading-spacing);
+    color: var(--color-text-primary);
     line-height: var(--leading-tight);
   }
 
@@ -130,7 +122,7 @@ const handleLogout = async () => {
     flex-direction: column;
     gap: var(--space-4);
     font-size: var(--text-base);
-    color: var(--color-text-secondary, #9090b0);
+    color: var(--color-text-secondary);
     line-height: var(--leading-relaxed);
   }
 
@@ -167,42 +159,6 @@ const handleLogout = async () => {
 
   &__spinner {
     --spinner-color: currentColor;
-  }
-
-  &__bg {
-    position: absolute;
-    inset: 0;
-    pointer-events: none;
-  }
-
-  &__orb {
-    position: absolute;
-    border-radius: var(--radius-full);
-    transform: translateZ(0);
-
-    &--1 {
-      width: 500px;
-      height: 500px;
-      background: radial-gradient(circle, hsl(0 75% 40% / 0.1) 0%, transparent 60%);
-      top: -150px;
-      left: -150px;
-    }
-
-    &--2 {
-      width: 400px;
-      height: 400px;
-      background: radial-gradient(circle, hsl(30 80% 40% / 0.1) 0%, transparent 60%);
-      bottom: -100px;
-      right: -100px;
-    }
-
-    &--3 {
-      width: 300px;
-      height: 300px;
-      background: radial-gradient(circle, hsl(0 75% 50% / 0.05) 0%, transparent 60%);
-      bottom: 20%;
-      left: 30%;
-    }
   }
 }
 </style>

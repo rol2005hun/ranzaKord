@@ -318,7 +318,7 @@ function onPlay(track: SearchResult) {
 
   &__title {
     font-size: var(--text-3xl);
-    font-weight: var(--font-weight-black);
+    font-weight: var(--font-weight-heading);
     color: var(--color-text-primary);
     letter-spacing: -0.02em;
     margin-bottom: var(--space-6);

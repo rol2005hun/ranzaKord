@@ -244,7 +244,7 @@ onBeforeUnmount(() => {
     border-radius: 50%;
     border: none;
     background: hsl(var(--color-primary-h) var(--color-primary-s) var(--color-primary-l));
-    color: #fff;
+    color: var(--color-primary-foreground);
     cursor: pointer;
     display: flex;
     align-items: center;

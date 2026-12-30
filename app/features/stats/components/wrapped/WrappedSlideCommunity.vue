@@ -56,16 +56,11 @@ onMounted(() => {
 
 <template>
   <div class="slide-community">
-    <div class="slide-community__aurora" aria-hidden="true">
-      <div class="slide-community__blob slide-community__blob--1" />
-      <div class="slide-community__blob slide-community__blob--2" />
-    </div>
-
     <div class="slide-community__content">
       <p class="slide-community__eyebrow">{{ t('stats.wrapped.community.eyebrow') }}</p>
 
       <div class="slide-community__hero-badge">
-        <AppIcon name="ph:trophy-duotone" class="slide-community__trophy" />
+        <AppIcon name="ph:trophy-duotone" size="2rem" class="slide-community__trophy" />
         <span class="slide-community__percentile">
           {{ t('stats.topPercentBadge', { percent: props.community.topPercentile }) }}
         </span>
@@ -149,37 +144,8 @@ onMounted(() => {
   align-items: center;
   justify-content: center;
   overflow: hidden;
-  background: hsl(calc(var(--color-primary-h) + 15), 25%, 6%);
-
-  &__aurora {
-    position: absolute;
-    inset: 0;
-    pointer-events: none;
-    z-index: 0;
-  }
-
-  &__blob {
-    position: absolute;
-    width: 58vw;
-    height: 58vw;
-    border-radius: 50%;
-    filter: blur(95px);
-    opacity: 0.45;
-    animation: community-float 10s ease-in-out infinite alternate;
-
-    &--1 {
-      top: -20%;
-      left: -10%;
-      background: hsla(var(--color-primary-h), 85%, 52%, 0.45);
-    }
-
-    &--2 {
-      bottom: -20%;
-      right: -10%;
-      background: hsla(calc(var(--color-primary-h) + 80), 80%, 50%, 0.35);
-      animation-delay: -5s;
-    }
-  }
+  background: var(--slide-bg);
+  color: var(--slide-fg);
 
   &__content {
     position: relative;
@@ -196,9 +162,7 @@ onMounted(() => {
   &__eyebrow {
     font-size: var(--text-sm);
     font-weight: var(--font-weight-semibold);
-    letter-spacing: 0.16em;
-    text-transform: uppercase;
-    color: hsl(var(--color-primary-h), var(--color-primary-s), 72%);
+    color: var(--slide-fg);
     margin: 0 0 var(--space-3);
     animation: community-in 0.55s ease both;
   }
@@ -209,34 +173,28 @@ onMounted(() => {
     gap: var(--space-3);
     padding: var(--space-3) var(--space-6);
     border-radius: var(--radius-full);
-    background: linear-gradient(
-      135deg,
-      hsla(var(--color-primary-h), 85%, 55%, 0.32),
-      hsla(calc(var(--color-primary-h) + 45), 85%, 55%, 0.2)
-    );
-    border: 1px solid hsla(var(--color-primary-h), 85%, 72%, 0.5);
-    box-shadow: 0 0 36px hsla(var(--color-primary-h), 85%, 55%, 0.35);
+    background: var(--slide-panel);
+    border: 1px solid var(--slide-line);
     margin-bottom: var(--space-2);
     animation: community-pop 0.7s cubic-bezier(0.34, 1.56, 0.64, 1) both;
   }
 
   &__trophy {
     font-size: 2rem;
-    color: #fbbf24;
-    filter: drop-shadow(0 0 10px rgba(251, 191, 36, 0.6));
+    color: var(--slide-fg);
   }
 
   &__percentile {
     font-size: clamp(1.75rem, 5vw, 2.75rem);
-    font-weight: var(--font-weight-black);
-    color: #fff;
+    font-weight: var(--font-weight-heading);
+    color: var(--slide-fg);
     line-height: 1;
   }
 
   &__rank-summary {
     margin: 0 0 var(--space-5);
     font-size: var(--text-base);
-    color: rgba(255, 255, 255, 0.72);
+    color: var(--slide-muted);
     animation: community-in 0.6s 0.12s ease both;
   }
 
@@ -245,9 +203,7 @@ onMounted(() => {
     text-align: left;
     font-size: 0.72rem;
     font-weight: var(--font-weight-bold);
-    text-transform: uppercase;
-    letter-spacing: 0.12em;
-    color: rgba(255, 255, 255, 0.55);
+    color: var(--slide-muted);
     margin-bottom: var(--space-3);
   }
 
@@ -255,10 +211,8 @@ onMounted(() => {
     width: 100%;
     padding: var(--space-4);
     border-radius: var(--radius-xl);
-    background: rgba(255, 255, 255, 0.05);
-    backdrop-filter: blur(14px);
-    -webkit-backdrop-filter: blur(14px);
-    border: 1px solid rgba(255, 255, 255, 0.1);
+    background: var(--slide-panel);
+    border: 1px solid var(--slide-line);
     margin-bottom: var(--space-4);
     animation: community-in 0.6s 0.2s ease both;
   }
@@ -278,13 +232,13 @@ onMounted(() => {
     text-align: left;
     font-size: var(--text-xs);
     font-weight: var(--font-weight-semibold);
-    color: rgba(255, 255, 255, 0.8);
+    color: var(--slide-muted);
   }
 
   &__bar-track {
     height: 10px;
     border-radius: var(--radius-full);
-    background: rgba(255, 255, 255, 0.1);
+    background: var(--slide-panel);
     overflow: hidden;
   }
 
@@ -294,16 +248,11 @@ onMounted(() => {
     transition: width 1s cubic-bezier(0.22, 1, 0.36, 1);
 
     &--user {
-      background: linear-gradient(
-        90deg,
-        hsl(var(--color-primary-h), var(--color-primary-s), 55%),
-        hsl(calc(var(--color-primary-h) + 35), 90%, 65%)
-      );
-      box-shadow: 0 0 12px hsla(var(--color-primary-h), 85%, 60%, 0.6);
+      background: var(--slide-fg);
     }
 
     &--avg {
-      background: rgba(255, 255, 255, 0.35);
+      background: color-mix(in srgb, var(--slide-fg) 45%, transparent);
     }
   }
 
@@ -311,7 +260,7 @@ onMounted(() => {
     text-align: right;
     font-size: var(--text-xs);
     font-weight: var(--font-weight-bold);
-    color: #fff;
+    color: var(--slide-fg);
     font-variant-numeric: tabular-nums;
   }
 
@@ -319,10 +268,8 @@ onMounted(() => {
     width: 100%;
     padding: var(--space-4);
     border-radius: var(--radius-xl);
-    background: rgba(255, 255, 255, 0.05);
-    backdrop-filter: blur(14px);
-    -webkit-backdrop-filter: blur(14px);
-    border: 1px solid rgba(255, 255, 255, 0.1);
+    background: var(--slide-panel);
+    border: 1px solid var(--slide-line);
   }
 
   &__list {
@@ -337,12 +284,12 @@ onMounted(() => {
     gap: var(--space-3);
     padding: var(--space-2) var(--space-3);
     border-radius: var(--radius-lg);
-    background: rgba(255, 255, 255, 0.04);
+    background: var(--slide-panel);
     animation: community-in 0.55s var(--delay, 0.25s) cubic-bezier(0.22, 1, 0.36, 1) both;
 
     &--me {
-      background: hsla(var(--color-primary-h), 80%, 55%, 0.24);
-      border: 1px solid hsla(var(--color-primary-h), 85%, 70%, 0.45);
+      background: var(--slide-line);
+      border: 1px solid var(--slide-line);
     }
   }
 
@@ -351,7 +298,7 @@ onMounted(() => {
     text-align: center;
     font-size: var(--text-base);
     font-weight: var(--font-weight-bold);
-    color: rgba(255, 255, 255, 0.7);
+    color: var(--slide-muted);
     flex-shrink: 0;
   }
 
@@ -360,13 +307,13 @@ onMounted(() => {
     height: 30px;
     border-radius: var(--radius-full);
     overflow: hidden;
-    background: rgba(255, 255, 255, 0.14);
+    background: var(--slide-panel);
     display: flex;
     align-items: center;
     justify-content: center;
     font-size: var(--text-xs);
     font-weight: var(--font-weight-bold);
-    color: #fff;
+    color: var(--slide-fg);
     flex-shrink: 0;
 
     img {
@@ -382,7 +329,7 @@ onMounted(() => {
     text-align: left;
     font-size: var(--text-sm);
     font-weight: var(--font-weight-semibold);
-    color: #fff;
+    color: var(--slide-fg);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -393,12 +340,10 @@ onMounted(() => {
 
   &__you-pill {
     font-size: 0.65rem;
-    text-transform: uppercase;
-    letter-spacing: 0.08em;
     padding: 2px 6px;
     border-radius: var(--radius-full);
-    background: var(--color-primary);
-    color: var(--color-primary-foreground);
+    background: var(--slide-fg);
+    color: var(--slide-bg);
     font-weight: var(--font-weight-bold);
     flex-shrink: 0;
   }
@@ -406,18 +351,9 @@ onMounted(() => {
   &__time {
     font-size: var(--text-xs);
     font-weight: var(--font-weight-bold);
-    color: rgba(255, 255, 255, 0.75);
+    color: var(--slide-muted);
     font-variant-numeric: tabular-nums;
     flex-shrink: 0;
-  }
-}
-
-@keyframes community-float {
-  from {
-    transform: translate(0, 0) scale(1);
-  }
-  to {
-    transform: translate(4%, -4%) scale(1.08);
   }
 }
 

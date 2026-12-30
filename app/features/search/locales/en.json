@@ -20,13 +20,13 @@
     "profiles": "Profiles"
   },
   "album": {
-    "badge": "ALBUM",
+    "badge": "Album",
     "loadError": "Failed to load album.",
     "trackCount": "• {count} songs",
     "titleColumn": "Title"
   },
   "artist": {
-    "badge": "ARTIST",
+    "badge": "Artist",
     "loadError": "Failed to load artist.",
     "topSongs": "Top Songs",
     "albums": "Albums",

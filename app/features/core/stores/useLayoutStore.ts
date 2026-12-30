@@ -64,6 +64,7 @@ export const useLayoutStore = defineStore(
     function applyLayoutPreset(sidebar: SidebarPreset, isQueuePanelOpen: boolean) {
       setSidebarPreset(sidebar);
       isRightSidebarOpen.value = isQueuePanelOpen;
+      if (isQueuePanelOpen) rightSidebarMode.value = 'queue';
     }
 
     const isSettingsOpen = ref(false);

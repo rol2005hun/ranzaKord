@@ -10,7 +10,6 @@ defineProps<Props>();
 
 <template>
   <div class="slide-top-tracks">
-    <div class="slide-top-tracks__bg" />
     <div class="slide-top-tracks__content">
       <p class="slide-top-tracks__eyebrow">{{ $t('stats.wrapped.topTracks.eyebrow') }}</p>
       <h2 class="slide-top-tracks__title">{{ $t('stats.wrapped.topTracks.title') }}</h2>
@@ -45,23 +44,8 @@ defineProps<Props>();
   align-items: center;
   justify-content: center;
   overflow: hidden;
-  background: linear-gradient(
-    150deg,
-    hsl(150, 50%, 7%) 0%,
-    hsl(160, 40%, 9%) 50%,
-    hsl(140, 50%, 7%) 100%
-  );
-
-  &__bg {
-    position: absolute;
-    inset: 0;
-    background: radial-gradient(
-      ellipse 70% 60% at 20% 50%,
-      hsla(150, 70%, 40%, 0.07) 0%,
-      transparent 70%
-    );
-    pointer-events: none;
-  }
+  background: var(--slide-bg);
+  color: var(--slide-fg);
 
   &__content {
     position: relative;
@@ -77,17 +61,15 @@ defineProps<Props>();
   &__eyebrow {
     font-size: var(--text-xs);
     font-weight: var(--font-weight-semibold);
-    letter-spacing: 0.15em;
-    text-transform: uppercase;
-    color: hsl(150, 70%, 55%);
+    color: var(--slide-fg);
     margin: 0;
     animation: slideInRight 0.6s both;
   }
 
   &__title {
     font-size: clamp(1.4rem, 5vw, 2.3rem);
-    font-weight: var(--font-weight-black);
-    color: #fff;
+    font-weight: var(--font-weight-heading);
+    color: var(--slide-fg);
     margin: 0;
     animation: slideInRight 0.6s 0.05s both;
   }
@@ -105,27 +87,27 @@ defineProps<Props>();
     display: flex;
     align-items: center;
     gap: var(--space-3);
-    background: rgba(255, 255, 255, 0.04);
-    border: 1px solid rgba(255, 255, 255, 0.06);
+    background: var(--slide-panel);
+    border: 1px solid var(--slide-line);
     border-radius: var(--radius-xl);
     padding: var(--space-3) var(--space-4);
     animation: slideInRight 0.6s both;
     transition: background 0.2s;
 
     &:hover {
-      background: rgba(255, 255, 255, 0.07);
+      background: var(--slide-panel);
     }
 
     &:first-child {
-      background: hsla(150, 70%, 40%, 0.1);
-      border-color: hsla(150, 70%, 40%, 0.2);
+      background: var(--slide-line);
+      border-color: var(--slide-line);
     }
   }
 
   &__rank {
     font-size: var(--text-sm);
-    font-weight: var(--font-weight-black);
-    color: hsl(150, 70%, 55%);
+    font-weight: var(--font-weight-heading);
+    color: var(--slide-fg);
     width: 32px;
     flex-shrink: 0;
     text-align: center;
@@ -137,11 +119,11 @@ defineProps<Props>();
     border-radius: var(--radius-md);
     overflow: hidden;
     flex-shrink: 0;
-    background: rgba(255, 255, 255, 0.08);
+    background: var(--slide-panel);
     display: flex;
     align-items: center;
     justify-content: center;
-    color: hsl(150, 70%, 55%);
+    color: var(--slide-fg);
     font-size: 1.1rem;
 
     img {
@@ -162,7 +144,7 @@ defineProps<Props>();
   &__name {
     font-size: var(--text-sm);
     font-weight: var(--font-weight-semibold);
-    color: #fff;
+    color: var(--slide-fg);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -170,7 +152,7 @@ defineProps<Props>();
 
   &__artist {
     font-size: var(--text-xs);
-    color: rgba(255, 255, 255, 0.5);
+    color: var(--slide-muted);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -179,7 +161,7 @@ defineProps<Props>();
   &__plays {
     font-size: var(--text-sm);
     font-weight: var(--font-weight-bold);
-    color: hsl(150, 70%, 55%);
+    color: var(--slide-fg);
     flex-shrink: 0;
   }
 }

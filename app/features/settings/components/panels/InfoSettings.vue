@@ -194,11 +194,11 @@ const shortcuts = [
   }
 
   &--critical {
-    border-color: rgba(255, 60, 60, 0.4);
-    background: rgba(255, 60, 60, 0.05);
+    border-color: color-mix(in srgb, var(--color-danger) 40%, transparent);
+    background: var(--color-danger-light);
 
     .list-card__title {
-      color: #ff4d4d;
+      color: var(--color-danger);
     }
   }
 
@@ -216,13 +216,13 @@ const shortcuts = [
     }
 
     &--in-progress {
-      background: rgba(255, 165, 0, 0.2);
+      background: var(--color-warning-light);
       color: orange;
     }
 
     &--critical {
-      background: rgba(255, 60, 60, 0.2);
-      color: #ff4d4d;
+      background: var(--color-danger-light);
+      color: var(--color-danger);
     }
   }
 

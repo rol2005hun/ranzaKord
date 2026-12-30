@@ -130,12 +130,12 @@ async function handleClick(event: MouseEvent): Promise<void> {
     color: var(--color-primary);
 
     &:hover {
-      color: hsl(var(--color-error-h, 0), 70%, 55%);
+      color: var(--color-danger);
     }
   }
 
   &--error {
-    color: hsl(var(--color-error-h, 0), 70%, 55%);
+    color: var(--color-danger);
   }
 
   &--downloading {
@@ -182,7 +182,7 @@ async function handleClick(event: MouseEvent): Promise<void> {
     }
 
     &--error {
-      color: hsl(var(--color-error-h, 0), 70%, 55%);
+      color: var(--color-danger);
     }
   }
 }

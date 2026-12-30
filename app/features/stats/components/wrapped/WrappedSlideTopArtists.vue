@@ -33,7 +33,6 @@ defineProps<Props>();
         </li>
       </ul>
     </div>
-    <div class="slide-top-artists__bg" />
   </div>
 </template>
 
@@ -46,23 +45,8 @@ defineProps<Props>();
   align-items: center;
   justify-content: center;
   overflow: hidden;
-  background: linear-gradient(
-    160deg,
-    hsl(200, 60%, 8%) 0%,
-    hsl(220, 50%, 10%) 50%,
-    hsl(180, 60%, 7%) 100%
-  );
-
-  &__bg {
-    position: absolute;
-    inset: 0;
-    background: radial-gradient(
-      ellipse 80% 60% at 80% 50%,
-      hsla(200, 80%, 50%, 0.07) 0%,
-      transparent 70%
-    );
-    pointer-events: none;
-  }
+  background: var(--slide-bg);
+  color: var(--slide-fg);
 
   &__content {
     position: relative;
@@ -78,17 +62,15 @@ defineProps<Props>();
   &__eyebrow {
     font-size: var(--text-xs);
     font-weight: var(--font-weight-semibold);
-    letter-spacing: 0.15em;
-    text-transform: uppercase;
-    color: hsl(200, 80%, 65%);
+    color: var(--slide-fg);
     margin: 0;
     animation: fadeInLeft 0.6s both;
   }
 
   &__title {
     font-size: clamp(1.5rem, 5vw, 2.5rem);
-    font-weight: var(--font-weight-black);
-    color: #fff;
+    font-weight: var(--font-weight-heading);
+    color: var(--slide-fg);
     margin: 0;
     animation: fadeInLeft 0.6s 0.05s both;
   }
@@ -106,27 +88,27 @@ defineProps<Props>();
     display: flex;
     align-items: center;
     gap: var(--space-4);
-    background: rgba(255, 255, 255, 0.04);
-    border: 1px solid rgba(255, 255, 255, 0.07);
+    background: var(--slide-panel);
+    border: 1px solid var(--slide-line);
     border-radius: var(--radius-xl);
     padding: var(--space-3) var(--space-4);
     animation: fadeInLeft 0.6s both;
     transition: background 0.2s;
 
     &:hover {
-      background: rgba(255, 255, 255, 0.07);
+      background: var(--slide-panel);
     }
 
     &:first-child {
-      background: hsla(200, 80%, 50%, 0.1);
-      border-color: hsla(200, 80%, 50%, 0.2);
+      background: var(--slide-line);
+      border-color: var(--slide-line);
     }
   }
 
   &__rank {
     font-size: var(--text-base);
-    font-weight: var(--font-weight-black);
-    color: hsl(200, 80%, 65%);
+    font-weight: var(--font-weight-heading);
+    color: var(--slide-fg);
     width: 36px;
     flex-shrink: 0;
     text-align: center;
@@ -138,11 +120,11 @@ defineProps<Props>();
     border-radius: 50%;
     overflow: hidden;
     flex-shrink: 0;
-    background: rgba(255, 255, 255, 0.08);
+    background: var(--slide-panel);
     display: flex;
     align-items: center;
     justify-content: center;
-    color: hsl(200, 80%, 65%);
+    color: var(--slide-fg);
     font-size: 1.2rem;
 
     img {
@@ -156,7 +138,7 @@ defineProps<Props>();
     flex: 1;
     font-size: var(--text-base);
     font-weight: var(--font-weight-semibold);
-    color: #fff;
+    color: var(--slide-fg);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -166,7 +148,7 @@ defineProps<Props>();
   &__plays {
     font-size: var(--text-sm);
     font-weight: var(--font-weight-bold);
-    color: hsl(200, 80%, 65%);
+    color: var(--slide-fg);
     flex-shrink: 0;
   }
 }

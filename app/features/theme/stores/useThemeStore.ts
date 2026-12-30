@@ -8,6 +8,7 @@ import { migrateLegacyAppearance, normalizeAppearance } from '../utils/appearanc
 import { resolveDecor } from '../utils/season';
 
 import type {
+  AccentTokens,
   AccentId,
   ActiveDecor,
   AppearanceSettings,
@@ -63,15 +64,29 @@ export const useThemeStore = defineStore('theme', () => {
     isDecorAccent: isDecorAccent.value
   }));
 
-  const accentTokens = computed(() =>
-    resolveAccent({
-      theme: themeId.value,
+  function resolveAccentFor(theme: ThemeId): AccentTokens {
+    return resolveAccent({
+      theme,
       accent: accentId.value,
       decor: hasDecorAccent.value ? activeDecor.value : 'none',
       customColor: customColor.value,
       coverColor: adaptivePalette.value?.primary ?? null
-    })
-  );
+    });
+  }
+
+  function getAccentVariables(hex: string): Record<string, string> {
+    const { h, s, l } = hexToHsl(hex);
+    return {
+      '--color-primary-h': String(h),
+      '--color-primary-s': `${s}%`,
+      '--color-primary-l': `${l}%`,
+      '--color-primary-foreground': getContrastColor(hex)
+    };
+  }
+
+  const accentTokens = computed(() => resolveAccentFor(themeId.value));
+
+  const darkSurfaceVariables = computed(() => getAccentVariables(resolveAccentFor('black').color));
 
   const currentCustomPalette = computed<CustomPalette>(() => {
     const { color } = accentTokens.value;
@@ -85,13 +100,9 @@ export const useThemeStore = defineStore('theme', () => {
   });
 
   const cssVariables = computed<Record<string, string>>(() => {
-    const { h, s, l, hex } = currentCustomPalette.value.primary;
     const { hero } = accentTokens.value;
     return {
-      '--color-primary-h': String(h),
-      '--color-primary-s': `${s}%`,
-      '--color-primary-l': `${l}%`,
-      '--color-primary-foreground': getContrastColor(hex),
+      ...getAccentVariables(currentCustomPalette.value.primary.hex),
       '--color-hero': hero,
       '--color-hero-foreground': getContrastColor(hero)
     };
@@ -188,6 +199,7 @@ export const useThemeStore = defineStore('theme', () => {
     appearance,
     currentCustomPalette,
     cssVariables,
+    darkSurfaceVariables,
     htmlAttributes,
     setTheme,
     setLayout,

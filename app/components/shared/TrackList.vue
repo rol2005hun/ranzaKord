@@ -920,6 +920,7 @@ onMounted(() => {
   @media (max-width: 768px) {
     --track-list-idx: 32px;
     --track-list-date: 0fr;
+    --track-list-plays: 0fr;
     --track-list-action: 40px;
 
     &__header {
@@ -933,7 +934,9 @@ onMounted(() => {
     }
 
     &__col-date,
-    &__track-date {
+    &__track-date,
+    &__col-plays,
+    &__track-plays {
       opacity: 0;
       overflow: hidden;
       white-space: nowrap;

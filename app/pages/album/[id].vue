@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import type { SearchInputExpose } from '@/types';
 import type { AlbumDetail, SearchResult } from '@/features/search/types/search.types';
 import type { Track } from '@/features/player/types/player.types';
 import type { MusicTrack } from '@/features/playlists/types/playlists.types';
@@ -105,11 +104,8 @@ watch(searchQuery, (newVal) => {
   }, 300);
 });
 
-let focusSearchTimeout: ReturnType<typeof setTimeout> | null = null;
-
 onBeforeUnmount(() => {
   if (searchTimeout) clearTimeout(searchTimeout);
-  if (focusSearchTimeout) clearTimeout(focusSearchTimeout);
 });
 
 const filteredMappedTracks = computed(() => {
@@ -119,15 +115,6 @@ const filteredMappedTracks = computed(() => {
     (t) => t.title.toLowerCase().includes(q) || t.artist.toLowerCase().includes(q)
   );
 });
-
-const searchInputRef = ref<SearchInputExpose | null>(null);
-
-function focusSearch(): void {
-  if (focusSearchTimeout) clearTimeout(focusSearchTimeout);
-  focusSearchTimeout = setTimeout(() => {
-    searchInputRef.value?.focus();
-  }, 100);
-}
 
 function buildAlbumQueue(): Track[] {
   if (!album.value) return [];
@@ -242,7 +229,6 @@ function onShuffleAlbum(): void {
         <AppSearchInput
           v-if="album && album.tracks.length > 0"
           id="album-search-input"
-          ref="searchInputRef"
           v-model="searchQuery"
           class="album-page__search-bar"
           :placeholder="t('search.localPlaceholder')"
@@ -250,13 +236,6 @@ function onShuffleAlbum(): void {
       </template>
 
       <template #actions>
-        <button
-          class="album-page__action-btn album-page__action-btn--mobile-search"
-          :aria-label="t('search.localPlaceholder')"
-          :data-tooltip="t('search.localPlaceholder')"
-          @click="focusSearch">
-          <AppIcon name="ph:magnifying-glass" />
-        </button>
         <button
           class="album-page__action-btn"
           :aria-label="t('player.shuffle')"
@@ -351,13 +330,6 @@ function onShuffleAlbum(): void {
 
     &:hover {
       color: var(--color-text-primary);
-    }
-
-    &--mobile-search {
-      display: none;
-      @media (max-width: 768px) {
-        display: flex;
-      }
     }
   }
 

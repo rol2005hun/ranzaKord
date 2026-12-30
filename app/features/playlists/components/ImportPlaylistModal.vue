@@ -492,7 +492,7 @@ function closeSkippedDetail(): void {
     padding: var(--space-3);
     border-radius: var(--radius-md);
     border: 1px solid var(--color-border);
-    background: rgba(0, 0, 0, 0.2);
+    background: var(--color-bg);
     color: var(--color-text-primary);
     font-size: var(--text-base);
     transition: all var(--transition-fast);
@@ -500,13 +500,13 @@ function closeSkippedDetail(): void {
     &:focus {
       outline: none;
       border-color: var(--color-primary);
-      box-shadow: 0 0 0 2px rgba(var(--color-primary-rgb), 0.2);
+      box-shadow: 0 0 0 2px color-mix(in srgb, var(--color-primary) 20%, transparent);
     }
   }
 
   &__hint {
     font-size: var(--text-xs);
-    color: hsl(0, 70%, 60%);
+    color: var(--color-danger);
   }
 
   &__progress-view {
@@ -525,7 +525,7 @@ function closeSkippedDetail(): void {
     height: 88px;
     overflow: hidden;
     border-radius: var(--radius-md);
-    background: rgba(255, 255, 255, 0.04);
+    background: var(--color-surface);
 
     img {
       width: 100%;
@@ -568,7 +568,7 @@ function closeSkippedDetail(): void {
     height: 6px;
     overflow: hidden;
     border-radius: 999px;
-    background: rgba(255, 255, 255, 0.08);
+    background: var(--color-surface-hover);
 
     &--indeterminate .import-modal__progress-fill {
       width: 35%;
@@ -601,17 +601,17 @@ function closeSkippedDetail(): void {
     font-size: var(--text-sm);
     padding: var(--space-2) var(--space-3);
     border-radius: var(--radius-md);
-    background: rgba(255, 255, 255, 0.04);
+    background: var(--color-surface);
 
     &--success {
-      color: hsl(140, 60%, 55%);
+      color: var(--color-success);
     }
     &--skipped,
     &--truncated {
-      color: hsl(45, 80%, 60%);
+      color: var(--color-warning);
     }
     &--failed {
-      color: hsl(0, 70%, 60%);
+      color: var(--color-danger);
     }
 
     &--clickable {
@@ -619,7 +619,7 @@ function closeSkippedDetail(): void {
       transition: background var(--transition-fast);
 
       &:hover {
-        background: rgba(255, 255, 255, 0.08);
+        background: var(--color-surface-hover);
       }
     }
   }
@@ -637,7 +637,7 @@ function closeSkippedDetail(): void {
     overflow-y: auto;
     padding: var(--space-2);
     border-radius: var(--radius-md);
-    background: rgba(0, 0, 0, 0.2);
+    background: var(--color-bg);
     border: 1px solid var(--color-border);
   }
 
@@ -654,7 +654,7 @@ function closeSkippedDetail(): void {
       transition: background var(--transition-fast);
 
       &:hover {
-        background: rgba(255, 255, 255, 0.06);
+        background: var(--color-surface);
       }
     }
   }
@@ -727,10 +727,10 @@ function closeSkippedDetail(): void {
     letter-spacing: 0.08em;
 
     &--existing {
-      color: hsl(140, 60%, 55%);
+      color: var(--color-success);
     }
     &--incoming {
-      color: hsl(210, 80%, 65%);
+      color: var(--color-text-primary);
     }
   }
 
@@ -739,7 +739,7 @@ function closeSkippedDetail(): void {
     gap: var(--space-3);
     align-items: center;
     padding: var(--space-3);
-    background: rgba(255, 255, 255, 0.04);
+    background: var(--color-surface);
     border-radius: var(--radius-md);
     border: 1px solid var(--color-border);
     min-height: 72px;

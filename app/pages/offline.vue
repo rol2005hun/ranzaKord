@@ -224,8 +224,8 @@ function formatSize(bytes: number): string {
   transition: all var(--transition-fast);
 
   &:hover {
-    border-color: hsl(0, 70%, 55%);
-    color: hsl(0, 70%, 55%);
+    border-color: var(--color-danger);
+    color: var(--color-danger);
   }
 }
 .offline-storage {
@@ -263,7 +263,7 @@ function formatSize(bytes: number): string {
 
   &__fill {
     height: 100%;
-    background: linear-gradient(90deg, var(--color-primary), hsl(var(--color-primary-h), 80%, 65%));
+    background: var(--color-primary);
     border-radius: var(--radius-full);
     transition: width 0.3s ease;
   }

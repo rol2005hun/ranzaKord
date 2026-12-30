@@ -30,18 +30,13 @@ function getSeasonIcon(season: SeasonKey): string {
 
 <template>
   <div class="slide-rhythm">
-    <div class="slide-rhythm__aurora" aria-hidden="true">
-      <div class="slide-rhythm__blob slide-rhythm__blob--1" />
-      <div class="slide-rhythm__blob slide-rhythm__blob--2" />
-    </div>
-
     <div class="slide-rhythm__content">
       <p class="slide-rhythm__eyebrow">{{ $t('stats.wrapped.rhythm.eyebrow') }}</p>
       <h2 class="slide-rhythm__title">{{ $t('stats.wrapped.rhythm.title') }}</h2>
 
       <div class="slide-rhythm__cards">
         <div class="slide-rhythm__card">
-          <AppIcon name="ph:flame-duotone" class="slide-rhythm__card-icon" />
+          <AppIcon name="ph:flame-duotone" size="1.75rem" class="slide-rhythm__card-icon" />
           <span class="slide-rhythm__card-label">{{ $t('stats.wrapped.rhythm.streakLabel') }}</span>
           <span class="slide-rhythm__card-value">
             {{
@@ -60,7 +55,7 @@ function getSeasonIcon(season: SeasonKey): string {
         </div>
 
         <div class="slide-rhythm__card">
-          <AppIcon name="ph:clock-duotone" class="slide-rhythm__card-icon" />
+          <AppIcon name="ph:clock-duotone" size="1.75rem" class="slide-rhythm__card-icon" />
           <span class="slide-rhythm__card-label">
             {{ $t('stats.wrapped.rhythm.peakHourLabel') }}
           </span>
@@ -98,36 +93,8 @@ function getSeasonIcon(season: SeasonKey): string {
   align-items: center;
   justify-content: center;
   overflow: hidden;
-  background: linear-gradient(135deg, #0b132b 0%, #1c2541 55%, #0b132b 100%);
-
-  &__aurora {
-    position: absolute;
-    inset: 0;
-    pointer-events: none;
-  }
-
-  &__blob {
-    position: absolute;
-    border-radius: 50%;
-    filter: blur(90px);
-    opacity: 0.35;
-
-    &--1 {
-      width: 420px;
-      height: 420px;
-      background: hsl(195, 85%, 52%);
-      top: -12%;
-      left: -8%;
-    }
-
-    &--2 {
-      width: 380px;
-      height: 380px;
-      background: hsl(265, 80%, 58%);
-      bottom: -12%;
-      right: -8%;
-    }
-  }
+  background: var(--slide-bg);
+  color: var(--slide-fg);
 
   &__content {
     position: relative;
@@ -144,16 +111,14 @@ function getSeasonIcon(season: SeasonKey): string {
 
   &__eyebrow {
     font-size: 0.85rem;
-    text-transform: uppercase;
-    letter-spacing: 0.2em;
-    color: rgba(255, 255, 255, 0.72);
+    color: var(--slide-muted);
     margin: 0;
   }
 
   &__title {
     font-size: clamp(1.75rem, 4vw, 2.5rem);
-    font-weight: 800;
-    color: #ffffff;
+    font-weight: var(--font-weight-heading);
+    color: var(--slide-fg);
     margin: 0;
   }
 
@@ -162,46 +127,39 @@ function getSeasonIcon(season: SeasonKey): string {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 1rem;
     width: 100%;
-
-    @media (max-width: 600px) {
-      grid-template-columns: 1fr;
-    }
   }
 
   &__card {
-    background: rgba(255, 255, 255, 0.08);
-    border: 1px solid rgba(255, 255, 255, 0.14);
+    background: var(--slide-panel);
+    border: 1px solid var(--slide-line);
     border-radius: var(--radius-xl);
     padding: 1.25rem;
     display: flex;
     flex-direction: column;
     align-items: center;
     gap: 0.35rem;
-    backdrop-filter: blur(12px);
   }
 
   &__card-icon {
     font-size: 1.75rem;
-    color: #38bdf8;
+    color: var(--slide-fg);
   }
 
   &__card-label {
     font-size: 0.8rem;
-    color: rgba(255, 255, 255, 0.7);
-    text-transform: uppercase;
-    letter-spacing: 0.08em;
+    color: var(--slide-muted);
   }
 
   &__card-value {
     font-size: 1.65rem;
-    font-weight: 800;
-    color: #ffffff;
+    font-weight: var(--font-weight-heading);
+    color: var(--slide-fg);
   }
 
   &__card-sub {
     font-size: 0.85rem;
-    color: #7dd3fc;
-    font-weight: 600;
+    color: var(--slide-fg);
+    font-weight: var(--font-weight-semibold);
   }
 
   &__seasons {
@@ -213,9 +171,7 @@ function getSeasonIcon(season: SeasonKey): string {
 
   &__seasons-title {
     font-size: 0.9rem;
-    text-transform: uppercase;
-    letter-spacing: 0.14em;
-    color: rgba(255, 255, 255, 0.75);
+    color: var(--slide-muted);
     margin: 0;
   }
 
@@ -230,8 +186,8 @@ function getSeasonIcon(season: SeasonKey): string {
   }
 
   &__season {
-    background: rgba(255, 255, 255, 0.06);
-    border: 1px solid rgba(255, 255, 255, 0.1);
+    background: var(--slide-panel);
+    border: 1px solid var(--slide-line);
     border-radius: var(--radius-lg);
     padding: 0.85rem 0.75rem;
     display: flex;
@@ -246,15 +202,13 @@ function getSeasonIcon(season: SeasonKey): string {
     justify-content: center;
     gap: 0.35rem;
     font-size: 0.78rem;
-    color: rgba(255, 255, 255, 0.7);
-    text-transform: uppercase;
-    letter-spacing: 0.06em;
+    color: var(--slide-muted);
   }
 
   &__season-artist {
     font-size: 0.95rem;
-    font-weight: 700;
-    color: #ffffff;
+    font-weight: var(--font-weight-semibold);
+    color: var(--slide-fg);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;

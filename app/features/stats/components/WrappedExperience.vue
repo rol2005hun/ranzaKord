@@ -32,6 +32,7 @@ const props = defineProps<Props>();
 const emit = defineEmits<{ close: [] }>();
 
 const { playQueue } = usePlayer();
+const themeStore = useThemeStore();
 
 const slideIds: WrappedSlideId[] = [
   'intro',
@@ -173,6 +174,8 @@ const slideTransitionName = computed(() =>
     <div
       id="wrapped-experience"
       class="wrapped-experience"
+      data-theme="black"
+      :style="themeStore.darkSurfaceVariables"
       role="dialog"
       aria-modal="true"
       @touchstart.passive="onTouchStart"
@@ -284,7 +287,13 @@ const slideTransitionName = computed(() =>
   z-index: 1000;
   display: flex;
   flex-direction: column;
-  background: #000;
+  background: var(--slide-bg);
+  color: var(--slide-fg);
+  --slide-bg: var(--color-hero);
+  --slide-fg: var(--color-hero-foreground);
+  --slide-muted: color-mix(in srgb, var(--slide-fg) 88%, var(--slide-bg));
+  --slide-panel: color-mix(in srgb, var(--slide-fg) 8%, transparent);
+  --slide-line: color-mix(in srgb, var(--slide-fg) 18%, transparent);
 
   &__progress {
     position: absolute;
@@ -302,25 +311,32 @@ const slideTransitionName = computed(() =>
     padding: 0;
     border: none;
     border-radius: var(--radius-full);
-    background: rgba(255, 255, 255, 0.2);
+    background: var(--slide-line);
     cursor: pointer;
     overflow: hidden;
     position: relative;
     transition: background-color 0.25s ease;
 
     &--done {
-      background: rgba(255, 255, 255, 0.85);
+      background: var(--slide-fg);
     }
 
     &--active {
-      background: var(--color-primary);
-      box-shadow: 0 0 10px hsla(var(--color-primary-h), 85%, 60%, 0.7);
+      background: var(--slide-fg);
     }
   }
 
   &__slide {
     flex: 1;
+    min-height: 0;
     overflow: hidden;
+  }
+
+  & &__slide > * {
+    box-sizing: border-box;
+    align-items: safe center;
+    padding: var(--space-4) 0 5rem;
+    overflow: hidden auto;
   }
 
   &__close {
@@ -332,20 +348,19 @@ const slideTransitionName = computed(() =>
     height: 44px;
     border-radius: var(--radius-full);
     border: none;
-    background: rgba(0, 0, 0, 0.4);
-    backdrop-filter: blur(10px);
-    color: rgba(255, 255, 255, 0.85);
+    background: var(--slide-panel);
+    color: var(--slide-fg);
     font-size: 1.1rem;
     display: flex;
     align-items: center;
     justify-content: center;
     cursor: pointer;
     transition: all 0.2s;
-    border: 1px solid rgba(255, 255, 255, 0.15);
+    border: 1px solid var(--slide-line);
 
     &:hover {
-      background: rgba(255, 255, 255, 0.2);
-      color: #fff;
+      background: var(--slide-line);
+      color: var(--slide-fg);
       transform: scale(1.05);
     }
   }
@@ -367,10 +382,9 @@ const slideTransitionName = computed(() =>
     width: 40px;
     height: 40px;
     border-radius: var(--radius-full);
-    border: 1px solid rgba(255, 255, 255, 0.2);
-    background: rgba(0, 0, 0, 0.3);
-    backdrop-filter: blur(10px);
-    color: rgba(255, 255, 255, 0.7);
+    border: 1px solid var(--slide-line);
+    background: var(--slide-panel);
+    color: var(--slide-fg);
     font-size: 1rem;
     display: flex;
     align-items: center;
@@ -379,8 +393,8 @@ const slideTransitionName = computed(() =>
     transition: all 0.2s;
 
     &:hover:not(:disabled) {
-      background: rgba(255, 255, 255, 0.2);
-      color: #fff;
+      background: var(--slide-line);
+      color: var(--slide-fg);
     }
 
     &:disabled {
@@ -400,18 +414,18 @@ const slideTransitionName = computed(() =>
     height: 8px;
     border-radius: var(--radius-full);
     border: none;
-    background: rgba(255, 255, 255, 0.3);
+    background: color-mix(in srgb, var(--slide-fg) 35%, transparent);
     cursor: pointer;
     transition: all 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
     padding: 0;
 
     &--active {
       width: 24px;
-      background: #fff;
+      background: var(--slide-fg);
     }
 
     &:hover:not(&--active) {
-      background: rgba(255, 255, 255, 0.6);
+      background: var(--slide-fg);
     }
   }
 }

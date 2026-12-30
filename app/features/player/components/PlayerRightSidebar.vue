@@ -535,7 +535,11 @@ const sidebarStyle = computed(() => ({
         </template>
 
         <template v-else-if="currentTrack">
-          <div ref="vizWrapRef" class="right-sidebar__artwork-wrap">
+          <div
+            ref="vizWrapRef"
+            class="right-sidebar__artwork-wrap"
+            data-theme="black"
+            :style="themeStore.darkSurfaceVariables">
             <video
               v-if="isMusicVideoMode && musicVideoUrl"
               ref="musicVideoRef"

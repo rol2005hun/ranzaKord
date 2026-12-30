@@ -15,11 +15,6 @@ const twinInitial = computed<string>(() => {
 
 <template>
   <div class="slide-twin">
-    <div class="slide-twin__aurora" aria-hidden="true">
-      <div class="slide-twin__blob slide-twin__blob--1" />
-      <div class="slide-twin__blob slide-twin__blob--2" />
-    </div>
-
     <div class="slide-twin__content">
       <p class="slide-twin__eyebrow">{{ $t('stats.wrapped.twin.eyebrow') }}</p>
 
@@ -66,7 +61,7 @@ const twinInitial = computed<string>(() => {
       <template v-else>
         <h2 class="slide-twin__title">{{ $t('stats.wrapped.twin.soloTitle') }}</h2>
         <div class="slide-twin__card">
-          <AppIcon name="ph:planet-duotone" class="slide-twin__solo-icon" />
+          <AppIcon name="ph:planet-duotone" size="3rem" class="slide-twin__solo-icon" />
           <p class="slide-twin__solo-desc">{{ $t('stats.wrapped.twin.soloDesc') }}</p>
         </div>
       </template>
@@ -83,36 +78,8 @@ const twinInitial = computed<string>(() => {
   align-items: center;
   justify-content: center;
   overflow: hidden;
-  background: linear-gradient(135deg, #1b1035 0%, #2d1447 50%, #140f2d 100%);
-
-  &__aurora {
-    position: absolute;
-    inset: 0;
-    pointer-events: none;
-  }
-
-  &__blob {
-    position: absolute;
-    border-radius: 50%;
-    filter: blur(95px);
-    opacity: 0.35;
-
-    &--1 {
-      width: 400px;
-      height: 400px;
-      background: hsl(310, 82%, 56%);
-      top: -10%;
-      right: -8%;
-    }
-
-    &--2 {
-      width: 360px;
-      height: 360px;
-      background: hsl(245, 80%, 58%);
-      bottom: -10%;
-      left: -8%;
-    }
-  }
+  background: var(--slide-bg);
+  color: var(--slide-fg);
 
   &__content {
     position: relative;
@@ -129,30 +96,27 @@ const twinInitial = computed<string>(() => {
 
   &__eyebrow {
     font-size: 0.85rem;
-    text-transform: uppercase;
-    letter-spacing: 0.2em;
-    color: rgba(255, 255, 255, 0.72);
+    color: var(--slide-muted);
     margin: 0;
   }
 
   &__title {
     font-size: clamp(1.75rem, 4vw, 2.5rem);
-    font-weight: 800;
-    color: #ffffff;
+    font-weight: var(--font-weight-heading);
+    color: var(--slide-fg);
     margin: 0;
   }
 
   &__card {
     width: 100%;
-    background: rgba(255, 255, 255, 0.08);
-    border: 1px solid rgba(255, 255, 255, 0.14);
+    background: var(--slide-panel);
+    border: 1px solid var(--slide-line);
     border-radius: var(--radius-xl);
     padding: 2rem 1.5rem;
     display: flex;
     flex-direction: column;
     align-items: center;
     gap: 1rem;
-    backdrop-filter: blur(12px);
   }
 
   &__avatar-wrap {
@@ -160,7 +124,7 @@ const twinInitial = computed<string>(() => {
     height: 96px;
     border-radius: 50%;
     padding: 3px;
-    background: linear-gradient(135deg, #f472b6, #a855f7);
+    background: var(--slide-line);
   }
 
   &__avatar {
@@ -170,20 +134,20 @@ const twinInitial = computed<string>(() => {
     object-fit: cover;
 
     &--placeholder {
-      background: #1f1638;
+      background: var(--slide-panel);
       display: flex;
       align-items: center;
       justify-content: center;
       font-size: 2rem;
-      font-weight: 800;
-      color: #ffffff;
+      font-weight: var(--font-weight-heading);
+      color: var(--slide-fg);
     }
   }
 
   &__name {
     font-size: 1.5rem;
-    font-weight: 800;
-    color: #ffffff;
+    font-weight: var(--font-weight-heading);
+    color: var(--slide-fg);
     margin: 0;
   }
 
@@ -193,10 +157,10 @@ const twinInitial = computed<string>(() => {
     gap: 0.45rem;
     padding: 0.45rem 1rem;
     border-radius: var(--radius-full);
-    background: rgba(244, 114, 182, 0.2);
-    border: 1px solid rgba(244, 114, 182, 0.45);
-    color: #fbcfe8;
-    font-weight: 700;
+    background: var(--slide-panel);
+    border: 1px solid var(--slide-line);
+    color: var(--slide-fg);
+    font-weight: var(--font-weight-semibold);
     font-size: 0.95rem;
   }
 
@@ -210,9 +174,7 @@ const twinInitial = computed<string>(() => {
 
   &__shared-label {
     font-size: 0.78rem;
-    text-transform: uppercase;
-    letter-spacing: 0.1em;
-    color: rgba(255, 255, 255, 0.65);
+    color: var(--slide-muted);
   }
 
   &__chips {
@@ -225,20 +187,20 @@ const twinInitial = computed<string>(() => {
   &__chip {
     padding: 0.35rem 0.75rem;
     border-radius: var(--radius-full);
-    background: rgba(255, 255, 255, 0.1);
-    color: #ffffff;
+    background: var(--slide-panel);
+    color: var(--slide-fg);
     font-size: 0.85rem;
-    font-weight: 600;
+    font-weight: var(--font-weight-semibold);
   }
 
   &__solo-icon {
     font-size: 3rem;
-    color: #f472b6;
+    color: var(--slide-fg);
   }
 
   &__solo-desc {
     font-size: 1rem;
-    color: rgba(255, 255, 255, 0.8);
+    color: var(--slide-muted);
     margin: 0;
     line-height: 1.5;
   }

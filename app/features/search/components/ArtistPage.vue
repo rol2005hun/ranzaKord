@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import type { SearchInputExpose } from '@/types';
 import type { SearchResult } from '../types/search.types';
 
 interface Props {
@@ -125,14 +124,6 @@ const filteredMappedAllSongs = computed(() => {
     (t) => t.title.toLowerCase().includes(q) || t.artist.toLowerCase().includes(q)
   );
 });
-
-const searchInputRef = ref<SearchInputExpose | null>(null);
-
-function focusSearch(): void {
-  setTimeout(() => {
-    searchInputRef.value?.focus();
-  }, 100);
-}
 </script>
 
 <template>
@@ -164,7 +155,6 @@ function focusSearch(): void {
           <AppSearchInput
             v-if="artist && !isEmpty"
             id="artist-search-input"
-            ref="searchInputRef"
             v-model="searchQuery"
             class="artist-page__search-bar"
             :placeholder="t('search.localPlaceholder')"
@@ -172,13 +162,6 @@ function focusSearch(): void {
         </template>
 
         <template #actions>
-          <button
-            class="artist-page__action-btn artist-page__action-btn--mobile-search"
-            :aria-label="t('search.localPlaceholder')"
-            :data-tooltip="t('search.localPlaceholder')"
-            @click="focusSearch">
-            <AppIcon name="ph:magnifying-glass" />
-          </button>
           <button
             class="artist-page__action-btn"
             :aria-label="t('player.shuffle')"
@@ -326,8 +309,8 @@ function focusSearch(): void {
   }
 
   &__section-title {
-    font-size: 1.35rem;
-    font-weight: 700;
+    font-size: var(--text-xl);
+    font-weight: var(--font-weight-heading);
     color: var(--color-text-primary);
     margin: 0 0 1rem;
   }
@@ -381,13 +364,6 @@ function focusSearch(): void {
 
     &:hover {
       color: var(--color-text-primary);
-    }
-
-    &--mobile-search {
-      display: none;
-      @media (max-width: 768px) {
-        display: flex;
-      }
     }
   }
 

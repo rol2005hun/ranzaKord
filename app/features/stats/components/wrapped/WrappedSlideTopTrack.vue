@@ -11,14 +11,6 @@ defineProps<Props>();
 
 <template>
   <div class="slide-top-track">
-    <div class="slide-top-track__bg">
-      <img
-        v-if="track.thumbnailUrl"
-        :src="track.thumbnailUrl"
-        class="slide-top-track__bg-image"
-        :alt="track.title" />
-      <div class="slide-top-track__bg-overlay" />
-    </div>
     <div class="slide-top-track__content">
       <p class="slide-top-track__eyebrow">{{ $t('stats.wrapped.topTrack.eyebrow') }}</p>
       <div class="slide-top-track__card">
@@ -29,9 +21,8 @@ defineProps<Props>();
             :alt="track.title"
             class="slide-top-track__art-img" />
           <div v-else class="slide-top-track__art-placeholder">
-            <AppIcon name="ph:music-note-fill" />
+            <AppIcon name="ph:music-note-fill" size="3rem" />
           </div>
-          <div class="slide-top-track__art-glow" />
         </div>
         <div class="slide-top-track__info">
           <h2 class="slide-top-track__title">{{ track.title }}</h2>
@@ -63,27 +54,8 @@ defineProps<Props>();
   align-items: center;
   justify-content: center;
   overflow: hidden;
-
-  &__bg {
-    position: absolute;
-    inset: 0;
-    z-index: 0;
-  }
-
-  &__bg-image {
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-    filter: blur(40px) saturate(1.5);
-    transform: scale(1.2);
-    opacity: 0.3;
-  }
-
-  &__bg-overlay {
-    position: absolute;
-    inset: 0;
-    background: linear-gradient(135deg, hsl(280, 60%, 6%) 0%, hsla(300, 50%, 8%, 0.95) 100%);
-  }
+  background: var(--slide-bg);
+  color: var(--slide-fg);
 
   &__vinyl {
     position: absolute;
@@ -108,7 +80,7 @@ defineProps<Props>();
   &__vinyl-ring {
     position: absolute;
     border-radius: 50%;
-    border: 1px solid rgba(255, 255, 255, 0.4);
+    border: 1px solid var(--slide-line);
     width: calc(var(--i) * 50px);
     height: calc(var(--i) * 50px);
   }
@@ -127,9 +99,7 @@ defineProps<Props>();
   &__eyebrow {
     font-size: var(--text-sm);
     font-weight: var(--font-weight-semibold);
-    letter-spacing: 0.15em;
-    text-transform: uppercase;
-    color: hsl(280, 80%, 75%);
+    color: var(--slide-fg);
     margin: 0;
     animation: fadeInUp 0.6s both;
   }
@@ -138,11 +108,10 @@ defineProps<Props>();
     display: flex;
     gap: var(--space-6);
     align-items: center;
-    background: rgba(255, 255, 255, 0.05);
-    border: 1px solid rgba(255, 255, 255, 0.1);
-    border-radius: 1.5rem;
+    background: var(--slide-panel);
+    border: 1px solid var(--slide-line);
+    border-radius: var(--radius-xl);
     padding: var(--space-6);
-    backdrop-filter: blur(20px);
     animation: fadeInUp 0.6s 0.1s both;
 
     @media (max-width: 540px) {
@@ -169,23 +138,14 @@ defineProps<Props>();
     width: clamp(100px, 20vmin, 160px);
     height: clamp(100px, 20vmin, 160px);
     border-radius: var(--radius-xl);
-    background: rgba(255, 255, 255, 0.08);
+    background: var(--slide-panel);
     display: flex;
     align-items: center;
     justify-content: center;
-    color: hsl(280, 80%, 75%);
+    color: var(--slide-fg);
     font-size: 3rem;
     position: relative;
     z-index: 1;
-  }
-
-  &__art-glow {
-    position: absolute;
-    inset: -10px;
-    border-radius: calc(var(--radius-xl) + 10px);
-    background: hsla(280, 80%, 60%, 0.25);
-    filter: blur(15px);
-    z-index: 0;
   }
 
   &__info {
@@ -197,8 +157,8 @@ defineProps<Props>();
 
   &__title {
     font-size: clamp(1.3rem, 4vw, 2.2rem);
-    font-weight: var(--font-weight-black);
-    color: #fff;
+    font-weight: var(--font-weight-heading);
+    color: var(--slide-fg);
     margin: 0;
     line-height: var(--leading-tight);
     overflow: hidden;
@@ -209,7 +169,7 @@ defineProps<Props>();
 
   &__artist {
     font-size: var(--text-base);
-    color: rgba(255, 255, 255, 0.6);
+    color: var(--slide-muted);
     margin: 0;
   }
 
@@ -217,9 +177,9 @@ defineProps<Props>();
     display: inline-flex;
     align-items: center;
     gap: var(--space-2);
-    background: hsla(280, 80%, 60%, 0.15);
-    border: 1px solid hsla(280, 80%, 60%, 0.3);
-    color: hsl(280, 80%, 75%);
+    background: var(--slide-panel);
+    border: 1px solid var(--slide-line);
+    color: var(--slide-fg);
     padding: var(--space-2) var(--space-4);
     border-radius: var(--radius-full);
     font-size: var(--text-sm);
@@ -235,7 +195,7 @@ defineProps<Props>();
     margin: var(--space-2) 0 0;
     font-size: var(--text-sm);
     font-weight: var(--font-weight-semibold);
-    color: hsl(280, 85%, 82%);
+    color: var(--slide-fg);
   }
 }
 

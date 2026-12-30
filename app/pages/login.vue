@@ -134,10 +134,7 @@ if (isAuthenticated.value) {
       <div v-else key="login-card" class="login-page__card">
         <div class="login-page__logo">
           <AppIcon name="ph:music-note-fill" class="login-page__logo-icon" />
-          <span class="login-page__logo-text">
-            <span class="login-page__logo-ranza">ranza</span>
-            <span class="login-page__logo-kord">Kord</span>
-          </span>
+          <span class="login-page__logo-text">{{ $t('core.appName') }}</span>
         </div>
 
         <h1 class="login-page__title">
@@ -254,12 +251,6 @@ if (isAuthenticated.value) {
         <AppIcon name="ph:play-circle-duotone" />
         {{ $t('auth.login.demoButton', 'Próbáld ki a Demo-t') }}
       </AppButton>
-    </div>
-
-    <div class="login-page__bg">
-      <div class="login-page__orb login-page__orb--1" />
-      <div class="login-page__orb login-page__orb--2" />
-      <div class="login-page__orb login-page__orb--3" />
     </div>
 
     <div v-if="false" class="wc-stadium" aria-hidden="true">
@@ -469,16 +460,12 @@ if (isAuthenticated.value) {
     align-items: center;
     gap: var(--space-5);
     padding: var(--space-8) var(--space-8);
-    background: var(--color-surface-glass, var(--color-surface));
+    background: var(--color-surface);
     border: 1px solid var(--color-border);
     border-radius: var(--radius-xl);
-    backdrop-filter: blur(24px);
-    -webkit-backdrop-filter: blur(24px);
-    transform: translateZ(0);
     max-width: 420px;
     width: 100%;
     text-align: center;
-    box-shadow: 0 0 80px rgb(0 0 0 / 0.4);
 
     @media (max-height: 680px) {
       gap: var(--space-3);
@@ -499,8 +486,7 @@ if (isAuthenticated.value) {
 
   &__logo-icon {
     font-size: 2.5rem;
-    color: var(--color-primary, #7c3aed);
-    animation: logo-pulse 2.5s ease-in-out infinite;
+    color: var(--color-primary);
 
     @media (max-height: 680px) {
       font-size: 1.75rem;
@@ -509,8 +495,9 @@ if (isAuthenticated.value) {
 
   &__logo-text {
     font-size: var(--text-2xl);
-    font-weight: 800;
-    letter-spacing: -0.3px;
+    font-weight: var(--font-weight-heading);
+    letter-spacing: var(--heading-spacing);
+    color: var(--color-text-primary);
     display: flex;
     align-items: center;
 
@@ -519,22 +506,12 @@ if (isAuthenticated.value) {
     }
   }
 
-  &__logo-ranza {
-    color: var(--color-text-primary, #ffffff);
-    text-shadow: 0 2px 12px rgba(0, 0, 0, 0.6);
-  }
-
-  &__logo-kord {
-    background: linear-gradient(135deg, #a855f7 0%, #ec4899 50%, #6366f1 100%);
-    background-clip: text;
-    -webkit-background-clip: text;
-    -webkit-text-fill-color: transparent;
-  }
-
   &__title {
     font-size: var(--text-2xl);
-    font-weight: var(--font-weight-bold);
-    color: var(--color-text-primary, #e8e8f0);
+    font-family: var(--font-heading);
+    font-weight: var(--font-weight-heading);
+    letter-spacing: var(--heading-spacing);
+    color: var(--color-text-primary);
     line-height: var(--leading-tight);
 
     @media (max-height: 680px) {
@@ -544,7 +521,7 @@ if (isAuthenticated.value) {
 
   &__subtitle {
     font-size: var(--text-base);
-    color: var(--color-text-secondary, #9090b0);
+    color: var(--color-text-secondary);
 
     @media (max-height: 680px) {
       font-size: var(--text-sm);
@@ -635,7 +612,7 @@ if (isAuthenticated.value) {
     height: 22px;
     border-radius: var(--radius-full);
     background: var(--color-primary);
-    color: white;
+    color: var(--color-primary-foreground);
     font-size: 11px;
     font-weight: var(--font-weight-bold);
     display: flex;
@@ -657,55 +634,10 @@ if (isAuthenticated.value) {
 
   &__footer {
     font-size: var(--text-xs);
-    color: var(--color-text-secondary, #9090b0);
+    color: var(--color-text-secondary);
     margin-top: var(--space-2);
   }
 
-  &__bg {
-    position: fixed;
-    inset: 0;
-    overflow: hidden;
-    pointer-events: none;
-  }
-
-  &__orb {
-    position: absolute;
-    border-radius: var(--radius-full);
-    transform: translateZ(0);
-
-    &--1 {
-      width: 500px;
-      height: 500px;
-      background: var(
-        --login-orb-1,
-        radial-gradient(circle, hsl(265 75% 40% / 0.15) 0%, transparent 60%)
-      );
-      top: -150px;
-      left: -150px;
-    }
-
-    &--2 {
-      width: 400px;
-      height: 400px;
-      background: var(
-        --login-orb-2,
-        radial-gradient(circle, hsl(195 80% 40% / 0.12) 0%, transparent 60%)
-      );
-      bottom: -100px;
-      right: -100px;
-    }
-
-    &--3 {
-      width: 300px;
-      height: 300px;
-      background: var(
-        --login-orb-3,
-        radial-gradient(circle, hsl(265 75% 50% / 0.08) 0%, transparent 60%)
-      );
-      bottom: 20%;
-      left: 30%;
-    }
-  }
   &__lang-toggle {
     position: absolute;
     top: calc(var(--safe-area-top, 0px) + var(--space-4));
@@ -1168,18 +1100,6 @@ if (isAuthenticated.value) {
 .login-fade-leave-to {
   opacity: 0;
   transform: translateY(-8px) scale(0.98);
-}
-
-@keyframes logo-pulse {
-  0%,
-  100% {
-    transform: scale(1);
-    opacity: 0.9;
-  }
-  50% {
-    transform: scale(1.1);
-    opacity: 1;
-  }
 }
 
 @keyframes tauri-globe-spin {

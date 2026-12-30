@@ -43,12 +43,8 @@ const minutes = computed(() => Math.floor((props.totalSeconds % 3600) / 60));
   align-items: center;
   justify-content: center;
   overflow: hidden;
-  background: linear-gradient(
-    160deg,
-    hsl(260, 60%, 10%) 0%,
-    hsl(280, 50%, 8%) 50%,
-    hsl(240, 60%, 12%) 100%
-  );
+  background: var(--slide-bg);
+  color: var(--slide-fg);
 
   &__bg-rings {
     position: absolute;
@@ -62,7 +58,7 @@ const minutes = computed(() => Math.floor((props.totalSeconds % 3600) / 60));
   &__ring {
     position: absolute;
     border-radius: 50%;
-    border: 1px solid hsla(var(--color-primary-h), 60%, 60%, calc(0.15 - var(--i) * 0.025));
+    border: 1px solid var(--slide-line);
     width: calc(var(--i) * 18vmin);
     height: calc(var(--i) * 18vmin);
     animation: ring-pulse calc(3s + var(--i) * 0.5s) ease-in-out infinite;
@@ -83,9 +79,7 @@ const minutes = computed(() => Math.floor((props.totalSeconds % 3600) / 60));
   &__eyebrow {
     font-size: var(--text-sm);
     font-weight: var(--font-weight-semibold);
-    letter-spacing: 0.12em;
-    text-transform: uppercase;
-    color: rgba(255, 255, 255, 0.5);
+    color: var(--slide-muted);
     margin: 0;
     animation: fadeInUp 0.7s both;
   }
@@ -105,31 +99,21 @@ const minutes = computed(() => Math.floor((props.totalSeconds % 3600) / 60));
   }
 
   &__number {
+    color: var(--slide-fg);
     font-size: clamp(4rem, 15vw, 9rem);
-    font-weight: var(--font-weight-black);
+    font-weight: var(--font-weight-heading);
     line-height: 1;
-    background: linear-gradient(
-      135deg,
-      hsl(var(--color-primary-h), var(--color-primary-s), 80%) 0%,
-      hsl(calc(var(--color-primary-h) + 60), 80%, 75%) 100%
-    );
-    background-clip: text;
-    -webkit-background-clip: text;
-    -webkit-text-fill-color: transparent;
-    filter: drop-shadow(0 0 30px hsla(var(--color-primary-h), 80%, 60%, 0.4));
   }
 
   &__unit {
     font-size: var(--text-lg);
     font-weight: var(--font-weight-semibold);
-    color: rgba(255, 255, 255, 0.5);
-    text-transform: uppercase;
-    letter-spacing: 0.1em;
+    color: var(--slide-muted);
   }
 
   &__suffix {
     font-size: var(--text-xl);
-    color: rgba(255, 255, 255, 0.7);
+    color: var(--slide-muted);
     margin: 0;
     font-weight: var(--font-weight-medium);
     animation: fadeInUp 0.7s 0.3s both;
@@ -146,7 +130,7 @@ const minutes = computed(() => Math.floor((props.totalSeconds % 3600) / 60));
   &__wave-bar {
     width: 4px;
     border-radius: 2px;
-    background: hsla(var(--color-primary-h), var(--color-primary-s), 65%, 0.6);
+    background: var(--slide-fg);
     height: calc(20% + sin(var(--i)) * 80%);
     animation: wave-anim calc(1.2s + var(--i) * 0.05s) ease-in-out infinite alternate;
     animation-delay: calc(var(--i) * 0.04s);

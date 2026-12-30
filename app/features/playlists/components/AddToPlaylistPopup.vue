@@ -233,6 +233,6 @@ async function toggle(playlistId: string) {
 }
 
 .text-success {
-  color: hsl(140, 60%, 50%);
+  color: var(--color-success);
 }
 </style>

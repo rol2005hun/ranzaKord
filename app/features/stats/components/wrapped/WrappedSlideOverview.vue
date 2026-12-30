@@ -57,42 +57,43 @@ onMounted(() => {
 
 <template>
   <div class="slide-overview">
-    <div class="slide-overview__aurora" aria-hidden="true">
-      <div class="slide-overview__blob slide-overview__blob--1" />
-      <div class="slide-overview__blob slide-overview__blob--2" />
-    </div>
-
     <div class="slide-overview__content">
       <p class="slide-overview__eyebrow">{{ t('stats.wrapped.overview.eyebrow') }}</p>
       <h2 class="slide-overview__title">{{ t('stats.wrapped.overview.title') }}</h2>
 
       <div class="slide-overview__grid">
         <div class="slide-overview__card" style="--delay: 0.1s">
-          <AppIcon name="ph:play-circle-duotone" class="slide-overview__card-icon" />
+          <AppIcon name="ph:play-circle-duotone" size="1.5rem" class="slide-overview__card-icon" />
           <span class="slide-overview__card-value">{{ displayPlays }}</span>
           <span class="slide-overview__card-label">{{ t('stats.metrics.totalPlays') }}</span>
         </div>
 
         <div class="slide-overview__card" style="--delay: 0.18s">
-          <AppIcon name="ph:music-notes-duotone" class="slide-overview__card-icon" />
+          <AppIcon name="ph:music-notes-duotone" size="1.5rem" class="slide-overview__card-icon" />
           <span class="slide-overview__card-value">{{ displayTracks }}</span>
           <span class="slide-overview__card-label">{{ t('stats.metrics.uniqueTracks') }}</span>
         </div>
 
         <div class="slide-overview__card" style="--delay: 0.26s">
-          <AppIcon name="ph:microphone-stage-duotone" class="slide-overview__card-icon" />
+          <AppIcon
+            name="ph:microphone-stage-duotone"
+            size="1.5rem"
+            class="slide-overview__card-icon" />
           <span class="slide-overview__card-value">{{ displayArtists }}</span>
           <span class="slide-overview__card-label">{{ t('stats.metrics.uniqueArtists') }}</span>
         </div>
 
         <div class="slide-overview__card" style="--delay: 0.34s">
-          <AppIcon name="ph:heart-duotone" class="slide-overview__card-icon" />
+          <AppIcon name="ph:heart-duotone" size="1.5rem" class="slide-overview__card-icon" />
           <span class="slide-overview__card-value">{{ displayLoyalty }}%</span>
           <span class="slide-overview__card-label">{{ t('stats.metrics.loyaltyRate') }}</span>
         </div>
 
         <div class="slide-overview__card slide-overview__card--wide" style="--delay: 0.42s">
-          <AppIcon name="ph:calendar-star-duotone" class="slide-overview__card-icon" />
+          <AppIcon
+            name="ph:calendar-star-duotone"
+            size="1.5rem"
+            class="slide-overview__card-icon" />
           <span class="slide-overview__card-value slide-overview__card-value--month">
             {{ peakMonthLabel }}
           </span>
@@ -102,7 +103,7 @@ onMounted(() => {
 
       <div class="slide-overview__persona">
         <div class="slide-overview__persona-badge">
-          <AppIcon :name="personaIcon" class="slide-overview__persona-icon" />
+          <AppIcon :name="personaIcon" size="1.85rem" class="slide-overview__persona-icon" />
         </div>
         <div class="slide-overview__persona-text">
           <span class="slide-overview__persona-eyebrow">
@@ -129,37 +130,8 @@ onMounted(() => {
   align-items: center;
   justify-content: center;
   overflow: hidden;
-  background: hsl(var(--color-primary-h), 24%, 6%);
-
-  &__aurora {
-    position: absolute;
-    inset: 0;
-    pointer-events: none;
-    z-index: 0;
-  }
-
-  &__blob {
-    position: absolute;
-    width: 55vw;
-    height: 55vw;
-    border-radius: 50%;
-    filter: blur(90px);
-    opacity: 0.42;
-    animation: overview-float 11s ease-in-out infinite alternate;
-
-    &--1 {
-      top: -18%;
-      right: -12%;
-      background: hsla(var(--color-primary-h), 85%, 52%, 0.45);
-    }
-
-    &--2 {
-      bottom: -22%;
-      left: -12%;
-      background: hsla(calc(var(--color-primary-h) + 55), 80%, 48%, 0.4);
-      animation-delay: -5s;
-    }
-  }
+  background: var(--slide-bg);
+  color: var(--slide-fg);
 
   &__content {
     position: relative;
@@ -176,17 +148,15 @@ onMounted(() => {
   &__eyebrow {
     font-size: var(--text-sm);
     font-weight: var(--font-weight-semibold);
-    letter-spacing: 0.16em;
-    text-transform: uppercase;
-    color: hsl(var(--color-primary-h), var(--color-primary-s), 72%);
+    color: var(--slide-fg);
     margin: 0 0 var(--space-2);
     animation: overview-in 0.6s cubic-bezier(0.22, 1, 0.36, 1) both;
   }
 
   &__title {
     font-size: clamp(1.75rem, 4.5vw, 2.75rem);
-    font-weight: var(--font-weight-black);
-    color: #fff;
+    font-weight: var(--font-weight-heading);
+    color: var(--slide-fg);
     margin: 0 0 var(--space-6);
     animation: overview-in 0.6s 0.08s cubic-bezier(0.22, 1, 0.36, 1) both;
   }
@@ -204,10 +174,8 @@ onMounted(() => {
   }
 
   &__card {
-    background: rgba(255, 255, 255, 0.06);
-    backdrop-filter: blur(16px);
-    -webkit-backdrop-filter: blur(16px);
-    border: 1px solid rgba(255, 255, 255, 0.12);
+    background: var(--slide-panel);
+    border: 1px solid var(--slide-line);
     border-radius: var(--radius-xl);
     padding: var(--space-4) var(--space-3);
     display: flex;
@@ -231,13 +199,13 @@ onMounted(() => {
 
   &__card-icon {
     font-size: 1.5rem;
-    color: hsl(var(--color-primary-h), var(--color-primary-s), 72%);
+    color: var(--slide-fg);
   }
 
   &__card-value {
     font-size: clamp(1.4rem, 3vw, 2rem);
-    font-weight: var(--font-weight-black);
-    color: #fff;
+    font-weight: var(--font-weight-heading);
+    color: var(--slide-fg);
     font-variant-numeric: tabular-nums;
     line-height: 1.1;
 
@@ -248,7 +216,7 @@ onMounted(() => {
 
   &__card-label {
     font-size: var(--text-xs);
-    color: rgba(255, 255, 255, 0.65);
+    color: var(--slide-muted);
     font-weight: var(--font-weight-medium);
   }
 
@@ -260,13 +228,8 @@ onMounted(() => {
     text-align: left;
     padding: var(--space-4) var(--space-5);
     border-radius: var(--radius-xl);
-    background: linear-gradient(
-      135deg,
-      hsla(var(--color-primary-h), 80%, 55%, 0.24),
-      rgba(255, 255, 255, 0.05)
-    );
-    border: 1px solid hsla(var(--color-primary-h), 80%, 68%, 0.4);
-    box-shadow: 0 12px 36px hsla(var(--color-primary-h), 80%, 40%, 0.22);
+    background: var(--slide-panel);
+    border: 1px solid var(--slide-line);
     animation: overview-card 0.7s 0.5s cubic-bezier(0.34, 1.56, 0.64, 1) both;
   }
 
@@ -278,14 +241,14 @@ onMounted(() => {
     display: flex;
     align-items: center;
     justify-content: center;
-    background: hsla(var(--color-primary-h), 80%, 55%, 0.25);
-    border: 1px solid hsla(var(--color-primary-h), 85%, 72%, 0.5);
+    background: var(--slide-panel);
+    border: 1px solid var(--slide-line);
     animation: overview-pulse 3s ease-in-out infinite;
   }
 
   &__persona-icon {
     font-size: 1.85rem;
-    color: #fff;
+    color: var(--slide-fg);
   }
 
   &__persona-text {
@@ -297,32 +260,21 @@ onMounted(() => {
 
   &__persona-eyebrow {
     font-size: 0.7rem;
-    text-transform: uppercase;
-    letter-spacing: 0.14em;
-    color: hsl(var(--color-primary-h), var(--color-primary-s), 76%);
+    color: var(--slide-fg);
     font-weight: var(--font-weight-bold);
   }
 
   &__persona-title {
     margin: 0;
     font-size: var(--text-lg);
-    font-weight: var(--font-weight-extrabold);
-    color: #fff;
+    font-weight: var(--font-weight-heading);
+    color: var(--slide-fg);
   }
 
   &__persona-desc {
     margin: 0;
     font-size: var(--text-sm);
-    color: rgba(255, 255, 255, 0.72);
-  }
-}
-
-@keyframes overview-float {
-  from {
-    transform: translate(0, 0) scale(1);
-  }
-  to {
-    transform: translate(-4%, 4%) scale(1.08);
+    color: var(--slide-muted);
   }
 }
 
@@ -351,10 +303,8 @@ onMounted(() => {
 @keyframes overview-pulse {
   0%,
   100% {
-    box-shadow: 0 0 12px hsla(var(--color-primary-h), 80%, 60%, 0.35);
   }
   50% {
-    box-shadow: 0 0 28px hsla(var(--color-primary-h), 80%, 60%, 0.7);
   }
 }
 </style>

@@ -319,10 +319,10 @@ const removeCollaborator = async (sub: string) => {
   }
 
   &__remove-btn {
-    color: #ef4444 !important;
+    color: var(--color-danger) !important;
 
     &:hover {
-      background-color: rgba(239, 68, 68, 0.1) !important;
+      background-color: var(--color-danger-light) !important;
     }
   }
 }
