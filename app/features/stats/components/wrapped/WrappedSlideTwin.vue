@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { getArtistPath } from '../../utils/wrapped';
+
 import type { ArtistImageMap, MusicTwinMatch } from '../../types/stats.types';
 
 import WrappedSlide from './WrappedSlide.vue';
@@ -18,6 +20,7 @@ const twinName = computed<string>(() =>
     ? props.twin.name
     : t('stats.wrapped.twin.anonymousName')
 );
+const canOpenTwin = computed<boolean>(() => Boolean(props.twin?.name) && !props.twin?.isPrivate);
 </script>
 
 <template>
@@ -34,9 +37,19 @@ const twinName = computed<string>(() =>
             {{ artist.charAt(0) }}
           </AppCoverImage>
         </span>
-        {{ artist }}
+        <NuxtLink :to="getArtistPath(artist)" class="slide-twin__artist-link">
+          {{ artist }}
+        </NuxtLink>
       </li>
     </ul>
+    <NuxtLink
+      v-if="canOpenTwin"
+      id="wrapped-open-twin"
+      :to="`/user/${twin.userId}`"
+      class="slide-twin__profile">
+      {{ $t('stats.wrapped.twin.openProfile') }}
+      <AppIcon name="ph:arrow-right-bold" />
+    </NuxtLink>
     <template #aside>
       <div class="slide-twin__pair">
         <span class="slide-twin__person">
@@ -78,9 +91,39 @@ const twinName = computed<string>(() =>
   }
 
   &__artist {
+    position: relative;
     display: flex;
     align-items: center;
     gap: 14px;
+  }
+
+  &__artist-link {
+    color: inherit;
+    text-decoration: none;
+
+    &::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+    }
+
+    &:hover {
+      text-decoration: underline;
+    }
+  }
+
+  &__profile {
+    display: inline-flex;
+    align-items: center;
+    align-self: flex-start;
+    gap: 10px;
+    height: 46px;
+    padding: 0 22px;
+    border-radius: var(--radius-control);
+    background: var(--slide-fg);
+    color: var(--slide-bg);
+    font-weight: var(--font-weight-semibold);
+    text-decoration: none;
   }
 
   &__artist-image {

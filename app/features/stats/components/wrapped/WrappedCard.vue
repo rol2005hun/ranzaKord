@@ -98,7 +98,7 @@ defineProps<Props>();
 
 @container wrapped (max-width: 700px) and (max-height: 700px) {
   .wrapped-card {
-    width: 170px;
+    width: 146px;
     white-space: nowrap;
 
     &__images {

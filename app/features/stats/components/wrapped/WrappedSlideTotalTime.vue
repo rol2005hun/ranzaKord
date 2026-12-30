@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { buildBars, getPeakIndex } from '../../utils/wrapped';
+import { buildBars, getPeakIndex, getWrappedDate } from '../../utils/wrapped';
 
 import type { WrappedBar } from '../../types/stats.types';
 
@@ -10,15 +10,20 @@ interface Props {
   year: number;
   totalSeconds: number;
   monthlySeconds?: number[];
+  trackedSince?: string | null;
 }
 
-const props = withDefaults(defineProps<Props>(), { monthlySeconds: () => [] });
+const props = withDefaults(defineProps<Props>(), {
+  monthlySeconds: () => [],
+  trackedSince: null
+});
 
 const { t } = useI18n({ useScope: 'global' });
 const { formatNumber, formatListenTime, formatDate } = useWrappedFormat();
 
 const SECONDS_IN_HOUR = 3600;
 const SECONDS_IN_MINUTE = 60;
+const MIN_CHART_MONTHS = 2;
 
 const hasHours = computed<boolean>(() => props.totalSeconds >= SECONDS_IN_HOUR);
 const total = computed<string>(() =>
@@ -36,6 +41,17 @@ const bars = computed<WrappedBar[]>(() =>
     )
   )
 );
+const hasChart = computed<boolean>(
+  () => props.monthlySeconds.filter((seconds) => seconds > 0).length >= MIN_CHART_MONTHS
+);
+const partialText = computed<string>(() => {
+  const date = props.trackedSince ? getWrappedDate(props.trackedSince) : null;
+  return date
+    ? t('stats.wrapped.totalTime.partial', {
+        date: formatDate(date, { month: 'long', day: 'numeric' })
+      })
+    : '';
+});
 const peakText = computed<string>(() =>
   peakMonth.value === null
     ? ''
@@ -44,20 +60,21 @@ const peakText = computed<string>(() =>
         time: formatListenTime(props.monthlySeconds[peakMonth.value] ?? 0)
       })
 );
+const note = computed<string>(() => partialText.value || peakText.value);
 </script>
 
 <template>
   <WrappedSlide
-    :align="peakText ? 'between' : 'center'"
+    :align="hasChart ? 'between' : 'center'"
     :eyebrow="
       $t(`stats.wrapped.totalTime.${hasHours ? 'hoursEyebrow' : 'minutesEyebrow'}`, { year })
     ">
     <template #subtitle>
       <p class="slide-time__total" :style="{ '--digits': total.length }">{{ total }}</p>
     </template>
-    <div v-if="peakText" class="slide-time__months">
-      <WrappedBars :bars="bars" :label="peakText" />
-      <p class="slide-time__peak">{{ peakText }}</p>
+    <div v-if="note" class="slide-time__months">
+      <WrappedBars v-if="hasChart" :bars="bars" :label="peakText" />
+      <p class="slide-time__peak">{{ note }}</p>
     </div>
   </WrappedSlide>
 </template>

@@ -9,7 +9,7 @@ const fetchMock = vi.hoisted(() => vi.fn());
 mockNuxtImport('$fetch', () => fetchMock);
 
 describe('CoverImage', () => {
-  const mountImage = (props: { src?: string; isPending?: boolean }) =>
+  const mountImage = (props: { src?: string; fallbackSrc?: string; isPending?: boolean }) =>
     mount(CoverImage, { props, slots: { default: 'A' }, global: { stubs: { AppSkeleton: true } } });
 
   it('shows a skeleton until the image has loaded', async () => {
@@ -31,6 +31,24 @@ describe('CoverImage', () => {
     await wrapper.find('img').trigger('error');
     expect(wrapper.text()).toBe('A');
     expect(wrapper.find('img').exists()).toBe(false);
+  });
+
+  it('shows the small image when the large one is refused', async () => {
+    const wrapper = mountImage({
+      src: 'https://example.com/large.jpg',
+      fallbackSrc: 'https://example.com/small.jpg'
+    });
+    await wrapper.find('img').trigger('error');
+    expect(wrapper.find('img').attributes('src')).toBe('https://example.com/small.jpg');
+    await wrapper.find('img').trigger('error');
+    expect(wrapper.text()).toBe('A');
+  });
+
+  it('keeps trying when the image host refuses a request for a moment', async () => {
+    const wrapper = mountImage({ src: 'https://lh3.googleusercontent.com/a=w120-h120' });
+    await wrapper.find('img').trigger('error');
+    expect(wrapper.find('img').exists()).toBe(true);
+    expect(wrapper.find('.cover-image__skeleton').exists()).toBe(true);
   });
 });
 

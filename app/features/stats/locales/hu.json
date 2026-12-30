@@ -85,7 +85,8 @@
         "Októberben",
         "Novemberben",
         "Decemberben"
-      ]
+      ],
+      "partial": "A havi bontás {date} óta készül, a korábbi hallgatásaid csak az összesítésben látszanak."
     },
     "rhythm": {
       "title": "{hour} a te órád",
@@ -123,7 +124,8 @@
         "morningBird": "Reggeli indító",
         "afternoonGroover": "Délutáni pörgős",
         "eveningChiller": "Esti kikapcsolódó"
-      }
+      },
+      "partialStreak": "A leghosszabb sorozatod {streak} nap volt {date} óta, és {days} napon hallgattál zenét."
     },
     "overview": {
       "plays": "lejátszás",
@@ -145,12 +147,14 @@
       "anonymousName": "Valaki",
       "match": "{percent}%-os zenei egyezés",
       "soloTitle": "Nincs még egy ilyen ízlés",
-      "soloText": "Senki más nem hallgat ugyanolyan zenéket a ranzaKordon, mint te."
+      "soloText": "Senki más nem hallgat ugyanolyan zenéket a ranzaKordon, mint te.",
+      "openProfile": "Profil megnyitása"
     },
     "topArtist": {
       "eyebrow": "Az év során legtöbbször",
       "plays": "{count} lejátszás.",
-      "percentile": "Ezzel a hallgatói felső {percent} százalékában vagy."
+      "percentile": "Ezzel a hallgatói felső {percent} százalékában vagy.",
+      "open": "Előadó megnyitása"
     },
     "topArtists": {
       "title": "Ők kísértek végig az éven"

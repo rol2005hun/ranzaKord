@@ -45,3 +45,7 @@ export function getWrappedDate(dateKey: string): Date | null {
   if (!year || !month || !day) return null;
   return new Date(year, month - 1, day);
 }
+
+export function getArtistPath(name: string): string {
+  return `/artist/${encodeURIComponent(name)}`;
+}

@@ -168,11 +168,15 @@ const longestWord = computed<number>(() =>
 
       &--split {
         display: flex;
-        flex-direction: column-reverse;
-        justify-content: flex-end;
+        flex-direction: column;
+        justify-content: flex-start;
         align-items: stretch;
         gap: 24px;
       }
+    }
+
+    &__aside {
+      order: -1;
     }
 
     &__main {
@@ -192,7 +196,7 @@ const longestWord = computed<number>(() =>
 @container wrapped (max-width: 700px) and (max-height: 700px) {
   .wrapped-slide__aside:not(.wrapped-slide__aside--wide) {
     flex-shrink: 0;
-    width: min(100%, 34cqh);
+    width: min(100%, 27cqh);
     margin-inline: auto;
   }
 }

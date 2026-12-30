@@ -1,11 +1,22 @@
-import { mountSuspended, registerEndpoint } from '@nuxt/test-utils/runtime';
-import { afterEach, describe, expect, it } from 'vitest';
+import { mockNuxtImport, mountSuspended, registerEndpoint } from '@nuxt/test-utils/runtime';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { VueWrapper } from '@vue/test-utils';
 import type { StatsCommunity, StatsOverview } from '@/features/stats/types/stats.types';
 
 import WrappedExperience from '@/features/stats/components/WrappedExperience.vue';
 
+const { playQueue, togglePlay, playing } = vi.hoisted(() => ({
+  playQueue: vi.fn(),
+  togglePlay: vi.fn(),
+  playing: { id: null as string | null }
+}));
+mockNuxtImport('usePlayer', () => () => ({
+  currentTrack: computed(() => (playing.id ? { videoId: playing.id } : null)),
+  isPlaying: computed(() => playing.id !== null),
+  playQueue,
+  togglePlay
+}));
 registerEndpoint('/api/search', () => []);
 
 const overview: StatsOverview = {
@@ -66,7 +77,18 @@ async function press(key: string): Promise<void> {
   await nextTick();
 }
 
+async function openSlide(root: HTMLElement, position: number): Promise<void> {
+  root.querySelectorAll<HTMLButtonElement>('.wrapped-experience__segment')[position - 1]!.click();
+  await nextTick();
+}
+
 describe('WrappedExperience', () => {
+  beforeEach(() => {
+    playing.id = null;
+    playQueue.mockReset();
+    togglePlay.mockReset();
+  });
+
   afterEach(() => wrapper.unmount());
 
   it('shows every page when there is data for it', async () => {
@@ -106,5 +128,51 @@ describe('WrappedExperience', () => {
     expect(root.querySelectorAll('.wrapped-experience__segment--done')).toHaveLength(2);
     await press('Escape');
     expect(wrapper.emitted('close')).toHaveLength(1);
+  });
+
+  it('plays the chosen song from the list and pauses the one that is playing', async () => {
+    let root = await open();
+    await openSlide(root, 10);
+    root.querySelectorAll<HTMLButtonElement>('button.wrapped-list__title')[1]!.click();
+    expect(playQueue).toHaveBeenCalledWith(expect.any(Array), 1);
+
+    wrapper.unmount();
+    playing.id = 'A';
+    root = await open();
+    await openSlide(root, 9);
+    root.querySelector<HTMLButtonElement>('#wrapped-play-top-track')!.click();
+    expect(togglePlay).toHaveBeenCalledTimes(1);
+    expect(playQueue).toHaveBeenCalledTimes(1);
+  });
+
+  it('links artists and listeners, but not hidden profiles', async () => {
+    const entry = { picture: '', totalListenSeconds: 1, totalPlays: 1, isCurrentUser: false };
+    const root = await open({
+      community: {
+        ...community,
+        leaderboard: [
+          { ...entry, rank: 1, userId: 'u1', name: 'Anna' },
+          { ...entry, rank: 2, userId: 'hidden-2', name: '' }
+        ],
+        musicTwin: {
+          userId: 'hidden-twin',
+          name: '',
+          picture: '',
+          matchPercent: 40,
+          sharedArtists: ['AC/DC'],
+          isPrivate: true
+        }
+      }
+    });
+    const hrefs = (): (string | null)[] =>
+      [...root.querySelectorAll('.wrapped-experience__slide:last-child a')].map((link) =>
+        link.getAttribute('href')
+      );
+    await openSlide(root, 5);
+    expect(hrefs()).toEqual(['/user/u1']);
+    await openSlide(root, 6);
+    expect(hrefs()).toEqual(['/artist/AC%2FDC']);
+    await openSlide(root, 8);
+    expect(hrefs()).toEqual(['/artist/Artist%20A', '/artist/Artist%20B']);
   });
 });

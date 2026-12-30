@@ -1,20 +1,26 @@
 <script setup lang="ts">
+import { retryImageOnError } from '@/utils/imageRetry';
+
 interface Props {
   src?: string;
+  fallbackSrc?: string;
   alt?: string;
   isPending?: boolean;
 }
 
 const props = withDefaults(defineProps<Props>(), {
   src: undefined,
+  fallbackSrc: undefined,
   alt: '',
   isPending: false
 });
 
 const isLoaded = ref(false);
 const isFailed = ref(false);
+const isFallback = ref(false);
 
-const hasImage = computed(() => Boolean(props.src) && !isFailed.value);
+const currentSrc = computed(() => (isFallback.value ? props.fallbackSrc : props.src));
+const hasImage = computed(() => Boolean(currentSrc.value) && !isFailed.value);
 const isSkeleton = computed(() => (hasImage.value ? !isLoaded.value : props.isPending));
 
 watch(
@@ -22,8 +28,19 @@ watch(
   () => {
     isLoaded.value = false;
     isFailed.value = false;
+    isFallback.value = false;
   }
 );
+
+function onError(event: Event): void {
+  if (!isFallback.value && props.fallbackSrc && props.fallbackSrc !== props.src) {
+    isFallback.value = true;
+    return;
+  }
+  retryImageOnError(event, () => {
+    isFailed.value = true;
+  });
+}
 </script>
 
 <template>
@@ -34,12 +51,15 @@ watch(
     </span>
     <img
       v-if="hasImage"
-      :src="src"
+      :key="currentSrc"
+      :src="currentSrc"
       :alt="alt"
       class="cover-image__img"
+      data-managed-retry="true"
+      referrerpolicy="no-referrer"
       :class="{ 'cover-image__img--loaded': isLoaded }"
       @load="isLoaded = true"
-      @error="isFailed = true" />
+      @error="onError" />
   </span>
 </template>
 

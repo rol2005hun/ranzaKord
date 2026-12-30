@@ -48,7 +48,7 @@ const SWIPE_DISTANCE = 50;
 const SWIPE_DRIFT = 80;
 
 const { t } = useI18n({ useScope: 'global' });
-const { playQueue } = usePlayer();
+const { currentTrack, isPlaying, playQueue, togglePlay } = usePlayer();
 const { formatListenTime } = useWrappedFormat();
 const { images: artistImages, load: loadArtistImages } = useArtistImages();
 
@@ -67,6 +67,10 @@ const topArtistImage = computed(() =>
 );
 const rhythm = computed(() =>
   typeof props.overview.rhythm?.peakHour === 'number' ? props.overview.rhythm : undefined
+);
+
+const playingTrackId = computed<string | null>(() =>
+  isPlaying.value ? (currentTrack.value?.videoId ?? null) : null
 );
 
 const slideIds = computed<WrappedSlideId[]>(() => {
@@ -141,7 +145,11 @@ function close(): void {
   emit('close');
 }
 
-function playAll(): void {
+function playFrom(index: number): void {
+  if (currentTrack.value?.videoId === props.topTracks[index]?.trackId) {
+    togglePlay();
+    return;
+  }
   playQueue(
     props.topTracks.map((track) => ({
       videoId: track.trackId,
@@ -150,14 +158,20 @@ function playAll(): void {
       thumbnailUrl: track.thumbnailUrl || '',
       durationSeconds: track.durationSeconds
     })),
-    0
+    index
   );
+}
+
+function playAll(): void {
+  playFrom(0);
   close();
 }
 
 function keepFocusInside(event: KeyboardEvent): void {
   const buttons = [
-    ...(rootRef.value?.querySelectorAll<HTMLElement>('button:not(:disabled)') ?? [])
+    ...(rootRef.value?.querySelectorAll<HTMLElement>(
+      'a[href]:not([tabindex="-1"]), button:not(:disabled):not([tabindex="-1"])'
+    ) ?? [])
   ];
   const first = buttons[0];
   const last = buttons[buttons.length - 1];
@@ -264,7 +278,8 @@ onUnmounted(() => {
               v-else-if="currentSlide === 'total-time'"
               :year="year"
               :total-seconds="totalListeningSeconds"
-              :monthly-seconds="overview.rhythm?.monthlyListenSeconds" />
+              :monthly-seconds="overview.rhythm?.monthlyListenSeconds"
+              :tracked-since="overview.rhythm?.trackedSince" />
             <WrappedSlideRhythm v-else-if="currentSlide === 'rhythm' && rhythm" :rhythm="rhythm" />
             <WrappedSlideOverview v-else-if="currentSlide === 'overview'" :overview="overview" />
             <WrappedSlideCommunity
@@ -279,6 +294,7 @@ onUnmounted(() => {
               v-else-if="currentSlide === 'top-artist' && topArtist"
               :artist="topArtist"
               :artist-image-url="topArtistImage"
+              :small-image-url="artistImages[topArtist.name]"
               :community-percent="community.topArtistPercentile" />
             <WrappedSlideTopArtists
               v-else-if="currentSlide === 'top-artists'"
@@ -287,8 +303,14 @@ onUnmounted(() => {
             <WrappedSlideTopTrack
               v-else-if="currentSlide === 'top-track' && topTrack"
               :track="topTrack"
-              :binge-record="overview.bingeRecord" />
-            <WrappedSlideTopTracks v-else-if="currentSlide === 'top-tracks'" :tracks="topTracks" />
+              :binge-record="overview.bingeRecord"
+              :is-playing="topTrack.trackId === playingTrackId"
+              @play="playFrom(0)" />
+            <WrappedSlideTopTracks
+              v-else-if="currentSlide === 'top-tracks'"
+              :tracks="topTracks"
+              :playing-track-id="playingTrackId"
+              @play="playFrom" />
             <WrappedSlideOutro v-else-if="currentSlide === 'outro'" :card="card" @play="playAll" />
           </div>
         </Transition>
@@ -437,7 +459,8 @@ onUnmounted(() => {
     }
   }
 
-  button:focus-visible {
+  :deep(a:focus-visible),
+  :deep(button:focus-visible) {
     outline: 2px solid var(--slide-fg);
     outline-offset: 3px;
   }

@@ -2,6 +2,7 @@ import { ListenEventModel, type IListenEvent } from '../../models/ListenEvent';
 import { TrackModel } from '../../models/Track';
 import { TrackStatModel } from '../../models/TrackStat';
 import { UserModel } from '../../models/User';
+import { getTrackedSince } from '../../utils/listenHistory';
 
 import type { ServerSession } from '../../types/auth.server.types';
 
@@ -330,7 +331,12 @@ export default defineEventHandler(async (event) => {
         }
       }
     ]),
-    TrackStatModel.aggregate<{ artist?: string; playCount: number; lastPlayedAt?: Date }>([
+    TrackStatModel.aggregate<{
+      artist?: string;
+      playCount: number;
+      lastPlayedAt?: Date;
+      createdAt?: Date;
+    }>([
       { $match: matchFilter },
       {
         $lookup: {
@@ -345,7 +351,8 @@ export default defineEventHandler(async (event) => {
         $project: {
           artist: '$trackDetails.artist',
           playCount: 1,
-          lastPlayedAt: 1
+          lastPlayedAt: 1,
+          createdAt: 1
         }
       }
     ]),
@@ -459,6 +466,11 @@ export default defineEventHandler(async (event) => {
       effectsSeconds += ev.listeningSeconds;
     }
   }
+
+  const trackedSince = getTrackedSince(
+    userListenEvents.map((ev) => ev.dateKey),
+    allStats.map((stat) => stat.createdAt)
+  );
 
   let peakMonth: number | null = null;
   let peakMonthCount = 0;
@@ -702,7 +714,8 @@ export default defineEventHandler(async (event) => {
         timeOfDayPersona: resolveTimeOfDayPersona(peakHour),
         peakDayOfWeek,
         hourlyListenSeconds: hourSeconds.map(Math.round),
-        monthlyListenSeconds: monthSeconds.map(Math.round)
+        monthlyListenSeconds: monthSeconds.map(Math.round),
+        trackedSince
       },
       seasons,
       bingeRecord,

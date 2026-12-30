@@ -36,6 +36,7 @@ export interface ListeningRhythm {
   peakDayOfWeek: number | null;
   hourlyListenSeconds?: number[];
   monthlyListenSeconds?: number[];
+  trackedSince?: string | null;
 }
 
 export interface BingeRecord {
@@ -142,7 +143,9 @@ export interface WrappedBar {
 export interface WrappedListItem {
   key: string;
   title: string;
-  subtitle?: string;
+  artist?: string;
+  to?: string;
+  isPlaying?: boolean;
   imageUrl?: string;
   isPending?: boolean;
   value: string;

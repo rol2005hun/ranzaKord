@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { buildBars, getPeakHours, getPeakShare } from '../../utils/wrapped';
+import { buildBars, getPeakHours, getPeakShare, getWrappedDate } from '../../utils/wrapped';
 
 import type { ListeningRhythm, WrappedBar } from '../../types/stats.types';
 
@@ -13,6 +13,7 @@ interface Props {
 const props = defineProps<Props>();
 
 const { t } = useI18n({ useScope: 'global' });
+const { formatDate } = useWrappedFormat();
 const HOURS_IN_DAY = 24;
 const LABELLED_HOURS = [6, 12, 18, 23];
 
@@ -28,6 +29,15 @@ const text = computed<string | undefined>(() => {
     percent: share.value,
     from: (peakHour.value - 1 + HOURS_IN_DAY) % HOURS_IN_DAY,
     to: (peakHour.value + 2) % HOURS_IN_DAY
+  });
+});
+const streakText = computed<string>(() => {
+  const counts = { streak: props.rhythm.longestStreakDays, days: props.rhythm.activeDaysCount };
+  const date = props.rhythm.trackedSince ? getWrappedDate(props.rhythm.trackedSince) : null;
+  if (!date) return t('stats.wrapped.rhythm.streak', counts);
+  return t('stats.wrapped.rhythm.partialStreak', {
+    ...counts,
+    date: formatDate(date, { month: 'long', day: 'numeric' })
   });
 });
 const bars = computed<WrappedBar[]>(() =>
@@ -46,14 +56,7 @@ const bars = computed<WrappedBar[]>(() =>
   <WrappedSlide align="between" :title="title" :text="text">
     <div class="slide-rhythm__chart">
       <WrappedBars v-if="bars.length > 0" is-dense :bars="bars" :label="text ?? title" />
-      <p class="slide-rhythm__streak">
-        {{
-          $t('stats.wrapped.rhythm.streak', {
-            streak: rhythm.longestStreakDays,
-            days: rhythm.activeDaysCount
-          })
-        }}
-      </p>
+      <p class="slide-rhythm__streak">{{ streakText }}</p>
     </div>
   </WrappedSlide>
 </template>

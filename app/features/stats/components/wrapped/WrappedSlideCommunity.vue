@@ -80,7 +80,13 @@ function getName(entry: CommunityLeaderboardEntry): string {
               {{ getName(entry).charAt(0).toUpperCase() }}
             </AppCoverImage>
           </span>
-          <span class="slide-community__name">{{ getName(entry) }}</span>
+          <NuxtLink
+            v-if="entry.name"
+            :to="`/user/${entry.userId}`"
+            class="slide-community__name slide-community__name--link">
+            {{ getName(entry) }}
+          </NuxtLink>
+          <span v-else class="slide-community__name">{{ getName(entry) }}</span>
           <span class="slide-community__time">
             {{ formatListenTime(entry.totalListenSeconds) }}
           </span>
@@ -142,12 +148,17 @@ function getName(entry: CommunityLeaderboardEntry): string {
   }
 
   &__entry {
+    position: relative;
     display: flex;
     align-items: center;
     gap: 14px;
     padding: 9px 14px;
     border-radius: 14px;
     font-size: 18px;
+
+    &:has(.slide-community__name--link:hover) {
+      background: color-mix(in srgb, var(--slide-fg) 12%, transparent);
+    }
 
     &--me {
       background: color-mix(in srgb, var(--slide-fg) 16%, transparent);
@@ -173,6 +184,17 @@ function getName(entry: CommunityLeaderboardEntry): string {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+
+    &--link {
+      color: inherit;
+      text-decoration: none;
+
+      &::after {
+        content: '';
+        position: absolute;
+        inset: 0;
+      }
+    }
   }
 }
 

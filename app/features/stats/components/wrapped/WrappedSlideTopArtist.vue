@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { getArtistPath } from '../../utils/wrapped';
+
 import type { TopArtistAggregated } from '../../types/stats.types';
 
 import WrappedSlide from './WrappedSlide.vue';
@@ -6,6 +8,7 @@ import WrappedSlide from './WrappedSlide.vue';
 interface Props {
   artist: TopArtistAggregated;
   artistImageUrl?: string;
+  smallImageUrl?: string;
   communityPercent?: number | null;
 }
 
@@ -27,20 +30,53 @@ const text = computed<string>(() => {
     :eyebrow="$t('stats.wrapped.topArtist.eyebrow')"
     :title="artist.name"
     :text="text">
+    <NuxtLink
+      id="wrapped-open-artist"
+      :to="getArtistPath(artist.name)"
+      class="slide-top-artist__link">
+      {{ $t('stats.wrapped.topArtist.open') }}
+      <AppIcon name="ph:arrow-right-bold" />
+    </NuxtLink>
     <template #aside>
-      <div class="slide-top-artist__image">
-        <AppCoverImage :src="artistImageUrl" :is-pending="artistImageUrl === undefined">
+      <NuxtLink
+        :to="getArtistPath(artist.name)"
+        class="slide-top-artist__image"
+        tabindex="-1"
+        aria-hidden="true">
+        <AppCoverImage
+          :src="artistImageUrl"
+          :fallback-src="smallImageUrl"
+          :is-pending="artistImageUrl === undefined">
           {{ artist.name.charAt(0) }}
         </AppCoverImage>
-      </div>
+      </NuxtLink>
     </template>
   </WrappedSlide>
 </template>
 
 <style scoped lang="scss">
-.slide-top-artist__image {
-  aspect-ratio: 1;
-  border-radius: 50%;
-  font-size: clamp(80px, 16cqw, 220px);
+.slide-top-artist {
+  &__image {
+    display: block;
+    aspect-ratio: 1;
+    border-radius: 50%;
+    color: inherit;
+    font-size: clamp(80px, 16cqw, 220px);
+    text-decoration: none;
+  }
+
+  &__link {
+    display: inline-flex;
+    align-items: center;
+    align-self: flex-start;
+    gap: 10px;
+    height: 46px;
+    padding: 0 22px;
+    border-radius: var(--radius-control);
+    background: var(--slide-fg);
+    color: var(--slide-bg);
+    font-weight: var(--font-weight-semibold);
+    text-decoration: none;
+  }
 }
 </style>

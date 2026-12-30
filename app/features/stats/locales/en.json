@@ -85,7 +85,8 @@
         "October",
         "November",
         "December"
-      ]
+      ],
+      "partial": "Monthly details are recorded since {date}. Earlier listening only counts in the total."
     },
     "rhythm": {
       "title": "{hour} is your hour",
@@ -123,7 +124,8 @@
         "morningBird": "Early bird",
         "afternoonGroover": "Afternoon groover",
         "eveningChiller": "Evening unwinder"
-      }
+      },
+      "partialStreak": "Since {date}, your longest streak was {streak} days and you listened on {days} days."
     },
     "overview": {
       "plays": "plays",
@@ -145,12 +147,14 @@
       "anonymousName": "Someone",
       "match": "{percent}% music match",
       "soloTitle": "Nobody has taste like yours",
-      "soloText": "No one else on ranzaKord listens to the same music as you."
+      "soloText": "No one else on ranzaKord listens to the same music as you.",
+      "openProfile": "Open profile"
     },
     "topArtist": {
       "eyebrow": "Most played this year",
       "plays": "{count} plays.",
-      "percentile": "That puts you in the top {percent}% of their listeners."
+      "percentile": "That puts you in the top {percent}% of their listeners.",
+      "open": "Open artist"
     },
     "topArtists": {
       "title": "They were with you all year"
