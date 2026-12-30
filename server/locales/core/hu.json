@@ -1,6 +1,7 @@
 {
   "errors": {
     "unauthorized": "Nem jogosult",
+    "noAccess": "Ehhez a fiókhoz még nincs hozzáférés",
     "missingUrl": "Hiányzó vagy érvénytelen URL",
     "proxyFailed": "Nem sikerült proxyn keresztül letölteni a képet",
     "proxyStatus": "{statusText}"
