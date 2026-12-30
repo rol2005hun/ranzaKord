@@ -85,4 +85,18 @@ describe('login.vue', () => {
     await new Promise((r) => setTimeout(r, 0));
     expect(mockNavigateTo).toHaveBeenCalledWith('/');
   });
+
+  it('shows the stadium only with the football decoration', async () => {
+    const themeStore = useThemeStore();
+    themeStore.setDecor('none');
+    const plain = mountLogin();
+    await new Promise((r) => setTimeout(r, 0));
+    expect(plain.find('.login-stadium').exists()).toBe(false);
+
+    themeStore.setDecor('football');
+    const decorated = mountLogin();
+    await new Promise((r) => setTimeout(r, 0));
+    expect(decorated.find('.login-stadium').exists()).toBe(true);
+    themeStore.setDecor('none');
+  });
 });

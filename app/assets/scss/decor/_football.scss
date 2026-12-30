@@ -3,16 +3,6 @@
     center / contain no-repeat;
   --thumb-size: 20px;
 
-  .player-bar::before {
-    content: '';
-    position: absolute;
-    inset: -1px 0 auto;
-    height: 6px;
-    border-top: 1px solid #ffffff;
-    background: repeating-linear-gradient(90deg, #2c8a57 0 48px, #1f6e44 48px 96px);
-    pointer-events: none;
-  }
-
   .player-bar__artwork-frame::after {
     content: '';
     position: absolute;

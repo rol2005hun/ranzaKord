@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { BALL_PATCHES, BALL_SEAMS } from '@/features/theme/constants/football';
+
 import type { DecorId } from '@/features/theme/types/theme.types';
 
 interface Props {
@@ -6,11 +8,6 @@ interface Props {
 }
 
 defineProps<Props>();
-
-const BALL_PATCHES =
-  'M9.9 14.9L14.1 14.9L15.5 10.9L12.0 8.4L8.5 10.9zM8.5 3.6L12.0 4.7L15.5 3.6L14.1 1.8L9.9 1.8zM1.6 10.9L2.9 12.7L5.1 9.8L5.1 6.1L2.9 6.8zM14.1 20.8L16.3 21.5L19.7 19.0L19.7 16.8L16.3 17.9zM7.7 21.5L9.9 20.8L7.7 17.9L4.3 16.8L4.3 19.0zM18.9 9.8L21.1 12.7L22.4 10.9L21.1 6.8L18.9 6.1z';
-const BALL_SEAMS =
-  'M12.0 8.4L12.0 4.7M8.5 10.9L5.1 9.8M14.1 14.9L16.3 17.9M9.9 14.9L7.7 17.9M15.5 10.9L18.9 9.8M8.5 3.6L5.1 6.1M15.5 3.6L18.9 6.1M2.9 12.7L4.3 16.8M14.1 20.8L9.9 20.8M19.7 16.8L21.1 12.7M14.1 1.8L14.2 1.6M9.9 1.8L9.8 1.6M1.6 10.9L1.5 10.9M2.9 6.8L2.8 6.7M16.3 21.5L16.3 21.7M19.7 19.0L19.9 19.1M4.3 19.0L4.1 19.1M7.7 21.5L7.7 21.7M21.1 6.8L21.2 6.7M22.4 10.9L22.5 10.9';
 
 const waveHeights = [
   8, 14, 10, 20, 30, 18, 26, 40, 28, 46, 34, 52, 38, 60, 44, 54, 30, 48, 62, 40, 56, 34, 44, 26, 38,
