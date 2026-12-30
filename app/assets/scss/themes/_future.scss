@@ -96,6 +96,7 @@ html[data-theme='future']:root {
   --future-ease: cubic-bezier(0.22, 1, 0.36, 1);
 
   font-family: var(--font-sans);
+  font-variant-ligatures: no-common-ligatures;
 
   body {
     background-color: #05060a;
