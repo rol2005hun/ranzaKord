@@ -18,5 +18,9 @@
   "summary": "{count} songs, no internet needed",
   "storageLimit": "You can download up to {size}",
   "openLibrary": "Open my playlists",
-  "deleteAllTitle": "Delete all downloads?"
+  "deleteAllTitle": "Delete all downloads?",
+  "downloadAlbum": "Download album",
+  "downloadPopular": "Download popular songs",
+  "allDownloaded": "All songs downloaded",
+  "downloadAllFailed": "Could not download {count} songs."
 }

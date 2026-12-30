@@ -1,5 +1,8 @@
 <script setup lang="ts">
+import type { Track } from '@/features/player/types/player.types';
 import type { SearchResult } from '../types/search.types';
+
+import DownloadAllButton from '@/features/offline/components/DownloadAllButton.vue';
 
 interface Props {
   artistId: string;
@@ -53,22 +56,25 @@ useHead({
   )
 });
 
-function onShuffleArtist() {
-  if (!artist.value) return;
-  const sourceSongs =
-    artist.value.topSongs?.length > 0 ? artist.value.topSongs.slice(0, 10) : allSongs.value;
-  if (sourceSongs.length === 0) return;
+const POPULAR_TRACK_COUNT = 10;
 
-  const shuffled = [...sourceSongs].sort(() => Math.random() - 0.5);
-  const queue = shuffled.map((t: SearchResult) => ({
-    videoId: t.id,
-    title: t.title,
-    artist: t.artist,
-    artists: t.artists,
-    artistId: t.artistId,
-    thumbnailUrl: t.thumbnailUrl,
-    durationSeconds: t.durationSeconds || 0
+const popularTracks = computed<Track[]>(() => {
+  const topSongs = artist.value?.topSongs ?? [];
+  const songs = topSongs.length > 0 ? topSongs : allSongs.value;
+  return songs.slice(0, POPULAR_TRACK_COUNT).map((song: SearchResult) => ({
+    videoId: song.id,
+    title: song.title,
+    artist: song.artist,
+    artists: song.artists,
+    artistId: song.artistId,
+    thumbnailUrl: song.thumbnailUrl,
+    durationSeconds: song.durationSeconds || 0
   }));
+});
+
+function onShuffleArtist() {
+  if (popularTracks.value.length === 0) return;
+  const queue = [...popularTracks.value].sort(() => Math.random() - 0.5);
 
   playerStore.setQueue(queue);
   if (queue[0]) playTrack(queue[0]);
@@ -169,13 +175,7 @@ const filteredMappedAllSongs = computed(() => {
             @click="onShuffleArtist">
             <AppIcon name="ph:shuffle" />
           </button>
-          <button
-            class="artist-page__action-btn"
-            :aria-label="t('player.offlineDownload')"
-            :data-tooltip="t('player.offlineDownload')"
-            @click="() => {}">
-            <AppIcon name="ph:download-simple" />
-          </button>
+          <DownloadAllButton :tracks="popularTracks" :label="t('offline.downloadPopular')" />
         </template>
 
         <template #skeleton-tracks>

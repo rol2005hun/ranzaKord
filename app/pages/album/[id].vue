@@ -3,6 +3,8 @@ import type { AlbumDetail, SearchResult } from '@/features/search/types/search.t
 import type { Track } from '@/features/player/types/player.types';
 import type { MusicTrack } from '@/features/playlists/types/playlists.types';
 
+import DownloadAllButton from '@/features/offline/components/DownloadAllButton.vue';
+
 definePageMeta({
   layout: 'music'
 });
@@ -129,6 +131,8 @@ function buildAlbumQueue(): Track[] {
   }));
 }
 
+const albumQueue = computed<Track[]>(buildAlbumQueue);
+
 function onPlaySong(track: MusicTrack): void {
   if (currentTrack.value?.videoId === track.id && !playerStore.isLoading && !playerStore.error) {
     togglePlay();
@@ -243,13 +247,7 @@ function onShuffleAlbum(): void {
           @click="onShuffleAlbum">
           <AppIcon name="ph:shuffle" />
         </button>
-        <button
-          class="album-page__action-btn"
-          :aria-label="t('player.offlineDownload')"
-          :data-tooltip="t('player.offlineDownload')"
-          @click="() => {}">
-          <AppIcon name="ph:download-simple" />
-        </button>
+        <DownloadAllButton :tracks="albumQueue" :label="t('offline.downloadAlbum')" />
       </template>
 
       <template #skeleton-tracks>

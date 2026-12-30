@@ -18,5 +18,9 @@
   "summary": "{count} dal, internet nélkül is megy",
   "storageLimit": "{size}-ig tölthetsz le",
   "openLibrary": "Listáim megnyitása",
-  "deleteAllTitle": "Törlöd az összes letöltést?"
+  "deleteAllTitle": "Törlöd az összes letöltést?",
+  "downloadAlbum": "Album letöltése",
+  "downloadPopular": "Népszerű dalok letöltése",
+  "allDownloaded": "Minden dal letöltve",
+  "downloadAllFailed": "{count} dalt nem sikerült letölteni."
 }
