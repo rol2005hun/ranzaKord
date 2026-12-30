@@ -10,7 +10,7 @@
   "clearHistory": "Clear History",
   "clearConfirm": "Are you sure you want to clear your listening history? This cannot be undone.",
   "empty": "No listening history yet. Start playing some music to see your stats!",
-  "openWrapped": "✨ Open Wrapped",
+  "openWrapped": "Open Wrapped",
   "leaderboardTitle": "Community Leaderboard",
   "rankBadge": "#{rank} of {total}",
   "topPercentBadge": "Top {percent}%",

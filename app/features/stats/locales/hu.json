@@ -10,7 +10,7 @@
   "clearHistory": "Előzmények törlése",
   "clearConfirm": "Biztosan törölni szeretnéd a hallgatási előzményeidet? Ez a művelet nem vonható vissza.",
   "empty": "Még nincsenek hallgatási előzményeid. Hallgass egy kis zenét, hogy lásd a statisztikáidat!",
-  "openWrapped": "✨ Wrapped megnyitása",
+  "openWrapped": "Wrapped megnyitása",
   "leaderboardTitle": "Közösségi Ranglista",
   "rankBadge": "#{rank} / {total}",
   "topPercentBadge": "Top {percent}%",
