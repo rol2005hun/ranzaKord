@@ -1,3 +1,9 @@
+import {
+  extractSpotifyPlaylistId,
+  fetchFullSpotifyPlaylist,
+  SPOTIFY_PAGE_SIZE
+} from '../../utils/spotifyPlaylist';
+
 export default defineEventHandler(async (event) => {
   const { t } = useServerTranslation(event);
   const body = await readBody<{ url?: string }>(event);
@@ -8,6 +14,18 @@ export default defineEventHandler(async (event) => {
       statusCode: 400,
       message: t('playlists.errors.missingUrl')
     });
+  }
+
+  const config = useRuntimeConfig(event);
+  const rapidapiKey = String(config.rapidapiKey || process.env.NUXT_RAPIDAPI_KEY || '').trim();
+  const playlistId = extractSpotifyPlaylistId(url);
+
+  if (rapidapiKey && playlistId) {
+    try {
+      return await fetchFullSpotifyPlaylist(playlistId, rapidapiKey);
+    } catch (error) {
+      console.warn('[spotify-import] Falling back to the embed page:', error);
+    }
   }
 
   try {
@@ -49,7 +67,8 @@ export default defineEventHandler(async (event) => {
       name: title,
       description,
       imageUrl: coverUrl,
-      tracks
+      tracks,
+      isTruncated: spotifyTracks.length >= SPOTIFY_PAGE_SIZE
     };
   } catch (error) {
     const err = error as { statusCode?: number; statusMessage?: string; message?: string };

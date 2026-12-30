@@ -23,6 +23,17 @@ const lastImportedId = ref<string | null>(null);
 
 const isImporting = computed(() => store.importProgress !== null);
 
+const hasTrackProgress = computed(() => (store.importProgress?.total ?? 0) > 0);
+
+const progressPercent = computed(() => {
+  const { current, total } = store.importProgress ?? { current: 0, total: 0 };
+  return total > 0 ? Math.round((current / total) * 100) : 0;
+});
+
+const progressLabel = computed(() =>
+  hasTrackProgress.value ? t('playlists.importingTracks') : t('playlists.importFetching')
+);
+
 const modalView = computed<'idle' | 'importing' | 'result' | 'skipped-detail'>(() => {
   if (skippedDetailTrack.value) return 'skipped-detail';
   if (store.importResult) return 'result';
@@ -199,6 +210,13 @@ function closeSkippedDetail(): void {
 
       <template v-else-if="modalView === 'result' && store.importResult">
         <div class="import-modal__results">
+          <div
+            v-if="store.importResult.isTruncated"
+            class="import-modal__result-row import-modal__result-row--truncated">
+            <AppIcon name="ph:warning-fill" />
+            <span>{{ $t('playlists.importTruncated') }}</span>
+          </div>
+
           <!-- SUCCESS -->
           <div
             v-if="store.importResult.success > 0"
@@ -262,8 +280,8 @@ function closeSkippedDetail(): void {
                 class="import-modal__failed-item import-modal__failed-item--clickable"
                 @click="openSkippedDetail(entry, 'alreadyExists')">
                 <img
-                  v-if="entry.incoming.thumbnailUrl"
-                  :src="entry.incoming.thumbnailUrl"
+                  v-if="entry.incoming.thumbnailUrl || entry.existing.thumbnailUrl"
+                  :src="entry.incoming.thumbnailUrl || entry.existing.thumbnailUrl"
                   class="import-modal__failed-thumb"
                   alt="" />
                 <AppIcon
@@ -300,8 +318,8 @@ function closeSkippedDetail(): void {
                 class="import-modal__failed-item import-modal__failed-item--clickable"
                 @click="openSkippedDetail(entry, 'skipped')">
                 <img
-                  v-if="entry.incoming.thumbnailUrl"
-                  :src="entry.incoming.thumbnailUrl"
+                  v-if="entry.incoming.thumbnailUrl || entry.existing.thumbnailUrl"
+                  :src="entry.incoming.thumbnailUrl || entry.existing.thumbnailUrl"
                   class="import-modal__failed-thumb"
                   alt="" />
                 <AppIcon
@@ -336,7 +354,13 @@ function closeSkippedDetail(): void {
                 v-for="(track, idx) in store.importResult.failedTracks"
                 :key="'fail-' + idx"
                 class="import-modal__failed-item">
+                <img
+                  v-if="track.thumbnailUrl"
+                  :src="track.thumbnailUrl"
+                  class="import-modal__failed-thumb"
+                  alt="" />
                 <AppIcon
+                  v-else
                   name="ph:music-notes-simple"
                   class="import-modal__failed-thumb-placeholder" />
                 <span class="import-modal__failed-title">{{ track.title }}</span>
@@ -360,17 +384,35 @@ function closeSkippedDetail(): void {
 
       <template v-else-if="modalView === 'importing'">
         <div class="import-modal__progress-view">
-          <AppSpinner size="md" />
-          <div class="import-modal__progress-text">
-            <template v-if="store.importProgress && store.importProgress.total > 0">
-              {{ $t('playlists.importing') }} {{ store.importProgress.current }}/{{
-                store.importProgress.total
-              }}
-            </template>
-            <template v-else>{{ $t('playlists.importing') }}...</template>
+          <div class="import-modal__progress-cover">
+            <img v-if="store.importSource?.imageUrl" :src="store.importSource.imageUrl" alt="" />
+            <AppSpinner v-else size="md" />
           </div>
-          <div v-if="store.importingUrl" class="import-modal__progress-url">
-            {{ store.importingUrl }}
+          <div class="import-modal__progress-body">
+            <span v-if="store.importSource" class="import-modal__progress-name">
+              {{ store.importSource.name }}
+            </span>
+            <div class="import-modal__progress-status">
+              <span role="status">{{ progressLabel }}</span>
+              <span v-if="hasTrackProgress" class="import-modal__progress-count">
+                {{ store.importProgress?.current }}/{{ store.importProgress?.total }}
+              </span>
+            </div>
+            <div
+              class="import-modal__progress-bar"
+              :class="{ 'import-modal__progress-bar--indeterminate': !hasTrackProgress }"
+              role="progressbar"
+              :aria-label="progressLabel"
+              :aria-valuenow="hasTrackProgress ? progressPercent : undefined"
+              aria-valuemin="0"
+              aria-valuemax="100">
+              <div
+                class="import-modal__progress-fill"
+                :style="hasTrackProgress ? { width: `${progressPercent}%` } : undefined" />
+            </div>
+            <span v-if="!hasTrackProgress" class="import-modal__progress-hint">
+              {{ $t('playlists.importFetchingHint') }}
+            </span>
           </div>
         </div>
 
@@ -469,24 +511,81 @@ function closeSkippedDetail(): void {
 
   &__progress-view {
     display: flex;
-    flex-direction: column;
     align-items: center;
     gap: var(--space-4);
-    padding: var(--space-6) 0;
+    padding: var(--space-2) 0;
   }
 
-  &__progress-text {
-    font-size: var(--text-sm);
+  &__progress-cover {
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    width: 88px;
+    height: 88px;
+    overflow: hidden;
+    border-radius: var(--radius-md);
+    background: rgba(255, 255, 255, 0.04);
+
+    img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+  }
+
+  &__progress-body {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: var(--space-2);
+    min-width: 0;
+  }
+
+  &__progress-name {
+    overflow: hidden;
+    font-size: var(--text-base);
+    font-weight: 600;
     color: var(--color-text-primary);
-    font-weight: var(--font-weight-medium);
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
-  &__progress-url {
+  &__progress-status {
+    display: flex;
+    justify-content: space-between;
+    gap: var(--space-3);
+    font-size: var(--text-sm);
+    color: var(--color-text-secondary);
+  }
+
+  &__progress-count {
+    font-variant-numeric: tabular-nums;
+    color: var(--color-text-primary);
+  }
+
+  &__progress-bar {
+    height: 6px;
+    overflow: hidden;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.08);
+
+    &--indeterminate .import-modal__progress-fill {
+      width: 35%;
+      animation: import-progress-slide 1.4s ease-in-out infinite;
+    }
+  }
+
+  &__progress-fill {
+    height: 100%;
+    border-radius: inherit;
+    background: var(--color-primary);
+    transition: width 0.3s ease;
+  }
+
+  &__progress-hint {
     font-size: var(--text-xs);
     color: var(--color-text-secondary);
-    word-break: break-all;
-    text-align: center;
-    max-width: 100%;
   }
 
   &__results {
@@ -507,7 +606,8 @@ function closeSkippedDetail(): void {
     &--success {
       color: hsl(140, 60%, 55%);
     }
-    &--skipped {
+    &--skipped,
+    &--truncated {
       color: hsl(45, 80%, 60%);
     }
     &--failed {
@@ -760,5 +860,22 @@ function closeSkippedDetail(): void {
 .failed-list-leave-from {
   max-height: 220px;
   opacity: 1;
+}
+
+@keyframes import-progress-slide {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(290%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .import-modal__progress-bar--indeterminate .import-modal__progress-fill {
+    width: 100%;
+    opacity: 0.5;
+    animation: none;
+  }
 }
 </style>

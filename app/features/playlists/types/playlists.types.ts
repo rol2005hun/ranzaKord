@@ -73,6 +73,7 @@ export interface CreatePlaylistPayload {
 export interface FailedTrack {
   title: string;
   artist: string;
+  thumbnailUrl?: string;
 }
 
 export interface SkippedTrackEntry {
@@ -86,6 +87,11 @@ export interface SuccessTrack {
   thumbnailUrl?: string;
 }
 
+export interface ImportSource {
+  name: string;
+  imageUrl: string;
+}
+
 export interface ImportResult {
   success: number;
   failed: number;
@@ -95,6 +101,7 @@ export interface ImportResult {
   failedTracks: FailedTrack[];
   skippedTracks: SkippedTrackEntry[];
   alreadyExistsTracks: SkippedTrackEntry[];
+  isTruncated?: boolean;
 }
 
 export interface VirtualPlaylistVisibleItem {

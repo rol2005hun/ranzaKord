@@ -4,6 +4,7 @@ import type {
   CreatePlaylistPayload,
   PlaylistDetailQuery,
   ImportResult,
+  ImportSource,
   FailedTrack,
   SkippedTrackEntry,
   PlaylistTrack,
@@ -20,6 +21,7 @@ export const usePlaylistsStore = defineStore('playlists', () => {
   const hasLoaded = ref(false);
   const error = ref<string | null>(null);
   const importProgress = ref<{ current: number; total: number } | null>(null);
+  const importSource = ref<ImportSource | null>(null);
   const importCancelled = ref(false);
   const importResult = ref<ImportResult | null>(null);
   const importingUrl = ref<string | null>(null);
@@ -411,6 +413,8 @@ export const usePlaylistsStore = defineStore('playlists', () => {
     platform: 'youtube' | 'spotify'
   ): Promise<PlaylistSummary | null> {
     try {
+      importCancelled.value = false;
+      importSource.value = null;
       importProgress.value = { current: 0, total: 0 };
       importResult.value = null;
       importingUrl.value = url;
@@ -430,6 +434,7 @@ export const usePlaylistsStore = defineStore('playlists', () => {
         description: string;
         imageUrl: string;
         tracks: Track[];
+        isTruncated?: boolean;
       }>(
         useApiUrl(`/api/import/${platform}`),
         withAuthOptions({
@@ -438,6 +443,15 @@ export const usePlaylistsStore = defineStore('playlists', () => {
         })
       );
 
+      if (importCancelled.value) {
+        importCancelled.value = false;
+        importProgress.value = null;
+        importingUrl.value = null;
+        importingPlatform.value = null;
+        return null;
+      }
+
+      importSource.value = { name: result.name, imageUrl: result.imageUrl };
       importProgress.value = { current: 0, total: result.tracks.length };
 
       let targetPlaylist = playlists.value.find((p) => p.name === result.name);
@@ -484,178 +498,226 @@ export const usePlaylistsStore = defineStore('playlists', () => {
         ])
       );
       const initialTrackKeys = new Set(existingKeyToTrack.keys());
+      const initialTrackIds = new Set(existingTrackIds);
+      const knownTracksById = new Map(
+        [...existingKeyToTrack.values()].map((track) => [track.videoId, track])
+      );
+      const knownTracksByKey = new Map(existingKeyToTrack);
       const importedTrackKeys = new Set<string>();
       const processedIncomingKeys = new Set<string>();
 
-      const CHUNK_SIZE = 5;
-      for (let i = 0; i < result.tracks.length; i += CHUNK_SIZE) {
-        if (importCancelled.value) break;
+      const CONCURRENT_IMPORTS = 5;
+      const importTrack = async (rawTrack: Track): Promise<void> => {
+        let track = rawTrack;
+        const originalTitle = track.title;
+        const originalArtist = track.artist;
 
-        const chunk = result.tracks.slice(i, i + CHUNK_SIZE);
+        const incomingKey = trackKey(track.title, track.artist);
 
-        await Promise.all(
-          chunk.map(async (rawTrack) => {
-            if (importCancelled.value) return;
-
-            let track = rawTrack as Track;
-            const originalTitle = track.title;
-            const originalArtist = track.artist;
-
-            const incomingKey = trackKey(track.title, track.artist);
-
-            if (processedIncomingKeys.has(incomingKey)) {
-              skippedCount++;
-              skippedTracks.push({
-                incoming: {
-                  title: track.title,
-                  artist: track.artist,
-                  thumbnailUrl: track.thumbnailUrl,
-                  videoId: track.videoId
-                },
-                existing: existingKeyToTrack.get(incomingKey) || {
-                  title: track.title,
-                  artist: track.artist,
-                  thumbnailUrl: track.thumbnailUrl,
-                  videoId: track.videoId
-                }
-              });
-              return;
+        if (processedIncomingKeys.has(incomingKey)) {
+          skippedCount++;
+          skippedTracks.push({
+            incoming: {
+              title: track.title,
+              artist: track.artist,
+              thumbnailUrl: track.thumbnailUrl,
+              videoId: track.videoId
+            },
+            existing: existingKeyToTrack.get(incomingKey) || {
+              title: track.title,
+              artist: track.artist,
+              thumbnailUrl: track.thumbnailUrl,
+              videoId: track.videoId
             }
-            processedIncomingKeys.add(incomingKey);
+          });
+          return;
+        }
+        processedIncomingKeys.add(incomingKey);
 
-            if (initialTrackKeys.has(incomingKey)) {
-              alreadyExistsCount++;
-              const existingTrack = existingKeyToTrack.get(incomingKey) || {
-                title: track.title,
-                artist: track.artist,
-                thumbnailUrl: track.thumbnailUrl,
-                videoId: track.videoId
-              };
-              alreadyExistsTracks.push({
-                incoming: {
-                  title: track.title,
-                  artist: track.artist,
-                  thumbnailUrl: track.thumbnailUrl,
-                  videoId: track.videoId
-                },
-                existing: existingTrack
-              });
-              return;
+        if (initialTrackKeys.has(incomingKey)) {
+          alreadyExistsCount++;
+          const existingTrack = existingKeyToTrack.get(incomingKey) || {
+            title: track.title,
+            artist: track.artist,
+            thumbnailUrl: track.thumbnailUrl,
+            videoId: track.videoId
+          };
+          alreadyExistsTracks.push({
+            incoming: {
+              title: track.title,
+              artist: track.artist,
+              thumbnailUrl: track.thumbnailUrl,
+              videoId: track.videoId
+            },
+            existing: existingTrack
+          });
+          return;
+        }
+
+        if (importedTrackKeys.has(incomingKey)) {
+          skippedCount++;
+          skippedTracks.push({
+            incoming: {
+              title: track.title,
+              artist: track.artist,
+              thumbnailUrl: track.thumbnailUrl,
+              videoId: track.videoId
+            },
+            existing: {
+              title: track.title,
+              artist: track.artist,
+              thumbnailUrl: track.thumbnailUrl,
+              videoId: track.videoId
             }
+          });
+          return;
+        }
 
-            if (importedTrackKeys.has(incomingKey)) {
-              skippedCount++;
-              skippedTracks.push({
-                incoming: {
-                  title: track.title,
-                  artist: track.artist,
-                  thumbnailUrl: track.thumbnailUrl,
-                  videoId: track.videoId
-                },
-                existing: {
-                  title: track.title,
-                  artist: track.artist,
-                  thumbnailUrl: track.thumbnailUrl,
-                  videoId: track.videoId
-                }
+        const needsSongResolution =
+          platform === 'spotify' ||
+          (platform === 'youtube' && (!track.isSong || originalTitle !== track.title));
+
+        if (needsSongResolution) {
+          const searchQuery = `${track.title} ${track.artist}`.trim();
+          if (searchQuery) {
+            try {
+              const searchRes = await $fetch<SearchResult[]>(useApiUrl('/api/search'), {
+                query: { q: searchQuery, type: 'song' }
               });
-              return;
-            }
-
-            const needsSongResolution =
-              platform === 'spotify' ||
-              (platform === 'youtube' && (!track.isSong || originalTitle !== track.title));
-
-            if (needsSongResolution) {
-              const searchQuery = `${track.title} ${track.artist}`.trim();
-              if (searchQuery) {
-                try {
-                  const searchRes = await $fetch<SearchResult[]>(useApiUrl('/api/search'), {
-                    query: { q: searchQuery, type: 'song' }
+              if (searchRes && searchRes.length > 0) {
+                const ytTrack =
+                  platform === 'spotify' ? findBestTrackMatch(rawTrack, searchRes) : searchRes[0];
+                if (ytTrack) {
+                  const resolvedArtist = ytTrack.artist || track.artist;
+                  const resolvedArtists =
+                    ytTrack.artists && ytTrack.artists.length > 0
+                      ? ytTrack.artists.map((a) => ({ name: a.name, channelId: a.id }))
+                      : splitArtistString(resolvedArtist);
+                  track = {
+                    ...track,
+                    videoId: ytTrack.id,
+                    title: ytTrack.title,
+                    artist: resolvedArtist,
+                    artistId: ytTrack.artistId,
+                    artists: resolvedArtists,
+                    thumbnailUrl: ytTrack.thumbnailUrl,
+                    durationSeconds: ytTrack.durationSeconds ?? track.durationSeconds,
+                    isSong: true
+                  };
+                } else if (platform === 'spotify') {
+                  failedCount++;
+                  failedTracks.push({
+                    title: originalTitle,
+                    artist: originalArtist,
+                    thumbnailUrl: rawTrack.thumbnailUrl
                   });
-                  if (searchRes && searchRes.length > 0) {
-                    const ytTrack = searchRes[0];
-                    if (ytTrack) {
-                      const resolvedArtist = ytTrack.artist || track.artist;
-                      const resolvedArtists =
-                        ytTrack.artists && ytTrack.artists.length > 0
-                          ? ytTrack.artists.map((a) => ({ name: a.name, channelId: a.id }))
-                          : splitArtistString(resolvedArtist);
-                      track = {
-                        ...track,
-                        videoId: ytTrack.id,
-                        title: ytTrack.title,
-                        artist: resolvedArtist,
-                        artistId: ytTrack.artistId,
-                        artists: resolvedArtists,
-                        thumbnailUrl: ytTrack.thumbnailUrl,
-                        durationSeconds: ytTrack.durationSeconds ?? track.durationSeconds,
-                        isSong: true
-                      };
-                    } else if (platform === 'spotify') {
-                      failedCount++;
-                      failedTracks.push({ title: originalTitle, artist: originalArtist });
-                      return;
-                    }
-                  } else if (platform === 'spotify') {
-                    failedCount++;
-                    failedTracks.push({ title: originalTitle, artist: originalArtist });
-                    return;
-                  }
-                } catch (e) {
-                  if (platform === 'spotify') {
-                    console.error(`Search failed for ${searchQuery}`, e);
-                    failedCount++;
-                    failedTracks.push({ title: originalTitle, artist: originalArtist });
-                    return;
-                  }
+                  return;
                 }
-              }
-            }
-
-            const resolvedKey = trackKey(track.title, track.artist);
-            if (
-              track.videoId &&
-              !existingTrackIds.has(track.videoId) &&
-              !initialTrackKeys.has(resolvedKey) &&
-              !importedTrackKeys.has(resolvedKey)
-            ) {
-              existingTrackIds.add(track.videoId);
-              importedTrackKeys.add(resolvedKey);
-              try {
-                await addTrack(targetId, {
-                  videoId: track.videoId,
-                  title: track.title,
-                  artist: track.artist,
-                  artistId: track.artistId,
-                  artists: track.artists ?? [],
-                  thumbnailUrl: track.thumbnailUrl,
-                  durationMs: track.durationSeconds * 1000
-                });
-                successCount++;
-                successTracks.push({
-                  title: track.title,
-                  artist: track.artist,
-                  thumbnailUrl: track.thumbnailUrl
-                });
-              } catch {
+              } else if (platform === 'spotify') {
                 failedCount++;
-                failedTracks.push({ title: originalTitle, artist: originalArtist });
+                failedTracks.push({
+                  title: originalTitle,
+                  artist: originalArtist,
+                  thumbnailUrl: rawTrack.thumbnailUrl
+                });
+                return;
               }
-            } else if (!track.videoId) {
-              failedCount++;
-              failedTracks.push({ title: originalTitle, artist: originalArtist });
-            } else {
-              skippedCount++;
+            } catch (e) {
+              if (platform === 'spotify') {
+                console.error(`Search failed for ${searchQuery}`, e);
+                failedCount++;
+                failedTracks.push({
+                  title: originalTitle,
+                  artist: originalArtist,
+                  thumbnailUrl: rawTrack.thumbnailUrl
+                });
+                return;
+              }
             }
-          })
-        );
+          }
+        }
 
-        importProgress.value = {
-          current: Math.min(i + CHUNK_SIZE, result.tracks.length),
-          total: result.tracks.length
-        };
-      }
+        const resolvedKey = trackKey(track.title, track.artist);
+        if (
+          track.videoId &&
+          !existingTrackIds.has(track.videoId) &&
+          !initialTrackKeys.has(resolvedKey) &&
+          !importedTrackKeys.has(resolvedKey)
+        ) {
+          existingTrackIds.add(track.videoId);
+          importedTrackKeys.add(resolvedKey);
+          const knownTrack = {
+            title: track.title,
+            artist: track.artist,
+            thumbnailUrl: track.thumbnailUrl,
+            videoId: track.videoId
+          };
+          knownTracksById.set(track.videoId, knownTrack);
+          knownTracksByKey.set(resolvedKey, knownTrack);
+          try {
+            await addTrack(targetId, {
+              videoId: track.videoId,
+              title: track.title,
+              artist: track.artist,
+              artistId: track.artistId,
+              artists: track.artists ?? [],
+              thumbnailUrl: track.thumbnailUrl,
+              durationMs: track.durationSeconds * 1000
+            });
+            successCount++;
+            successTracks.push({
+              title: track.title,
+              artist: track.artist,
+              thumbnailUrl: track.thumbnailUrl
+            });
+          } catch {
+            failedCount++;
+            failedTracks.push({
+              title: originalTitle,
+              artist: originalArtist,
+              thumbnailUrl: rawTrack.thumbnailUrl
+            });
+          }
+        } else if (!track.videoId) {
+          failedCount++;
+          failedTracks.push({
+            title: originalTitle,
+            artist: originalArtist,
+            thumbnailUrl: rawTrack.thumbnailUrl
+          });
+        } else {
+          const incoming = {
+            title: originalTitle,
+            artist: originalArtist,
+            thumbnailUrl: rawTrack.thumbnailUrl,
+            videoId: track.videoId
+          };
+          const entry: SkippedTrackEntry = {
+            incoming,
+            existing:
+              knownTracksById.get(track.videoId) ?? knownTracksByKey.get(resolvedKey) ?? incoming
+          };
+          if (initialTrackIds.has(track.videoId) || initialTrackKeys.has(resolvedKey)) {
+            alreadyExistsCount++;
+            alreadyExistsTracks.push(entry);
+          } else {
+            skippedCount++;
+            skippedTracks.push(entry);
+          }
+        }
+      };
+
+      const pendingTracks = result.tracks.values();
+      let processedCount = 0;
+      const importPendingTracks = async (): Promise<void> => {
+        for (const rawTrack of pendingTracks) {
+          if (importCancelled.value) return;
+          await importTrack(rawTrack);
+          processedCount++;
+          importProgress.value = { current: processedCount, total: result.tracks.length };
+        }
+      };
+      await Promise.all(Array.from({ length: CONCURRENT_IMPORTS }, importPendingTracks));
 
       importCancelled.value = false;
       importProgress.value = null;
@@ -669,7 +731,8 @@ export const usePlaylistsStore = defineStore('playlists', () => {
         successTracks,
         failedTracks,
         skippedTracks,
-        alreadyExistsTracks
+        alreadyExistsTracks,
+        isTruncated: result.isTruncated ?? false
       };
       return targetPlaylist;
     } catch {
@@ -713,6 +776,7 @@ export const usePlaylistsStore = defineStore('playlists', () => {
     isLoading,
     error,
     importProgress,
+    importSource,
     importCancelled,
     importResult,
     importingUrl,
