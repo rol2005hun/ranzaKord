@@ -6,5 +6,15 @@
   "walker": "Walker",
   "wc2026": "World Cup 2026",
   "christmas": "Christmas",
-  "future": "Future"
+  "future": "Future",
+  "picker": {
+    "preview": "Preview page",
+    "darkThemes": "Dark themes",
+    "lightThemes": "Light themes",
+    "pages": {
+      "home": "Home",
+      "playlist": "Playlist",
+      "player": "Player"
+    }
+  }
 }

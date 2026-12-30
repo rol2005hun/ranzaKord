@@ -1,5 +1,7 @@
 export type ThemeId = 'dark' | 'light' | 'ocean' | 'rose' | 'walker' | 'christmas' | 'future';
 
+export type ThemePreviewPage = 'home' | 'playlist' | 'player';
+
 export interface ThemeOption {
   id: ThemeId;
   label: string;

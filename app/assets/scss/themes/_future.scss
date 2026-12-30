@@ -1,6 +1,6 @@
 @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap');
 
-html[data-theme='future']:root {
+@mixin future-tokens {
   color-scheme: dark;
 
   --color-primary-h: 204;
@@ -94,6 +94,14 @@ html[data-theme='future']:root {
   --future-shadow-card: 0 12px 30px rgba(0, 0, 0, 0.4), var(--future-specular);
   --future-shadow-elevated: 0 24px 56px rgba(0, 0, 0, 0.65), var(--future-specular);
   --future-ease: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.theme-preview[data-theme='future'] {
+  @include future-tokens;
+}
+
+html[data-theme='future']:root {
+  @include future-tokens;
 
   font-family: var(--font-sans);
   font-variant-ligatures: no-common-ligatures;

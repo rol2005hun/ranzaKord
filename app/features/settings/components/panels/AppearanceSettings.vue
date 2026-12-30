@@ -1,50 +1,12 @@
 <script setup lang="ts">
-import { useThemeStore } from '../../../theme/stores/useThemeStore';
-import type { ThemeId } from '../../../theme/types/theme.types';
 import { useLayoutStore } from '../../../core/stores/useLayoutStore';
+import { useThemeStore } from '../../../theme/stores/useThemeStore';
+
+import ThemePicker from '../../../theme/components/ThemePicker.vue';
 
 const themeStore = useThemeStore();
 const layoutStore = useLayoutStore();
-const { t, locale } = useI18n({ useScope: 'global' });
-
-const THEME_OPTIONS: ThemeId[] = [
-  'dark',
-  'light',
-  'ocean',
-  'rose',
-  'walker',
-  'christmas',
-  'future'
-];
-
-const getThemeIcon = (theme: ThemeId) => {
-  switch (theme) {
-    case 'dark':
-      return 'ph:moon-fill';
-    case 'light':
-      return 'ph:sun-fill';
-    case 'ocean':
-      return 'ph:waves-bold';
-    case 'rose':
-      return 'ph:flower-lotus-bold';
-    case 'walker':
-      return 'ph:headphones-bold';
-    case 'christmas':
-      return 'ph:snowflake-bold';
-    case 'future':
-      return 'ph:sparkle-bold';
-    default:
-      return 'ph:palette-fill';
-  }
-};
-
-const themes = computed(() =>
-  THEME_OPTIONS.map((theme: ThemeId) => ({
-    label: t(`theme.${theme}`),
-    value: theme,
-    icon: getThemeIcon(theme)
-  }))
-);
+const { locale } = useI18n({ useScope: 'global' });
 
 const customColorValue = computed({
   get: () =>
@@ -59,20 +21,13 @@ const customColorValue = computed({
     <h2 class="settings-panel__title">{{ $t('settings.categories.appearance') }}</h2>
 
     <AppSettingsSection>
-      <AppSettingsItem
-        :title="$t('settings.appearance.theme.title')"
-        :description="$t('settings.appearance.theme.description')">
-        <AppSelect
-          :model-value="themeStore.themeId"
-          class="settings-select"
-          :options="themes"
-          @update:model-value="themeStore.setTheme($event as ThemeId)" />
-      </AppSettingsItem>
+      <ThemePicker />
+    </AppSettingsSection>
 
+    <AppSettingsSection>
       <AppSettingsItem
         :title="$t('settings.appearance.adaptiveTheme.title')"
-        :description="$t('settings.appearance.adaptiveTheme.description')"
-        border>
+        :description="$t('settings.appearance.adaptiveTheme.description')">
         <AppToggle v-model="themeStore.isAdaptiveThemeEnabled" />
       </AppSettingsItem>
 

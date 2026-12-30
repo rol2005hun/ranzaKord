@@ -70,11 +70,19 @@ describe('AppearanceSettings.vue', () => {
     expect(wrapper.text()).toContain('settings.appearance.customColor.title');
   });
 
-  it('updates theme id when select changes', async () => {
+  it('applies the theme chosen in the picker', async () => {
     const wrapper = await mountComponent();
-    const select = wrapper.find('select');
-    await select.setValue('light');
+    expect(wrapper.findAll('input[type="radio"]')).toHaveLength(7);
+    await wrapper.find('input[type="radio"][value="light"]').trigger('change');
     expect(themeStore.setTheme).toHaveBeenCalledWith('light');
+  });
+
+  it('switches the page shown in every preview', async () => {
+    const wrapper = await mountComponent();
+    expect(wrapper.findAll('.theme-preview__cards')).toHaveLength(7);
+    await wrapper.findAll('.theme-picker__page')[1]?.trigger('click');
+    expect(wrapper.findAll('.theme-preview__cards')).toHaveLength(0);
+    expect(wrapper.findAll('.theme-preview__hero')).toHaveLength(7);
   });
 
   it('toggles adaptive theme', async () => {
@@ -90,7 +98,7 @@ describe('AppearanceSettings.vue', () => {
     const wrapper = await mountComponent();
     themeStore.customColors = { dark: '#ff0000' };
     await nextTick();
-    const btn = wrapper.find('button');
+    const btn = wrapper.find('.color-picker-wrap button');
     await btn.trigger('click');
     expect(themeStore.resetCustomColor).toHaveBeenCalled();
   });

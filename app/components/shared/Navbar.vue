@@ -227,7 +227,6 @@ function closeDropdown() {
       </div>
     </div>
   </header>
-  <SettingsModal />
   <AppDownloadModal v-model="showDownloadModal" />
 </template>
 

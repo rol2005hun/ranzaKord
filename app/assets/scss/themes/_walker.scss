@@ -71,7 +71,7 @@
   letter-spacing: -0.05rem;
 
   &,
-  & * {
+  & *:not(:where(.theme-picker__frame, .theme-picker__frame *)) {
     border-radius: 0px !important;
     letter-spacing: -0.05rem;
   }
