@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
-import { findBestTrackMatch } from '../../app/utils/trackMatching';
+import {
+  findBestTrackMatch,
+  isUnwantedVersion,
+  findBestVideoMatch
+} from '../../app/utils/trackMatching';
 
 describe('findBestTrackMatch', () => {
   it('rejects a different song by the same artist', () => {
@@ -41,5 +45,48 @@ describe('findBestTrackMatch', () => {
     const found = { title: 'Кукушка', artist: 'Кино' };
 
     expect(findBestTrackMatch(wanted, [found])).toBe(found);
+  });
+});
+
+describe('findBestVideoMatch', () => {
+  const wanted = { title: 'Szerelemvonat', artist: 'Demjén Ferenc', durationSeconds: 257 };
+
+  it('prefers the upload from the artist channel', () => {
+    const fan = { title: 'Demjén Ferenc Szerelemvonat', artist: 'fan99', durationSeconds: 257 };
+    const official = { title: 'Szerelemvonat', artist: 'Ferenc Demjén', durationSeconds: 256 };
+
+    expect(findBestVideoMatch(wanted, [fan, official])).toBe(official);
+  });
+
+  it('accepts another channel only with the same length and both names in the title', () => {
+    const fan = { title: 'Demjén Ferenc - Szerelemvonat', artist: 'fan99', durationSeconds: 256 };
+    const shorter = { ...fan, durationSeconds: 246 };
+
+    expect(findBestVideoMatch(wanted, [fan])).toBe(fan);
+    expect(findBestVideoMatch(wanted, [shorter])).toBeNull();
+  });
+
+  it('rejects concerts, covers, and much longer cuts', () => {
+    const official = { title: 'Szerelemvonat', artist: 'Ferenc Demjén', durationSeconds: 366 };
+    const live = { title: 'Szerelemvonat (Live)', artist: 'Ferenc Demjén', durationSeconds: 257 };
+    const cover = {
+      title: 'Demjén Ferenc - Szerelemvonat (cover)',
+      artist: 'fan99',
+      durationSeconds: 257
+    };
+
+    expect(findBestVideoMatch(wanted, [official, live, cover])).toBeNull();
+  });
+});
+
+describe('isUnwantedVersion', () => {
+  const wanted = { title: 'Light It Up', artist: 'Major Lazer', durationSeconds: 167 };
+
+  it.each([
+    ['Light It Up (Remix)', 166, false],
+    ['Light It Up (Live)', 210, true],
+    ['Light It Up', 210, false]
+  ])('judges %s with %i seconds', (title, durationSeconds, expected) => {
+    expect(isUnwantedVersion(wanted, { ...wanted, title, durationSeconds })).toBe(expected);
   });
 });

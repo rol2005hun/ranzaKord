@@ -8,6 +8,7 @@ import ThemeOptionCard from './ThemeOptionCard.vue';
 import ThemePreview from './ThemePreview.vue';
 
 const themeStore = useThemeStore();
+const layoutStore = useLayoutStore();
 const { themes, layouts, setTheme, setLayout } = useTheme();
 
 const previewPages: ThemePreviewPage[] = ['home', 'playlist', 'player'];
@@ -35,6 +36,19 @@ function getSwatch(id: AccentId): string {
 
 function isAccentActive(id: AccentId): boolean {
   return !themeStore.hasDecorAccent && themeStore.accentId === id;
+}
+
+const isQueueVisible = computed(
+  () => layoutStore.isRightSidebarOpen && layoutStore.rightSidebarMode === 'queue'
+);
+
+function setSidebarWide(isWide: boolean): void {
+  if (layoutStore.isSidebarExpanded !== isWide) layoutStore.toggleSidebar();
+}
+
+function setQueueVisible(isVisible: boolean): void {
+  if (isVisible) layoutStore.openRightSidebar('queue');
+  else layoutStore.closeRightSidebar();
 }
 
 function getDecor(mode: DecorMode) {
@@ -154,6 +168,56 @@ function getDecor(mode: DecorMode) {
           :aria-label="$t('theme.accents.pick')" />
       </div>
     </fieldset>
+
+    <fieldset class="theme-picker__group">
+      <legend class="theme-picker__legend">{{ $t('theme.picker.playerBar') }}</legend>
+      <div class="theme-picker__chips">
+        <button
+          v-for="isFloating in [false, true]"
+          :key="String(isFloating)"
+          type="button"
+          class="theme-picker__chip theme-picker__bar"
+          :class="{ 'theme-picker__chip--active': layoutStore.isPlayerFloating === isFloating }"
+          :aria-pressed="layoutStore.isPlayerFloating === isFloating"
+          @click="layoutStore.isPlayerFloating = isFloating">
+          {{ $t(isFloating ? 'theme.picker.floating' : 'theme.picker.fullWidth') }}
+        </button>
+      </div>
+    </fieldset>
+
+    <div class="theme-picker__panels">
+      <fieldset class="theme-picker__group">
+        <legend class="theme-picker__legend">{{ $t('theme.picker.sidebar') }}</legend>
+        <div class="theme-picker__chips">
+          <button
+            v-for="isWide in [true, false]"
+            :key="String(isWide)"
+            type="button"
+            class="theme-picker__chip"
+            :class="{ 'theme-picker__chip--active': layoutStore.isSidebarExpanded === isWide }"
+            :aria-pressed="layoutStore.isSidebarExpanded === isWide"
+            @click="setSidebarWide(isWide)">
+            {{ $t(isWide ? 'theme.picker.wide' : 'theme.picker.narrow') }}
+          </button>
+        </div>
+      </fieldset>
+
+      <fieldset class="theme-picker__group">
+        <legend class="theme-picker__legend">{{ $t('theme.picker.queue') }}</legend>
+        <div class="theme-picker__chips">
+          <button
+            v-for="isVisible in [true, false]"
+            :key="String(isVisible)"
+            type="button"
+            class="theme-picker__chip"
+            :class="{ 'theme-picker__chip--active': isQueueVisible === isVisible }"
+            :aria-pressed="isQueueVisible === isVisible"
+            @click="setQueueVisible(isVisible)">
+            {{ $t(isVisible ? 'theme.picker.visible' : 'theme.picker.hidden') }}
+          </button>
+        </div>
+      </fieldset>
+    </div>
   </div>
 </template>
 
@@ -182,6 +246,12 @@ function getDecor(mode: DecorMode) {
     margin: 0;
     padding: 0;
     border: 0;
+  }
+
+  &__panels {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-8) var(--space-3);
   }
 
   &__legend {
@@ -248,6 +318,30 @@ function getDecor(mode: DecorMode) {
     border: 0;
     background: none;
     cursor: pointer;
+  }
+
+  @container page (max-width: 620px) {
+    &__pages {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+
+    &__pages-label {
+      grid-column: 1 / -1;
+    }
+
+    &__page {
+      justify-content: center;
+      padding: 0 var(--space-2);
+      white-space: nowrap;
+    }
+  }
+
+  @media (max-width: 768px) {
+    &__pages,
+    &__panels {
+      display: none;
+    }
   }
 
   @media (max-width: 600px) {

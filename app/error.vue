@@ -1,9 +1,14 @@
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, onMounted, ref } from 'vue';
 
+import { finishSplash, isTauriDesktopApp } from '@/utils/tauri';
 import { useThemeStore } from '@/features/theme/stores/useThemeStore';
 
 import type { NuxtError } from '#app';
+
+import ErrorScreen from '@/features/error/components/ErrorScreen.vue';
+import RecordArt from '@/features/error/components/RecordArt.vue';
+import TapeArt from '@/features/error/components/TapeArt.vue';
 
 const props = defineProps<{
   error: NuxtError;
@@ -12,206 +17,129 @@ const props = defineProps<{
 const { t } = useI18n({ useScope: 'global' });
 const themeStore = useThemeStore();
 
-const handleError = () => {
-  clearError({ redirect: '/' });
-};
+const VISIBLE_STACK_LINES = 4;
+
+const isDesktopApp = ref(false);
+const isCopied = ref(false);
 
 useHead(() => ({
   htmlAttrs: {
     ...themeStore.htmlAttributes,
+    class: isDesktopApp.value ? 'is-tauri' : undefined,
     style: Object.entries(themeStore.cssVariables)
       .map(([name, value]) => `${name}: ${value}`)
       .join('; ')
   }
 }));
 
-const is404 = computed(() => props.error.status === 404 || props.error.statusCode === 404);
-
-const errorTitle = computed(() =>
-  is404.value ? t('core.error.notFound') : t('core.error.fatalTitle')
+const statusCode = computed(() => props.error.status ?? props.error.statusCode ?? 500);
+const is404 = computed(() => statusCode.value === 404);
+const visibleStack = computed(() =>
+  props.error.stack?.split('\n').slice(0, VISIBLE_STACK_LINES).join('\n')
 );
 
-const errorDesc = computed(() =>
-  is404.value ? t('core.error.notFoundDesc') : t('core.error.fatalDescription')
-);
+function goTo(path: string): void {
+  clearError({ redirect: path });
+}
+
+function reload(): void {
+  window.location.reload();
+}
+
+async function copyDetails(): Promise<void> {
+  const details = [
+    `${statusCode.value} ${props.error.message}`,
+    window.location.pathname,
+    props.error.stack
+  ];
+  try {
+    await navigator.clipboard.writeText(details.filter(Boolean).join('\n'));
+    isCopied.value = true;
+  } catch {
+    isCopied.value = false;
+  }
+}
+
+onMounted(() => {
+  isDesktopApp.value = isTauriDesktopApp();
+  void finishSplash();
+});
 </script>
 
 <template>
-  <div class="error-layout">
-    <div class="error-grid-overlay"></div>
+  <main class="error-page">
+    <AppTitlebar />
 
-    <div class="error-container">
-      <div class="error-header">
-        <AppIcon v-if="is404" name="ph:file-search" size="18" class="header-icon" />
-        <AppIcon v-else name="ph:warning-circle" size="18" class="header-icon" />
-        <span class="header-text">
-          {{
-            is404
-              ? t('core.error.notFoundHeader')
-              : t('core.error.systemErrorHeader', {
-                  statusCode: error.status || error.statusCode || '500'
-                })
-          }}
-        </span>
-      </div>
-
-      <div class="error-body">
-        <h1 class="error-title">{{ errorTitle }}</h1>
-        <p class="error-desc">{{ errorDesc }}</p>
-
-        <div v-if="!is404 && error.message" class="error-code-block">
-          <div class="code-header">
-            <AppIcon name="ph:terminal" size="14" />
-            <span>stacktrace.log</span>
-          </div>
-          <div class="code-content">
-            <pre class="message">{{ error.message }}</pre>
-            <pre v-if="error.stack" class="stack">{{ error.stack }}</pre>
-          </div>
-        </div>
-      </div>
-
-      <div class="error-footer">
-        <AppButton variant="primary" @click="handleError">
-          <AppIcon name="ph:house-fill" />
-          {{ t('core.error.fatalHomeBtn') }}
+    <ErrorScreen
+      v-if="is404"
+      :title="t('core.error.notFound')"
+      :description="t('core.error.notFoundDesc')">
+      <template #actions>
+        <AppButton data-test="home" @click="goTo('/')">{{ t('core.error.home') }}</AppButton>
+        <AppButton variant="secondary" @click="goTo('/search')">
+          {{ t('core.error.search') }}
         </AppButton>
+      </template>
+      <template #art><RecordArt /></template>
+    </ErrorScreen>
+
+    <ErrorScreen
+      v-else
+      :title="t('core.error.fatalTitle')"
+      :description="t('core.error.fatalDescription')">
+      <div class="error-page__log" role="region" tabindex="0" :aria-label="t('core.error.details')">
+        <div class="error-page__message">{{ statusCode }} {{ error.message }}</div>
+        <pre v-if="visibleStack" class="error-page__stack">{{ visibleStack }}</pre>
       </div>
-    </div>
-  </div>
+      <template #actions>
+        <AppButton data-test="reload" @click="reload">
+          <AppIcon name="ph:arrows-clockwise" />
+          {{ t('core.error.reload') }}
+        </AppButton>
+        <AppButton variant="secondary" @click="copyDetails">
+          {{ t(isCopied ? 'core.error.copied' : 'core.error.copy') }}
+        </AppButton>
+        <AppButton variant="ghost" data-test="home" @click="goTo('/')">
+          {{ t('core.error.homeShort') }}
+        </AppButton>
+      </template>
+      <template #art><TapeArt /></template>
+    </ErrorScreen>
+  </main>
 </template>
 
 <style scoped lang="scss">
-.error-layout {
-  position: relative;
-  min-height: 100vh;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background-color: var(--color-bg, #03140e);
-  color: var(--color-text-primary);
-  font-family: var(--font-sans);
-  padding: var(--space-4);
-}
-
-.error-grid-overlay {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  background-image:
-    linear-gradient(to right, var(--color-border) 1px, transparent 1px),
-    linear-gradient(to bottom, var(--color-border) 1px, transparent 1px);
-  background-size: 80px 80px;
-  opacity: 0.15;
-  z-index: 0;
-}
-
-.error-container {
-  position: relative;
-  z-index: 10;
-  width: 100%;
-  max-width: 600px;
-  background: var(--color-surface);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-xl);
-  overflow: hidden;
-  box-shadow: var(--shadow-xl);
-}
-
-.error-header {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  padding: var(--space-3) var(--space-4);
-  background: var(--color-surface-hover);
-  border-bottom: 1px solid var(--color-border);
-  color: var(--color-text-secondary);
-  font-size: var(--text-sm);
-
-  .header-icon {
-    color: var(--color-primary);
-  }
-
-  .header-text {
-    font-family: monospace;
-    font-weight: 500;
-  }
-}
-
-.error-body {
-  padding: var(--space-6);
+.error-page {
   display: flex;
   flex-direction: column;
-  gap: var(--space-4);
-}
+  box-sizing: border-box;
+  height: 100dvh;
+  padding-top: var(--titlebar-height, 0px);
+  background: var(--color-bg);
 
-.error-title {
-  font-size: var(--text-2xl);
-  font-weight: var(--font-weight-bold);
-  margin: 0;
-  color: var(--color-text-primary);
-}
-
-.error-desc {
-  font-size: var(--text-base);
-  color: var(--color-text-secondary);
-  margin: 0;
-  line-height: var(--leading-relaxed);
-}
-
-.error-code-block {
-  background: rgba(0, 0, 0, 0.4);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  overflow: hidden;
-  margin-top: var(--space-2);
-
-  .code-header {
-    background: rgba(0, 0, 0, 0.6);
-    padding: var(--space-2) var(--space-3);
-    border-bottom: 1px solid var(--color-border);
-    font-size: var(--text-xs);
-    color: var(--color-text-tertiary);
-    font-family: monospace;
-    display: flex;
-    align-items: center;
-    gap: var(--space-2);
-  }
-
-  .code-content {
-    padding: var(--space-3);
-    max-height: 250px;
+  &__log {
+    max-height: 200px;
+    margin-top: var(--space-6);
+    padding: 14px var(--space-4);
     overflow-y: auto;
-  }
-
-  pre {
-    margin: 0;
-    font-family: monospace;
-    font-size: var(--text-sm);
-    white-space: pre-wrap;
-    word-break: break-all;
-  }
-
-  .message {
-    color: var(--color-danger);
-    font-weight: 500;
-  }
-
-  .stack {
-    margin-top: var(--space-3);
-    padding-top: var(--space-3);
-    border-top: 1px dashed var(--color-border);
+    border-radius: var(--radius-md);
+    background: var(--color-surface);
     color: var(--color-text-secondary);
-    font-size: var(--text-xs);
-    opacity: 0.8;
+    font-family: ui-monospace, Consolas, monospace;
+    font-size: 0.8125rem;
+    line-height: 1.6;
+    overflow-wrap: anywhere;
   }
-}
 
-.error-footer {
-  padding: var(--space-4) var(--space-6);
-  background: var(--color-surface-raised);
-  border-top: 1px solid var(--color-border);
-  display: flex;
-  justify-content: flex-end;
+  &__message {
+    color: var(--color-text-primary);
+    font-weight: var(--font-weight-medium);
+  }
+
+  &__stack {
+    margin: 0;
+    font: inherit;
+    white-space: pre-wrap;
+  }
 }
 </style>

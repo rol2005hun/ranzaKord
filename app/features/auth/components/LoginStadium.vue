@@ -79,7 +79,7 @@ import { BALL_PATCHES, BALL_SEAMS } from '@/features/theme/constants/football';
 
 <style scoped lang="scss">
 .login-stadium {
-  position: fixed;
+  position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;

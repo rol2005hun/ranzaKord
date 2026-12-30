@@ -6,7 +6,6 @@ import type {
   TopTrackAggregated,
   WrappedSlideId
 } from '../types/stats.types';
-import type { SearchResult } from '../../search/types/search.types';
 
 import WrappedSlideIntro from './wrapped/WrappedSlideIntro.vue';
 import WrappedSlideTotalTime from './wrapped/WrappedSlideTotalTime.vue';
@@ -53,29 +52,11 @@ const direction = ref<'next' | 'prev'>('next');
 const isAnimating = ref(false);
 const KEY_DURATION = 400;
 
-const artistImages = ref<Record<string, string>>({});
-const imagesFetched = ref(false);
+const { images: artistImages, load: loadArtistImages } = useArtistImages();
 
 watch(
   () => props.topArtists,
-  async (artists) => {
-    if (!artists || artists.length === 0 || imagesFetched.value) return;
-    imagesFetched.value = true;
-    for (const artist of artists.slice(0, 5)) {
-      if (artistImages.value[artist.name]) continue;
-      try {
-        const data = await $fetch<SearchResult[]>(
-          `/api/search?q=${encodeURIComponent(artist.name)}&type=artist`
-        );
-        if (Array.isArray(data) && data.length > 0 && data[0]) {
-          artistImages.value[artist.name] = data[0].thumbnailUrl;
-        }
-        await new Promise((resolve) => setTimeout(resolve, 300));
-      } catch {
-        // Ignore
-      }
-    }
-  },
+  (artists) => loadArtistImages(artists.slice(0, 5).map((artist) => artist.name)),
   { immediate: true }
 );
 
@@ -160,7 +141,7 @@ onUnmounted(() => {
 const currentSlide = computed(() => slideIds[currentIndex.value]);
 const topArtist = computed(() => props.topArtists[0]);
 const topArtistImage = computed(() =>
-  topArtist.value ? (artistImages.value[topArtist.value.name] ?? '') : ''
+  topArtist.value ? artistImages.value[topArtist.value.name] : undefined
 );
 const topTrack = computed(() => props.topTracks[0]);
 

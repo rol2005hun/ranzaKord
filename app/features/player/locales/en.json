@@ -2,6 +2,7 @@
   "play": "Play",
   "pause": "Pause",
   "next": "Next track",
+  "upNext": "Up next: {title}",
   "prev": "Previous track",
   "seek": "Seek",
   "volume": "Volume",
@@ -29,10 +30,11 @@
   "queueEmpty": "Queue is empty",
   "clearQueue": "Clear Queue",
   "removeFromQueue": "Remove",
-  "autoplay": "Infinite Playback / Radio",
-  "autoplayDescription": "When your queue ends, similar tracks are automatically loaded.",
+  "autoplay": "Keep playing",
+  "autoplayDescription": "When the queue runs out, similar songs follow.",
   "radioSection": "Autoplay Radio",
   "radioFetching": "Loading recommendations...",
+  "playbackOrder": "Playback order: {order}",
   "orderSequential": "Sequential",
   "orderRandom": "Random",
   "orderReverse": "Reverse",
@@ -47,8 +49,8 @@
   "backgroundModeMusicVideo": "Music Video",
   "musicVideoSearching": "Looking for music video...",
   "musicVideoNotFound": "No music video found",
-
-  "karaokeMode": "Karaoke Mode (Vocal Remover)",
+  "karaokeMode": "Karaoke mode",
+  "karaokeDescription": "Turns down the vocals in the song.",
   "visualizerStyle": "Visualizer Style",
   "visualizerStyles": {
     "circle": "Circle Pulse",
@@ -62,15 +64,12 @@
     "translationFailed": "Translation failed. Please try again."
   },
   "sleepTimer": "Sleep Timer",
-  "sleepTimerOff": "Off",
-  "sleepTimerEndOfTrack": "End of track",
-  "sleepTimerMinutes": "{n} min",
+  "sleepTimerOff": "Turn off",
+  "sleepTimerEndOfTrack": "Stops at the end of the song",
   "sleepTimerActive": "Stops in {time}",
-  "sleepTimerSet": "Sleep timer set",
-  "sleepTimerCleared": "Sleep timer cleared",
   "sponsorBlock": {
-    "title": "Skip Non-Music Sections",
-    "description": "Automatically skip music video intros, mid-song dialogues, and credits using SponsorBlock",
+    "title": "Skip non-music parts",
+    "description": "Leaves out talking intros and credits in music videos.",
     "skippedToast": "Skipped non-music section"
   },
   "artistInsights": {
@@ -94,5 +93,9 @@
     "autoTranslated": "Automatically translated",
     "showOriginalBio": "Show original",
     "showTranslatedBio": "Show translation"
-  }
+  },
+  "sleepTimerTitle": "When should the music stop?",
+  "sleepTimerUnit": "min",
+  "sleepTimerWait": "Only at the end of the song",
+  "sleepTimerWaitHint": "Waits until it finishes."
 }

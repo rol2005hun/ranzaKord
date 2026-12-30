@@ -2,6 +2,7 @@
 import { useSponsorBlock } from '@/features/player/composables/useSponsorBlock';
 
 import OfflineDownloadButton from '@/features/offline/components/DownloadButton.vue';
+import PlayerMoreMenu from './PlayerMoreMenu.vue';
 
 const player = usePlayer();
 const playerStore = usePlayerStore();
@@ -14,9 +15,10 @@ const { lyricsData, isLoading: lyricsLoading, fetchLyrics, getActiveLine } = use
 const isHydrated = ref(false);
 const isNativeFullscreen = ref(false);
 const isMobilePlayerOpen = ref(false);
+const isMobileQueueOpen = ref(false);
 
 function onTrackTriggerClick(): void {
-  if (typeof window !== 'undefined' && window.innerWidth <= 600) {
+  if (typeof window !== 'undefined' && window.innerWidth <= 768) {
     if (displayTrack.value) {
       isMobilePlayerOpen.value = true;
     }
@@ -27,6 +29,7 @@ function onTrackTriggerClick(): void {
 
 function closeMobilePlayer(): void {
   isMobilePlayerOpen.value = false;
+  isMobileQueueOpen.value = false;
 }
 
 const isTauri = computed(
@@ -40,11 +43,16 @@ const isDesktopTauri = computed(
     !/Android|iPhone|iPad|iPod/i.test(navigator.userAgent)
 );
 
+const canFullscreen = computed(
+  () => isHydrated.value && (isDesktopTauri.value || document.fullscreenEnabled)
+);
+
 const displayTrack = computed(() => (isHydrated.value ? player.currentTrack.value : null));
 
 watch(displayTrack, (next) => {
   if (!next) {
     isMobilePlayerOpen.value = false;
+    isMobileQueueOpen.value = false;
   }
 });
 const displayVolume = computed(() => (isHydrated.value ? player.volume.value : 1));
@@ -91,10 +99,10 @@ const isInAnyPlaylist = computed(() => {
 const previousVolume = ref(1);
 
 const volumeIcon = computed(() => {
-  if (displayVolume.value === 0) return 'ph:speaker-slash-fill';
-  if (displayVolume.value < 0.3) return 'ph:speaker-low-fill';
-  if (displayVolume.value < 0.7) return 'ph:speaker-high-fill';
-  return 'ph:speaker-high-fill';
+  if (displayVolume.value === 0) return 'ph:speaker-slash';
+  if (displayVolume.value < 0.3) return 'ph:speaker-low';
+  if (displayVolume.value < 0.7) return 'ph:speaker-high';
+  return 'ph:speaker-high';
 });
 
 const isLyricsActive = computed(
@@ -182,6 +190,44 @@ function toggleLyrics() {
     layoutStore.openRightSidebar('lyrics');
   }
 }
+
+const isQueueActive = computed(
+  () =>
+    isHydrated.value && layoutStore.isRightSidebarOpen && layoutStore.rightSidebarMode !== 'lyrics'
+);
+
+function toggleQueue(): void {
+  if (isQueueActive.value) {
+    layoutStore.closeRightSidebar();
+  } else {
+    layoutStore.openRightSidebar('queue');
+  }
+}
+
+function openMinimalistFromSheet(): void {
+  closeMobilePlayer();
+  layoutStore.toggleMinimalistView();
+}
+
+const isVolumeOpen = ref(false);
+const volumeRef = ref<HTMLElement | null>(null);
+let isVolumeTouched = false;
+
+function onVolumePointerDown(event: PointerEvent): void {
+  isVolumeTouched = event.pointerType !== 'mouse';
+}
+
+function onVolumeClick(): void {
+  if (isVolumeTouched && !isVolumeOpen.value && window.innerWidth <= 1100) {
+    isVolumeOpen.value = true;
+    return;
+  }
+  toggleMute();
+}
+
+onClickOutside(volumeRef, () => {
+  isVolumeOpen.value = false;
+});
 
 function toggleMute() {
   if (displayVolume.value > 0) {
@@ -325,11 +371,9 @@ function onVolumeInput(event: Event) {
                 <AppIcon v-else name="ph:plus-circle" />
               </button>
             </AppTooltip>
-            <OfflineDownloadButton
-              v-if="displayTrack"
-              :track="displayTrack"
-              size="sm"
-              class="player-bar__download-btn" />
+            <div v-if="displayTrack" class="player-bar__download">
+              <OfflineDownloadButton :track="displayTrack" />
+            </div>
             <button
               class="player-bar__mobile-play-btn"
               :disabled="!displayTrack"
@@ -372,7 +416,7 @@ function onVolumeInput(event: Event) {
               :disabled="!displayTrack"
               :aria-label="$t('player.prev')"
               @click="player.playPrev()">
-              <AppIcon name="ph:skip-back-fill" />
+              <AppIcon name="ph:skip-back" />
             </button>
           </AppTooltip>
 
@@ -403,7 +447,7 @@ function onVolumeInput(event: Event) {
               :disabled="isHydrated ? !player.hasNext.value || !player.currentTrack.value : true"
               :aria-label="$t('player.next')"
               @click="player.playNext()">
-              <AppIcon name="ph:skip-forward-fill" />
+              <AppIcon name="ph:skip-forward" />
             </button>
           </AppTooltip>
 
@@ -471,28 +515,10 @@ function onVolumeInput(event: Event) {
       </div>
 
       <div class="player-bar__right">
-        <AppTooltip v-if="isDesktopTauri" :text="$t('core.miniPlayer')">
-          <button
-            class="player-bar__btn"
-            :aria-label="$t('core.miniPlayer')"
-            @click="layoutStore.toggleMiniPlayer()">
-            <AppIcon name="ph:picture-in-picture-fill" />
-          </button>
-        </AppTooltip>
-        <SleepTimerButton />
-        <AppTooltip :text="$t('player.karaokeMode')">
-          <button
-            class="player-bar__btn"
-            :class="{ 'player-bar__btn--active': isHydrated ? player.isKaraoke.value : false }"
-            :aria-label="$t('player.karaokeMode')"
-            @click="player.toggleKaraoke()">
-            <AppIcon name="ph:magic-wand" />
-          </button>
-        </AppTooltip>
         <AppTooltip :text="$t('player.lyrics')">
           <button
             id="player-lyrics-btn"
-            class="player-bar__btn player-bar__btn--lyrics"
+            class="player-bar__btn"
             :class="{
               'player-bar__btn--active': isLyricsActive || layoutStore.isMobileLyricsOpen
             }"
@@ -501,62 +527,60 @@ function onVolumeInput(event: Event) {
             <AppIcon name="ph:microphone-stage" />
           </button>
         </AppTooltip>
-
-        <div class="player-bar__volume">
-          <AppTooltip :text="$t('player.mute')">
-            <button
-              class="player-bar__btn player-bar__volume-btn"
-              :aria-label="$t('player.mute')"
-              @click="toggleMute">
-              <ClientOnly>
-                <AppIcon :name="volumeIcon" class="player-bar__volume-icon" />
-                <template #fallback>
-                  <AppIcon name="ph:speaker-high-fill" class="player-bar__volume-icon" />
-                </template>
-              </ClientOnly>
-            </button>
-          </AppTooltip>
-          <input
-            v-if="displayTrack"
-            id="player-volume"
-            class="player-bar__slider player-bar__slider--volume"
-            type="range"
-            min="0"
-            max="1"
-            :value="displayVolume"
-            step="0.01"
-            :aria-label="$t('player.volume')"
-            :style="{
-              '--progress': displayVolume * 100 + '%',
-              '--progress-ratio': displayVolume
-            }"
-            data-allow-mismatch
-            @input="onVolumeInput" />
-          <AppSkeleton v-else height="4px" width="100px" class="player-bar__slider--volume" />
-        </div>
-
-        <AppTooltip :text="$t('player.minimalistView')">
+        <AppTooltip :text="$t('player.queue')">
           <button
+            id="player-queue-btn"
             class="player-bar__btn"
-            :class="{ 'player-bar__btn--active': layoutStore.isMinimalistView }"
-            :aria-label="$t('player.minimalistView')"
-            @click="layoutStore.toggleMinimalistView()">
-            <AppIcon name="ph:monitor-play-bold" />
+            :class="{ 'player-bar__btn--active': isQueueActive }"
+            :aria-label="$t('player.queue')"
+            @click="toggleQueue">
+            <AppIcon name="ph:queue" />
           </button>
         </AppTooltip>
+        <PlayerMoreMenu
+          :is-fullscreen="isNativeFullscreen"
+          :can-minimize="isDesktopTauri"
+          :can-fullscreen="canFullscreen"
+          @minimalist="layoutStore.toggleMinimalistView()"
+          @fullscreen="toggleNativeFullscreen()" />
 
-        <AppTooltip
-          :text="$t(isNativeFullscreen ? 'player.exitFullscreen' : 'player.enterFullscreen')">
+        <div
+          ref="volumeRef"
+          class="player-bar__volume"
+          :class="{ 'player-bar__volume--open': isVolumeOpen }"
+          @keydown.esc="isVolumeOpen = false">
           <button
-            class="player-bar__btn player-bar__fullscreen-btn"
-            :class="{ 'player-bar__btn--active': isNativeFullscreen }"
-            :aria-label="
-              $t(isNativeFullscreen ? 'player.exitFullscreen' : 'player.enterFullscreen')
-            "
-            @click="toggleNativeFullscreen()">
-            <AppIcon :name="isNativeFullscreen ? 'ph:corners-in-bold' : 'ph:corners-out-bold'" />
+            class="player-bar__btn player-bar__volume-btn"
+            :aria-label="$t('player.mute')"
+            @pointerdown="onVolumePointerDown"
+            @click="onVolumeClick">
+            <ClientOnly>
+              <AppIcon :name="volumeIcon" class="player-bar__volume-icon" />
+              <template #fallback>
+                <AppIcon name="ph:speaker-high" class="player-bar__volume-icon" />
+              </template>
+            </ClientOnly>
           </button>
-        </AppTooltip>
+          <div class="player-bar__volume-panel">
+            <input
+              v-if="displayTrack"
+              id="player-volume"
+              class="player-bar__slider player-bar__slider--volume"
+              type="range"
+              min="0"
+              max="1"
+              :value="displayVolume"
+              step="0.01"
+              :aria-label="$t('player.volume')"
+              :style="{
+                '--progress': displayVolume * 100 + '%',
+                '--progress-ratio': displayVolume
+              }"
+              data-allow-mismatch
+              @input="onVolumeInput" />
+            <AppSkeleton v-else height="4px" width="100px" class="player-bar__slider--volume" />
+          </div>
+        </div>
       </div>
     </aside>
 
@@ -568,17 +592,6 @@ function onVolumeInput(event: Event) {
           role="dialog"
           aria-modal="true"
           :aria-label="$t('player.playerBar')">
-          <div
-            class="mobile-player-sheet__bg"
-            :style="
-              displayTrack.thumbnailUrl || displayTrack.videoId
-                ? {
-                    backgroundImage: `url('${displayTrack.thumbnailUrl || `https://i.ytimg.com/vi/${displayTrack.videoId}/hqdefault.jpg`}')`
-                  }
-                : undefined
-            "></div>
-          <div class="mobile-player-sheet__overlay"></div>
-
           <div class="mobile-player-sheet__content">
             <div class="mobile-player-sheet__header">
               <button
@@ -587,8 +600,15 @@ function onVolumeInput(event: Event) {
                 @click="closeMobilePlayer">
                 <AppIcon name="ph:caret-down-bold" />
               </button>
-              <span class="mobile-player-sheet__label">{{ $t('player.playerBar') }}</span>
-              <div class="mobile-player-sheet__header-spacer"></div>
+              <span class="mobile-player-sheet__label">
+                {{ playerStore.playbackContext?.name || $t('player.nowPlaying') }}
+              </span>
+              <PlayerMoreMenu
+                placement="bottom"
+                :can-fullscreen="canFullscreen"
+                :is-fullscreen="isNativeFullscreen"
+                @minimalist="openMinimalistFromSheet"
+                @fullscreen="toggleNativeFullscreen()" />
             </div>
 
             <div class="mobile-player-sheet__artwork-wrap">
@@ -611,6 +631,7 @@ function onVolumeInput(event: Event) {
                 <AppTrackArtists :track="displayTrack" class="mobile-player-sheet__artist" />
               </div>
               <div class="mobile-player-sheet__track-actions">
+                <OfflineDownloadButton :track="displayTrack" />
                 <button
                   class="mobile-player-sheet__icon-btn"
                   :aria-label="$t('playlists.addToPlaylist')"
@@ -621,7 +642,6 @@ function onVolumeInput(event: Event) {
                     class="text-success" />
                   <AppIcon v-else name="ph:plus-circle" />
                 </button>
-                <OfflineDownloadButton :track="displayTrack" size="sm" />
               </div>
             </div>
 
@@ -663,7 +683,7 @@ function onVolumeInput(event: Event) {
                 class="mobile-player-sheet__ctrl mobile-player-sheet__ctrl--skip"
                 :aria-label="$t('player.prev')"
                 @click="player.playPrev()">
-                <AppIcon name="ph:skip-back-fill" />
+                <AppIcon name="ph:skip-back" />
               </button>
 
               <button
@@ -680,7 +700,7 @@ function onVolumeInput(event: Event) {
                 :disabled="!player.hasNext.value"
                 :aria-label="$t('player.next')"
                 @click="player.playNext()">
-                <AppIcon name="ph:skip-forward-fill" />
+                <AppIcon name="ph:skip-forward" />
               </button>
 
               <button
@@ -696,43 +716,17 @@ function onVolumeInput(event: Event) {
             </div>
 
             <div class="mobile-player-sheet__extras">
-              <SleepTimerButton />
               <button
-                class="mobile-player-sheet__icon-btn"
-                :class="{ 'mobile-player-sheet__icon-btn--active': player.isKaraoke.value }"
-                :aria-label="$t('player.karaokeMode')"
-                @click="player.toggleKaraoke()">
-                <AppIcon name="ph:magic-wand" />
+                type="button"
+                class="mobile-player-sheet__link"
+                @click="layoutStore.toggleMobileLyrics()">
+                {{ $t('player.lyrics') }}
               </button>
               <button
-                class="mobile-player-sheet__icon-btn"
-                :class="{
-                  'mobile-player-sheet__icon-btn--active':
-                    isLyricsActive || layoutStore.isMobileLyricsOpen
-                }"
-                :aria-label="$t('player.lyrics')"
-                @click="toggleLyrics">
-                <AppIcon name="ph:microphone-stage" />
-              </button>
-              <button
-                class="mobile-player-sheet__icon-btn"
-                :class="{ 'mobile-player-sheet__icon-btn--active': layoutStore.isMinimalistView }"
-                :aria-label="$t('player.minimalistView')"
-                @click="
-                  closeMobilePlayer();
-                  layoutStore.toggleMinimalistView();
-                ">
-                <AppIcon name="ph:monitor-play-bold" />
-              </button>
-              <button
-                class="mobile-player-sheet__icon-btn"
-                :class="{ 'mobile-player-sheet__icon-btn--active': isNativeFullscreen }"
-                :aria-label="
-                  $t(isNativeFullscreen ? 'player.exitFullscreen' : 'player.enterFullscreen')
-                "
-                @click="toggleNativeFullscreen()">
-                <AppIcon
-                  :name="isNativeFullscreen ? 'ph:corners-in-bold' : 'ph:corners-out-bold'" />
+                type="button"
+                class="mobile-player-sheet__link"
+                @click="isMobileQueueOpen = true">
+                {{ $t('player.queue') }}
               </button>
             </div>
           </div>
@@ -741,10 +735,29 @@ function onVolumeInput(event: Event) {
 
       <Transition name="mobile-lyrics">
         <div
+          v-if="isMobileQueueOpen"
+          class="mobile-lyrics-overlay"
+          role="dialog"
+          aria-modal="true"
+          :aria-label="$t('player.queue')">
+          <button
+            type="button"
+            class="mobile-lyrics-overlay__close mobile-lyrics-overlay__close--queue"
+            :aria-label="$t('core.actions.close')"
+            @click="isMobileQueueOpen = false">
+            <AppIcon name="ph:x" />
+          </button>
+          <PlayerQueue />
+        </div>
+      </Transition>
+
+      <Transition name="mobile-lyrics">
+        <div
           v-if="layoutStore.isMobileLyricsOpen"
           class="mobile-lyrics-overlay"
           role="dialog"
-          aria-modal="true">
+          aria-modal="true"
+          :aria-label="$t('player.lyrics')">
           <div class="mobile-lyrics-overlay__header">
             <div class="mobile-lyrics-overlay__track">
               <div class="mobile-lyrics-overlay__artwork">
@@ -764,9 +777,9 @@ function onVolumeInput(event: Event) {
             <button
               id="mobile-lyrics-close"
               class="mobile-lyrics-overlay__close"
-              :aria-label="$t('player.closeInfoPanel')"
+              :aria-label="$t('core.actions.close')"
               @click="layoutStore.closeMobileLyrics()">
-              <AppIcon name="ph:x-bold" />
+              <AppIcon name="ph:x" />
             </button>
           </div>
 
@@ -783,6 +796,9 @@ function onVolumeInput(event: Event) {
               v-else-if="hasSyncedLyrics"
               ref="mobileLyricsListRef"
               class="mobile-lyrics-overlay__list"
+              tabindex="0"
+              role="region"
+              :aria-label="$t('player.lyrics')"
               @scroll.passive="onMobileLyricsScroll">
               <p
                 v-for="(line, idx) in syncedLines"
@@ -794,7 +810,12 @@ function onVolumeInput(event: Event) {
                 {{ line.text }}
               </p>
             </div>
-            <div v-else class="mobile-lyrics-overlay__plain">
+            <div
+              v-else
+              class="mobile-lyrics-overlay__plain"
+              tabindex="0"
+              role="region"
+              :aria-label="$t('player.lyrics')">
               <p class="mobile-lyrics-overlay__unsync">
                 <AppIcon name="ph:warning" />
                 {{ $t('player.lyricsNotSynced') }}
@@ -829,13 +850,13 @@ function onVolumeInput(event: Event) {
   z-index: var(--z-player);
   display: grid;
   grid-template-areas: 'left center right';
-  grid-template-columns: minmax(0, 1fr) minmax(280px, 1.5fr) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr) minmax(280px, 35rem) minmax(0, 1fr);
   align-items: center;
-  gap: var(--space-4);
-  padding: 0 var(--space-6);
+  gap: var(--space-8);
+  padding: 0 var(--space-4);
   background: var(--color-bg);
   border-top: 1px solid var(--color-border);
-  height: var(--player-height, 90px);
+  height: var(--player-height, 86px);
 
   &__left {
     grid-area: left;
@@ -858,7 +879,7 @@ function onVolumeInput(event: Event) {
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: var(--space-2);
+    gap: 6px;
   }
 
   &__right {
@@ -867,20 +888,28 @@ function onVolumeInput(event: Event) {
     align-items: center;
     justify-content: flex-end;
     min-width: 0;
-    gap: var(--space-1);
 
-    .player-bar__btn,
-    :deep(.sleep-timer__btn) {
-      width: 30px;
-      height: 30px;
-      font-size: 18px;
+    .player-bar__btn {
+      width: 36px;
+    }
+
+    :deep(.player-more__trigger) {
+      width: 36px;
+      height: 40px;
+      font-size: 1.25rem;
     }
   }
 
   &__volume {
+    position: relative;
     display: flex;
     align-items: center;
-    gap: var(--space-2);
+    gap: var(--space-1);
+  }
+
+  &__volume-panel {
+    display: flex;
+    align-items: center;
   }
 
   &__artwork-frame {
@@ -890,8 +919,8 @@ function onVolumeInput(event: Event) {
 
   &__artwork {
     flex-shrink: 0;
-    width: 56px;
-    height: 56px;
+    width: 48px;
+    height: 48px;
     border-radius: var(--radius-sm);
     overflow: hidden;
     background: var(--color-surface-hover);
@@ -971,7 +1000,7 @@ function onVolumeInput(event: Event) {
 
   &__title {
     font-size: var(--text-sm);
-    font-weight: var(--font-weight-semibold);
+    font-weight: var(--font-weight-medium);
     color: var(--color-text-primary);
     white-space: nowrap;
     overflow: hidden;
@@ -999,7 +1028,7 @@ function onVolumeInput(event: Event) {
     display: flex;
     align-items: center;
     justify-content: center;
-    gap: var(--space-4);
+    gap: var(--space-1);
   }
 
   &__actions {
@@ -1007,6 +1036,20 @@ function onVolumeInput(event: Event) {
     align-items: center;
     gap: var(--space-2);
     flex-shrink: 0;
+  }
+
+  &__download {
+    display: flex;
+
+    :deep(.download-btn) {
+      width: 1.5rem;
+      height: 1.5rem;
+      font-size: 1.5rem;
+    }
+
+    &:empty {
+      display: none;
+    }
   }
 
   &__add-btn {
@@ -1034,14 +1077,14 @@ function onVolumeInput(event: Event) {
     display: flex;
     align-items: center;
     justify-content: center;
-    width: 32px;
-    height: 32px;
+    width: 40px;
+    height: 40px;
     border: none;
     background: transparent;
-    color: var(--color-text-secondary);
+    color: var(--color-text-primary);
     cursor: pointer;
-    border-radius: var(--radius-full);
-    font-size: var(--text-xl);
+    border-radius: var(--radius-lg);
+    font-size: 1.25rem;
     transition:
       color var(--transition-fast),
       background-color var(--transition-fast);
@@ -1076,7 +1119,7 @@ function onVolumeInput(event: Event) {
     &--play {
       width: 40px;
       height: 40px;
-      font-size: var(--text-xl);
+      font-size: 1.125rem;
       background: var(--color-primary);
       color: var(--color-primary-foreground);
       --spinner-color: var(--color-primary-foreground);
@@ -1110,12 +1153,6 @@ function onVolumeInput(event: Event) {
     font-variant-numeric: tabular-nums;
     min-width: 36px;
     text-align: center;
-  }
-
-  &__volume-icon {
-    color: var(--color-text-secondary);
-    font-size: var(--text-base);
-    flex-shrink: 0;
   }
 
   &__slider-wrap {
@@ -1159,7 +1196,7 @@ function onVolumeInput(event: Event) {
     }
 
     &--volume {
-      width: 100px;
+      width: 96px;
     }
 
     &::-webkit-slider-runnable-track {
@@ -1197,104 +1234,74 @@ function onVolumeInput(event: Event) {
     }
   }
 
-  &__mobile-actions {
-    display: none;
-  }
+  @media (min-width: 769px) and (max-width: 1100px) {
+    --side-actions-width: 144px;
 
-  @media (max-width: 1200px) {
-    grid-template-columns: minmax(140px, 1fr) minmax(240px, 1.5fr) auto;
-    gap: var(--space-3);
-    padding: 0 var(--space-4);
+    grid-template-columns: minmax(216px, 1fr) minmax(0, 20rem) minmax(216px, 1fr);
+    gap: var(--space-4);
 
-    &__controls {
-      gap: var(--space-2);
-    }
-
-    &__right {
-      gap: 2px;
-
-      .player-bar__btn,
-      :deep(.sleep-timer__btn) {
-        width: 28px;
-        height: 28px;
-        font-size: 16px;
-      }
-    }
-
-    &__slider--volume {
-      width: 56px;
-    }
-  }
-
-  @media (max-width: 860px) {
-    grid-template-areas:
-      'left right'
-      'controls controls'
-      'progress progress';
-    grid-template-columns: minmax(0, 1fr) auto;
-    grid-template-rows: auto auto auto;
-    gap: var(--space-1) var(--space-3);
-    padding: var(--space-2) var(--space-4);
-    height: auto;
-    min-height: var(--player-height, 90px);
-
-    &__center {
+    &__left {
       display: contents;
     }
 
-    &__controls {
-      grid-area: controls;
-      justify-content: center;
-      gap: var(--space-3);
-
-      .player-bar__btn {
-        width: 28px;
-        height: 28px;
-        font-size: var(--text-base);
-      }
-      .player-bar__btn--play {
-        width: 34px;
-        height: 34px;
-        font-size: var(--text-lg);
-      }
+    &__track-trigger {
+      grid-area: left;
     }
 
-    &__progress {
-      grid-area: progress;
-      margin-top: 2px;
+    &__actions {
+      grid-area: right;
+      justify-self: end;
+      margin-right: calc(var(--side-actions-width) + var(--space-2));
     }
 
     &__right {
-      gap: 2px;
+      justify-self: end;
+      width: var(--side-actions-width);
+    }
 
-      .player-bar__btn,
-      :deep(.sleep-timer__btn) {
-        width: 28px;
-        height: 28px;
-        font-size: 16px;
+    &__volume-panel {
+      position: absolute;
+      right: 50%;
+      bottom: 100%;
+      box-sizing: border-box;
+      width: 48px;
+      height: 172px;
+      border: 1px solid var(--color-border);
+      border-radius: var(--radius-lg);
+      background: var(--color-surface);
+      box-shadow: var(--shadow-lg);
+      opacity: 0;
+      visibility: hidden;
+      transform: translateX(50%);
+      transition:
+        opacity var(--transition-fast),
+        visibility 0s linear 0.2s;
+    }
+
+    &__volume--open &__volume-panel,
+    &__volume:has(:focus-visible) &__volume-panel {
+      opacity: 1;
+      visibility: visible;
+      transition-delay: 0s;
+    }
+
+    @media (hover: hover) {
+      &__volume:hover &__volume-panel {
+        opacity: 1;
+        visibility: visible;
+        transition-delay: 0s;
       }
     }
 
     &__slider--volume {
-      width: 56px;
-    }
-
-    &__artwork {
-      width: 40px;
-      height: 40px;
-    }
-
-    &__title {
-      font-size: var(--text-xs);
-    }
-
-    &__artist {
-      font-size: 10px;
-    }
-
-    &__time {
-      font-size: 10px;
-      min-width: 28px;
+      width: 136px;
+      height: 44px;
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      background: transparent;
+      transform: translate(-50%, -50%) rotate(-90deg);
+      touch-action: none;
     }
   }
 
@@ -1306,16 +1313,14 @@ function onVolumeInput(event: Event) {
     display: none;
   }
 
-  @media (max-width: 600px) {
+  @media (max-width: 768px) {
     display: flex;
     flex-direction: column;
     align-items: stretch;
     justify-content: center;
     gap: 0;
     padding: 0;
-    padding-bottom: env(safe-area-inset-bottom, 0px);
-    height: auto !important;
-    min-height: 68px !important;
+    bottom: calc(var(--tabs-height) + var(--safe-area-bottom));
 
     &__mobile-progress {
       display: block;
@@ -1351,9 +1356,9 @@ function onVolumeInput(event: Event) {
     }
 
     &__artwork {
-      width: 44px;
-      height: 44px;
-      border-radius: var(--radius-md);
+      width: 48px;
+      height: 48px;
+      border-radius: var(--radius-sm);
     }
 
     &__info {
@@ -1381,8 +1386,8 @@ function onVolumeInput(event: Event) {
       gap: var(--space-1);
     }
 
-    &__download-btn {
-      display: none !important;
+    &__download {
+      display: none;
     }
 
     &__add-btn {
@@ -1395,8 +1400,8 @@ function onVolumeInput(event: Event) {
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      width: 40px;
-      height: 40px;
+      width: 44px;
+      height: 44px;
       border-radius: var(--radius-play);
       border: none;
       background: var(--color-primary);
@@ -1440,8 +1445,7 @@ function onVolumeInput(event: Event) {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding: calc(max(var(--safe-area-top, 0px), var(--space-2)) + var(--space-4)) var(--space-4)
-      var(--space-3);
+    padding: calc(var(--safe-area-top) + var(--space-3)) var(--space-4) var(--space-3);
     border-bottom: 1px solid var(--color-border);
     gap: var(--space-3);
     flex-shrink: 0;
@@ -1504,18 +1508,26 @@ function onVolumeInput(event: Event) {
     display: flex;
     align-items: center;
     justify-content: center;
-    width: 36px;
-    height: 36px;
+    width: 44px;
+    height: 44px;
+    padding: 0;
     border: none;
     background: var(--color-surface-hover);
     color: var(--color-text-primary);
     cursor: pointer;
     border-radius: var(--radius-full);
-    font-size: var(--text-base);
+    font-size: 1.25rem;
     transition: all var(--transition-fast);
 
     &:hover {
       background: var(--color-border);
+    }
+
+    &--queue {
+      align-self: flex-end;
+      width: 44px;
+      height: 44px;
+      margin: calc(var(--safe-area-top) + var(--space-3)) var(--space-3) 0;
     }
   }
 
@@ -1564,7 +1576,7 @@ function onVolumeInput(event: Event) {
     line-height: var(--leading-relaxed);
     margin: 0;
     cursor: pointer;
-    opacity: 0.4;
+    opacity: 0.9;
     word-break: break-word;
     overflow-wrap: break-word;
     white-space: pre-wrap;
@@ -1643,39 +1655,14 @@ function onVolumeInput(event: Event) {
   overflow: hidden;
   overscroll-behavior: contain;
 
-  &__bg {
-    position: absolute;
-    inset: -40px;
-    background-size: cover;
-    background-position: center;
-    filter: blur(48px) saturate(1.2);
-    opacity: 0.45;
-    transform: scale(1.1);
-    pointer-events: none;
-  }
-
-  &__overlay {
-    position: absolute;
-    inset: 0;
-    background: linear-gradient(
-      to bottom,
-      color-mix(in srgb, var(--color-bg) 55%, transparent) 0%,
-      color-mix(in srgb, var(--color-bg) 88%, transparent) 60%,
-      var(--color-bg) 100%
-    );
-    pointer-events: none;
-  }
-
   &__content {
     position: relative;
     z-index: 1;
     flex: 1;
     display: flex;
     flex-direction: column;
-    justify-content: space-between;
-    padding: calc(max(var(--safe-area-top, 0px), var(--space-2)) + var(--space-3)) var(--space-5)
-      calc(env(safe-area-inset-bottom, 0px) + var(--space-6));
-    gap: var(--space-4);
+    padding: calc(var(--safe-area-top) + var(--space-5)) var(--space-6)
+      calc(var(--safe-area-bottom) + var(--space-5));
     min-height: 0;
     overflow-y: auto;
   }
@@ -1684,33 +1671,32 @@ function onVolumeInput(event: Event) {
     display: flex;
     align-items: center;
     justify-content: space-between;
+    gap: var(--space-2);
     flex-shrink: 0;
+    margin: 0 calc(var(--space-3) * -1);
   }
 
   &__label {
-    font-size: var(--text-xs);
-    font-weight: var(--font-weight-bold);
-    text-transform: uppercase;
-    letter-spacing: 0.1em;
-    color: var(--color-text-secondary);
-  }
-
-  &__header-spacer {
-    width: 40px;
-    height: 40px;
+    min-width: 0;
+    overflow: hidden;
+    color: var(--color-text-primary);
+    font-size: var(--text-sm);
+    font-weight: var(--font-weight-medium);
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
   &__icon-btn {
-    width: 40px;
-    height: 40px;
-    border-radius: 50%;
+    width: 44px;
+    height: 44px;
+    border-radius: var(--radius-lg);
     border: none;
     background: transparent;
     color: var(--color-text-primary);
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    font-size: 1.35rem;
+    font-size: 1.5rem;
     cursor: pointer;
     flex-shrink: 0;
     transition:
@@ -1728,20 +1714,17 @@ function onVolumeInput(event: Event) {
   }
 
   &__artwork-wrap {
-    flex: 1;
     display: flex;
-    align-items: center;
     justify-content: center;
-    min-height: 0;
-    padding: var(--space-2) 0;
+    flex-shrink: 0;
+    margin: var(--space-8) 0;
   }
 
   &__artwork {
-    width: min(82vw, 340px);
+    width: min(100%, 48dvh);
     aspect-ratio: 1;
     object-fit: cover;
-    border-radius: var(--radius-xl);
-    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.5);
+    border-radius: var(--radius-md);
 
     &--empty {
       display: flex;
@@ -1770,8 +1753,10 @@ function onVolumeInput(event: Event) {
   }
 
   &__title {
-    font-size: var(--text-xl);
-    font-weight: var(--font-weight-bold);
+    font-size: 1.75rem;
+    font-weight: var(--font-weight-heading);
+    letter-spacing: var(--heading-spacing);
+    line-height: 1.2;
     color: var(--color-text-primary);
     white-space: nowrap;
     overflow: hidden;
@@ -1779,7 +1764,7 @@ function onVolumeInput(event: Event) {
   }
 
   &__artist {
-    font-size: var(--text-sm);
+    font-size: var(--text-base);
     color: var(--color-text-secondary);
     white-space: nowrap;
     overflow: hidden;
@@ -1791,6 +1776,12 @@ function onVolumeInput(event: Event) {
     align-items: center;
     gap: var(--space-1);
     flex-shrink: 0;
+
+    :deep(.download-btn) {
+      width: 44px;
+      height: 44px;
+      font-size: 1.5rem;
+    }
   }
 
   &__progress {
@@ -1798,11 +1789,11 @@ function onVolumeInput(event: Event) {
     flex-direction: column;
     gap: var(--space-2);
     flex-shrink: 0;
+    margin-top: var(--space-6);
   }
 
   &__seek {
     width: 100%;
-    height: 5px;
   }
 
   &__times {
@@ -1817,7 +1808,7 @@ function onVolumeInput(event: Event) {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding: var(--space-1) var(--space-2);
+    margin: var(--space-5) calc(var(--space-2) * -1) 0;
     flex-shrink: 0;
   }
 
@@ -1827,16 +1818,15 @@ function onVolumeInput(event: Event) {
     border-radius: 50%;
     border: none;
     background: transparent;
-    color: var(--color-text-secondary);
+    color: var(--color-text-primary);
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    font-size: 1.35rem;
+    font-size: 1.5rem;
     cursor: pointer;
 
     &--skip {
-      font-size: 1.75rem;
-      color: var(--color-text-primary);
+      font-size: 2rem;
     }
 
     &--active {
@@ -1851,7 +1841,7 @@ function onVolumeInput(event: Event) {
   &__play {
     width: 68px;
     height: 68px;
-    border-radius: 50%;
+    border-radius: var(--radius-play);
     border: none;
     background: var(--color-primary);
     color: var(--color-primary-foreground);
@@ -1860,7 +1850,6 @@ function onVolumeInput(event: Event) {
     align-items: center;
     justify-content: center;
     font-size: 2rem;
-    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.35);
     cursor: pointer;
     transition: transform var(--transition-fast);
 
@@ -1872,9 +1861,21 @@ function onVolumeInput(event: Event) {
   &__extras {
     display: flex;
     align-items: center;
-    justify-content: space-around;
-    padding-top: var(--space-2);
+    justify-content: space-between;
     flex-shrink: 0;
+    margin-top: auto;
+    padding-top: var(--space-6);
+  }
+
+  &__link {
+    min-height: 44px;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--color-text-primary);
+    font: inherit;
+    font-weight: var(--font-weight-medium);
+    cursor: pointer;
   }
 }
 

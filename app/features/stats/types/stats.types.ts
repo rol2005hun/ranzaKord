@@ -1,3 +1,5 @@
+import type { Ref } from 'vue';
+
 export interface TopTrackAggregated {
   trackId: string;
   title: string;
@@ -115,3 +117,10 @@ export type WrappedSlideId =
   | 'top-track'
   | 'top-tracks'
   | 'outro';
+
+export type ArtistImageMap = Partial<Record<string, string>>;
+
+export interface UseArtistImages {
+  images: Ref<ArtistImageMap>;
+  load: (names: string[]) => Promise<void>;
+}

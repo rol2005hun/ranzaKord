@@ -4,158 +4,167 @@
     "account": "Account",
     "appearance": "Appearance",
     "player": "Player",
-    "audio": "Audio (EQ)",
+    "audio": "Sound",
     "info": "Information",
-    "youtube": "YouTube & Server"
+    "youtube": "YouTube and server"
   },
   "account": {
     "title": "Account Settings",
-    "signedInAs": "Signed in as",
     "noAccount": "You are not signed in",
     "privacy": {
       "title": "Privacy",
       "publicProfile": {
         "title": "Public profile",
-        "description": "Others can view your profile and follow you"
+        "description": "Others can view your profile and follow you."
       },
       "showPlaylists": {
-        "title": "Show playlists",
-        "description": "Others can see your public playlists on your profile"
+        "title": "Show my playlists",
+        "description": "Your public playlists appear on your profile."
       },
       "saveSuccess": "Privacy settings saved",
       "saveError": "An error occurred while saving"
+    },
+    "profile": "Profile",
+    "language": {
+      "title": "Language",
+      "label": "Interface language"
     }
   },
   "appearance": {
     "title": "Appearance",
-    "language": {
-      "title": "Language",
-      "description": "Choose the application's interface language."
-    },
     "visualizerStyle": {
       "title": "Visualizer Style",
       "description": "Choose the appearance of the audio visualizer."
     }
   },
   "player": {
-    "title": "Player Settings"
+    "title": "Player Settings",
+    "playback": "Playback",
+    "lyrics": "Lyrics",
+    "shortcuts": "Shortcuts",
+    "seconds": "{count} seconds"
   },
   "audio": {
     "title": "Audio Settings",
     "spatialAudio": {
-      "title": "8D Spatial Audio",
-      "description": "Creates a 3D immersive experience by moving the sound around your head."
+      "title": "Circling sound",
+      "description": "The song slowly moves around your head."
     },
     "stereoWidener": {
-      "title": "Ultra-Wide Stereo",
-      "description": "Expands the stereo soundstage far beyond your headphones."
+      "title": "Wider space",
+      "description": "Opens the music up on both sides in headphones."
     },
     "bassBoost": {
-      "title": "Super Bass (Sub-Bass)",
-      "description": "Adds deep, punchy sub-bass boost and warm analog harmonic weight."
+      "title": "Deeper bass",
+      "description": "Stronger, fuller low notes."
     },
     "slowedReverb": {
-      "title": "Slowed + Reverb",
-      "description": "Slows playback to 0.85x with deep pitch and lush hall reverberation."
+      "title": "Slowed, with reverb",
+      "description": "0.85x tempo, deeper sound."
     },
     "nightcore": {
-      "title": "Nightcore Mode",
-      "description": "Speeds up playback to 1.25x with raised pitch for an energetic anime vibe."
+      "title": "Sped up, higher pitch",
+      "description": "1.25x tempo, nightcore sound."
     },
     "speed": {
-      "title": "Playback Speed",
-      "description": "Adjust the playback tempo from 0.5x to 2.0x.",
+      "title": "Speed",
       "preservePitch": "Preserve original pitch",
-      "preservePitchDescription": "Keeps the original vocal and instrument pitch when changing speed."
+      "preservePitchDescription": "Vocals and instruments keep their original pitch.",
+      "label": "Playback speed",
+      "reset": "Reset"
     },
     "reverb": {
-      "title": "Acoustic Environment (Reverb)",
-      "description": "Simulates listening to music in real spaces and venues.",
-      "preset": "Environment",
+      "title": "Venue",
+      "description": "As if the music played there.",
       "presets": {
-        "none": "Off (Direct)",
+        "none": "Off",
         "room": "Room",
         "hall": "Concert Hall",
         "cathedral": "Cathedral",
-        "shower": "Bathroom / Shower",
-        "muffled": "Party Next Door (Muffled)"
+        "shower": "Bathroom",
+        "muffled": "Party next door"
       }
     },
     "eq": {
       "title": "Equalizer",
-      "description": "Adjust the 10-band audio equalizer to your liking.",
-      "preset": "Preset",
+      "preset": "Presets",
       "presets": {
         "default": "Default",
         "flat": "Flat",
-        "dynamic": "Dynamic (Hi-Fi)",
-        "bassBoost": "Bass Boost",
+        "dynamic": "Dynamic",
+        "bassBoost": "Bass",
         "electronic": "Electronic",
         "acoustic": "Acoustic",
         "pop": "Pop",
         "rock": "Rock",
         "custom": "Custom"
       }
-    }
+    },
+    "effects": "Effects"
   },
   "info": {
     "title": "Information",
-    "description": "About the application and useful keyboard shortcuts.",
     "shortcutsTitle": "Keyboard Shortcuts",
-    "shortcutsNote": "Global shortcuts work even when the app is in the background.",
-    "changelogTitle": "Changelog",
-    "roadmapTitle": "Roadmap",
-    "aboutTitle": "About",
-    "aboutNote": "Open-source music streaming client built for fun & personal use. Not affiliated with any rights holders — use at your own risk.",
+    "shortcutsNote": "They work even when the app is in the background.",
+    "changelogTitle": "What's new?",
+    "roadmapTitle": "Plans",
+    "aboutNote": "Open-source, unofficial player for personal use.",
     "roadmapStatuses": {
-      "planned": "Planned",
-      "in-progress": "In Progress",
-      "critical": "Critical"
+      "planned": "planned",
+      "in-progress": "in progress",
+      "critical": "known issue"
     },
     "shortcuts": {
-      "playPause": "Play / Pause",
-      "next": "Next Track",
-      "prev": "Previous Track"
+      "playPause": "Play or pause",
+      "next": "Next song",
+      "prev": "Previous song"
+    },
+    "showAllReleases": "All versions",
+    "keys": {
+      "space": "Space"
     }
   },
   "youtube": {
-    "title": "YouTube & Server Connection",
-    "description": "Manage YouTube stream access, cookies, and authentication.",
     "status": {
-      "title": "Connection Status",
-      "cookies": "YouTube Cookies",
-      "poToken": "PO Token",
-      "visitorData": "Visitor Data",
-      "oauth": "Google Account",
-      "active": "Configured",
-      "missing": "Not configured",
-      "refresh": "Refresh status",
-      "delete": "Delete record",
-      "deleted": "Record successfully deleted from database.",
-      "deleteError": "Failed to delete record."
+      "title": "Connection",
+      "cookies": "Cookies",
+      "poToken": "PO token",
+      "visitorData": "Visitor ID",
+      "oauth": "Google account",
+      "active": "OK",
+      "missing": "Not set",
+      "refresh": "Refresh",
+      "delete": "Delete",
+      "deleted": "Deleted.",
+      "deleteError": "Could not delete it.",
+      "hints": {
+        "cookies": "YouTube recognizes your account with this.",
+        "poToken": "Without it some songs start slower.",
+        "visitorData": "Identifier of the YouTube session.",
+        "oauth": "Sign in with a code, without cookies."
+      }
     },
     "cookie": {
-      "title": "Enter Cookies",
-      "description": "Paste the cookie header or full cURL/request copied from browser:",
-      "placeholder": "cookie: ... or JSON / cURL copy",
-      "save": "Save Cookies",
-      "saving": "Saving...",
+      "title": "Cookies by hand",
+      "description": "Only needed if signing in with an account does not work.",
+      "placeholder": "Cookie header, JSON or cURL",
+      "save": "Save",
       "success": "YouTube cookies successfully saved to server!",
       "error": "Failed to save cookies."
     },
     "device": {
-      "title": "Google Account Login (Device Code)",
-      "description": "Sign in with a YouTube account using the device authorization code:",
-      "start": "Generate New Code",
+      "title": "Connect a Google account",
+      "description": "You get a code and sign in with it on Google's page.",
+      "start": "Get a code",
       "reconnect": "Reconnect",
       "disconnect": "Disconnect Account",
       "disconnected": "Google account successfully disconnected!",
-      "instruction": "1. Open the link in a browser tab and enter the code below:",
-      "openLink": "Open in browser",
+      "instruction": "Open Google's page and enter this code.",
+      "openLink": "Open",
       "copyCode": "Copy Code",
       "copied": "Code copied!",
-      "waiting": "Waiting for account authorization in browser...",
-      "success": "Signed in successfully! Tokens saved.",
+      "waiting": "Waiting for your approval in the browser...",
+      "success": "Your account is connected.",
       "error": "Authentication error occurred."
     }
   }

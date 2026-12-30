@@ -1,6 +1,10 @@
 :root {
   --skeleton-base: var(--color-surface-hover);
-  --skeleton-highlight: var(--color-surface-raised);
+  --skeleton-highlight: color-mix(
+    in srgb,
+    var(--color-text-primary) 14%,
+    var(--color-surface-hover)
+  );
   --skeleton-duration: 1.5s;
 }
 

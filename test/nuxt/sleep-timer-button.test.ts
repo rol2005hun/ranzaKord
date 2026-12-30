@@ -1,42 +1,37 @@
-import { describe, it, expect, vi } from 'vitest';
-import { mount } from '@vue/test-utils';
-import SleepTimerButton from '../../app/features/player/components/SleepTimerButton.vue';
-import { createTestingPinia } from '@pinia/testing';
+import { afterEach, describe, it, expect } from 'vitest';
+import { mountSuspended } from '@nuxt/test-utils/runtime';
 
-vi.mock('../../app/features/player/composables/useSleepTimer', () => ({
-  useSleepTimer: () => ({
-    isActive: false,
-    remainingSeconds: 0,
-    sleepTimerMode: { value: 'off' },
-    setTimer: vi.fn(),
-    cancelTimer: vi.fn(),
-    formatTime: (secs: number) => `${secs}s`
-  })
-}));
-
-vi.mock('vue-i18n', () => ({
-  useI18n: () => ({ t: (k: string) => k })
-}));
+import SleepTimerButton from '@/features/player/components/SleepTimerButton.vue';
+import { useSleepTimer } from '@/features/player/composables/useSleepTimer';
 
 describe('SleepTimerButton.vue', () => {
-  it('renders correctly', async () => {
-    const pinia = createTestingPinia({ stubActions: false, createSpy: vi.fn });
-    const wrapper = mount(SleepTimerButton, {
+  const timer = useSleepTimer();
+
+  afterEach(() => timer.clearTimer());
+
+  it('starts, adjusts and turns off the timer from the dialog', async () => {
+    const wrapper = await mountSuspended(SleepTimerButton, {
       global: {
-        plugins: [pinia],
         stubs: {
-          AppButton: true,
-          AppIcon: true,
-          AppTooltip: {
-            template: '<div><slot/></div>'
-          }
-        },
-        mocks: {
-          $t: (msg: string) => msg
+          AppModal: { props: ['modelValue'], template: '<div v-if="modelValue"><slot /></div>' }
         }
       }
     });
+    expect(wrapper.find('.sleep-timer-modal').exists()).toBe(false);
 
-    expect(wrapper.exists()).toBe(true);
+    await wrapper.find('.sleep-timer__btn').trigger('click');
+    const options = wrapper.findAll('.sleep-timer-modal__option');
+    expect(options).toHaveLength(6);
+
+    await options[2]?.trigger('click');
+    expect(timer.sleepTimerMinutes.value).toBe(30);
+    expect(options[2]?.attributes('aria-pressed')).toBe('true');
+
+    await wrapper.find('.toggle__input').trigger('change');
+    expect(timer.isWaitingForTrackEnd.value).toBe(true);
+    expect(timer.sleepTimerMode.value).toBe('timer');
+
+    await wrapper.find('.sleep-timer-modal__off').trigger('click');
+    expect(timer.sleepTimerMode.value).toBe('off');
   });
 });

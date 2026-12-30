@@ -9,7 +9,6 @@
   "page": {
     "titleWithQuery": "Search: \"{query}\"",
     "title": "Search",
-    "emptyPrompt": "Type something in the search bar above.",
     "topResult": "Top Result",
     "songs": "Songs",
     "artists": "Artists",
@@ -17,7 +16,10 @@
     "noResultsQuery": "No results for: \"{query}\"",
     "noResultsCategory": "No results for: \"{query}\" in this category.",
     "all": "All",
-    "profiles": "Profiles"
+    "profiles": "Profiles",
+    "placeholder": "Song, artist, album",
+    "moodsTitle": "By mood",
+    "clearRecent": "Clear"
   },
   "album": {
     "badge": "Album",
@@ -52,5 +54,39 @@
     "album": "Album",
     "profile": "Profile",
     "playlist": "Playlist"
+  },
+  "moods": {
+    "morning": {
+      "name": "Morning",
+      "query": "morning music"
+    },
+    "focus": {
+      "name": "Focus",
+      "query": "focus music"
+    },
+    "workout": {
+      "name": "Workout",
+      "query": "workout music"
+    },
+    "travel": {
+      "name": "Travel",
+      "query": "road trip songs"
+    },
+    "evening": {
+      "name": "Evening",
+      "query": "evening chill"
+    },
+    "rainy": {
+      "name": "Rainy day",
+      "query": "rainy day songs"
+    },
+    "party": {
+      "name": "Party",
+      "query": "party hits"
+    },
+    "acoustic": {
+      "name": "Acoustic",
+      "query": "acoustic songs"
+    }
   }
 }

@@ -26,6 +26,8 @@ export const useOfflineStore = defineStore('offline', () => {
   const downloadProgress = ref<Record<string, number>>({});
   const objectUrlCache = new Map<string, string>();
   const storageQuotaBytes = ref(0);
+  const isSupported = ref(false);
+  let readyPromise: Promise<void> | null = null;
 
   const totalSizeBytes = computed(() =>
     downloadedTracks.value.reduce((acc, t) => acc + t.sizeBytes, 0)
@@ -37,6 +39,7 @@ export const useOfflineStore = defineStore('offline', () => {
       const metas = await getAllMetas();
       downloadedTracks.value = metas;
       downloadedIds.value = new Set(metas.map((m) => m.videoId));
+      isSupported.value = true;
 
       if (navigator.storage && navigator.storage.estimate) {
         const estimate = await navigator.storage.estimate();
@@ -47,6 +50,11 @@ export const useOfflineStore = defineStore('offline', () => {
     } catch (e) {
       console.warn('Failed to initialize offline store:', e);
     }
+  }
+
+  function ensureReady(): Promise<void> {
+    readyPromise ??= init();
+    return readyPromise;
   }
 
   function isTrackDownloaded(videoId: string): boolean {
@@ -255,7 +263,9 @@ export const useOfflineStore = defineStore('offline', () => {
     downloadStatuses,
     downloadProgress,
     totalSizeBytes,
+    isSupported,
     init,
+    ensureReady,
     isTrackDownloaded,
     getStatus,
     getProgress,

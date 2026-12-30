@@ -1,5 +1,34 @@
 <script>
-  if (localStorage.getItem('window-maximized') === 'true') {
+  const savedLocale = document.cookie.match(/(?:^|; )(?:i18n_redirected|i18n_locale)=(\w+)/)?.[1];
+  const splashLocale = (savedLocale || navigator.language || 'en').startsWith('hu') ? 'hu' : 'en';
+  document.documentElement.lang = splashLocale;
+
+  const savedColors = localStorage.getItem('splash-colors');
+  if (savedColors) {
+    try {
+      for (const [name, value] of Object.entries(JSON.parse(savedColors))) {
+        document.documentElement.style.setProperty(`--splash-${name}`, value);
+      }
+    } catch {
+      localStorage.removeItem('splash-colors');
+    }
+  }
+
+  const savedFont = localStorage.getItem('splash-font');
+  if (savedFont) {
+    try {
+      const { faces, headingWeight, headingSpacing } = JSON.parse(savedFont);
+      for (const { src, weight, unicodeRange } of faces) {
+        document.fonts.add(new FontFace('Splash', src, { weight, unicodeRange, display: 'block' }));
+      }
+      document.documentElement.style.setProperty('--splash-heading-weight', headingWeight);
+      document.documentElement.style.setProperty('--splash-heading-spacing', headingSpacing);
+    } catch {
+      localStorage.removeItem('splash-font');
+    }
+  }
+
+  if (localStorage.getItem('window-maximized') !== 'false') {
     document.documentElement.classList.add('is-maximized');
   }
 </script>
@@ -11,7 +40,12 @@
     width: 100%;
     height: 100%;
     overflow: hidden;
-    background-color: var(--color-bg, #09090f);
+    background-color: var(--splash-background, #000000);
+  }
+
+  #__nuxt:not(:empty) ~ #__nuxt-loader,
+  #__nuxt:not(:empty) ~ .spa-loading-wrapper {
+    display: none;
   }
 
   html.is-maximized #spa-icon-maximize {
@@ -23,23 +57,37 @@
   }
 
   .spa-loading-wrapper {
+    --splash-muted: color-mix(
+      in srgb,
+      var(--splash-text, #ffffff) 65%,
+      var(--splash-background, #000000)
+    );
+    --splash-line: color-mix(
+      in srgb,
+      var(--splash-text, #ffffff) 14%,
+      var(--splash-background, #000000)
+    );
+
     display: flex;
     flex-direction: column;
-    height: 100vh;
     width: 100vw;
-    background: radial-gradient(
-      circle at 50% 50%,
-      rgba(124, 58, 237, 0.14) 0%,
-      rgba(9, 9, 15, 0.95) 55%,
-      #09090f 100%
-    );
+    height: 100vh;
+    height: 100dvh;
+    background: var(--splash-background, #000000);
+    color: var(--splash-text, #ffffff);
+    font-family:
+      'Splash',
+      ui-sans-serif,
+      system-ui,
+      -apple-system,
+      'Segoe UI',
+      sans-serif;
   }
 
   #spa-loading-titlebar {
     display: none;
-    height: var(--titlebar-height, 32px);
-    background: var(--color-surface, #0d0d1e);
-    border-bottom: 1px solid var(--color-border, #1e1e40);
+    height: 40px;
+    border-bottom: 1px solid transparent;
     user-select: none;
     justify-content: space-between;
     align-items: center;
@@ -48,13 +96,14 @@
     left: 0;
     right: 0;
     z-index: 99999;
+    box-sizing: border-box;
   }
 
   .spa-tb-left {
     display: flex;
     align-items: center;
-    padding-left: var(--space-3, 16px);
-    gap: var(--space-2, 8px);
+    padding-left: 12px;
+    gap: 8px;
     height: 100%;
     -webkit-app-region: drag;
   }
@@ -67,10 +116,10 @@
 
   .spa-tb-title {
     font-size: 12px;
+    line-height: 1.6;
     font-weight: 600;
-    color: var(--color-text-secondary, #9494c7);
+    color: var(--splash-muted);
     pointer-events: none;
-    font-family: 'Inter', ui-sans-serif, system-ui, sans-serif;
   }
 
   .spa-tb-middle {
@@ -90,228 +139,95 @@
     align-items: center;
     width: 46px;
     height: 100%;
-    color: var(--color-text-secondary, #9494c7);
+    color: var(--splash-muted);
     transition: background 0.1s;
     cursor: default;
-    font-size: 16px;
     -webkit-app-region: no-drag;
   }
 
   .spa-tb-btn:hover {
-    background: var(--color-surface-hover, #121230);
-    color: var(--color-text-primary, #e8e8ff);
+    background: var(--splash-line);
+    color: var(--splash-text, #ffffff);
   }
 
   .spa-tb-btn.close:hover {
     background: #e81123;
-    color: #fff;
+    color: #ffffff;
   }
 
   .spa-loading-content {
     flex: 1;
     display: flex;
-    justify-content: center;
+    flex-direction: column;
     align-items: center;
-    margin-top: var(--titlebar-height, 32px);
+    justify-content: center;
     user-select: none;
     -webkit-user-select: none;
   }
 
-  html.is-mobile .spa-loading-content {
-    margin-top: 0;
-  }
-
-  .spa-brand-container {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: 20px;
+  .spa-record {
     position: relative;
+    display: grid;
+    place-items: center;
+    width: 148px;
+    height: 148px;
   }
 
-  .spa-logo-wrapper {
-    position: relative;
-    width: 96px;
-    height: 96px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-  }
-
-  .spa-pulse-ring {
+  .spa-record-ring {
     position: absolute;
+    inset: 0;
     width: 100%;
     height: 100%;
-    border-radius: 50%;
-    border: 1.5px solid rgba(139, 92, 246, 0.45);
-    animation: spa-ripple 3s cubic-bezier(0.2, 0.8, 0.4, 1) infinite;
-    pointer-events: none;
+    fill: none;
+    stroke-width: 2.5;
+    animation: spa-spin 1.6s linear infinite;
   }
 
-  .spa-pulse-ring-1 {
-    animation-delay: 0s;
+  .spa-record-track {
+    stroke: var(--splash-line);
   }
 
-  .spa-pulse-ring-2 {
-    animation-delay: 1s;
-  }
-
-  .spa-pulse-ring-3 {
-    animation-delay: 2s;
-  }
-
-  .spa-logo-glow {
-    position: absolute;
-    width: 86px;
-    height: 86px;
-    border-radius: 50%;
-    background: radial-gradient(
-      circle,
-      rgba(139, 92, 246, 0.65) 0%,
-      rgba(99, 102, 241, 0.25) 55%,
-      transparent 75%
-    );
-    filter: blur(14px);
-    animation: spa-glow-pulse 2.6s ease-in-out infinite;
-    pointer-events: none;
+  .spa-record-arc {
+    stroke: var(--splash-accent, #ffffff);
+    stroke-linecap: round;
+    stroke-dasharray: 28 72;
   }
 
   .spa-brand-logo {
-    width: 76px;
-    height: 76px;
+    width: 116px;
+    height: 116px;
+    border-radius: 50%;
     object-fit: contain;
-    border-radius: 22px;
-    position: relative;
-    z-index: 2;
-    filter: drop-shadow(0 8px 24px rgba(124, 58, 237, 0.55));
-    animation: spa-breathe 2.6s ease-in-out infinite;
   }
 
   .spa-brand-name {
-    font-family:
-      'Inter',
-      ui-sans-serif,
-      system-ui,
-      -apple-system,
-      sans-serif;
-    font-size: 22px;
-    font-weight: 800;
-    letter-spacing: -0.3px;
-    color: #ffffff;
-    text-shadow: 0 2px 12px rgba(0, 0, 0, 0.6);
-    display: flex;
-    align-items: center;
-  }
-
-  .spa-brand-name span {
-    background: linear-gradient(135deg, #a855f7 0%, #ec4899 50%, #6366f1 100%);
-    -webkit-background-clip: text;
-    -webkit-text-fill-color: transparent;
-  }
-
-  .spa-eq-container {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 4px;
-    height: 22px;
-  }
-
-  .spa-eq-bar {
-    width: 3.5px;
-    height: 18px;
-    border-radius: 9999px;
-    background: linear-gradient(180deg, #c084fc, #7c3aed);
-    animation: spa-eq 1.2s ease-in-out infinite;
-    transform-origin: bottom;
-  }
-
-  .spa-eq-bar:nth-child(1) {
-    animation-delay: 0.1s;
-    height: 14px;
-  }
-
-  .spa-eq-bar:nth-child(2) {
-    animation-delay: 0.35s;
-    height: 20px;
-  }
-
-  .spa-eq-bar:nth-child(3) {
-    animation-delay: 0.55s;
-    height: 22px;
-  }
-
-  .spa-eq-bar:nth-child(4) {
-    animation-delay: 0.25s;
-    height: 18px;
-  }
-
-  .spa-eq-bar:nth-child(5) {
-    animation-delay: 0.45s;
-    height: 13px;
+    margin-top: 28px;
+    font-size: 30px;
+    font-weight: var(--splash-heading-weight, 650);
+    line-height: 1.2;
+    letter-spacing: var(--splash-heading-spacing, -0.03em);
   }
 
   .spa-status-text {
-    font-family:
-      'Inter',
-      ui-sans-serif,
-      system-ui,
-      -apple-system,
-      sans-serif;
-    font-size: 13px;
-    font-weight: 500;
-    color: #9494c7;
-    letter-spacing: 0.2px;
-    min-height: 20px;
+    min-height: 22px;
+    margin-top: 8px;
+    padding: 0 24px;
+    color: var(--splash-muted);
+    font-size: 15px;
+    line-height: 22px;
     text-align: center;
     transition: opacity 0.25s ease;
   }
 
-  @keyframes spa-breathe {
-    0%,
-    100% {
-      transform: scale(1) translateY(0);
-      filter: drop-shadow(0 8px 24px rgba(124, 58, 237, 0.45));
-    }
-    50% {
-      transform: scale(1.06) translateY(-2px);
-      filter: drop-shadow(0 12px 32px rgba(139, 92, 246, 0.7));
+  @keyframes spa-spin {
+    to {
+      transform: rotate(360deg);
     }
   }
 
-  @keyframes spa-glow-pulse {
-    0%,
-    100% {
-      transform: scale(0.95);
-      opacity: 0.65;
-    }
-    50% {
-      transform: scale(1.15);
-      opacity: 0.95;
-    }
-  }
-
-  @keyframes spa-ripple {
-    0% {
-      transform: scale(0.85);
-      opacity: 0.8;
-    }
-    100% {
-      transform: scale(2.4);
-      opacity: 0;
-    }
-  }
-
-  @keyframes spa-eq {
-    0%,
-    100% {
-      transform: scaleY(0.3);
-      opacity: 0.6;
-    }
-    50% {
-      transform: scaleY(1);
-      opacity: 1;
+  @media (prefers-reduced-motion: reduce) {
+    .spa-record-ring {
+      animation-duration: 8s;
     }
   }
 </style>
@@ -366,31 +282,16 @@
     </div>
   </div>
 
-  <div class="spa-loading-content">
-    <div class="spa-brand-container">
-      <div class="spa-logo-wrapper">
-        <div class="spa-pulse-ring spa-pulse-ring-1"></div>
-        <div class="spa-pulse-ring spa-pulse-ring-2"></div>
-        <div class="spa-pulse-ring spa-pulse-ring-3"></div>
-        <div class="spa-logo-glow"></div>
-        <img src="/logo.webp" alt="ranzaKord" class="spa-brand-logo" />
-      </div>
-
-      <div class="spa-brand-name">
-        ranza
-        <span>Kord</span>
-      </div>
-
-      <div class="spa-eq-container" aria-hidden="true">
-        <span class="spa-eq-bar"></span>
-        <span class="spa-eq-bar"></span>
-        <span class="spa-eq-bar"></span>
-        <span class="spa-eq-bar"></span>
-        <span class="spa-eq-bar"></span>
-      </div>
-
-      <div id="spa-loading-status" class="spa-status-text">Hangolódás a hullámhosszra...</div>
+  <div class="spa-loading-content" role="status">
+    <div class="spa-record">
+      <svg class="spa-record-ring" viewBox="0 0 148 148" aria-hidden="true">
+        <circle class="spa-record-track" cx="74" cy="74" r="72" />
+        <circle class="spa-record-arc" cx="74" cy="74" r="72" pathLength="100" />
+      </svg>
+      <img src="/logo.webp" alt="" class="spa-brand-logo" />
     </div>
+    <div class="spa-brand-name">ranzaKord</div>
+    <div id="spa-loading-status" class="spa-status-text" aria-hidden="true"></div>
   </div>
 </div>
 
@@ -403,18 +304,30 @@
     document.documentElement.classList.add('is-mobile');
   }
 
-  const quotes = [
-    'Hangolódás a hullámhosszra...',
-    'Ütemek szinkronizálása a felhővel...',
-    'Basszus optimalizálása...',
-    'Lejátszási listák betöltése...',
-    'Csatlakozás a zenei térhez...',
-    'Kristálytiszta hangzás előkészítése...',
-    'Készülj a dropra...'
-  ];
+  const quotes = {
+    hu: [
+      'Hangolódás a hullámhosszra...',
+      'Ütemek szinkronizálása a felhővel...',
+      'Basszus optimalizálása...',
+      'Lejátszási listák betöltése...',
+      'Csatlakozás a zenei térhez...',
+      'Kristálytiszta hangzás előkészítése...',
+      'Készülj a dropra...'
+    ],
+    en: [
+      'Tuning in to the wavelength...',
+      'Syncing beats with the cloud...',
+      'Optimizing the bass...',
+      'Loading playlists...',
+      'Connecting to the music space...',
+      'Preparing crystal clear sound...',
+      'Get ready for the drop...'
+    ]
+  }[splashLocale];
   let quoteIdx = 0;
   const statusEl = document.getElementById('spa-loading-status');
   if (statusEl) {
+    statusEl.textContent = quotes[0];
     setInterval(() => {
       statusEl.style.opacity = '0';
       setTimeout(() => {
@@ -431,10 +344,7 @@
     window.__TAURI_INTERNALS__
       .invoke('plugin:window|is_maximized', { label: 'main' })
       .then((isMaximized) => {
-        if (isMaximized) {
-          document.getElementById('spa-icon-maximize').style.display = 'none';
-          document.getElementById('spa-icon-restore').style.display = 'block';
-        }
+        document.documentElement.classList.toggle('is-maximized', isMaximized);
       })
       .catch(() => {});
 

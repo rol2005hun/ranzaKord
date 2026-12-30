@@ -11,7 +11,7 @@ import type {
   PlaylistTrackArtist
 } from '../types/playlists.types';
 import type { Track } from '../../player/types/player.types';
-import type { SearchResult } from '@/features/search/types/search.types';
+import type { SearchResult, SearchResultType } from '@/features/search/types/search.types';
 import { getDemoTrackDetail } from '@/utils/demoData';
 
 export const usePlaylistsStore = defineStore('playlists', () => {
@@ -404,6 +404,13 @@ export const usePlaylistsStore = defineStore('playlists', () => {
     return parts.map((name) => ({ name }));
   }
 
+  async function searchTracks(query: string, type: SearchResultType): Promise<SearchResult[]> {
+    const results = await $fetch<SearchResult[]>(useApiUrl('/api/search'), {
+      query: { q: query, type }
+    });
+    return results ?? [];
+  }
+
   function clearImportResult(): void {
     importResult.value = null;
   }
@@ -581,38 +588,40 @@ export const usePlaylistsStore = defineStore('playlists', () => {
           const searchQuery = `${track.title} ${track.artist}`.trim();
           if (searchQuery) {
             try {
-              const searchRes = await $fetch<SearchResult[]>(useApiUrl('/api/search'), {
-                query: { q: searchQuery, type: 'song' }
-              });
-              if (searchRes && searchRes.length > 0) {
-                const ytTrack =
-                  platform === 'spotify' ? findBestTrackMatch(rawTrack, searchRes) : searchRes[0];
-                if (ytTrack) {
-                  const resolvedArtist = ytTrack.artist || track.artist;
-                  const resolvedArtists =
-                    ytTrack.artists && ytTrack.artists.length > 0
-                      ? ytTrack.artists.map((a) => ({ name: a.name, channelId: a.id }))
-                      : splitArtistString(resolvedArtist);
-                  track = {
-                    ...track,
-                    videoId: ytTrack.id,
-                    title: ytTrack.title,
-                    artist: resolvedArtist,
-                    artistId: ytTrack.artistId,
-                    artists: resolvedArtists,
-                    thumbnailUrl: ytTrack.thumbnailUrl,
-                    durationSeconds: ytTrack.durationSeconds ?? track.durationSeconds,
-                    isSong: true
-                  };
-                } else if (platform === 'spotify') {
-                  failedCount++;
-                  failedTracks.push({
-                    title: originalTitle,
-                    artist: originalArtist,
-                    thumbnailUrl: rawTrack.thumbnailUrl
-                  });
-                  return;
-                }
+              const searchRes = await searchTracks(searchQuery, 'song');
+              const songMatch =
+                platform === 'spotify' ? findBestTrackMatch(rawTrack, searchRes) : searchRes[0];
+              const needsVideo =
+                platform === 'spotify' &&
+                (!songMatch ||
+                  (!initialTrackIds.has(songMatch.id) && isUnwantedVersion(rawTrack, songMatch)));
+              const video = needsVideo
+                ? findBestVideoMatch(rawTrack, await searchTracks(searchQuery, 'video'))
+                : null;
+              const ytTrack = video ? null : songMatch;
+              if (ytTrack) {
+                const resolvedArtist = ytTrack.artist || track.artist;
+                const resolvedArtists =
+                  ytTrack.artists && ytTrack.artists.length > 0
+                    ? ytTrack.artists.map((a) => ({ name: a.name, channelId: a.id }))
+                    : splitArtistString(resolvedArtist);
+                track = {
+                  ...track,
+                  videoId: ytTrack.id,
+                  title: ytTrack.title,
+                  artist: resolvedArtist,
+                  artistId: ytTrack.artistId,
+                  artists: resolvedArtists,
+                  thumbnailUrl: ytTrack.thumbnailUrl,
+                  durationSeconds: ytTrack.durationSeconds ?? track.durationSeconds,
+                  isSong: true
+                };
+              } else if (video) {
+                track = {
+                  ...track,
+                  videoId: video.id,
+                  durationSeconds: video.durationSeconds || track.durationSeconds
+                };
               } else if (platform === 'spotify') {
                 failedCount++;
                 failedTracks.push({

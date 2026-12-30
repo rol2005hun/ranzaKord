@@ -94,3 +94,15 @@ export interface Snowflake {
   phase: number;
   phaseSpeed: number;
 }
+
+export interface SplashFontFace {
+  src: string;
+  weight: string;
+  unicodeRange: string;
+}
+
+export interface SplashFont {
+  faces: SplashFontFace[];
+  headingWeight: string;
+  headingSpacing: string;
+}

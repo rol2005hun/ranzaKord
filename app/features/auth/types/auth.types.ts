@@ -74,6 +74,7 @@ export interface UseAuthReturn {
   isAuthenticated: ComputedRef<boolean>;
   currentUser: ComputedRef<OAuthUser | null>;
   isTauri: ComputedRef<boolean>;
+  getLoginUrl: (rememberMe?: boolean) => string;
   loginWithRanzaKonnect: (rememberMe?: boolean) => Promise<void>;
   logout: () => Promise<void>;
   fetchUser: () => Promise<void>;

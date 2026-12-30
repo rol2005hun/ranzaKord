@@ -68,7 +68,7 @@ export default defineEventHandler(async (event) => {
     ['admin', 'developer', 'dev', 'ranzakreator'].includes(r.toLowerCase())
   );
   const existingUser = await UserModel.findOne({ sub: userInfo.sub });
-  const hasAccess = existingUser ? Boolean(existingUser.hasAccess || isAdminOrDev) : isAdminOrDev;
+  const hasAccess = existingUser?.hasAccess ?? isAdminOrDev;
 
   await UserModel.findOneAndUpdate(
     { sub: userInfo.sub },

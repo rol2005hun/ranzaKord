@@ -1,3 +1,5 @@
+import { resolveUserRank } from '#shared/utils/rank';
+
 import { UserModel } from '../models/User';
 import { escapeRegExp } from '../utils/origin';
 import { useAppSession } from '../utils/session';
@@ -319,7 +321,7 @@ export default defineEventHandler(
         sub: { $ne: currentUserSub },
         name: { $regex: escapedQuery, $options: 'i' }
       })
-        .select('sub name picture')
+        .select('sub name picture roles')
         .limit(20)
         .lean();
 
@@ -328,11 +330,12 @@ export default defineEventHandler(
         type: 'profile',
         title: u.name,
         artist: '',
-        thumbnailUrl: u.picture || ''
+        thumbnailUrl: u.picture || '',
+        rank: resolveUserRank(u.roles)
       }));
     }
 
-    if (type === 'song' || type === 'artist' || type === 'album') {
+    if (type === 'song' || type === 'video' || type === 'artist' || type === 'album') {
       try {
         const results = await innertube.music.search(q.trim(), { type });
         const items: SearchResult[] = [];
@@ -365,7 +368,7 @@ export default defineEventHandler(
       sub: { $ne: currentUserSub },
       name: { $regex: escapedQuery, $options: 'i' }
     })
-      .select('sub name picture')
+      .select('sub name picture roles')
       .limit(5)
       .lean()
       .catch(() => []);
@@ -431,7 +434,8 @@ export default defineEventHandler(
       type: 'profile',
       title: u.name,
       artist: 'ranzaKord Profil',
-      thumbnailUrl: u.picture || ''
+      thumbnailUrl: u.picture || '',
+      rank: resolveUserRank(u.roles)
     }));
 
     if (!response.topResult && response.profiles.length > 0) {

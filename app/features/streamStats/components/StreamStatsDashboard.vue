@@ -1,857 +1,478 @@
 <script setup lang="ts">
 import { useStreamStats } from '@/features/streamStats/composables/useStreamStats';
 
-const { store, formatBytes, formatDuration, formatDate, getDurationBadgeVariant } =
-  useStreamStats();
+import type {
+  StreamLogItem,
+  StreamStatusFilter
+} from '@/features/streamStats/types/streamStats.types';
+
+const statusFilters: StreamStatusFilter[] = ['all', 'hit', 'resolved', 'failed'];
+
+const { store, formatNumber, formatBytes, formatDuration, formatDate } = useStreamStats();
 const toast = useToast();
-const { t } = useI18n();
+const { t } = useI18n({ useScope: 'global' });
 
-const pageSizes: number[] = [15, 25, 50, 100];
+const isConfirmOpen = ref(false);
 
-const paginationFrom = computed<number>(() => {
-  if (store.pagination.total === 0) return 0;
-  return (store.pagination.page - 1) * store.pagination.limit + 1;
+const figures = computed(() => [
+  { key: 'totalRequests', value: formatNumber(store.totalRequests) },
+  { key: 'cacheHitRate', value: `${store.cacheHitRate}%` },
+  { key: 'avgResolutionTime', value: formatDuration(store.avgResolutionTime) },
+  { key: 'fastestClient', value: store.fastestClient ?? '–' }
+]);
+
+const slowestAverage = computed(() =>
+  Math.max(1, ...(store.data?.clientAverages ?? []).map((client) => client.avgDurationMs))
+);
+
+const filterOptions = computed(() =>
+  statusFilters.map((value) => ({
+    value,
+    label: t(value === 'all' ? 'streamStats.logs.all' : `streamStats.status.${value}`)
+  }))
+);
+
+const range = computed(() => {
+  const { page, limit, total } = store.pagination;
+  return {
+    from: formatNumber(total === 0 ? 0 : (page - 1) * limit + 1),
+    to: formatNumber(Math.min(page * limit, total)),
+    total: formatNumber(total)
+  };
 });
 
-const paginationTo = computed<number>(() => {
-  if (store.pagination.total === 0) return 0;
-  return Math.min(store.pagination.page * store.pagination.limit, store.pagination.total);
-});
-
-onMounted(() => {
-  store.fetchStats();
-});
-
-async function handleRefresh(): Promise<void> {
-  await store.fetchStats();
+function getClientName(log: StreamLogItem): string {
+  return log.status === 'hit' ? '–' : log.client;
 }
 
-async function handleClear(): Promise<void> {
-  const confirmed = window.confirm(t('streamStats.actions.clearConfirm'));
-  if (!confirmed) return;
-
-  const success = await store.clearStats();
-  if (success) {
-    toast.success(t('streamStats.toast.clearedSuccess'));
-  } else {
-    toast.danger(t('streamStats.toast.loadError'));
-  }
+function selectStatus(value: string | number): void {
+  const status = statusFilters.find((item) => item === value);
+  if (status) store.setStatus(status);
 }
 
-function maxAvgDuration(averages: { avgDurationMs: number }[]): number {
-  if (averages.length === 0) return 1;
-  return Math.max(...averages.map((a) => a.avgDurationMs), 1);
+async function clearAll(): Promise<void> {
+  const isCleared = await store.clearStats();
+  isConfirmOpen.value = false;
+  if (isCleared) toast.success(t('streamStats.toast.clearedSuccess'));
+  else toast.danger(t('streamStats.toast.clearError'));
 }
+
+onMounted(() => store.fetchStats());
 </script>
 
 <template>
   <div class="stream-stats">
-    <div class="stream-stats__header">
-      <div class="stream-stats__title-group">
-        <div class="stream-stats__icon-wrapper">
-          <AppIcon name="ph:chart-line-up" class="stream-stats__main-icon" />
-        </div>
-        <div>
-          <h1 class="stream-stats__title">
-            {{ $t('streamStats.title') || 'Stream Speed Analytics' }}
-          </h1>
-          <p class="stream-stats__subtitle">{{ $t('streamStats.subtitle') }}</p>
-        </div>
-      </div>
-
+    <header class="stream-stats__header">
+      <h1 class="stream-stats__title">{{ $t('streamStats.title') }}</h1>
       <div class="stream-stats__actions">
-        <AppButton
-          variant="secondary"
-          size="md"
-          :aria-label="$t('streamStats.actions.refresh')"
-          :loading="store.isLoading"
-          @click="handleRefresh">
+        <AppButton variant="secondary" :loading="store.isLoading" @click="store.fetchStats()">
           <AppIcon name="ph:arrows-clockwise" />
-          <span>{{ $t('streamStats.actions.refresh') }}</span>
+          {{ $t('streamStats.actions.refresh') }}
         </AppButton>
-
-        <AppButton
-          variant="danger"
-          size="md"
-          :aria-label="$t('streamStats.actions.clearData')"
-          :loading="store.isClearing"
-          @click="handleClear">
+        <AppButton variant="ghost" @click="isConfirmOpen = true">
           <AppIcon name="ph:trash" />
-          <span>{{ $t('streamStats.actions.clearData') }}</span>
+          {{ $t('streamStats.actions.clearData') }}
         </AppButton>
       </div>
-    </div>
+    </header>
 
-    <div v-if="store.error && !store.data" class="stream-stats__content">
-      <AppCard>
-        <div class="stream-stats__empty">
-          <p>{{ store.error }}</p>
-          <AppButton
-            variant="secondary"
-            size="sm"
-            style="margin-top: var(--space-4)"
-            @click="handleRefresh">
-            {{ $t('streamStats.actions.refresh') }}
-          </AppButton>
+    <p v-if="store.error" class="stream-stats__error" role="alert">
+      {{ $t('streamStats.toast.loadError') }}
+    </p>
+
+    <div v-if="!store.data && !store.error" aria-hidden="true">
+      <div class="stream-stats__figures">
+        <div v-for="figure in figures" :key="figure.key">
+          <AppSkeleton width="96px" height="44px" border-radius="var(--radius-md)" />
+          <div class="stream-stats__figure-label">{{ $t(`streamStats.kpi.${figure.key}`) }}</div>
         </div>
-      </AppCard>
-    </div>
-
-    <div v-else-if="!store.data" class="stream-stats__content" aria-hidden="true">
-      <div class="stream-stats__kpis">
-        <AppCard class="stream-stats__kpi-card">
-          <div class="stream-stats__kpi-inner">
-            <div class="stream-stats__kpi-icon stream-stats__kpi-icon--total">
-              <AppIcon name="ph:waveform" />
-            </div>
-            <div class="stream-stats__skeleton-kpi-text">
-              <div class="stream-stats__kpi-label">{{ $t('streamStats.kpi.totalRequests') }}</div>
-              <AppSkeleton width="68px" height="28px" border-radius="var(--radius-sm)" />
-            </div>
-          </div>
-        </AppCard>
-
-        <AppCard class="stream-stats__kpi-card">
-          <div class="stream-stats__kpi-inner">
-            <div class="stream-stats__kpi-icon stream-stats__kpi-icon--cache">
-              <AppIcon name="ph:lightning" />
-            </div>
-            <div class="stream-stats__skeleton-kpi-text">
-              <div class="stream-stats__kpi-label">{{ $t('streamStats.kpi.cacheHitRate') }}</div>
-              <AppSkeleton width="68px" height="28px" border-radius="var(--radius-sm)" />
-            </div>
-          </div>
-        </AppCard>
-
-        <AppCard class="stream-stats__kpi-card">
-          <div class="stream-stats__kpi-inner">
-            <div class="stream-stats__kpi-icon stream-stats__kpi-icon--speed">
-              <AppIcon name="ph:timer" />
-            </div>
-            <div class="stream-stats__skeleton-kpi-text">
-              <div class="stream-stats__kpi-label">
-                {{ $t('streamStats.kpi.avgResolutionTime') }}
-              </div>
-              <AppSkeleton width="76px" height="28px" border-radius="var(--radius-sm)" />
-            </div>
-          </div>
-        </AppCard>
-
-        <AppCard class="stream-stats__kpi-card">
-          <div class="stream-stats__kpi-inner">
-            <div class="stream-stats__kpi-icon stream-stats__kpi-icon--fastest">
-              <AppIcon name="ph:rocket-launch" />
-            </div>
-            <div class="stream-stats__skeleton-kpi-text">
-              <div class="stream-stats__kpi-label">{{ $t('streamStats.kpi.fastestClient') }}</div>
-              <AppSkeleton width="88px" height="28px" border-radius="var(--radius-sm)" />
-            </div>
-          </div>
-        </AppCard>
       </div>
-
-      <div class="stream-stats__section">
-        <h2 class="stream-stats__section-title">{{ $t('streamStats.clients.title') }}</h2>
-        <AppCard>
-          <div class="stream-stats__table-wrapper">
-            <table class="stream-stats__table">
-              <thead>
-                <tr>
-                  <th>{{ $t('streamStats.clients.name') }}</th>
-                  <th>{{ $t('streamStats.clients.resolvedCount') }}</th>
-                  <th>{{ $t('streamStats.clients.avgSpeed') }}</th>
-                  <th>{{ $t('streamStats.clients.minSpeed') }}</th>
-                  <th>{{ $t('streamStats.clients.maxSpeed') }}</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr v-for="i in 3" :key="i">
-                  <td>
-                    <AppSkeleton width="90px" height="22px" border-radius="var(--radius-sm)" />
-                  </td>
-                  <td>
-                    <AppSkeleton width="44px" height="20px" border-radius="var(--radius-sm)" />
-                  </td>
-                  <td>
-                    <AppSkeleton width="140px" height="20px" border-radius="var(--radius-sm)" />
-                  </td>
-                  <td>
-                    <AppSkeleton width="60px" height="20px" border-radius="var(--radius-sm)" />
-                  </td>
-                  <td>
-                    <AppSkeleton width="60px" height="20px" border-radius="var(--radius-sm)" />
-                  </td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-        </AppCard>
-      </div>
-
-      <div class="stream-stats__section">
-        <h2 class="stream-stats__section-title">{{ $t('streamStats.logs.title') }}</h2>
-        <AppCard>
-          <div class="stream-stats__table-wrapper">
-            <table class="stream-stats__table">
-              <thead>
-                <tr>
-                  <th>{{ $t('streamStats.logs.time') }}</th>
-                  <th>{{ $t('streamStats.logs.videoId') }}</th>
-                  <th>{{ $t('streamStats.logs.client') }}</th>
-                  <th>{{ $t('streamStats.logs.duration') }}</th>
-                  <th>{{ $t('streamStats.logs.status') }}</th>
-                  <th>{{ $t('streamStats.logs.deciphered') }}</th>
-                  <th>{{ $t('streamStats.logs.size') }}</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr v-for="i in 8" :key="i">
-                  <td>
-                    <AppSkeleton width="110px" height="20px" border-radius="var(--radius-sm)" />
-                  </td>
-                  <td>
-                    <AppSkeleton width="96px" height="20px" border-radius="var(--radius-sm)" />
-                  </td>
-                  <td>
-                    <AppSkeleton width="76px" height="22px" border-radius="var(--radius-sm)" />
-                  </td>
-                  <td>
-                    <AppSkeleton width="58px" height="20px" border-radius="var(--radius-sm)" />
-                  </td>
-                  <td>
-                    <AppSkeleton width="68px" height="22px" border-radius="var(--radius-full)" />
-                  </td>
-                  <td>
-                    <AppSkeleton width="40px" height="20px" border-radius="var(--radius-sm)" />
-                  </td>
-                  <td>
-                    <AppSkeleton width="56px" height="20px" border-radius="var(--radius-sm)" />
-                  </td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-        </AppCard>
+      <div class="stream-stats__skeleton">
+        <AppSkeleton
+          v-for="row in 8"
+          :key="row"
+          width="100%"
+          height="36px"
+          border-radius="var(--radius-md)" />
       </div>
     </div>
 
-    <div v-else class="stream-stats__content">
-      <div class="stream-stats__kpis">
-        <AppCard class="stream-stats__kpi-card">
-          <div class="stream-stats__kpi-inner">
-            <div class="stream-stats__kpi-icon stream-stats__kpi-icon--total">
-              <AppIcon name="ph:waveform" />
-            </div>
-            <div>
-              <div class="stream-stats__kpi-label">{{ $t('streamStats.kpi.totalRequests') }}</div>
-              <div class="stream-stats__kpi-value">{{ store.totalRequests }}</div>
-            </div>
-          </div>
-        </AppCard>
+    <template v-else-if="store.data">
+      <dl class="stream-stats__figures">
+        <div v-for="figure in figures" :key="figure.key" class="stream-stats__figure">
+          <dt class="stream-stats__figure-label">{{ $t(`streamStats.kpi.${figure.key}`) }}</dt>
+          <dd class="stream-stats__figure-value">{{ figure.value }}</dd>
+        </div>
+      </dl>
 
-        <AppCard class="stream-stats__kpi-card">
-          <div class="stream-stats__kpi-inner">
-            <div class="stream-stats__kpi-icon stream-stats__kpi-icon--cache">
-              <AppIcon name="ph:lightning" />
-            </div>
-            <div>
-              <div class="stream-stats__kpi-label">{{ $t('streamStats.kpi.cacheHitRate') }}</div>
-              <div class="stream-stats__kpi-value">{{ store.cacheHitRate }}%</div>
-            </div>
-          </div>
-        </AppCard>
-
-        <AppCard class="stream-stats__kpi-card">
-          <div class="stream-stats__kpi-inner">
-            <div class="stream-stats__kpi-icon stream-stats__kpi-icon--speed">
-              <AppIcon name="ph:timer" />
-            </div>
-            <div>
-              <div class="stream-stats__kpi-label">
-                {{ $t('streamStats.kpi.avgResolutionTime') }}
-              </div>
-              <div class="stream-stats__kpi-value">
-                {{ formatDuration(store.avgResolutionTime) }}
+      <section v-if="store.data.clientAverages.length > 0">
+        <h2 class="stream-stats__subtitle">{{ $t('streamStats.clients.title') }}</h2>
+        <ul class="stream-stats__clients">
+          <li
+            v-for="client in store.data.clientAverages"
+            :key="client._id"
+            class="stream-stats__client">
+            <div class="stream-stats__client-info">
+              <div class="stream-stats__name">{{ client._id }}</div>
+              <div class="stream-stats__detail">
+                {{ $t('streamStats.clients.songs', { count: formatNumber(client.count) }) }}
               </div>
             </div>
-          </div>
-        </AppCard>
-
-        <AppCard class="stream-stats__kpi-card">
-          <div class="stream-stats__kpi-inner">
-            <div class="stream-stats__kpi-icon stream-stats__kpi-icon--fastest">
-              <AppIcon name="ph:rocket-launch" />
+            <div class="stream-stats__bar">
+              <div
+                class="stream-stats__bar-fill"
+                :style="{ width: `${(client.avgDurationMs / slowestAverage) * 100}%` }" />
             </div>
-            <div>
-              <div class="stream-stats__kpi-label">{{ $t('streamStats.kpi.fastestClient') }}</div>
-              <div class="stream-stats__kpi-value">{{ store.fastestClient || '-' }}</div>
-            </div>
-          </div>
-        </AppCard>
-      </div>
-
-      <div class="stream-stats__section">
-        <h2 class="stream-stats__section-title">{{ $t('streamStats.clients.title') }}</h2>
-        <AppCard>
-          <div v-if="!store.data?.clientAverages.length" class="stream-stats__empty">
-            {{ $t('streamStats.empty') }}
-          </div>
-          <div v-else class="stream-stats__table-wrapper">
-            <table class="stream-stats__table">
-              <thead>
-                <tr>
-                  <th>{{ $t('streamStats.clients.name') }}</th>
-                  <th>{{ $t('streamStats.clients.resolvedCount') }}</th>
-                  <th>{{ $t('streamStats.clients.avgSpeed') }}</th>
-                  <th>{{ $t('streamStats.clients.minSpeed') }}</th>
-                  <th>{{ $t('streamStats.clients.maxSpeed') }}</th>
-                </tr>
-              </thead>
-              <tbody v-if="store.isLoading">
-                <tr v-for="i in 3" :key="i">
-                  <td colspan="5">
-                    <AppSkeleton width="100%" height="28px" border-radius="var(--radius-sm)" />
-                  </td>
-                </tr>
-              </tbody>
-              <tbody v-else>
-                <tr v-for="client in store.data.clientAverages" :key="client._id">
-                  <td class="stream-stats__client-name">
-                    <span class="stream-stats__client-badge">{{ client._id }}</span>
-                  </td>
-                  <td>{{ client.count }}</td>
-                  <td>
-                    <div class="stream-stats__speed-bar-wrapper">
-                      <div class="stream-stats__speed-bar-track">
-                        <div
-                          class="stream-stats__speed-bar-fill"
-                          :class="`stream-stats__speed-bar-fill--${getDurationBadgeVariant(client.avgDurationMs)}`"
-                          :style="{
-                            width: `${Math.min(100, Math.max(8, (client.avgDurationMs / maxAvgDuration(store.data.clientAverages)) * 100))}%`
-                          }" />
-                      </div>
-                      <span class="stream-stats__speed-text">
-                        {{ formatDuration(client.avgDurationMs) }}
-                      </span>
-                    </div>
-                  </td>
-                  <td>{{ formatDuration(client.minDurationMs) }}</td>
-                  <td>{{ formatDuration(client.maxDurationMs) }}</td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-        </AppCard>
-      </div>
-
-      <div class="stream-stats__section">
-        <h2 class="stream-stats__section-title">{{ $t('streamStats.logs.title') }}</h2>
-        <AppCard>
-          <div v-if="!store.data?.recentLogs.length" class="stream-stats__empty">
-            {{ $t('streamStats.empty') }}
-          </div>
-          <div v-else class="stream-stats__table-wrapper">
-            <table class="stream-stats__table">
-              <thead>
-                <tr>
-                  <th>{{ $t('streamStats.logs.time') }}</th>
-                  <th>{{ $t('streamStats.logs.videoId') }}</th>
-                  <th>{{ $t('streamStats.logs.client') }}</th>
-                  <th>{{ $t('streamStats.logs.duration') }}</th>
-                  <th>{{ $t('streamStats.logs.status') }}</th>
-                  <th>{{ $t('streamStats.logs.deciphered') }}</th>
-                  <th>{{ $t('streamStats.logs.size') }}</th>
-                </tr>
-              </thead>
-              <tbody v-if="store.isLoading">
-                <tr v-for="i in Math.min(store.itemsPerPage, 10)" :key="i">
-                  <td colspan="7">
-                    <AppSkeleton width="100%" height="28px" border-radius="var(--radius-sm)" />
-                  </td>
-                </tr>
-              </tbody>
-              <tbody v-else>
-                <tr v-for="log in store.data.recentLogs" :key="log._id">
-                  <td class="stream-stats__muted">{{ formatDate(log.createdAt) }}</td>
-                  <td>
-                    <a
-                      :href="`https://youtu.be/${log.videoId}`"
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      class="stream-stats__video-link">
-                      <code>{{ log.videoId }}</code>
-                      <AppIcon name="ph:arrow-square-out" />
-                    </a>
-                  </td>
-                  <td>
-                    <span class="stream-stats__client-badge">{{ log.client }}</span>
-                  </td>
-                  <td>
-                    <AppBadge :variant="getDurationBadgeVariant(log.durationMs)" size="sm">
-                      {{ formatDuration(log.durationMs) }}
-                    </AppBadge>
-                  </td>
-                  <td>
-                    <AppBadge
-                      :variant="
-                        log.status === 'hit'
-                          ? 'primary'
-                          : log.status === 'resolved'
-                            ? 'success'
-                            : 'danger'
-                      "
-                      size="sm">
-                      {{ $t(`streamStats.status.${log.status}`) }}
-                    </AppBadge>
-                  </td>
-                  <td>
-                    <AppBadge v-if="log.isDeciphered" variant="warning" size="sm">
-                      {{ $t('streamStats.logs.deciphered') }}
-                    </AppBadge>
-                    <span v-else class="stream-stats__muted">-</span>
-                  </td>
-                  <td class="stream-stats__muted">
-                    {{ formatBytes(log.contentLength) }}
-                  </td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-
-          <div v-if="store.pagination.total > 0" class="stream-stats__pagination">
-            <div class="stream-stats__pagination-info">
-              <span>
-                {{
-                  $t('streamStats.pagination.showing', {
-                    from: paginationFrom,
-                    to: paginationTo,
-                    total: store.pagination.total
-                  })
-                }}
-              </span>
-
-              <div class="stream-stats__page-size">
-                <span class="stream-stats__page-size-label">
-                  {{ $t('streamStats.pagination.perPage') }}
-                </span>
-                <div class="stream-stats__page-size-options">
-                  <button
-                    v-for="size in pageSizes"
-                    :key="size"
-                    type="button"
-                    class="stream-stats__page-size-btn"
-                    :class="{ 'stream-stats__page-size-btn--active': store.itemsPerPage === size }"
-                    @click="store.setLimit(size)">
-                    {{ size }}
-                  </button>
-                </div>
+            <div class="stream-stats__client-speed">
+              <div class="stream-stats__name">{{ formatDuration(client.avgDurationMs) }}</div>
+              <div class="stream-stats__detail">
+                {{ formatNumber(client.minDurationMs) }}–{{ formatNumber(client.maxDurationMs) }}
               </div>
             </div>
+          </li>
+        </ul>
+      </section>
 
-            <div class="stream-stats__pagination-nav">
-              <button
-                type="button"
-                class="stream-stats__nav-btn"
-                :disabled="store.currentPage <= 1 || store.isLoading"
-                :aria-label="$t('streamStats.pagination.first')"
-                @click="store.setPage(1)">
-                <AppIcon name="ph:caret-double-left" />
-              </button>
+      <section>
+        <div class="stream-stats__section-header">
+          <h2 class="stream-stats__subtitle">{{ $t('streamStats.logs.title') }}</h2>
+          <AppSelect
+            :model-value="store.statusFilter"
+            :options="filterOptions"
+            @update:model-value="selectStatus" />
+        </div>
 
-              <button
-                type="button"
-                class="stream-stats__nav-btn"
-                :disabled="store.currentPage <= 1 || store.isLoading"
-                :aria-label="$t('streamStats.pagination.prev')"
-                @click="store.setPage(store.currentPage - 1)">
-                <AppIcon name="ph:caret-left" />
-              </button>
+        <p v-if="store.data.recentLogs.length === 0" class="stream-stats__empty">
+          {{ $t('streamStats.empty') }}
+        </p>
+        <table v-else class="stream-stats__table">
+          <thead>
+            <tr>
+              <th scope="col">{{ $t('streamStats.logs.time') }}</th>
+              <th scope="col">{{ $t('streamStats.logs.videoId') }}</th>
+              <th scope="col">{{ $t('streamStats.logs.client') }}</th>
+              <th scope="col">{{ $t('streamStats.logs.status') }}</th>
+              <th scope="col" class="stream-stats__number">
+                {{ $t('streamStats.logs.duration') }}
+              </th>
+              <th scope="col" class="stream-stats__number">{{ $t('streamStats.logs.size') }}</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="log in store.data.recentLogs" :key="log._id" class="stream-stats__log">
+              <td class="stream-stats__time">{{ formatDate(log.createdAt) }}</td>
+              <td class="stream-stats__video">{{ log.videoId }}</td>
+              <td class="stream-stats__log-client">{{ getClientName(log) }}</td>
+              <td
+                class="stream-stats__status"
+                :class="{ 'stream-stats__status--failed': log.status === 'failed' }">
+                {{ $t(`streamStats.status.${log.status}`) }}
+              </td>
+              <td class="stream-stats__number stream-stats__duration">
+                {{ formatDuration(log.durationMs) }}
+              </td>
+              <td class="stream-stats__number stream-stats__size">
+                {{ formatBytes(log.contentLength) }}
+              </td>
+            </tr>
+          </tbody>
+        </table>
 
-              <span class="stream-stats__page-indicator">
-                {{ store.currentPage }} / {{ store.pagination.totalPages }}
-              </span>
-
-              <button
-                type="button"
-                class="stream-stats__nav-btn"
-                :disabled="store.currentPage >= store.pagination.totalPages || store.isLoading"
-                :aria-label="$t('streamStats.pagination.next')"
-                @click="store.setPage(store.currentPage + 1)">
-                <AppIcon name="ph:caret-right" />
-              </button>
-
-              <button
-                type="button"
-                class="stream-stats__nav-btn"
-                :disabled="store.currentPage >= store.pagination.totalPages || store.isLoading"
-                :aria-label="$t('streamStats.pagination.last')"
-                @click="store.setPage(store.pagination.totalPages)">
-                <AppIcon name="ph:caret-double-right" />
-              </button>
-            </div>
+        <nav class="stream-stats__pagination" :aria-label="$t('streamStats.logs.title')">
+          <span>{{ $t('streamStats.pagination.showing', range) }}</span>
+          <div class="stream-stats__pages">
+            <button
+              type="button"
+              class="stream-stats__page"
+              :aria-label="$t('streamStats.pagination.prev')"
+              :disabled="store.pagination.page <= 1"
+              @click="store.setPage(store.pagination.page - 1)">
+              <AppIcon name="ph:caret-left" />
+            </button>
+            <button
+              type="button"
+              class="stream-stats__page"
+              :aria-label="$t('streamStats.pagination.next')"
+              :disabled="store.pagination.page >= store.pagination.totalPages"
+              @click="store.setPage(store.pagination.page + 1)">
+              <AppIcon name="ph:caret-right" />
+            </button>
           </div>
-        </AppCard>
-      </div>
-    </div>
+        </nav>
+      </section>
+    </template>
+
+    <AppConfirmModal
+      v-model="isConfirmOpen"
+      :title="$t('streamStats.actions.clearTitle')"
+      :text="$t('streamStats.actions.clearConfirm')"
+      :confirm-label="$t('streamStats.actions.clearData')"
+      :loading="store.isClearing"
+      @confirm="clearAll" />
   </div>
 </template>
 
 <style scoped lang="scss">
 .stream-stats {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-6);
-  padding: var(--space-6);
-  max-width: 1400px;
-  margin: 0 auto;
-  width: 100%;
+  --btn-radius: var(--radius-control);
+  --btn-border-width: 0;
+  --btn-padding-y-md: 0.75rem;
+  --btn-secondary-background: var(--color-surface-hover);
+  --btn-secondary-background-hover: var(--color-surface-raised);
+  --select-radius: var(--radius-control);
+  --select-border-width: 0;
+  --select-bg: var(--color-surface-hover);
+  --select-padding-y: 0.7rem;
+  --select-padding-x: var(--space-4);
 
-  &__header {
+  padding: var(--page-padding);
+  font-variant-numeric: tabular-nums;
+
+  &__header,
+  &__section-header,
+  &__pagination {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
-    flex-wrap: wrap;
-    gap: var(--space-4);
-  }
-
-  &__title-group {
-    display: flex;
-    align-items: center;
-    gap: var(--space-4);
-  }
-
-  &__icon-wrapper {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    width: 3rem;
-    height: 3rem;
-    border-radius: var(--radius-lg);
-    background: hsl(var(--color-primary-h) var(--color-primary-s) var(--color-primary-l) / 0.15);
-    color: var(--color-primary);
-  }
-
-  &__main-icon {
-    font-size: 1.75rem;
+    gap: var(--space-3) var(--space-4);
   }
 
   &__title {
-    font-size: var(--text-2xl);
-    font-weight: var(--font-weight-bold);
-    color: var(--color-text-primary);
+    font-size: var(--text-page);
+    line-height: 1.1;
+  }
+
+  &__actions,
+  &__pages {
+    display: flex;
+    gap: var(--space-1);
+  }
+
+  &__error {
+    margin: var(--space-6) 0 0;
+    color: color-mix(in srgb, var(--color-danger) 60%, var(--color-text-primary));
+  }
+
+  &__figures {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: var(--space-5) var(--space-4);
+    margin: var(--space-6) 0 0;
+  }
+
+  &__figure {
+    display: flex;
+    flex-direction: column-reverse;
+    justify-content: flex-end;
+  }
+
+  &__figure-value {
     margin: 0;
+    overflow-wrap: anywhere;
+    font-family: var(--font-heading);
+    font-size: clamp(1.625rem, 4.4cqi, 2.625rem);
+    font-weight: var(--font-weight-heading);
+    letter-spacing: var(--heading-spacing);
+    line-height: 1.15;
+  }
+
+  &__figure-label,
+  &__empty {
+    color: var(--color-text-secondary);
+  }
+
+  &__skeleton {
+    display: grid;
+    gap: var(--space-3);
+    margin-top: var(--space-10);
   }
 
   &__subtitle {
-    font-size: var(--text-sm);
-    color: var(--color-text-secondary);
-    margin: var(--space-1) 0 0;
+    margin: var(--space-10) 0 var(--space-3);
+    font-size: var(--text-section);
   }
 
-  &__actions {
-    display: flex;
-    align-items: center;
-    gap: var(--space-3);
+  &__section-header {
+    margin-top: var(--space-8);
+    margin-bottom: var(--space-2);
   }
 
-  &__skeleton-kpi-text {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-2);
-  }
-
-  &__skeleton-title {
-    margin-bottom: var(--space-3);
-  }
-
-  &__skeleton-table {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-3);
-    padding: var(--space-4);
-  }
-
-  &__content {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-6);
-  }
-
-  &__kpis {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-    gap: var(--space-4);
-  }
-
-  &__kpi-card {
-    transition: transform var(--transition-fast);
-  }
-
-  &__kpi-inner {
-    display: flex;
-    align-items: center;
-    gap: var(--space-4);
-  }
-
-  &__kpi-icon {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    width: 3rem;
-    height: 3rem;
-    border-radius: var(--radius-md);
-    font-size: 1.5rem;
-
-    &--total {
-      background: hsl(210 100% 50% / 0.15);
-      color: color-mix(in srgb, hsl(210 100% 60%) 60%, var(--color-text-primary));
-    }
-
-    &--cache {
-      background: hsl(150 100% 40% / 0.15);
-      color: color-mix(in srgb, hsl(150 100% 45%) 60%, var(--color-text-primary));
-    }
-
-    &--speed {
-      background: hsl(40 100% 50% / 0.15);
-      color: color-mix(in srgb, hsl(40 100% 55%) 60%, var(--color-text-primary));
-    }
-
-    &--fastest {
-      background: hsl(280 100% 60% / 0.15);
-      color: color-mix(in srgb, hsl(280 100% 70%) 60%, var(--color-text-primary));
-    }
-  }
-
-  &__kpi-label {
-    font-size: var(--text-xs);
-    font-weight: var(--font-weight-medium);
-    color: var(--color-text-secondary);
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
-  }
-
-  &__kpi-value {
-    font-size: var(--text-2xl);
-    font-weight: var(--font-weight-bold);
-    color: var(--color-text-primary);
-    margin-top: var(--space-1);
-  }
-
-  &__section {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-3);
-  }
-
-  &__section-title {
-    font-size: var(--text-lg);
-    font-weight: var(--font-weight-semibold);
-    color: var(--color-text-primary);
+  &__section-header &__subtitle {
     margin: 0;
   }
 
-  &__empty {
-    padding: var(--space-8);
-    text-align: center;
+  &__clients {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  &__client {
+    display: grid;
+    grid-template-columns: 130px minmax(0, 1fr) 110px;
+    align-items: center;
+    gap: var(--space-4);
+    padding: 9px 0;
+  }
+
+  &__client-info {
+    overflow-wrap: anywhere;
+  }
+
+  &__client-speed {
+    text-align: right;
+  }
+
+  &__name {
+    font-weight: var(--font-weight-medium);
+  }
+
+  &__detail,
+  &__pagination {
     color: var(--color-text-secondary);
     font-size: var(--text-sm);
   }
 
-  &__table-wrapper {
-    overflow-x: auto;
+  &__bar {
+    height: 10px;
+    overflow: hidden;
+    border-radius: var(--radius-sm);
+    background: var(--color-surface-hover);
+  }
+
+  &__bar-fill {
+    height: 100%;
+    border-radius: inherit;
+    background: var(--color-primary);
   }
 
   &__table {
     width: 100%;
     border-collapse: collapse;
-    font-size: var(--text-sm);
 
     th {
-      text-align: left;
-      padding: var(--space-3) var(--space-4);
-      color: var(--color-text-secondary);
-      font-weight: var(--font-weight-semibold);
-      font-size: var(--text-xs);
-      text-transform: uppercase;
-      letter-spacing: 0.05em;
+      padding: var(--space-3);
       border-bottom: 1px solid var(--color-border);
+      color: var(--color-text-secondary);
+      font-size: var(--text-sm);
+      font-weight: var(--font-weight-medium);
+      text-align: left;
     }
 
     td {
-      padding: var(--space-3) var(--space-4);
+      padding: 6px var(--space-3);
       border-bottom: 1px solid var(--color-border);
-      color: var(--color-text-primary);
-      vertical-align: middle;
     }
 
-    tbody tr:hover {
-      background: hsl(var(--color-primary-h) var(--color-primary-s) var(--color-primary-l) / 0.04);
-    }
-  }
-
-  &__client-badge {
-    display: inline-block;
-    padding: var(--space-1) var(--space-2);
-    border-radius: var(--radius-sm);
-    background: var(--color-surface-hover);
-    font-family: monospace;
-    font-size: var(--text-xs);
-    font-weight: var(--font-weight-medium);
-  }
-
-  &__speed-bar-wrapper {
-    display: flex;
-    align-items: center;
-    gap: var(--space-3);
-    min-width: 180px;
-  }
-
-  &__speed-bar-track {
-    flex: 1;
-    height: 8px;
-    background: var(--color-surface-hover);
-    border-radius: var(--radius-full);
-    overflow: hidden;
-  }
-
-  &__speed-bar-fill {
-    height: 100%;
-    border-radius: var(--radius-full);
-    transition: width var(--transition-normal);
-
-    &--primary {
-      background: var(--color-primary);
-    }
-
-    &--success {
-      background: var(--color-success);
-    }
-
-    &--warning {
-      background: var(--color-warning);
-    }
-
-    &--danger {
-      background: var(--color-danger);
+    .stream-stats__number {
+      text-align: right;
+      white-space: nowrap;
     }
   }
 
-  &__speed-text {
-    font-weight: var(--font-weight-semibold);
-    font-size: var(--text-xs);
-    min-width: 60px;
-  }
-
-  &__video-link {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--space-1);
-    color: var(--color-primary);
-    text-decoration: none;
-
-    &:hover {
-      text-decoration: underline;
-    }
-
-    code {
-      font-size: var(--text-xs);
-    }
-  }
-
-  &__muted {
+  &__time,
+  &__size {
     color: var(--color-text-secondary);
+  }
+
+  &__video {
+    font-family: ui-monospace, Consolas, monospace;
+    font-size: var(--text-sm);
+  }
+
+  &__status--failed {
+    color: color-mix(in srgb, var(--color-danger) 60%, var(--color-text-primary));
+    font-weight: var(--font-weight-semibold);
   }
 
   &__pagination {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    flex-wrap: wrap;
-    gap: var(--space-4);
-    padding: var(--space-4);
-    border-top: 1px solid var(--color-border);
+    margin-top: var(--space-4);
   }
 
-  &__pagination-info {
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: var(--space-4);
-    font-size: var(--text-xs);
-    color: var(--color-text-secondary);
-  }
-
-  &__page-size {
-    display: flex;
-    align-items: center;
-    gap: var(--space-2);
-  }
-
-  &__page-size-options {
-    display: flex;
-    align-items: center;
-    gap: var(--space-1);
-  }
-
-  &__page-size-btn {
-    padding: var(--space-1) var(--space-2);
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-sm);
-    background: transparent;
-    color: var(--color-text-secondary);
-    font-size: var(--text-xs);
-    cursor: pointer;
-    transition: all var(--transition-fast);
-
-    &:hover:not(&--active) {
-      background: var(--color-surface-hover);
-      color: var(--color-text-primary);
-    }
-
-    &--active {
-      background: hsl(var(--color-primary-h) var(--color-primary-s) var(--color-primary-l) / 0.15);
-      border-color: var(--color-primary);
-      color: var(--color-primary);
-      font-weight: var(--font-weight-semibold);
-    }
-  }
-
-  &__pagination-nav {
-    display: flex;
-    align-items: center;
-    gap: var(--space-2);
-  }
-
-  &__nav-btn {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 2rem;
-    height: 2rem;
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-sm);
-    background: transparent;
+  &__page {
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    border: 0;
+    border-radius: var(--radius-control);
+    background: none;
     color: var(--color-text-primary);
+    font-size: 1.125rem;
     cursor: pointer;
-    transition: all var(--transition-fast);
 
     &:hover:not(:disabled) {
       background: var(--color-surface-hover);
-      border-color: var(--color-border-hover);
     }
 
     &:disabled {
-      opacity: 0.4;
-      cursor: not-allowed;
+      opacity: 0.35;
+      cursor: default;
     }
   }
 
-  &__page-indicator {
-    font-size: var(--text-xs);
-    font-weight: var(--font-weight-medium);
-    color: var(--color-text-secondary);
-    padding: 0 var(--space-2);
+  @container page (max-width: 640px) {
+    &__figures {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    &__client {
+      grid-template-columns: 120px minmax(0, 1fr) 96px;
+      gap: var(--space-3);
+    }
+
+    &__table,
+    &__table tbody {
+      display: block;
+    }
+
+    &__table thead {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+    }
+
+    &__log {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 2px var(--space-4);
+      padding: var(--space-3) 0;
+      border-bottom: 1px solid var(--color-border);
+    }
+
+    &__table td {
+      padding: 0;
+      border: 0;
+    }
+
+    &__status {
+      grid-area: 1 / 1;
+      font-weight: var(--font-weight-medium);
+    }
+
+    &__duration {
+      grid-area: 1 / 2;
+    }
+
+    &__time {
+      grid-area: 2 / 1;
+      font-size: var(--text-sm);
+    }
+
+    &__log-client {
+      grid-area: 2 / 2;
+      color: var(--color-text-secondary);
+      font-size: var(--text-sm);
+      text-align: right;
+    }
+
+    &__video,
+    &__size {
+      display: none;
+    }
   }
 }
 </style>

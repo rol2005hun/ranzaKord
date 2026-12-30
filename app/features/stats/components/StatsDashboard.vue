@@ -1,8 +1,6 @@
 <script setup lang="ts">
 import { useStatsStore } from '../stores/useStatsStore';
 
-import type { SearchResult } from '../../search/types/search.types';
-
 import WrappedExperience from './WrappedExperience.vue';
 import StatsCollage from './StatsCollage.vue';
 
@@ -12,40 +10,11 @@ const { t } = useI18n();
 
 const isWrappedOpen = ref(false);
 
-const artistImages = ref<Record<string, string>>({});
+const { images: artistImages, load: loadArtistImages } = useArtistImages();
 
 watch(
   () => statsStore.topArtists,
-  async (artists) => {
-    if (!artists || artists.length === 0) return;
-
-    const top10 = artists.slice(0, 10).filter((artist) => !artistImages.value[artist.name]);
-    if (top10.length === 0) return;
-
-    const results = await Promise.all(
-      top10.map(async (artist) => {
-        try {
-          const data = await $fetch<SearchResult[]>(
-            useApiUrl(`/api/search?q=${encodeURIComponent(artist.name)}&type=artist`)
-          );
-          if (Array.isArray(data) && data.length > 0 && data[0]?.thumbnailUrl) {
-            return [artist.name, data[0].thumbnailUrl] as const;
-          }
-        } catch {
-          void 0;
-        }
-        return null;
-      })
-    );
-
-    const nextImages = { ...artistImages.value };
-    for (const entry of results) {
-      if (entry) {
-        nextImages[entry[0]] = entry[1];
-      }
-    }
-    artistImages.value = nextImages;
-  },
+  (artists) => loadArtistImages(artists.slice(0, 10).map((artist) => artist.name)),
   { immediate: true }
 );
 
@@ -190,15 +159,12 @@ function playTrack(index: number): void {
                 :key="artist.name"
                 :to="`/artist/${encodeURIComponent(artist.name)}`"
                 class="stats-artist stats-artist--link">
-                <NuxtImg
-                  v-if="artistImages[artist.name]"
-                  :src="artistImages[artist.name]"
-                  alt=""
-                  class="stats-artist__image"
-                  width="200"
-                  height="200" />
-                <div v-else class="stats-artist__image stats-artist__image--placeholder">
-                  <AppIcon name="ph:microphone-stage-fill" />
+                <div class="stats-artist__image">
+                  <AppCoverImage
+                    :src="artistImages[artist.name]"
+                    :is-pending="artistImages[artist.name] === undefined">
+                    {{ artist.name.charAt(0) }}
+                  </AppCoverImage>
                 </div>
                 <span class="stats-artist__name">{{ index + 1 }}. {{ artist.name }}</span>
                 <span class="stats-artist__plays">
@@ -237,16 +203,10 @@ function playTrack(index: number): void {
                         :name="isTrackPlaying(track.trackId) ? 'ph:pause-fill' : 'ph:play-fill'" />
                     </button>
                   </div>
-                  <NuxtImg
-                    v-if="track.thumbnailUrl"
-                    :src="track.thumbnailUrl"
-                    alt=""
-                    class="stats-row__image"
-                    width="44"
-                    height="44"
-                    loading="lazy" />
-                  <div v-else class="stats-row__image stats-row__image--placeholder">
-                    <AppIcon name="ph:music-note-bold" />
+                  <div class="stats-row__image">
+                    <AppCoverImage :src="track.thumbnailUrl">
+                      <AppIcon name="ph:music-note-bold" />
+                    </AppCoverImage>
                   </div>
                   <div class="stats-row__info">
                     <span class="stats-row__title">{{ track.title }}</span>
@@ -446,11 +406,7 @@ function playTrack(index: number): void {
   }
 
   @media (max-width: 768px) {
-    grid-template-columns: none;
-    grid-auto-columns: 116px;
-    grid-auto-flow: column;
-    overflow-x: auto;
-    scrollbar-width: none;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
 
@@ -476,16 +432,7 @@ function playTrack(index: number): void {
     aspect-ratio: 1;
     margin-bottom: var(--space-2);
     border-radius: var(--radius-full);
-    object-fit: cover;
-
-    &--placeholder {
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      background: var(--color-surface-raised);
-      color: var(--color-text-secondary);
-      font-size: var(--text-3xl);
-    }
+    font-size: var(--text-3xl);
   }
 
   &__name {

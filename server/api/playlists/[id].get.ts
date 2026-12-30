@@ -18,6 +18,10 @@ export interface UserProfileMin {
   picture: string;
 }
 
+export interface PlaylistCollaborator extends UserProfileMin {
+  addedCount: number;
+}
+
 export interface PlaylistTrackResponse {
   videoId: string;
   title: string;
@@ -41,7 +45,8 @@ export interface PlaylistDetailResponse {
   createdAt: string;
   updatedAt: string;
   isPublic?: boolean;
-  collaborators?: UserProfileMin[];
+  owner?: UserProfileMin;
+  collaborators?: PlaylistCollaborator[];
   ownerId?: string;
 }
 
@@ -146,7 +151,8 @@ export default defineEventHandler(async (event): Promise<PlaylistDetailResponse>
   const addedBySubs = Array.from(
     new Set([
       ...tracks.map((t: IPlaylistItem) => t.addedBy).filter((sub): sub is string => !!sub),
-      ...(playlist.collaborators || [])
+      ...(playlist.collaborators || []),
+      playlist.userId
     ])
   );
   const users =
@@ -159,6 +165,11 @@ export default defineEventHandler(async (event): Promise<PlaylistDetailResponse>
   const userMap = new Map(
     users.map((u) => [u.sub, { sub: u.sub, name: u.name, picture: u.picture || '' }])
   );
+
+  const addedCounts = new Map<string, number>();
+  for (const { addedBy } of playlist.items) {
+    if (addedBy) addedCounts.set(addedBy, (addedCounts.get(addedBy) ?? 0) + 1);
+  }
 
   return {
     id: (playlist._id as { toString(): string }).toString(),
@@ -183,7 +194,9 @@ export default defineEventHandler(async (event): Promise<PlaylistDetailResponse>
     isPublic: playlist.isPublic !== false,
     collaborators: (playlist.collaborators || [])
       .map((sub) => userMap.get(sub))
-      .filter((u): u is UserProfileMin => !!u),
+      .filter((u): u is UserProfileMin => !!u)
+      .map((u) => ({ ...u, addedCount: addedCounts.get(u.sub) ?? 0 })),
+    owner: userMap.get(playlist.userId),
     ownerId: playlist.userId
   };
 });

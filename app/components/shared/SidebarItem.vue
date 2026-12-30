@@ -43,12 +43,12 @@ withDefaults(defineProps<Props>(), {
   position: relative;
   display: flex;
   align-items: center;
-  gap: var(--space-2);
+  gap: var(--space-3);
   width: 3rem;
-  height: 3rem;
-  margin: 0 0.75rem 4px 0.75rem;
+  height: 2.75rem;
+  margin: 0 0.75rem 2px;
   padding: 0;
-  padding-left: 0.75rem;
+  padding-left: 0.8rem;
   border-radius: var(--radius-lg);
   color: var(--color-text-secondary);
   text-decoration: none;
@@ -88,7 +88,7 @@ withDefaults(defineProps<Props>(), {
   }
 
   &__icon {
-    font-size: 1.5rem;
+    font-size: 1.375rem;
     flex-shrink: 0;
   }
 
@@ -115,23 +115,6 @@ withDefaults(defineProps<Props>(), {
     margin-right: var(--space-1);
     padding: 1px 4px;
     font-size: 0.5625rem;
-  }
-
-  @media (max-width: 768px) {
-    width: auto;
-    height: auto;
-    margin: 0;
-    padding: var(--space-2);
-    flex-direction: column;
-    justify-content: center;
-
-    .app-sidebar__text {
-      display: none;
-    }
-
-    .app-sidebar-item__icon {
-      font-size: 1.5rem;
-    }
   }
 }
 </style>

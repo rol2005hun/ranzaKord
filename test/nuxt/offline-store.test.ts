@@ -203,4 +203,22 @@ describe('useOfflineStore', () => {
     expect(store.downloadedTracks).toHaveLength(0);
     expect(store.totalSizeBytes).toBe(0);
   });
+
+  it('loads the saved tracks only once when several buttons ask for them', async () => {
+    const store = useOfflineStore();
+    await Promise.all([store.ensureReady(), store.ensureReady()]);
+
+    expect(mockGetAllMetas).toHaveBeenCalledTimes(1);
+    expect(store.isSupported).toBe(true);
+  });
+
+  it('reports missing support when the browser cannot store tracks', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    mockGetAllMetas.mockRejectedValue(new Error('blocked'));
+
+    const store = useOfflineStore();
+    await store.ensureReady();
+
+    expect(store.isSupported).toBe(false);
+  });
 });

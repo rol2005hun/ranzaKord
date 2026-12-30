@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { mountSuspended } from '@nuxt/test-utils/runtime';
 
+import { useLayoutStore } from '@/features/core/stores/useLayoutStore';
 import { DEFAULT_APPEARANCE } from '@/features/theme/constants/appearance';
 import { useThemeStore } from '@/features/theme/stores/useThemeStore';
 
@@ -30,6 +31,35 @@ describe('AppearanceSettings.vue', () => {
       decor: 'football',
       isDecorAccent: true
     });
+  });
+
+  it('controls the side menu and the queue panel', async () => {
+    const layoutStore = useLayoutStore();
+    layoutStore.closeRightSidebar();
+    const wasExpanded = layoutStore.isSidebarExpanded;
+    const wrapper = await mountSuspended(AppearanceSettings);
+    const [wide, narrow, visible, hidden] = wrapper.findAll('.theme-picker__panels button');
+
+    await (wasExpanded ? narrow : wide)?.trigger('click');
+    expect(layoutStore.isSidebarExpanded).toBe(!wasExpanded);
+
+    await visible?.trigger('click');
+    expect(layoutStore.isRightSidebarOpen).toBe(true);
+    expect(layoutStore.rightSidebarMode).toBe('queue');
+    await hidden?.trigger('click');
+    expect(layoutStore.isRightSidebarOpen).toBe(false);
+  });
+
+  it('switches the player bar between full width and floating', async () => {
+    const layoutStore = useLayoutStore();
+    const wrapper = await mountSuspended(AppearanceSettings);
+    const [fullWidth, floating] = wrapper.findAll('.theme-picker__bar');
+
+    await floating?.trigger('click');
+    expect(layoutStore.isPlayerFloating).toBe(true);
+    expect(floating?.attributes('aria-pressed')).toBe('true');
+    await fullWidth?.trigger('click');
+    expect(layoutStore.isPlayerFloating).toBe(false);
   });
 
   it('switches the page shown in the previews', async () => {

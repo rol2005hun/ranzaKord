@@ -11,7 +11,7 @@ export default defineNuxtConfig({
       titleTemplate: '%s | ranzaKord',
       viewport: 'width=device-width, initial-scale=1, viewport-fit=cover',
       meta: [
-        { name: 'theme-color', content: '#0d0e12' },
+        { name: 'theme-color', content: '#000000' },
         { name: 'mobile-web-app-capable', content: 'yes' },
         { name: 'apple-mobile-web-app-capable', content: 'yes' },
         { name: 'apple-mobile-web-app-status-bar-style', content: 'black-translucent' }
@@ -20,21 +20,6 @@ export default defineNuxtConfig({
         { rel: 'icon', type: 'image/webp', href: '/logo.webp' },
         { rel: 'manifest', href: '/manifest.json' },
         { rel: 'apple-touch-icon', href: '/pwa-192x192.png' }
-      ],
-      style: [
-        {
-          innerHTML: `
-            @media (display-mode: standalone), (display-mode: window-controls-overlay), (display-mode: minimal-ui) {
-              .app-navbar__download-btn {
-                display: none !important;
-              }
-            }
-            html.is-pwa .app-navbar__download-btn,
-            html.is-tauri .app-navbar__download-btn {
-              display: none !important;
-            }
-          `
-        }
       ],
       script: [
         { src: 'https://ranzak.dev/global-inject.js', defer: true },
@@ -226,7 +211,7 @@ export default defineNuxtConfig({
   icon: {
     serverBundle: 'remote',
     clientBundle: {
-      scan: true,
+      scan: { globInclude: ['app/**/*.{vue,ts}'] },
       sizeLimitKb: 2048,
       icons: [
         'ph:house-duotone',

@@ -2,6 +2,7 @@
   "play": "Lejátszás",
   "pause": "Szünet",
   "next": "Következő",
+  "upNext": "Következik: {title}",
   "prev": "Előző",
   "seek": "Tekerés",
   "volume": "Hangerő",
@@ -29,10 +30,11 @@
   "queueEmpty": "A várólista üres",
   "clearQueue": "Várólista törlése",
   "removeFromQueue": "Eltávolítás",
-  "autoplay": "Végtelen lejátszás / Rádió",
-  "autoplayDescription": "Ha a várólistád véget ér, hasonló dalok töltődnek be automatikusan.",
+  "autoplay": "Automatikus folytatás",
+  "autoplayDescription": "Ha elfogy a várólista, hasonló dalokkal megy tovább.",
   "radioSection": "Autoplay Rádió",
   "radioFetching": "Ajánlások betöltése...",
+  "playbackOrder": "Lejátszási sorrend: {order}",
   "orderSequential": "Egymás után",
   "orderRandom": "Véletlenszerű",
   "orderReverse": "Visszafelé",
@@ -47,8 +49,8 @@
   "backgroundModeMusicVideo": "Videóklip",
   "musicVideoSearching": "Videóklip keresése...",
   "musicVideoNotFound": "Nem található videóklip",
-
-  "karaokeMode": "Karaoke Mód (Ének némítása)",
+  "karaokeMode": "Karaoke mód",
+  "karaokeDescription": "Halkítja az éneket a dalban.",
   "visualizerStyle": "Vizualizáció Stílusa",
   "visualizerStyles": {
     "circle": "Pulzáló Kör",
@@ -62,15 +64,12 @@
     "translationFailed": "A fordítás sikertelen. Kérlek próbáld újra."
   },
   "sleepTimer": "Elalváskapcsoló",
-  "sleepTimerOff": "Ki",
-  "sleepTimerEndOfTrack": "Szám végén",
-  "sleepTimerMinutes": "{n} perc",
+  "sleepTimerOff": "Kikapcsolás",
+  "sleepTimerEndOfTrack": "A dal végén leáll",
   "sleepTimerActive": "Leáll {time} múlva",
-  "sleepTimerSet": "Elalváskapcsoló beállítva",
-  "sleepTimerCleared": "Elalváskapcsoló törölve",
   "sponsorBlock": {
-    "title": "Nem-zenei szakaszok átugrása",
-    "description": "Zenei klipek intróinak, beszédes részeinek és stáblistájának automatikus átugrása a SponsorBlock segítségével",
+    "title": "Nem zenei részek átugrása",
+    "description": "A klipek beszédes elejét és stáblistáját kihagyja.",
     "skippedToast": "Nem-zenei szakasz átugorva"
   },
   "artistInsights": {
@@ -94,5 +93,9 @@
     "autoTranslated": "Automatikusan fordítva",
     "showOriginalBio": "Eredeti megjelenítése",
     "showTranslatedBio": "Fordítás megjelenítése"
-  }
+  },
+  "sleepTimerTitle": "Mikor álljon le a zene?",
+  "sleepTimerUnit": "perc",
+  "sleepTimerWait": "Csak a dal végén",
+  "sleepTimerWaitHint": "Megvárja, amíg befejeződik."
 }

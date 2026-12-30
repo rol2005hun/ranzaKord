@@ -17,6 +17,8 @@ const emit = defineEmits<{
   'update:modelValue': [value: boolean];
 }>();
 
+const settingsItemTitleId = inject<string | undefined>('settingsItemTitleId', undefined);
+
 function toggle(): void {
   if (!props.disabled) {
     emit('update:modelValue', !props.modelValue);
@@ -33,6 +35,7 @@ function toggle(): void {
       :checked="props.modelValue"
       :disabled="props.disabled"
       :aria-checked="props.modelValue"
+      :aria-labelledby="props.label ? undefined : settingsItemTitleId"
       class="toggle__input"
       @change="toggle" />
     <span class="toggle__track" :class="{ 'toggle__track--active': props.modelValue }">
@@ -85,16 +88,17 @@ function toggle(): void {
 
   &__thumb {
     position: absolute;
-    top: 2px;
-    left: 2px;
-    width: calc(var(--toggle-height, 1.5rem) - 4px);
-    height: calc(var(--toggle-height, 1.5rem) - 4px);
+    top: var(--toggle-inset, 2px);
+    left: var(--toggle-inset, 2px);
+    width: calc(var(--toggle-height, 1.5rem) - 2 * var(--toggle-inset, 2px));
+    height: calc(var(--toggle-height, 1.5rem) - 2 * var(--toggle-inset, 2px));
     background-color: #ffffff;
     border-radius: var(--radius-full);
     box-shadow: var(--shadow-sm);
     transition: transform var(--transition-base);
 
     .toggle__track--active & {
+      background-color: var(--color-primary-foreground);
       transform: translateX(calc(var(--toggle-width, 2.75rem) - var(--toggle-height, 1.5rem)));
     }
   }

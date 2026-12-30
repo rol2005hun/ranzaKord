@@ -40,7 +40,6 @@ describe('TrackCard', () => {
     const artistsStub = wrapper.findComponent({ name: 'AppTrackArtists' });
     expect(artistsStub.exists()).toBe(true);
     expect((artistsStub.props('track') as { artist: string }).artist).toBe('Artist Name');
-    expect(wrapper.text()).toContain('2:10'); // 130 seconds
     const img = wrapper.find('.track-card__img');
     expect(img.exists()).toBe(true);
     expect(img.attributes('src')).toContain('thumb.jpg');

@@ -18,8 +18,19 @@
   --hero-muted: var(--color-text-secondary);
   --hero-button: var(--color-primary);
   --hero-button-foreground: var(--color-primary-foreground);
-  --cover-size: 10.5rem;
+  --cover-size: 9.25rem;
   --hero-padding: 0;
-  --shell-divider: var(--color-border);
   --row-divider: var(--color-border);
+
+  --page-gutter: 1.5rem;
+  --page-padding: 0.25rem var(--page-gutter) 1.5rem;
+  --text-page: 1.75rem;
+  --text-section: 1.0625rem;
+  --card-gap: 1rem;
+  --card-width: 160px;
+
+  @media (max-width: 768px) {
+    --page-gutter: 1.25rem;
+    --page-padding: 0.25rem var(--page-gutter) 1.5rem;
+  }
 }

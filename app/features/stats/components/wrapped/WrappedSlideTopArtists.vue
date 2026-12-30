@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import type { TopArtistAggregated } from '../../types/stats.types';
+import type { ArtistImageMap, TopArtistAggregated } from '../../types/stats.types';
 
 interface Props {
   artists: TopArtistAggregated[];
-  artistImages: Record<string, string>;
+  artistImages: ArtistImageMap;
 }
 
 defineProps<Props>();
@@ -22,11 +22,11 @@ defineProps<Props>();
           :style="{ animationDelay: `${0.1 + index * 0.1}s` }">
           <span class="slide-top-artists__rank">#{{ index + 1 }}</span>
           <div class="slide-top-artists__avatar">
-            <img
-              v-if="artistImages[artist.name]"
+            <AppCoverImage
               :src="artistImages[artist.name]"
-              :alt="artist.name" />
-            <AppIcon v-else name="ph:microphone-stage-fill" />
+              :is-pending="artistImages[artist.name] === undefined">
+              {{ artist.name.charAt(0) }}
+            </AppCoverImage>
           </div>
           <span class="slide-top-artists__name">{{ artist.name }}</span>
           <span class="slide-top-artists__plays">{{ artist.playCount }}</span>
@@ -120,18 +120,11 @@ defineProps<Props>();
     border-radius: 50%;
     overflow: hidden;
     flex-shrink: 0;
-    background: var(--slide-panel);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    color: var(--slide-fg);
     font-size: 1.2rem;
-
-    img {
-      width: 100%;
-      height: 100%;
-      object-fit: cover;
-    }
+    --cover-fallback-bg: var(--slide-panel);
+    --cover-fallback-color: var(--slide-fg);
+    --skeleton-base: var(--slide-panel);
+    --skeleton-highlight: var(--slide-line);
   }
 
   &__name {

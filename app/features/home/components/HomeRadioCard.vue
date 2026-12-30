@@ -42,6 +42,7 @@ function onCardClick() {
       <div class="home-radio-card__cover">
         <img
           v-if="radio.thumbnailUrl"
+          v-skeleton
           :src="radio.thumbnailUrl"
           :alt="radio.title"
           class="home-radio-card__img"

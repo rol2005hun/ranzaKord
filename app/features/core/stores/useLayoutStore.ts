@@ -1,4 +1,3 @@
-import type { SettingsTabId } from '@/features/settings/types/settings.types';
 import type { SidebarMode } from '@/features/player/types/sidebar.types';
 import type {
   VisualizerStyle,
@@ -56,10 +55,11 @@ export const useLayoutStore = defineStore(
       sidebarWidth.value = isSidebarExpanded.value ? SIDEBAR_RAIL_WIDTH : SIDEBAR_WIDE_WIDTH;
     }
 
-    const isSettingsOpen = ref(false);
-    const settingsTab = ref<SettingsTabId>('account');
+    const isCreatePlaylistOpen = ref(false);
+    const isImportPlaylistOpen = ref(false);
 
     const visualizerStyle = ref<VisualizerStyle>('circle');
+    const isPlayerFloating = ref(false);
     const isMinimalistView = ref(false);
     const isMinimalistControlsHidden = ref(false);
     const minimalistBackgroundMode = ref<MinimalistBackgroundMode>('visualizer');
@@ -69,8 +69,8 @@ export const useLayoutStore = defineStore(
     const isAddToPlaylistOpen = ref(false);
     const isMiniPlayer = ref(false);
 
-    const MINI_PLAYER_WIDTH = 360;
-    const MINI_PLAYER_HEIGHT = 140;
+    const MINI_PLAYER_WIDTH = 372;
+    const MINI_PLAYER_HEIGHT = 116;
 
     function toggleRightSidebar() {
       isRightSidebarOpen.value = !isRightSidebarOpen.value;
@@ -92,19 +92,6 @@ export const useLayoutStore = defineStore(
     function setRightSidebarWidth(width: number) {
       const maxWidth = window.innerWidth * RIGHT_SIDEBAR_MAX_PERCENT;
       rightSidebarWidth.value = Math.max(RIGHT_SIDEBAR_MIN_WIDTH, Math.min(width, maxWidth));
-    }
-
-    function toggleSettings() {
-      isSettingsOpen.value = !isSettingsOpen.value;
-    }
-
-    function openSettings(tab?: SettingsTabId) {
-      if (tab) settingsTab.value = tab;
-      isSettingsOpen.value = true;
-    }
-
-    function closeSettings() {
-      isSettingsOpen.value = false;
     }
 
     function setVisualizerStyle(style: VisualizerStyle) {
@@ -148,6 +135,20 @@ export const useLayoutStore = defineStore(
 
     let wasMaximizedBeforeMini = false;
 
+    async function releaseMiniWindow(): Promise<void> {
+      if (!import.meta.client || isMiniPlayer.value) return;
+      try {
+        const { getCurrentWindow, LogicalSize } = await import('@tauri-apps/api/window');
+        const win = getCurrentWindow();
+        if (await win.isResizable()) return;
+        await win.setResizable(true);
+        await win.setAlwaysOnTop(false);
+        await win.setSize(new LogicalSize(900, 650));
+      } catch {
+        void 0;
+      }
+    }
+
     async function toggleMiniPlayer() {
       if (!import.meta.client) return;
       try {
@@ -190,12 +191,13 @@ export const useLayoutStore = defineStore(
       isSidebarExpanded,
       setSidebarWidth,
       toggleSidebar,
+      isCreatePlaylistOpen,
+      isImportPlaylistOpen,
       isRightSidebarOpen,
       rightSidebarMode,
       rightSidebarWidth,
-      isSettingsOpen,
-      settingsTab,
       visualizerStyle,
+      isPlayerFloating,
       isMinimalistView,
       isMinimalistControlsHidden,
       minimalistBackgroundMode,
@@ -208,9 +210,6 @@ export const useLayoutStore = defineStore(
       closeRightSidebar,
       setRightSidebarMode,
       setRightSidebarWidth,
-      toggleSettings,
-      openSettings,
-      closeSettings,
       setVisualizerStyle,
       setMinimalistBackgroundMode,
       setMinimalistControlsHidden,
@@ -222,7 +221,8 @@ export const useLayoutStore = defineStore(
       toggleAddToPlaylist,
       closeAddToPlaylist,
       isMiniPlayer,
-      toggleMiniPlayer
+      toggleMiniPlayer,
+      releaseMiniWindow
     };
   },
   {
@@ -232,6 +232,7 @@ export const useLayoutStore = defineStore(
           'isRightSidebarOpen',
           'rightSidebarMode',
           'visualizerStyle',
+          'isPlayerFloating',
           'minimalistBackgroundMode',
           'sidebarBackgroundMode'
         ],

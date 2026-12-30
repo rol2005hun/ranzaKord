@@ -2,32 +2,38 @@
   "login": {
     "title": "Üdvözöl a ranzaKord",
     "subtitle": "Jelentkezz be a zenéid eléréséhez",
-    "button": "Folytatás ranzaKonnect-el",
-    "demoButton": "Kipróbálom a Demo-t",
+    "button": "Folytatás ranzaKonnecttel",
+    "demoButton": "Kipróbálom a demót",
     "rememberMe": "Maradjak bejelentkezve",
     "redirecting": "Átirányítás a ranzaKonnect-re...",
     "openingInBrowser": "Megnyitás a böngészőben...",
-    "footer": "Biztonságos bejelentkezés ranzaKonnect segítségével",
     "tauriBrowserHint": "Fejezd be a bejelentkezést a megnyíló böngészőablakban, majd térj vissza ide.",
     "tauriStep1": "Bejelentkezés a böngészőben",
     "tauriStep2": "Visszatérés a ranzaKord-hoz",
     "closeWindow": "Ablak bezárása",
+    "browserFailed": "Nem sikerült megnyitni a böngészőt. Másold ki a lenti linket.",
+    "linkHint": "Nem nyílt meg a böngésző? Másold be ezt a linket:",
+    "linkLabel": "Bejelentkezési link",
+    "copyLink": "Link másolása",
+    "linkCopied": "Kimásolva",
     "termsText": "Elfogadom a {terms} és az {privacy} dokumentumokat.",
     "termsLink": "Felhasználási Feltételeket",
     "privacyLink": "Adatvédelmi Irányelveket",
     "termsRequired": "A folytatáshoz el kell fogadnod a felhasználási feltételeket.",
-    "termsModalTitle": "Felhasználási Feltételek és Adatvédelem",
+    "termsModalTitle": "Feltételek és adatvédelem",
     "terms": {
-      "introTitle": "1. Bevezetés",
+      "introTitle": "Bevezetés",
       "introText": "Üdvözöl a ranzaKord. Az alkalmazás használatával elfogadod ezeket a Felhasználási Feltételeket. Kérjük, olvasd el figyelmesen.",
-      "usageTitle": "2. A Szolgáltatás Használata",
+      "usageTitle": "A szolgáltatás használata",
       "usageText": "Kijelented, hogy a szolgáltatást kizárólag törvényes célokra használod. Te felelsz minden olyan tevékenységért, amely a fiókod alatt történik.",
-      "privacyTitle": "3. Felhasználói Tartalom és Adatvédelem",
+      "privacyTitle": "Adatvédelem",
       "privacyText": "Tiszteletben tartjuk az adatvédelmedet. Minden gyűjtött adat (mint például a lejátszási listáid és hallgatási előzményeid) kizárólag a felhasználói élmény javítását és a közösségi funkciók engedélyezését szolgálja. Az adatvédelmi beállításaidat az alkalmazáson belül kezelheted.",
-      "disclaimerTitle": "4. Felelősségkizárás",
+      "disclaimerTitle": "Felelősség",
       "disclaimerText": "Ezt a szolgáltatást \"ahogy van\" nyújtjuk, bármiféle garancia nélkül. A fejlesztők nem vállalnak felelősséget az alkalmazás használatából eredő problémákért.",
       "placeholder": "(Ezek a felhasználási feltételek csupán demonstrációs célokat szolgálnak.)"
-    }
+    },
+    "language": "Nyelv",
+    "termsAccept": "Elfogadom"
   },
   "logout": "Kijelentkezés",
   "profile": "Profil",
@@ -42,9 +48,8 @@
     "openAppManually": "Kattints ide, ha az alkalmazás nem nyílt meg automatikusan"
   },
   "unauthorized": {
-    "title": "Hozzáférés megtagadva",
-    "message": "Sajnáljuk, de nem férhetsz hozzá ehhez az alkalmazáshoz.",
-    "opensource": "Azonban a ranzaKord egy teljesen nyílt forráskódú projekt. Bármikor klónozhatod a repot a GitHub-ról, futtathatod lokálisan a gépeden, és kedvedre módosíthatod minden korlátozás nélkül.",
-    "github": "Forráskód a GitHub-on"
+    "title": "Ehhez a fiókhoz még nincs belépés",
+    "message": "A ranzaKordot egyelőre meghívottak használják. A kód nyilvános, így a saját példányodat is elindíthatod.",
+    "github": "Forráskód"
   }
 }

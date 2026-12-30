@@ -2,27 +2,18 @@
 interface Props {
   title?: string;
   description?: string;
-  border?: boolean;
-  sub?: boolean;
 }
 
-const props = withDefaults(defineProps<Props>(), {
-  title: '',
-  description: '',
-  border: false,
-  sub: false
-});
+const props = withDefaults(defineProps<Props>(), { title: '', description: '' });
+
+const titleId = useId();
+provide('settingsItemTitleId', props.title ? titleId : undefined);
 </script>
 
 <template>
-  <div
-    class="settings-item"
-    :class="{
-      'settings-item--border': props.border,
-      'settings-item--sub': props.sub
-    }">
+  <div class="settings-item">
     <div class="settings-item__info">
-      <span v-if="props.title" class="settings-item__title">{{ props.title }}</span>
+      <span v-if="props.title" :id="titleId" class="settings-item__title">{{ props.title }}</span>
       <span v-if="props.description" class="settings-item__desc">{{ props.description }}</span>
       <slot name="info" />
     </div>
@@ -36,21 +27,18 @@ const props = withDefaults(defineProps<Props>(), {
 .settings-item {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   justify-content: space-between;
-  padding: var(--space-6);
+  gap: var(--space-3) var(--space-5);
+  padding: var(--space-4) 0;
 
-  &--border {
+  & + & {
     border-top: 1px solid var(--color-border);
   }
 
-  &--sub {
-    padding-left: var(--space-10);
-    border-top: none;
-    padding-top: var(--space-2);
-    padding-bottom: var(--space-4);
-  }
-
   &__info {
+    flex: 1 1 140px;
+    min-width: 0;
     display: flex;
     flex-direction: column;
     gap: var(--space-1);
@@ -58,11 +46,12 @@ const props = withDefaults(defineProps<Props>(), {
 
   &__title {
     font-size: var(--text-base);
-    font-weight: var(--font-weight-bold);
+    font-weight: var(--font-weight-medium);
     color: var(--color-text-primary);
   }
 
   &__desc {
+    max-width: 52ch;
     font-size: var(--text-sm);
     color: var(--color-text-secondary);
   }

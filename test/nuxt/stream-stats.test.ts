@@ -131,20 +131,17 @@ describe('streamStats', () => {
   });
 
   describe('useStreamStats helpers', () => {
-    it('formats bytes and duration properly', () => {
-      const { formatBytes, formatDuration, getDurationBadgeVariant } = useStreamStats();
+    it.each([
+      ['hu', '4,1 MB', '1460 ms', '12 345 ms'],
+      ['en', '4.1 MB', '1,460 ms', '12,345 ms']
+    ])('formats sizes and durations in %s', async (locale, size, short, long) => {
+      await useNuxtApp().$i18n.setLocale(locale as 'en' | 'hu');
+      const { formatBytes, formatDuration } = useStreamStats();
 
-      expect(formatBytes(undefined)).toBe('-');
-      expect(formatBytes(1048576 * 5)).toBe('5.00 MB');
-
-      expect(formatDuration(0)).toBe('0 ms');
-      expect(formatDuration(450)).toBe('450 ms');
-      expect(formatDuration(1500)).toBe('1.50 s');
-
-      expect(getDurationBadgeVariant(0)).toBe('primary');
-      expect(getDurationBadgeVariant(600)).toBe('success');
-      expect(getDurationBadgeVariant(1800)).toBe('warning');
-      expect(getDurationBadgeVariant(3000)).toBe('danger');
+      expect(formatBytes(undefined)).toBe('–');
+      expect(formatBytes(1048576 * 4.1)).toBe(size);
+      expect(formatDuration(1460).replace(/\s/g, ' ')).toBe(short);
+      expect(formatDuration(12345).replace(/\s/g, ' ')).toBe(long);
     });
   });
 });

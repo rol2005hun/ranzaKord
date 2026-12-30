@@ -1,132 +1,252 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
-<head>
-  <meta charset="UTF-8">
-  <title>Loading ranzaKord...</title>
-  <style>
-    body {
-      margin: 0;
-      padding: 0;
-      background-color: #121212;
-      color: #fff;
-      display: flex;
-      justify-content: center;
-      align-items: center;
-      height: 100vh;
-      font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-      overflow: hidden;
-      -webkit-user-select: none;
-      user-select: none;
+  <head>
+    <meta charset="UTF-8" />
+    <title>ranzaKord</title>
+    <script>
+  const savedLocale = document.cookie.match(/(?:^|; )(?:i18n_redirected|i18n_locale)=(\w+)/)?.[1];
+  const splashLocale = (savedLocale || navigator.language || 'en').startsWith('hu') ? 'hu' : 'en';
+  document.documentElement.lang = splashLocale;
+
+  const savedColors = localStorage.getItem('splash-colors');
+  if (savedColors) {
+    try {
+      for (const [name, value] of Object.entries(JSON.parse(savedColors))) {
+        document.documentElement.style.setProperty(`--splash-${name}`, value);
+      }
+    } catch {
+      localStorage.removeItem('splash-colors');
     }
-    .splash-container {
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: 20px;
+  }
+
+  const savedFont = localStorage.getItem('splash-font');
+  if (savedFont) {
+    try {
+      const { faces, headingWeight, headingSpacing } = JSON.parse(savedFont);
+      for (const { src, weight, unicodeRange } of faces) {
+        document.fonts.add(new FontFace('Splash', src, { weight, unicodeRange, display: 'block' }));
+      }
+      document.documentElement.style.setProperty('--splash-heading-weight', headingWeight);
+      document.documentElement.style.setProperty('--splash-heading-spacing', headingSpacing);
+    } catch {
+      localStorage.removeItem('splash-font');
     }
-    .logo {
-      width: 120px;
-      height: 120px;
-      border-radius: 20%;
-      object-fit: cover;
-      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.5);
-      animation: pulse 2s infinite ease-in-out;
+  }
+</script>
+    <style>
+  body {
+    --splash-muted: color-mix(
+      in srgb,
+      var(--splash-text, #ffffff) 65%,
+      var(--splash-background, #000000)
+    );
+    --splash-line: color-mix(
+      in srgb,
+      var(--splash-text, #ffffff) 14%,
+      var(--splash-background, #000000)
+    );
+
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+    margin: 0;
+    overflow: hidden;
+    background: var(--splash-background, #000000);
+    color: var(--splash-text, #ffffff);
+    font-family: 'Splash', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+    user-select: none;
+    -webkit-user-select: none;
+    cursor: default;
+  }
+
+  .titlebar {
+    display: flex;
+    align-items: center;
+    box-sizing: border-box;
+    height: 40px;
+    border-bottom: 1px solid transparent;
+  }
+
+  .titlebar-brand {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    gap: 8px;
+    height: 100%;
+    padding-left: 12px;
+    color: var(--splash-muted);
+    font-size: 12px;
+    font-weight: 600;
+  }
+
+  .titlebar button {
+    display: grid;
+    place-items: center;
+    width: 46px;
+    height: 100%;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--splash-muted);
+  }
+
+  .titlebar button:hover {
+    background: var(--splash-line);
+    color: var(--splash-text, #ffffff);
+  }
+
+  .titlebar button.close:hover {
+    background: #e81123;
+    color: #ffffff;
+  }
+
+  .content {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding-bottom: 12px;
+  }
+
+  .spa-record {
+    position: relative;
+    display: grid;
+    place-items: center;
+    width: 148px;
+    height: 148px;
+  }
+
+  .spa-record-ring {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    fill: none;
+    stroke-width: 2.5;
+    animation: spa-spin 1.6s linear infinite;
+  }
+
+  .spa-record-track {
+    stroke: var(--splash-line);
+  }
+
+  .spa-record-arc {
+    stroke: var(--splash-accent, #ffffff);
+    stroke-linecap: round;
+    stroke-dasharray: 28 72;
+  }
+
+  .spa-brand-logo {
+    width: 116px;
+    height: 116px;
+    border-radius: 50%;
+    object-fit: contain;
+  }
+
+  .spa-brand-name {
+    margin: 28px 0 0;
+    font-size: 30px;
+    font-weight: var(--splash-heading-weight, 650);
+    line-height: 1.2;
+    letter-spacing: var(--splash-heading-spacing, -0.03em);
+  }
+
+  .spa-status-text {
+    min-height: 22px;
+    margin-top: 8px;
+    padding: 0 24px;
+    color: var(--splash-muted);
+    font-size: 15px;
+    line-height: 22px;
+    text-align: center;
+    transition: opacity 0.25s ease;
+  }
+
+  @keyframes spa-spin {
+    to {
+      transform: rotate(360deg);
     }
-    .title {
-      font-size: 24px;
-      font-weight: 600;
-      letter-spacing: 1px;
-      background: linear-gradient(90deg, #ff5555, #ff8888);
-      background-clip: text;
-      -webkit-background-clip: text;
-      -webkit-text-fill-color: transparent;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .spa-record-ring {
+      animation-duration: 8s;
     }
-    .loader {
-      width: 60px;
-      height: 4px;
-      background: #333;
-      border-radius: 2px;
-      overflow: hidden;
-      position: relative;
-    }
-    .loader::after {
-      content: '';
-      position: absolute;
-      top: 0;
-      left: -50%;
-      height: 100%;
-      width: 50%;
-      background: #ff5555;
-      border-radius: 2px;
-      animation: loading 1.5s infinite ease-in-out;
-    }
-    @keyframes pulse {
-      0% { transform: scale(1); opacity: 0.9; }
-      50% { transform: scale(1.05); opacity: 1; }
-      100% { transform: scale(1); opacity: 0.9; }
-    }
-    @keyframes loading {
-      0% { left: -50%; }
-      100% { left: 100%; }
-    }
-    .window-controls {
-      position: fixed;
-      top: 0;
-      right: 0;
-      display: flex;
-      height: 40px;
-      z-index: 10;
-      -webkit-app-region: no-drag;
-    }
-    .window-controls .btn {
-      width: 46px;
-      height: 100%;
-      display: flex;
-      justify-content: center;
-      align-items: center;
-      color: #9494c7;
-      cursor: default;
-      transition: background 0.1s;
-    }
-    .window-controls .btn:hover {
-      background: #121230;
-      color: #e8e8ff;
-    }
-    .window-controls .btn.close:hover {
-      background: #e81123;
-      color: white;
-    }
-  </style>
-</head>
-<body data-tauri-drag-region>
-  <div class="window-controls">
-    <div class="btn" id="minimize">
-      <svg width="10" height="10" viewBox="0 0 10 10"><path d="M 0 5 h 10" stroke="currentColor" stroke-width="1.5"/></svg>
+  }
+    </style>
+  </head>
+  <body>
+    <header class="titlebar">
+      <div class="titlebar-brand" data-tauri-drag-region="deep">
+        <img src="/logo.webp" alt="" width="16" height="16" draggable="false" />
+        ranzaKord
+      </div>
+      <button id="minimize" type="button"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 256 256">
+          <path
+            fill="currentColor"
+            d="M224 128a8 8 0 0 1-8 8H40a8 8 0 0 1 0-16h176a8 8 0 0 1 8 8" />
+        </svg></button>
+      <button id="close" type="button" class="close"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 256 256">
+          <path
+            fill="currentColor"
+            d="M205.66 194.34a8 8 0 0 1-11.32 11.32L128 139.31l-66.34 66.35a8 8 0 0 1-11.32-11.32L116.69 128L50.34 61.66a8 8 0 0 1 11.32-11.32L128 116.69l66.34-66.35a8 8 0 0 1 11.32 11.32L139.31 128Z" />
+        </svg></button>
+    </header>
+    <main class="content" data-tauri-drag-region="deep">
+    <div class="spa-record">
+      <svg class="spa-record-ring" viewBox="0 0 148 148" aria-hidden="true">
+        <circle class="spa-record-track" cx="74" cy="74" r="72" />
+        <circle class="spa-record-arc" cx="74" cy="74" r="72" pathLength="100" />
+      </svg>
+      <img src="/logo.webp" alt="" class="spa-brand-logo" />
     </div>
-    <div class="btn close" id="close">
-      <svg width="10" height="10" viewBox="0 0 10 10"><path d="M 1 1 l 8 8 M 9 1 l -8 8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
-    </div>
-  </div>
+      <h1 class="spa-brand-name">ranzaKord</h1>
+      <div id="spa-loading-status" class="spa-status-text"></div>
+    </main>
+    <script>
+  const quotes = {
+    hu: [
+      'Hangolódás a hullámhosszra...',
+      'Ütemek szinkronizálása a felhővel...',
+      'Basszus optimalizálása...',
+      'Lejátszási listák betöltése...',
+      'Csatlakozás a zenei térhez...',
+      'Kristálytiszta hangzás előkészítése...',
+      'Készülj a dropra...'
+    ],
+    en: [
+      'Tuning in to the wavelength...',
+      'Syncing beats with the cloud...',
+      'Optimizing the bass...',
+      'Loading playlists...',
+      'Connecting to the music space...',
+      'Preparing crystal clear sound...',
+      'Get ready for the drop...'
+    ]
+  }[splashLocale];
+  let quoteIdx = 0;
+  const statusEl = document.getElementById('spa-loading-status');
+  if (statusEl) {
+    statusEl.textContent = quotes[0];
+    setInterval(() => {
+      statusEl.style.opacity = '0';
+      setTimeout(() => {
+        quoteIdx = (quoteIdx + 1) % quotes.length;
+        statusEl.textContent = quotes[quoteIdx];
+        statusEl.style.opacity = '1';
+      }, 250);
+    }, 2200);
+  }
 
-  <div class="splash-container" data-tauri-drag-region>
-    <img src="/logo.webp" alt="ranzaKord" class="logo" data-tauri-drag-region>
-    <div class="title" data-tauri-drag-region>ranzaKord</div>
-    <div class="loader" data-tauri-drag-region></div>
-  </div>
-
-  <script>
-    if (window.__TAURI_INTERNALS__) {
-      const minimizeBtn = document.getElementById('minimize');
-      const closeBtn = document.getElementById('close');
-
-      minimizeBtn.addEventListener('click', () => {
-        window.__TAURI_INTERNALS__.invoke('plugin:window|minimize', { label: 'splashscreen' });
-      });
-
-      closeBtn.addEventListener('click', () => {
-        window.__TAURI_INTERNALS__.invoke('plugin:window|close', { label: 'splashscreen' });
-      });
-    }
-  </script>
-</body>
+  const labels = { hu: ['Kis méret', 'Bezárás'], en: ['Minimize', 'Close'] }[splashLocale];
+  ['minimize', 'close'].forEach((action, index) => {
+    const button = document.getElementById(action);
+    button.setAttribute('aria-label', labels[index]);
+    button.addEventListener('click', () => {
+      window.__TAURI_INTERNALS__?.invoke(`plugin:window|${action}`, { label: 'splash' });
+    });
+  });
+    </script>
+  </body>
 </html>

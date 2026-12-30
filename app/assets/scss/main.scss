@@ -11,6 +11,7 @@
 @use 'decor/christmas';
 @use 'decor/football';
 @use 'decor/walker';
+@use 'player';
 
 :root {
   --titlebar-height: 0px;
@@ -18,27 +19,11 @@
   --safe-area-bottom: env(safe-area-inset-bottom, 0px);
 }
 
-html.is-tauri,
-.is-tauri {
+html.is-tauri {
   --titlebar-height: 40px;
 
   .layout__header {
     padding-top: calc(var(--space-3) + var(--titlebar-height)) !important;
-  }
-}
-
-@media (display-mode: standalone),
-  (display-mode: window-controls-overlay),
-  (display-mode: minimal-ui) {
-  .app-navbar__download-btn {
-    display: none !important;
-  }
-}
-
-html.is-pwa,
-html.is-tauri {
-  .app-navbar__download-btn {
-    display: none !important;
   }
 }
 
@@ -123,6 +108,7 @@ h1,
 h2,
 h3 {
   font-family: var(--font-heading);
+  font-weight: var(--font-weight-heading);
   letter-spacing: var(--heading-spacing);
 }
 

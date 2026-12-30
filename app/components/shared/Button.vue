@@ -102,12 +102,12 @@ const props = withDefaults(defineProps<Props>(), {
   }
 
   &--secondary {
-    background-color: var(--color-surface);
+    background-color: var(--btn-secondary-background, var(--color-surface));
     color: var(--color-text-primary);
     border-color: var(--color-border);
 
     &:hover:not(:disabled) {
-      background-color: var(--color-surface-hover);
+      background-color: var(--btn-secondary-background-hover, var(--color-surface-hover));
     }
   }
 

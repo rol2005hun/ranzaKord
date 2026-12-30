@@ -3,9 +3,11 @@ import { computed, ref, watch } from 'vue';
 
 import { getContrastColor, hexToHsl } from '@/utils/color';
 
+import { THEME_OPTIONS } from '../constants/appearance';
 import { resolveAccent } from '../utils/accent';
 import { migrateLegacyAppearance, normalizeAppearance } from '../utils/appearance';
 import { resolveDecor } from '../utils/season';
+import { readSplashFont } from '../utils/splashFont';
 
 import type {
   AccentTokens,
@@ -19,6 +21,8 @@ import type {
 } from '../types/theme.types';
 import type { ColorPalette } from '@/utils/colorExtraction';
 
+const SPLASH_COLORS_KEY = 'splash-colors';
+const SPLASH_FONT_KEY = 'splash-font';
 const COOKIE_OPTIONS = { maxAge: 31536000, path: '/', sameSite: 'lax' } as const;
 
 export const useThemeStore = defineStore('theme', () => {
@@ -124,6 +128,24 @@ export const useThemeStore = defineStore('theme', () => {
     applyToDom();
   });
 
+  function rememberSplashColors(): void {
+    const theme = THEME_OPTIONS.find(({ id }) => id === themeId.value);
+    if (!theme) return;
+    localStorage.setItem(
+      SPLASH_COLORS_KEY,
+      JSON.stringify({
+        background: theme.background,
+        text: getContrastColor(theme.background),
+        accent: accentTokens.value.color
+      })
+    );
+  }
+
+  function rememberSplashFont(): void {
+    const font = readSplashFont();
+    if (font) localStorage.setItem(SPLASH_FONT_KEY, JSON.stringify(font));
+  }
+
   function applyToDom(): void {
     if (!import.meta.client) return;
     const root = document.documentElement;
@@ -133,6 +155,8 @@ export const useThemeStore = defineStore('theme', () => {
     for (const [name, value] of Object.entries(cssVariables.value)) {
       root.style.setProperty(name, value);
     }
+    rememberSplashColors();
+    rememberSplashFont();
   }
 
   function setTheme(id: ThemeId): void {

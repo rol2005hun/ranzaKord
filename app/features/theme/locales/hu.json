@@ -1,5 +1,4 @@
 {
-  "title": "Megjelenés",
   "themes": {
     "black": "Fekete",
     "graphite": "Grafit",
@@ -57,6 +56,15 @@
     "theme": "Téma",
     "decor": "Szezonális dísz",
     "accent": "Kiemelőszín",
+    "sidebar": "Oldalsó menü",
+    "wide": "Széles",
+    "narrow": "Keskeny",
+    "queue": "Várólista oldalt",
+    "visible": "Látszik",
+    "hidden": "Rejtve",
+    "playerBar": "Lejátszósáv",
+    "fullWidth": "Teljes szélességű",
+    "floating": "Lebegő",
     "pages": {
       "home": "Kezdőlap",
       "playlist": "Lejátszási lista",

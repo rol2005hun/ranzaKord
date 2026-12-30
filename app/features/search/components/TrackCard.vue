@@ -11,13 +11,6 @@ const player = usePlayer();
 
 const isCurrentTrack = computed(() => player.currentTrack.value?.videoId === props.track.id);
 
-function formatTime(seconds: number): string {
-  if (!seconds) return '';
-  const m = Math.floor(seconds / 60);
-  const s = Math.floor(seconds % 60);
-  return `${m}:${s.toString().padStart(2, '0')}`;
-}
-
 const emit = defineEmits<{
   (e: 'play', track: SearchResult): void;
 }>();
@@ -38,6 +31,7 @@ const isInAnyPlaylist = computed(() => playlistsStore.isTrackInAnyPlaylist(props
     <div class="track-card__thumbnail">
       <img
         v-if="track.thumbnailUrl"
+        v-skeleton
         :src="track.thumbnailUrl"
         :alt="track.title"
         class="track-card__img"
@@ -74,9 +68,6 @@ const isInAnyPlaylist = computed(() => playlistsStore.isTrackInAnyPlaylist(props
       <p class="track-card__title">{{ track.title }}</p>
       <p class="track-card__artist">
         <AppTrackArtists :track="track" @click.stop />
-      </p>
-      <p v-if="track.durationSeconds" class="track-card__duration">
-        {{ formatTime(track.durationSeconds) }}
       </p>
     </div>
 
@@ -154,9 +145,8 @@ const isInAnyPlaylist = computed(() => playlistsStore.isTrackInAnyPlaylist(props
       opacity: 1;
     }
 
-    @media (hover: none), (max-width: 768px) {
-      opacity: 1;
-      background: linear-gradient(transparent 60%, rgb(0 0 0 / 0.7) 100%);
+    @media (hover: none) {
+      display: none;
     }
   }
 
@@ -242,13 +232,6 @@ const isInAnyPlaylist = computed(() => playlistsStore.isTrackInAnyPlaylist(props
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
-  }
-
-  &__duration {
-    font-size: var(--text-xs);
-    color: var(--color-text-secondary);
-    margin-top: 4px;
-    font-variant-numeric: tabular-nums;
   }
 }
 

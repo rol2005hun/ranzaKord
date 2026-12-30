@@ -41,6 +41,7 @@ describe('error.vue', () => {
       global: {
         stubs: {
           AppIcon: true,
+          AppTitlebar: true,
           AppButton: {
             template: '<button @click="$emit(\'click\')"><slot/></button>'
           }
@@ -49,41 +50,38 @@ describe('error.vue', () => {
     });
   };
 
-  it('renders 404 layout properly', () => {
+  it('shows the record page without technical details for a 404', async () => {
     const wrapper = mountError(404);
 
-    expect(wrapper.find('.header-text').text()).toContain('core.error.notFoundHeader');
-    expect(wrapper.find('.error-title').text()).toBe('core.error.notFound');
-    // 404 should not render stack trace
-    expect(wrapper.find('.error-code-block').exists()).toBe(false);
+    expect(wrapper.find('h1').text()).toBe('core.error.notFound');
+    expect(wrapper.find('.error-page__log').exists()).toBe(false);
+    await wrapper.findAll('button')[1]?.trigger('click');
+    expect(mockClearError).toHaveBeenCalledWith({ redirect: '/search' });
   });
 
-  it('renders generic 500 error properly', () => {
-    const wrapper = mountError(500, 'Custom error message');
+  it('shows the message and only the start of the stack for other errors', () => {
+    const stack = ['Error: Boom', 'at a', 'at b', 'at c', 'at hidden'].join('\n');
+    const wrapper = mountError(500, 'Boom', stack);
 
-    expect(wrapper.find('.header-text').text()).toContain('core.error.systemErrorHeader');
-    expect(wrapper.find('.error-title').text()).toBe('core.error.fatalTitle');
-    expect(wrapper.find('.error-desc').text()).toBe('core.error.fatalDescription');
-
-    // Should render code block for message
-    expect(wrapper.find('.error-code-block').exists()).toBe(true);
-    expect(wrapper.find('.message').text()).toBe('Custom error message');
-    expect(wrapper.find('.stack').exists()).toBe(false);
+    expect(wrapper.find('h1').text()).toBe('core.error.fatalTitle');
+    expect(wrapper.find('.error-page__message').text()).toBe('500 Boom');
+    expect(wrapper.find('.error-page__stack').text()).toContain('at c');
+    expect(wrapper.find('.error-page__stack').text()).not.toContain('at hidden');
   });
 
-  it('renders stack trace if available on 500 error', () => {
-    const wrapper = mountError(500, 'Error', 'Error: Stack trace here');
+  it('copies the full details', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    vi.stubGlobal('navigator', { ...navigator, userAgent: 'test', clipboard: { writeText } });
+    const wrapper = mountError(500, 'Boom', 'Error: Boom\nat a\nat b\nat c\nat last');
 
-    expect(wrapper.find('.stack').exists()).toBe(true);
-    expect(wrapper.find('.stack').text()).toBe('Error: Stack trace here');
+    await wrapper.findAll('button')[1]?.trigger('click');
+    expect(writeText.mock.calls[0]?.[0]).toContain('at last');
+    vi.unstubAllGlobals();
   });
 
-  it('calls clearError when home button is clicked', async () => {
-    const wrapper = mountError(500);
-
-    const button = wrapper.find('button');
-    await button.trigger('click');
-
+  it.each([404, 500])('goes home from a %i page', async (statusCode) => {
+    const wrapper = mountError(statusCode);
+    await wrapper.find('[data-test="home"]').trigger('click');
     expect(mockClearError).toHaveBeenCalledWith({ redirect: '/' });
   });
 });

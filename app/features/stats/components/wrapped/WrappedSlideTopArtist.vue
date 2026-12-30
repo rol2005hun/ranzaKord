@@ -15,13 +15,13 @@ defineProps<Props>();
     <div class="slide-top-artist__content">
       <p class="slide-top-artist__eyebrow">{{ $t('stats.wrapped.topArtist.eyebrow') }}</p>
       <div class="slide-top-artist__image-wrapper">
-        <img
-          v-if="artistImageUrl"
-          :src="artistImageUrl"
-          :alt="artist.name"
-          class="slide-top-artist__image" />
-        <div v-else class="slide-top-artist__image slide-top-artist__image--placeholder">
-          <AppIcon name="ph:microphone-stage-fill" size="4rem" />
+        <div class="slide-top-artist__image">
+          <AppCoverImage
+            :src="artistImageUrl"
+            :alt="artist.name"
+            :is-pending="artistImageUrl === undefined">
+            {{ artist.name.charAt(0) }}
+          </AppCoverImage>
         </div>
       </div>
       <h2 class="slide-top-artist__name">{{ artist.name }}</h2>
@@ -78,17 +78,12 @@ defineProps<Props>();
     width: clamp(140px, 25vmin, 220px);
     height: clamp(140px, 25vmin, 220px);
     border-radius: 50%;
-    object-fit: cover;
     border: 4px solid var(--slide-line);
-
-    &--placeholder {
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      background: var(--slide-panel);
-      color: var(--slide-fg);
-      font-size: 4rem;
-    }
+    font-size: 4rem;
+    --cover-fallback-bg: var(--slide-panel);
+    --cover-fallback-color: var(--slide-fg);
+    --skeleton-base: var(--slide-panel);
+    --skeleton-highlight: var(--slide-line);
   }
 
   &__name {

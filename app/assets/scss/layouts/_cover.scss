@@ -20,6 +20,17 @@
   --hero-button-foreground: var(--color-hero);
   --cover-size: 15rem;
   --hero-padding: var(--space-8);
-  --shell-divider: transparent;
   --row-divider: transparent;
+
+  --page-gutter: 1.5rem;
+  --page-padding: 0.25rem var(--page-gutter) 2rem;
+  --text-page: clamp(2.125rem, 3.4vw, 3rem);
+  --text-section: 1.625rem;
+  --card-gap: 1.25rem;
+  --card-width: 205px;
+
+  @media (max-width: 768px) {
+    --page-gutter: 1.25rem;
+    --page-padding: 0.25rem var(--page-gutter) 1.5rem;
+  }
 }

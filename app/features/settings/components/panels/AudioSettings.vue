@@ -16,7 +16,7 @@ const presets = {
   rock: [4, 3, 1, -1, -2, -1, 1, 2, 3, 4]
 };
 
-const bands = [32, 64, 125, 250, 500, '1k', '2k', '4k', '8k', '16k'];
+const bands = ['32', '64', '125', '250', '500', '1k', '2k', '4k', '8k', '16k'];
 
 function setPreset(preset: keyof typeof presets) {
   if (presets[preset]) {
@@ -33,7 +33,34 @@ watch(
   }
 );
 
-function onSliderChange() {
+const presetIds = computed(() => {
+  const ids = Object.keys(presets);
+  return playerStore.eqPreset === 'custom' ? [...ids, 'custom'] : ids;
+});
+
+const { locale } = useI18n({ useScope: 'global' });
+const speedLabel = computed(
+  () =>
+    `${new Intl.NumberFormat(locale.value, { minimumFractionDigits: 2 }).format(playerStore.playbackSpeed)}×`
+);
+
+const reverbPresets = ['none', 'room', 'hall', 'cathedral', 'shower', 'muffled'];
+
+function selectPreset(id: string): void {
+  playerStore.eqPreset = id;
+}
+
+function getBandLevel(index: number): number {
+  return playerStore.eqBands[index] ?? 0;
+}
+
+function formatBandLevel(index: number): string {
+  const level = getBandLevel(index);
+  return level > 0 ? `+${level}` : String(level);
+}
+
+function setBand(index: number, event: Event): void {
+  playerStore.eqBands[index] = Number((event.target as HTMLInputElement).value);
   playerStore.eqPreset = 'custom';
 }
 
@@ -83,123 +110,56 @@ function resetSpeed() {
 </script>
 
 <template>
-  <div class="settings-panel">
-    <h2 class="settings-panel__title">{{ $t('settings.categories.audio') }}</h2>
+  <div class="audio-settings">
+    <AppSettingsSection :title="$t('settings.audio.eq.title')">
+      <template #action>
+        <AppToggle v-model="playerStore.eqEnabled" />
+      </template>
 
-    <AppSettingsSection>
-      <AppSettingsItem
-        :title="$t('settings.audio.slowedReverb.title')"
-        :description="$t('settings.audio.slowedReverb.description')">
-        <AppToggle
-          :model-value="playerStore.isSlowedReverb"
-          @update:model-value="onSlowedReverbToggle" />
-      </AppSettingsItem>
+      <template v-if="playerStore.eqEnabled">
+        <div
+          class="audio-settings__presets"
+          role="group"
+          :aria-label="$t('settings.audio.eq.preset')">
+          <button
+            v-for="id in presetIds"
+            :key="id"
+            type="button"
+            class="audio-settings__preset"
+            :class="{ 'audio-settings__preset--active': playerStore.eqPreset === id }"
+            :aria-pressed="playerStore.eqPreset === id"
+            @click="selectPreset(id)">
+            {{ $t(`settings.audio.eq.presets.${id}`) }}
+          </button>
+        </div>
 
-      <AppSettingsItem
-        :title="$t('settings.audio.nightcore.title')"
-        :description="$t('settings.audio.nightcore.description')">
-        <AppToggle :model-value="playerStore.isNightcore" @update:model-value="onNightcoreToggle" />
-      </AppSettingsItem>
-
-      <AppSettingsItem
-        :title="$t('settings.audio.speed.title')"
-        :description="$t('settings.audio.speed.description')">
-        <div class="speed-controls">
-          <span class="speed-value">{{ playerStore.playbackSpeed.toFixed(2) }}x</span>
-          <input
-            type="range"
-            min="0.5"
-            max="2.0"
-            step="0.05"
-            :value="playerStore.playbackSpeed"
-            class="speed-slider"
-            :style="{
-              '--speed-progress': `${Math.max(
-                0,
-                Math.min(100, ((playerStore.playbackSpeed - 0.5) / 1.5) * 100)
-              )}%`
-            }"
-            :aria-label="$t('settings.audio.speed.title')"
-            @input="onSpeedSliderChange" />
-          <div class="speed-reset-slot">
-            <AppButton
-              variant="secondary"
-              size="sm"
-              class="speed-reset-btn"
-              :class="{ 'speed-reset-btn--hidden': playerStore.playbackSpeed === 1.0 }"
-              @click="resetSpeed">
-              <AppIcon name="ph:arrow-counter-clockwise-bold" />
-              1.0x
-            </AppButton>
+        <div class="audio-settings__bands">
+          <div v-for="(band, index) in bands" :key="band" class="audio-settings__band">
+            <span class="audio-settings__level" aria-hidden="true">
+              {{ formatBandLevel(index) }}
+            </span>
+            <div class="audio-settings__column">
+              <div
+                class="audio-settings__fill"
+                :style="{ height: `${((getBandLevel(index) + 12) / 24) * 100}%` }" />
+              <input
+                type="range"
+                min="-12"
+                max="12"
+                step="0.5"
+                :value="getBandLevel(index)"
+                class="audio-settings__input"
+                :aria-label="`${band} Hz`"
+                :aria-valuetext="`${formatBandLevel(index)} dB`"
+                @input="setBand(index, $event)" />
+            </div>
+            <span class="audio-settings__label" aria-hidden="true">{{ band }}</span>
           </div>
         </div>
-      </AppSettingsItem>
+      </template>
+    </AppSettingsSection>
 
-      <AppSettingsItem
-        :title="$t('settings.audio.speed.preservePitch')"
-        :description="$t('settings.audio.speed.preservePitchDescription')">
-        <AppToggle
-          v-model="playerStore.preservesPitch"
-          :disabled="playerStore.playbackSpeed === 1.0" />
-      </AppSettingsItem>
-
-      <AppSettingsItem
-        :title="$t('settings.audio.reverb.title')"
-        :description="$t('settings.audio.reverb.description')">
-        <AppSelect
-          :model-value="playerStore.reverbPreset"
-          class="settings-select"
-          :options="[
-            {
-              label: $t('settings.audio.reverb.presets.none'),
-              value: 'none',
-              icon: 'ph:prohibit-bold'
-            },
-            {
-              label: $t('settings.audio.reverb.presets.room'),
-              value: 'room',
-              icon: 'ph:house-bold'
-            },
-            {
-              label: $t('settings.audio.reverb.presets.hall'),
-              value: 'hall',
-              icon: 'ph:buildings-bold'
-            },
-            {
-              label: $t('settings.audio.reverb.presets.cathedral'),
-              value: 'cathedral',
-              icon: 'ph:church-bold'
-            },
-            {
-              label: $t('settings.audio.reverb.presets.shower'),
-              value: 'shower',
-              icon: 'ph:drop-bold'
-            },
-            {
-              label: $t('settings.audio.reverb.presets.muffled'),
-              value: 'muffled',
-              icon: 'ph:door-bold'
-            }
-          ]"
-          @update:model-value="onReverbChange" />
-      </AppSettingsItem>
-
-      <AppSettingsItem
-        :title="$t('settings.audio.spatialAudio.title')"
-        :description="$t('settings.audio.spatialAudio.description')">
-        <AppToggle
-          :model-value="playerStore.isSpatialAudio"
-          @update:model-value="onSpatialToggle" />
-      </AppSettingsItem>
-
-      <AppSettingsItem
-        :title="$t('settings.audio.stereoWidener.title')"
-        :description="$t('settings.audio.stereoWidener.description')">
-        <AppToggle
-          :model-value="playerStore.isStereoWidener"
-          @update:model-value="onWidenerToggle" />
-      </AppSettingsItem>
-
+    <AppSettingsSection :title="$t('settings.audio.effects')">
       <AppSettingsItem
         :title="$t('settings.audio.bassBoost.title')"
         :description="$t('settings.audio.bassBoost.description')">
@@ -207,232 +167,232 @@ function resetSpeed() {
           :model-value="playerStore.bassBoostEnabled"
           @update:model-value="onBassBoostToggle" />
       </AppSettingsItem>
-
       <AppSettingsItem
-        :title="$t('settings.audio.eq.title')"
-        :description="$t('settings.audio.eq.description')">
-        <AppToggle v-model="playerStore.eqEnabled" />
+        :title="$t('settings.audio.stereoWidener.title')"
+        :description="$t('settings.audio.stereoWidener.description')">
+        <AppToggle
+          :model-value="playerStore.isStereoWidener"
+          @update:model-value="onWidenerToggle" />
       </AppSettingsItem>
+      <AppSettingsItem
+        :title="$t('settings.audio.spatialAudio.title')"
+        :description="$t('settings.audio.spatialAudio.description')">
+        <AppToggle
+          :model-value="playerStore.isSpatialAudio"
+          @update:model-value="onSpatialToggle" />
+      </AppSettingsItem>
+      <AppSettingsItem
+        :title="$t('settings.audio.slowedReverb.title')"
+        :description="$t('settings.audio.slowedReverb.description')">
+        <AppToggle
+          :model-value="playerStore.isSlowedReverb"
+          @update:model-value="onSlowedReverbToggle" />
+      </AppSettingsItem>
+      <AppSettingsItem
+        :title="$t('settings.audio.nightcore.title')"
+        :description="$t('settings.audio.nightcore.description')">
+        <AppToggle :model-value="playerStore.isNightcore" @update:model-value="onNightcoreToggle" />
+      </AppSettingsItem>
+      <AppSettingsItem
+        :title="$t('settings.audio.reverb.title')"
+        :description="$t('settings.audio.reverb.description')">
+        <AppSelect
+          :model-value="playerStore.reverbPreset"
+          :options="
+            reverbPresets.map((value) => ({
+              value,
+              label: $t(`settings.audio.reverb.presets.${value}`)
+            }))
+          "
+          @update:model-value="onReverbChange" />
+      </AppSettingsItem>
+    </AppSettingsSection>
 
-      <div v-if="playerStore.eqEnabled" class="eq-container">
-        <div class="eq-header">
-          <label class="eq-header__label">{{ $t('settings.audio.eq.preset') }}</label>
-          <AppSelect
-            v-model="playerStore.eqPreset"
-            class="settings-select"
-            :options="[
-              {
-                label: $t('settings.audio.eq.presets.default'),
-                value: 'default',
-                icon: 'ph:equalizer-bold'
-              },
-              { label: $t('settings.audio.eq.presets.flat'), value: 'flat', icon: 'ph:minus-bold' },
-              {
-                label: $t('settings.audio.eq.presets.dynamic'),
-                value: 'dynamic',
-                icon: 'ph:sparkle-bold'
-              },
-              {
-                label: $t('settings.audio.eq.presets.bassBoost'),
-                value: 'bassBoost',
-                icon: 'ph:speaker-hifi-bold'
-              },
-              {
-                label: $t('settings.audio.eq.presets.electronic'),
-                value: 'electronic',
-                icon: 'ph:lightning-bold'
-              },
-              {
-                label: $t('settings.audio.eq.presets.acoustic'),
-                value: 'acoustic',
-                icon: 'ph:guitar-bold'
-              },
-              {
-                label: $t('settings.audio.eq.presets.pop'),
-                value: 'pop',
-                icon: 'ph:microphone-stage-bold'
-              },
-              { label: $t('settings.audio.eq.presets.rock'), value: 'rock', icon: 'ph:fire-bold' },
-              {
-                label: $t('settings.audio.eq.presets.custom'),
-                value: 'custom',
-                icon: 'ph:sliders-horizontal-bold'
-              }
-            ]" />
+    <AppSettingsSection :title="$t('settings.audio.speed.title')">
+      <AppSettingsItem :title="$t('settings.audio.speed.label')">
+        <div class="audio-settings__speed">
+          <button
+            v-if="playerStore.playbackSpeed !== 1"
+            type="button"
+            class="audio-settings__reset"
+            @click="resetSpeed">
+            {{ $t('settings.audio.speed.reset') }}
+          </button>
+          <input
+            type="range"
+            min="0.5"
+            max="2.0"
+            step="0.05"
+            :value="playerStore.playbackSpeed"
+            class="speed-slider"
+            :style="{ '--speed-progress': `${((playerStore.playbackSpeed - 0.5) / 1.5) * 100}%` }"
+            :aria-label="$t('settings.audio.speed.label')"
+            @input="onSpeedSliderChange" />
+          <span class="audio-settings__speed-value">
+            {{ speedLabel }}
+          </span>
         </div>
-
-        <div class="eq-sliders">
-          <div v-for="(val, idx) in playerStore.eqBands" :key="idx" class="eq-slider-col">
-            <span class="eq-slider-val">{{ (val ?? 0) > 0 ? '+' : '' }}{{ val ?? 0 }}</span>
-            <input
-              v-model.number="playerStore.eqBands[idx]"
-              type="range"
-              min="-12"
-              max="12"
-              step="0.5"
-              class="eq-slider"
-              :style="{ '--val': `${(((playerStore.eqBands[idx] || 0) + 12) / 24) * 100}%` }"
-              :aria-label="`EQ Band ${bands[idx]}`"
-              @input="onSliderChange" />
-            <span class="eq-slider-label">{{ bands[idx] }}</span>
-          </div>
-        </div>
-      </div>
+      </AppSettingsItem>
+      <AppSettingsItem
+        :title="$t('settings.audio.speed.preservePitch')"
+        :description="$t('settings.audio.speed.preservePitchDescription')">
+        <AppToggle
+          v-model="playerStore.preservesPitch"
+          :disabled="playerStore.playbackSpeed === 1" />
+      </AppSettingsItem>
     </AppSettingsSection>
   </div>
 </template>
 
 <style lang="scss" scoped>
-.settings-panel {
+.audio-settings {
   display: flex;
   flex-direction: column;
-  gap: var(--space-8);
+  gap: var(--space-10);
 
-  &__title {
-    font-size: var(--text-2xl);
-    font-weight: var(--font-weight-bold);
-    color: var(--color-text-primary);
-    margin-bottom: var(--space-4);
+  &__presets {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    margin-top: var(--space-3);
   }
-}
 
-.eq-container {
-  padding: var(--space-6);
-  border-top: 1px solid var(--color-border);
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-6);
-}
-
-.eq-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-
-  &__label {
+  &__preset {
+    min-height: 44px;
+    padding: 0 var(--space-4);
+    border: 0;
+    border-radius: var(--radius-control);
+    background: var(--color-surface);
+    color: var(--color-text-primary);
+    font: inherit;
     font-size: var(--text-sm);
     font-weight: var(--font-weight-medium);
-    color: var(--color-text-primary);
+    cursor: pointer;
+
+    &:hover {
+      background: var(--color-surface-hover);
+    }
+
+    &--active,
+    &--active:hover {
+      background: var(--color-text-primary);
+      color: var(--color-bg);
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--color-text-primary);
+      outline-offset: 2px;
+    }
   }
-}
 
-.eq-sliders {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  height: 200px;
-  gap: var(--space-2);
-  padding-top: var(--space-4);
-}
+  &__bands {
+    display: grid;
+    grid-template-columns: repeat(10, minmax(0, 1fr));
+    gap: var(--space-2);
+    margin-top: var(--space-4);
+  }
 
-.eq-slider-col {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: space-between;
-  height: 100%;
-}
+  &__band {
+    display: grid;
+    gap: var(--space-2);
+    text-align: center;
+  }
 
-.eq-slider-val {
-  font-size: 11px;
-  color: var(--color-text-secondary);
-  font-variant-numeric: tabular-nums;
-}
+  &__level,
+  &__label {
+    color: var(--color-text-secondary);
+    font-size: var(--text-xs);
+    font-variant-numeric: tabular-nums;
+  }
 
-.eq-slider-label {
-  font-size: 11px;
-  color: var(--color-text-secondary);
-  font-weight: var(--font-weight-medium);
-}
+  &__column {
+    position: relative;
+    height: 210px;
+    overflow: hidden;
+    border-radius: var(--radius-md);
+    background: var(--color-surface-hover);
 
-.eq-slider {
-  writing-mode: vertical-lr;
-  direction: rtl;
-  width: 16px;
-  height: 140px;
-  cursor: pointer;
+    &:hover {
+      background: var(--color-surface-raised);
+    }
 
-  --thumb-offset-x: -5px;
-  --thumb-offset-y: 0px;
+    &:has(:focus-visible) {
+      outline: 2px solid var(--color-text-primary);
+      outline-offset: 2px;
+    }
+  }
 
-  &::-webkit-slider-runnable-track {
-    box-sizing: border-box;
-    background: linear-gradient(
-      to top,
-      var(--color-primary) var(--val, 50%),
-      var(--color-surface-hover) var(--val, 50%)
-    );
-    border-radius: var(--radius-full);
-    width: 4px;
+  &__fill {
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    min-height: 4px;
+    border-radius: inherit;
+    background: var(--color-primary);
+  }
+
+  &__input {
+    position: absolute;
+    inset: 0;
+    width: 100%;
     height: 100%;
-    border: 1px solid var(--color-border);
-  }
-
-  &::-webkit-slider-thumb {
-    box-sizing: border-box;
-    -webkit-appearance: none;
+    margin: 0;
+    opacity: 0;
     appearance: none;
-    width: 14px;
-    height: 14px;
-    border-radius: 50%;
-    background: #ffffff;
-    border: 2px solid var(--color-primary);
-    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3);
+    writing-mode: vertical-lr;
+    direction: rtl;
+    cursor: ns-resize;
+    touch-action: pan-x;
+
+    &::-webkit-slider-thumb {
+      appearance: none;
+      width: 100%;
+      height: 2px;
+    }
+
+    &::-moz-range-thumb {
+      width: 100%;
+      height: 2px;
+      border: 0;
+    }
   }
 
-  &:hover::-webkit-slider-thumb {
-    transform: scale(1.2);
+  &__speed {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    min-height: 32px;
   }
 
-  &::-moz-range-track {
-    box-sizing: border-box;
-    background: linear-gradient(
-      to top,
-      var(--color-primary) var(--val, 50%),
-      var(--color-surface-hover) var(--val, 50%)
-    );
-    border-radius: var(--radius-full);
-    width: 4px;
-    height: 100%;
-    border: 1px solid var(--color-border);
+  &__speed-value {
+    min-width: 3.25rem;
+    font-weight: var(--font-weight-medium);
+    font-variant-numeric: tabular-nums;
+    text-align: right;
   }
 
-  &::-moz-range-thumb {
-    box-sizing: border-box;
-    width: 14px;
-    height: 14px;
-    border-radius: 50%;
-    background: #ffffff;
-    border: 2px solid var(--color-primary);
-    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3);
+  &__reset {
+    min-height: 32px;
+    padding: 0 var(--space-3);
+    border: 0;
+    border-radius: var(--radius-control);
+    background: var(--color-surface-hover);
+    color: var(--color-text-primary);
+    font: inherit;
+    font-size: var(--text-sm);
+    cursor: pointer;
+
+    &:hover {
+      background: var(--color-surface-raised);
+    }
   }
-
-  &:hover::-moz-range-thumb {
-    transform: scale(1.2);
-  }
-}
-
-.speed-controls {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  min-height: 36px;
-}
-
-.speed-value {
-  font-size: var(--text-sm);
-  font-weight: var(--font-weight-bold);
-  color: var(--color-primary);
-  width: 44px;
-  flex-shrink: 0;
-  font-variant-numeric: tabular-nums;
 }
 
 .speed-slider {
   -webkit-appearance: none;
   appearance: none;
   width: 150px;
-  flex-shrink: 0;
   height: 6px;
   border-radius: var(--radius-full);
   background: transparent;
@@ -461,7 +421,7 @@ function resetSpeed() {
     background: #ffffff;
     border: 2px solid var(--color-primary);
     box-shadow: 0 1px 4px rgba(0, 0, 0, 0.4);
-    margin-top: -5px !important;
+    margin-top: -5px;
     transition: transform var(--transition-fast, 0.2s);
   }
 
@@ -494,34 +454,5 @@ function resetSpeed() {
   &:hover::-moz-range-thumb {
     transform: scale(1.2);
   }
-}
-
-.speed-reset-slot {
-  width: 68px;
-  display: flex;
-  justify-content: flex-end;
-  flex-shrink: 0;
-}
-
-.speed-reset-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  padding: var(--space-1) var(--space-2);
-  font-size: var(--text-xs);
-  font-weight: var(--font-weight-medium);
-  border-radius: var(--radius-sm);
-  white-space: nowrap;
-  transition: opacity var(--transition-fast, 0.2s);
-
-  &--hidden {
-    opacity: 0;
-    pointer-events: none;
-    visibility: hidden;
-  }
-}
-
-.settings-select {
-  min-width: 190px;
 }
 </style>

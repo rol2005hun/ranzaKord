@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue';
 
-import { isTauriApp } from '@/utils/tauri';
+import { finishSplash, isTauriDesktopApp } from '@/utils/tauri';
 
 const { htmlAttributes, cssVariables, activeDecor, initialize } = useTheme();
 
@@ -13,8 +13,10 @@ const htmlInlineStyle = computed(() =>
 
 const { locale } = useI18n({ useScope: 'global' });
 const { showUpdateModal } = useAppUpdate();
+const { isOpen: isAppOfferOpen } = useAppOffer();
 const layoutStore = useLayoutStore();
 const playerStore = usePlayerStore();
+const authStore = useAuthStore();
 
 useGlobalShortcuts();
 useAdaptiveTheme();
@@ -29,6 +31,13 @@ onMounted(() => {
 const isTauriDesktop = ref(false);
 
 watch(
+  () => authStore.isAuthenticated,
+  (isSignedIn) => {
+    if (!isSignedIn) layoutStore.isMinimalistView = false;
+  }
+);
+
+watch(
   () => playerStore.isAudioReactiveLyrics,
   (enabled) => {
     if (import.meta.client) {
@@ -41,6 +50,7 @@ watch(
 useHead(() => ({
   htmlAttrs: {
     ...htmlAttributes.value,
+    'data-player': layoutStore.isPlayerFloating ? 'floating' : undefined,
     style: htmlInlineStyle.value,
     lang: locale.value,
     class: isTauriDesktop.value ? 'is-tauri' : undefined
@@ -51,23 +61,16 @@ useHead(() => ({
 }));
 
 onMounted(async () => {
-  if (isTauriApp() && !/android|ios|iphone|ipad/i.test(navigator.userAgent)) {
-    isTauriDesktop.value = true;
-    try {
-      const { getCurrentWindow } = await import('@tauri-apps/api/window');
-      await getCurrentWindow().show();
-    } catch (err) {
-      console.error('Failed to initialize Tauri window:', err);
-    }
-  }
+  if (!isTauriDesktopApp()) return;
+  isTauriDesktop.value = true;
+  await finishSplash();
+  await layoutStore.releaseMiniWindow();
 });
 </script>
 
 <template>
   <div :class="{ 'is-tauri': isTauriDesktop }">
-    <ClientOnly>
-      <AppTitlebar v-if="isTauriDesktop && !layoutStore.isMiniPlayer" />
-    </ClientOnly>
+    <AppTitlebar v-if="!layoutStore.isMiniPlayer" />
     <NuxtRouteAnnouncer />
     <div v-show="!layoutStore.isMiniPlayer">
       <NuxtLayout>
@@ -79,7 +82,7 @@ onMounted(async () => {
       <AppGlobalTooltip />
       <AppUpdateModal v-model="showUpdateModal" />
       <AppWebUpdateToast />
-      <SettingsModal />
+      <AppDownloadModal v-model="isAppOfferOpen" is-offer />
       <AppSnowEffect v-if="activeDecor === 'christmas'" />
     </ClientOnly>
 
@@ -106,5 +109,11 @@ onMounted(async () => {
   color: var(--color-text-secondary);
   pointer-events: none;
   font-family: monospace;
+}
+
+@media (max-width: 768px) {
+  .app-version-overlay {
+    display: none;
+  }
 }
 </style>

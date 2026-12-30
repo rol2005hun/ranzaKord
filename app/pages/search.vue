@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { SEARCH_MOODS } from '@/features/search/constants/moods';
+
 import type { SearchResultType, SearchResult } from '@/features/search/types/search.types';
 
 definePageMeta({
@@ -9,6 +11,8 @@ const route = useRoute();
 const router = useRouter();
 const { t } = useI18n();
 const { search, query, results, categorizedResults, searchType, isLoading, error } = useSearch();
+const searchStore = useSearchStore();
+const routeQuery = computed(() => (typeof route.query.q === 'string' ? route.query.q : ''));
 
 useHead({
   title: () =>
@@ -18,6 +22,26 @@ useHead({
 const currentTab = ref<'all' | SearchResultType>(
   (route.query.type as 'all' | SearchResultType) || 'all'
 );
+
+const { start: scheduleRemember, isPending: isRememberPending } = useTimeoutFn(
+  () => searchStore.rememberSearch(query.value),
+  2000,
+  { immediate: false }
+);
+
+onBeforeUnmount(() => {
+  if (isRememberPending.value) searchStore.rememberSearch(query.value);
+});
+
+function runSearch(text: string): void {
+  search(text, currentTab.value, true);
+  router.replace({ query: { ...route.query, q: text } });
+}
+
+function runRecentSearch(text: string): void {
+  runSearch(text);
+  searchStore.rememberSearch(text);
+}
 
 watch(currentTab, (newTab) => {
   router.replace({
@@ -32,14 +56,11 @@ watch(currentTab, (newTab) => {
   }
 });
 
-watch(
-  () => route.query.q,
-  (newQ) => {
-    if (newQ && typeof newQ === 'string' && newQ !== query.value) {
-      search(newQ, currentTab.value, true);
-    }
-  }
-);
+watch(routeQuery, (text) => {
+  if (text === query.value) return;
+  search(text, currentTab.value);
+  scheduleRemember();
+});
 
 watch(
   () => route.query.type,
@@ -66,8 +87,10 @@ watch(
 );
 
 onMounted(() => {
-  const q = route.query.q as string;
-  if (q && (q !== query.value || isLoading.value)) {
+  const q = routeQuery.value;
+  if (!q && query.value) {
+    search('', currentTab.value, true);
+  } else if (q && (q !== query.value || isLoading.value)) {
     nextTick(() => {
       search(q, currentTab.value, true);
     });
@@ -77,6 +100,7 @@ onMounted(() => {
 const { playQueue, togglePlay, currentTrack } = usePlayer();
 
 function onPlay(track: SearchResult) {
+  searchStore.rememberSearch(query.value);
   if (track.type === 'profile') {
     router.push(`/user/${track.id}`);
     return;
@@ -132,10 +156,7 @@ function onPlay(track: SearchResult) {
 <template>
   <div class="search-page">
     <div class="search-page__header">
-      <h1 class="search-page__title">
-        <span v-if="query">{{ $t('search.page.titleWithQuery', { query }) }}</span>
-        <span v-else>{{ $t('search.page.title') }}</span>
-      </h1>
+      <h1 class="search-page__title">{{ $t('search.page.title') }}</h1>
       <SearchCategoryTabs v-if="query" v-model="currentTab" />
     </div>
 
@@ -169,12 +190,7 @@ function onPlay(track: SearchResult) {
         </div>
       </div>
       <div v-else class="search-page__results">
-        <div
-          :class="
-            searchType === 'song'
-              ? 'search-page__list'
-              : 'search-page__grid search-page__grid--large'
-          ">
+        <div :class="searchType === 'song' ? 'search-page__list' : 'search-page__grid'">
           <template v-if="searchType === 'song'">
             <div
               v-for="i in 8"
@@ -199,9 +215,44 @@ function onPlay(track: SearchResult) {
       </div>
     </div>
 
-    <div v-else-if="!query" class="search-page__empty">
-      <AppIcon name="ph:magnifying-glass" class="search-page__empty-icon" />
-      <p>{{ $t('search.page.emptyPrompt') }}</p>
+    <div v-else-if="!query" class="search-page__browse">
+      <section v-if="searchStore.recentSearches.length > 0">
+        <div class="search-page__section-head">
+          <h2 class="search-page__section-title">{{ $t('search.recentSearches') }}</h2>
+          <button
+            type="button"
+            class="search-page__clear"
+            @click="searchStore.clearRecentSearches()">
+            {{ $t('search.page.clearRecent') }}
+          </button>
+        </div>
+        <div class="search-page__chips">
+          <button
+            v-for="item in searchStore.recentSearches"
+            :key="item"
+            type="button"
+            class="search-page__chip"
+            @click="runRecentSearch(item)">
+            {{ item }}
+          </button>
+        </div>
+      </section>
+
+      <section>
+        <h2 class="search-page__section-title">{{ $t('search.page.moodsTitle') }}</h2>
+        <div class="search-page__moods">
+          <button
+            v-for="mood in SEARCH_MOODS"
+            :key="mood.id"
+            type="button"
+            class="search-page__mood"
+            :style="{ backgroundColor: mood.color }"
+            @click="runSearch($t(`search.moods.${mood.id}.query`))">
+            {{ $t(`search.moods.${mood.id}.name`) }}
+            <img :src="`/moods/${mood.id}.svg`" alt="" class="search-page__mood-art" />
+          </button>
+        </div>
+      </section>
     </div>
 
     <div v-else-if="error" class="search-page__empty">
@@ -239,6 +290,7 @@ function onPlay(track: SearchResult) {
             v-for="artist in categorizedResults.artists.slice(0, 5)"
             :key="artist.id"
             :result="artist"
+            variant="cover"
             @play="onPlay" />
         </div>
       </div>
@@ -252,6 +304,7 @@ function onPlay(track: SearchResult) {
             v-for="album in categorizedResults.albums.slice(0, 5)"
             :key="album.id"
             :result="album"
+            variant="cover"
             @play="onPlay" />
         </div>
       </div>
@@ -265,6 +318,7 @@ function onPlay(track: SearchResult) {
             v-for="profile in categorizedResults.profiles.slice(0, 5)"
             :key="profile.id"
             :result="profile"
+            variant="cover"
             @play="onPlay" />
         </div>
       </div>
@@ -285,9 +339,7 @@ function onPlay(track: SearchResult) {
     <div v-else-if="searchType !== 'all'" class="search-page__results">
       <div
         v-if="results.length > 0"
-        :class="
-          searchType === 'song' ? 'search-page__list' : 'search-page__grid search-page__grid--large'
-        ">
+        :class="searchType === 'song' ? 'search-page__list' : 'search-page__grid'">
         <template v-if="searchType === 'song'">
           <SearchListItem
             v-for="item in results"
@@ -296,7 +348,12 @@ function onPlay(track: SearchResult) {
             @click="onPlay(item)" />
         </template>
         <template v-else>
-          <TopResultCard v-for="item in results" :key="item.id" :result="item" @play="onPlay" />
+          <TopResultCard
+            v-for="item in results"
+            :key="item.id"
+            :result="item"
+            variant="cover"
+            @play="onPlay" />
         </template>
       </div>
       <div v-else class="search-page__empty">
@@ -308,7 +365,7 @@ function onPlay(track: SearchResult) {
 
 <style lang="scss" scoped>
 .search-page {
-  padding: var(--space-8);
+  padding: var(--page-padding);
   min-width: 0;
   overflow-x: hidden;
 
@@ -317,16 +374,100 @@ function onPlay(track: SearchResult) {
   }
 
   &__title {
-    font-size: var(--text-3xl);
+    font-size: var(--text-page);
+    line-height: 1.1;
     font-weight: var(--font-weight-heading);
     color: var(--color-text-primary);
-    letter-spacing: -0.02em;
-    margin-bottom: var(--space-6);
+    letter-spacing: var(--heading-spacing);
+    margin-bottom: var(--space-5);
+  }
+
+  &__browse {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-8);
+  }
+
+  &__section-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--space-4);
+  }
+
+  &__clear {
+    min-height: 32px;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--color-text-secondary);
+    font: inherit;
+    font-size: var(--text-sm);
+    cursor: pointer;
+
+    &:hover {
+      color: var(--color-text-primary);
+    }
+  }
+
+  &__chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+  }
+
+  &__chip {
+    min-height: 44px;
+    padding: 0 var(--space-5);
+    border: 0;
+    border-radius: var(--radius-control);
+    background: var(--color-surface);
+    color: var(--color-text-primary);
+    font: inherit;
+    font-weight: var(--font-weight-medium);
+    cursor: pointer;
+
+    &:hover {
+      background: var(--color-surface-hover);
+    }
+  }
+
+  &__moods {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: var(--space-4);
+  }
+
+  &__mood {
+    position: relative;
+    display: flex;
+    align-items: flex-start;
+    height: 132px;
+    overflow: hidden;
+    padding: var(--space-4);
+    border: 0;
+    border-radius: var(--radius-md);
+    color: #ffffff;
+    font: inherit;
+    font-size: var(--text-lg);
+    font-weight: var(--font-weight-semibold);
+    text-align: left;
+    cursor: pointer;
+  }
+
+  &__mood-art {
+    position: absolute;
+    right: -14px;
+    bottom: -14px;
+    width: 84px;
+    height: 84px;
+    border-radius: var(--radius-md);
+    transform: rotate(14deg);
   }
 
   &__section-title {
-    font-size: var(--text-xl);
-    font-weight: var(--font-weight-bold);
+    font-size: var(--text-section);
+    font-weight: var(--font-weight-heading);
     margin-bottom: var(--space-4);
     color: var(--color-text-primary);
   }
@@ -336,10 +477,10 @@ function onPlay(track: SearchResult) {
   }
 
   &__top-section {
-    display: grid;
-    grid-template-columns: minmax(0, 400px) minmax(0, 1fr);
-    gap: var(--space-6);
-    margin-bottom: var(--space-10);
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-8);
+    margin-bottom: var(--space-8);
 
     > * {
       min-width: 0;
@@ -360,12 +501,8 @@ function onPlay(track: SearchResult) {
 
   &__grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
-    gap: var(--space-4);
-
-    &--large {
-      grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
-    }
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    gap: var(--space-6) var(--card-gap);
   }
 
   &__empty {
@@ -391,18 +528,11 @@ function onPlay(track: SearchResult) {
   opacity: 1 !important;
 }
 
-@media (max-width: 1024px) {
-  .search-page__top-section {
-    grid-template-columns: 1fr;
-  }
-}
-
-@media (max-width: 768px) {
+@container page (max-width: 700px) {
   .search-page {
-    padding: var(--space-4);
-
-    &__title {
-      font-size: var(--text-2xl);
+    &__moods,
+    &__grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
     }
   }
 }

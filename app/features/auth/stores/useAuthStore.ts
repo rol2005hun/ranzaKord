@@ -1,3 +1,5 @@
+import { resolveUserRank } from '#shared/utils/rank';
+
 import type { OAuthUser } from '../types/auth.types';
 
 const CACHED_USER_KEY = 'ranzakord_cached_user';
@@ -7,6 +9,7 @@ export const useAuthStore = defineStore('auth', () => {
 
   const isAuthenticated = computed(() => !!user.value);
   const currentUser = computed(() => user.value);
+  const rank = computed(() => resolveUserRank(user.value?.roles));
   const isDeveloper = computed(() => {
     const roles = user.value?.roles || [];
     return roles.some((r) =>
@@ -69,6 +72,7 @@ export const useAuthStore = defineStore('auth', () => {
     isAuthenticated,
     currentUser,
     isDeveloper,
+    rank,
     setUser,
     restoreCachedUser,
     clearSession,

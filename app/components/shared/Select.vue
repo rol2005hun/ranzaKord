@@ -28,6 +28,8 @@ const emit = defineEmits<{
   'update:modelValue': [value: string | number];
 }>();
 
+const settingsItemTitleId = inject<string | undefined>('settingsItemTitleId', undefined);
+const valueId = useId();
 const isOpen = ref(false);
 const selectRef = ref<HTMLElement | null>(null);
 
@@ -70,12 +72,15 @@ onBeforeUnmount(() => {
         'select-container--open': isOpen
       }"
       :aria-disabled="props.disabled"
+      :aria-labelledby="settingsItemTitleId ? `${settingsItemTitleId} ${valueId}` : undefined"
+      :aria-expanded="isOpen"
+      aria-haspopup="listbox"
       role="button"
       tabindex="0"
       @click="toggleDropdown"
       @keydown.enter.prevent="toggleDropdown"
       @keydown.space.prevent="toggleDropdown">
-      <div class="select-trigger">
+      <div :id="valueId" class="select-trigger">
         <template v-if="selectedOption">
           <AppIcon v-if="selectedOption.icon" :name="selectedOption.icon" class="select-icon" />
           <span class="select-label">{{ selectedOption.label }}</span>

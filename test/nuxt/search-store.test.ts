@@ -58,6 +58,15 @@ describe('useSearchStore', () => {
     expect(store.error).toBe('Error occurred');
   });
 
+  it('replaces an unfinished recent search with the longer one', () => {
+    const store = useSearchStore();
+    store.clearRecentSearches();
+    store.rememberSearch('republic');
+    store.rememberSearch('des');
+    store.rememberSearch('Despacito');
+    expect(store.recentSearches).toEqual(['Despacito', 'republic']);
+  });
+
   it('clearResults resets state', () => {
     const store = useSearchStore();
     store.setResults([

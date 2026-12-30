@@ -35,6 +35,14 @@ export interface UserProfileMin {
   picture: string;
 }
 
+export interface PlaylistCollaborator extends UserProfileMin {
+  addedCount?: number;
+}
+
+export interface UserSearchResult extends UserProfileMin {
+  isFollowed?: boolean;
+}
+
 export interface PlaylistTrack {
   videoId: string;
   title: string;
@@ -52,7 +60,8 @@ export interface PlaylistDetail extends PlaylistSummary {
   tracks: PlaylistTrack[];
   isPublic?: boolean;
   ownerId?: string;
-  collaborators?: UserProfileMin[];
+  owner?: UserProfileMin;
+  collaborators?: PlaylistCollaborator[];
 }
 
 export interface PlaylistDetailQuery {
@@ -129,4 +138,27 @@ export interface UseVirtualPlaylistReturn {
   scrollTop: Ref<number>;
   visibleCount: Ref<number>;
   overscan: number;
+}
+
+export type ImportListId = 'success' | 'already' | 'skipped' | 'failed';
+
+export type ImportDuplicateKind = 'skipped' | 'alreadyExists';
+
+export interface ImportListItem {
+  title: string;
+  artist: string;
+  thumbnailUrl?: string;
+  duplicate?: SkippedTrackEntry;
+}
+
+export interface ImportList {
+  id: ImportListId;
+  icon: string;
+  label: string;
+  items: ImportListItem[];
+}
+
+export interface ImportDuplicateDetail {
+  entry: SkippedTrackEntry;
+  kind: ImportDuplicateKind;
 }

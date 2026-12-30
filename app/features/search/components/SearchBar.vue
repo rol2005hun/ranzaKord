@@ -12,6 +12,7 @@ withDefaults(defineProps<Props>(), {
 
 const route = useRoute();
 const router = useRouter();
+const searchStore = useSearchStore();
 
 const localQuery = ref((route.query.q as string) || '');
 const isDropdownOpen = ref(false);
@@ -29,14 +30,19 @@ onBeforeUnmount(() => {
   if (blurTimer) clearTimeout(blurTimer);
 });
 
+const isFocused = ref(false);
+const isSearchPage = computed(() => route.path === '/search');
+
 watch(
   () => route.query.q,
-  (newQ) => {
-    if (newQ && typeof newQ === 'string' && !isDropdownOpen.value) {
-      localQuery.value = newQ;
-    }
+  (newQuery) => {
+    if (!isFocused.value) localQuery.value = typeof newQuery === 'string' ? newQuery : '';
   }
 );
+
+function syncSearchPage(text: string): void {
+  void router.replace({ path: '/search', query: { ...route.query, q: text.trim() || undefined } });
+}
 
 function onQueryUpdate(text: string): void {
   localQuery.value = text;
@@ -45,6 +51,12 @@ function onQueryUpdate(text: string): void {
   if (debounceTimer) {
     clearTimeout(debounceTimer);
     debounceTimer = null;
+  }
+
+  if (isSearchPage.value) {
+    isDropdownOpen.value = false;
+    syncSearchPage(text);
+    return;
   }
 
   if (text.trim().length === 0) {
@@ -97,16 +109,18 @@ function onQueryUpdate(text: string): void {
 }
 
 function onFocus(): void {
+  isFocused.value = true;
   if (blurTimer) {
     clearTimeout(blurTimer);
     blurTimer = null;
   }
-  if (localQuery.value.trim().length > 0) {
+  if (!isSearchPage.value && dropdownItems.value.length > 0 && localQuery.value.trim()) {
     isDropdownOpen.value = true;
   }
 }
 
 function onBlur(): void {
+  isFocused.value = false;
   if (blurTimer) clearTimeout(blurTimer);
   blurTimer = setTimeout(() => {
     isDropdownOpen.value = false;
@@ -118,16 +132,22 @@ function onKeyDown(event: KeyboardEvent): void {
   if (event.key === 'Enter') {
     const text = localQuery.value.trim();
     if (text) {
+      searchStore.rememberSearch(text);
       dropdownRequestId++;
       if (debounceTimer) clearTimeout(debounceTimer);
       isDropdownOpen.value = false;
       searchInputRef.value?.blur();
-      router.push({ path: '/search', query: { q: text } });
+      if (!isSearchPage.value) void router.push({ path: '/search', query: { q: text } });
     }
   } else if (event.key === 'Escape') {
     isDropdownOpen.value = false;
     searchInputRef.value?.blur();
   }
+}
+
+function onResultClick(): void {
+  searchStore.rememberSearch(localQuery.value);
+  isDropdownOpen.value = false;
 }
 
 function onClear(): void {
@@ -147,8 +167,8 @@ function onClear(): void {
     class="search-bar"
     :model-value="localQuery"
     :disabled="disabled"
-    :placeholder="disabled ? $t('core.offline.disabled') : $t('search.placeholder')"
-    :aria-label="disabled ? $t('core.offline.disabled') : $t('search.placeholder')"
+    :placeholder="disabled ? $t('core.offline.disabled') : $t('search.page.placeholder')"
+    :aria-label="disabled ? $t('core.offline.disabled') : $t('search.page.placeholder')"
     @update:model-value="onQueryUpdate"
     @focus="onFocus"
     @blur="onBlur"
@@ -182,7 +202,7 @@ function onClear(): void {
           v-for="track in dropdownItems"
           :key="track.id"
           :track="track"
-          @click="isDropdownOpen = false" />
+          @click="onResultClick" />
       </div>
     </div>
   </AppSearchInput>
@@ -190,8 +210,7 @@ function onClear(): void {
 
 <style scoped lang="scss">
 .search-bar {
-  max-width: 600px;
-  z-index: 101;
+  max-width: 560px;
 
   &__dropdown {
     position: absolute;

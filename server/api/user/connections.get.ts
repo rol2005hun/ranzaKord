@@ -1,3 +1,5 @@
+import { resolveUserRank } from '#shared/utils/rank';
+
 import { UserModel } from '../../models/User';
 import { useAppSession } from '../../utils/session';
 
@@ -34,8 +36,13 @@ export default defineEventHandler(async (event) => {
   }
 
   const connections = await UserModel.find({ sub: { $in: subs } })
-    .select('sub name picture isPublicProfile')
+    .select('sub name picture roles isPublicProfile')
     .lean();
+
+  const viewer = viewerSub
+    ? await UserModel.findOne({ sub: viewerSub }).select('following').lean()
+    : null;
+  const followedSubs = new Set(viewer?.following ?? []);
 
   const publicUsers = [];
   let anonymousCount = 0;
@@ -45,7 +52,9 @@ export default defineEventHandler(async (event) => {
       publicUsers.push({
         sub: conn.sub,
         name: conn.name,
-        picture: conn.picture
+        picture: conn.picture,
+        rank: resolveUserRank(conn.roles),
+        isFollowed: followedSubs.has(conn.sub)
       });
     } else {
       anonymousCount++;

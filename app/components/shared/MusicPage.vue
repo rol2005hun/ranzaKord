@@ -159,6 +159,7 @@ onMounted(() => {
               <NuxtImg
                 v-if="imageUrl && !hasImageError"
                 :src="imageUrl"
+                v-skeleton
                 :alt="props.title || 'Cover'"
                 width="240"
                 height="240"
@@ -175,7 +176,10 @@ onMounted(() => {
             </div>
             <div class="music-page__info">
               <div v-if="badge" class="music-page__badge">{{ badge }}</div>
-              <h1 class="music-page__title" data-allow-mismatch>{{ props.title }}</h1>
+              <h1 class="music-page__title" data-allow-mismatch>
+                {{ props.title }}
+                <slot name="title-badge" />
+              </h1>
               <div v-if="$slots.meta" class="music-page__meta">
                 <slot name="meta" />
               </div>
@@ -195,9 +199,10 @@ onMounted(() => {
                 :disabled="disablePlayButton"
                 :aria-label="$t('player.play')"
                 @click="emit('play-all')">
-                <AppSpinner v-if="isListLoading" size="md" />
+                <AppSpinner v-if="isListLoading" size="sm" />
                 <AppIcon v-else-if="isMounted && isListPlaying" name="ph:pause-fill" />
                 <AppIcon v-else name="ph:play-fill" />
+                {{ $t(isMounted && isListPlaying ? 'player.pause' : 'player.play') }}
               </button>
               <slot name="actions" />
             </div>
@@ -256,10 +261,22 @@ onMounted(() => {
     margin: var(--space-6);
     padding: var(--hero-padding);
 
+    @container (max-width: 1000px) {
+      grid-template-areas:
+        'cover info'
+        'cover actions'
+        'cover search';
+      grid-template-columns: auto minmax(0, 1fr);
+      grid-template-rows: 1fr auto auto;
+      row-gap: var(--space-4);
+    }
+
     @container (max-width: 768px) {
       grid-template-areas:
         'cover info info'
         'actions actions search';
+      grid-template-columns: auto auto minmax(0, 1fr);
+      grid-template-rows: 1fr auto;
       column-gap: var(--space-4);
       row-gap: var(--space-4);
       align-items: center;
@@ -282,8 +299,8 @@ onMounted(() => {
     }
 
     @container (max-width: 768px) {
-      width: 112px;
-      height: 112px;
+      width: 148px;
+      height: 148px;
     }
   }
 
@@ -341,11 +358,13 @@ onMounted(() => {
 
   &__header {
     position: relative;
-    padding: var(--space-6);
+    padding: var(--page-padding);
+    padding-bottom: var(--space-6);
     flex-shrink: 0;
 
     @container (max-width: 768px) {
-      padding: var(--space-4);
+      padding: var(--page-padding);
+      padding-bottom: var(--space-4);
     }
 
     &-content {
@@ -363,17 +382,31 @@ onMounted(() => {
       background: var(--hero-background);
       color: var(--hero-foreground);
 
-      @container (max-width: 768px) {
+      @container (max-width: 1000px) {
         grid-template-areas:
-          'cover info info'
-          'actions actions search';
-        column-gap: var(--space-4);
+          'cover info'
+          'cover actions'
+          'cover search';
+        grid-template-columns: auto minmax(0, 1fr);
+        grid-template-rows: 1fr auto auto;
         row-gap: var(--space-4);
-        align-items: center;
       }
 
       @container (max-width: 768px) {
-        padding: min(var(--hero-padding), var(--space-4));
+        grid-template-areas:
+          'cover info'
+          'actions actions'
+          'search search';
+        grid-template-columns: auto minmax(0, 1fr);
+        grid-template-rows: auto;
+        column-gap: var(--space-5);
+        row-gap: var(--space-4);
+        align-items: center;
+        padding: min(var(--hero-padding), var(--space-5));
+      }
+
+      @container (max-width: 480px) {
+        column-gap: var(--space-4);
       }
     }
   }
@@ -388,6 +421,13 @@ onMounted(() => {
     position: relative;
     padding-bottom: var(--space-3);
     --tracklist-sticky-top: 64px;
+
+    &::before {
+      content: '';
+      display: block;
+      flex-shrink: 0;
+      height: var(--space-3);
+    }
 
     @container (max-width: 768px) {
       padding: 0 0 var(--space-3);
@@ -487,9 +527,14 @@ onMounted(() => {
     }
 
     @container (max-width: 768px) {
-      width: 112px;
-      height: 112px;
+      width: 148px;
+      height: 148px;
       font-size: 2.5rem;
+    }
+
+    @container (max-width: 480px) {
+      width: 116px;
+      height: 116px;
     }
 
     img {
@@ -541,7 +586,11 @@ onMounted(() => {
     padding-bottom: 0.06em;
 
     @container (max-width: 768px) {
-      font-size: 1.625rem;
+      font-size: 2.25rem;
+    }
+
+    @container (max-width: 480px) {
+      font-size: 1.75rem;
     }
   }
 
@@ -573,27 +622,32 @@ onMounted(() => {
     align-items: center;
     align-self: center;
     min-width: 0;
+
+    @container (max-width: 1000px) {
+      justify-content: flex-start;
+    }
   }
 
   &__actions {
     grid-area: actions;
     display: flex;
     align-items: center;
-    gap: var(--space-3);
+    gap: var(--space-2);
     flex-wrap: wrap;
 
     :deep([class*='__action-btn']),
     :deep([class*='download-btn']) {
       --color-text-primary: var(--hero-foreground);
-      --color-text-secondary: var(--hero-muted);
+      --color-text-secondary: var(--hero-foreground);
       --color-surface-hover: color-mix(in srgb, var(--hero-foreground) 14%, transparent);
     }
   }
 
   &__play-btn {
-    width: 56px;
-    height: 56px;
-    border-radius: var(--radius-play);
+    gap: var(--space-3);
+    height: 46px;
+    padding: 0 var(--space-6);
+    border-radius: var(--radius-control);
     background-color: var(--hero-button);
     color: var(--hero-button-foreground);
     --spinner-color: currentColor;
@@ -601,7 +655,8 @@ onMounted(() => {
     display: flex;
     align-items: center;
     justify-content: center;
-    font-size: 1.625rem;
+    font: inherit;
+    font-weight: var(--font-weight-semibold);
     cursor: pointer;
     transition: all var(--transition-fast);
     flex-shrink: 0;
@@ -613,24 +668,20 @@ onMounted(() => {
     &--small {
       width: 44px;
       height: 44px;
+      padding: 0;
+      border-radius: var(--radius-play);
       font-size: 1.375rem;
       background-color: var(--color-primary);
       color: var(--color-primary-foreground);
     }
 
     &:hover:not(:disabled) {
-      transform: scale(1.05);
+      opacity: 0.88;
     }
 
     &:disabled {
       opacity: 0.4;
       cursor: not-allowed;
-    }
-
-    @container (max-width: 768px) {
-      width: 48px;
-      height: 48px;
-      font-size: 1.375rem;
     }
   }
 

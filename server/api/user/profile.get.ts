@@ -1,3 +1,5 @@
+import { resolveUserRank } from '#shared/utils/rank';
+
 import { UserModel } from '../../models/User';
 import { PlaylistModel } from '../../models/Playlist';
 import { useAppSession } from '../../utils/session';
@@ -25,6 +27,7 @@ export default defineEventHandler(async (event) => {
     sub: user.sub,
     name: user.name,
     picture: user.picture,
+    rank: resolveUserRank(user.roles),
     isPublicProfile: isPublic,
     followersCount: user.followers?.length || 0,
     followingCount: user.following?.length || 0,

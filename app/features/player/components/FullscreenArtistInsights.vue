@@ -1,7 +1,5 @@
 <script setup lang="ts">
-import { openUrl } from '@tauri-apps/plugin-opener';
-
-import { isTauriApp } from '@/utils/tauri';
+import { isTauriApp, openExternalUrl } from '@/utils/tauri';
 
 import type {
   ArtistInsight,
@@ -111,7 +109,7 @@ function playTopTrack(songs: SearchResult[], index: number): void {
 
 async function openExternal(url: string): Promise<void> {
   if (isTauriApp()) {
-    await openUrl(url).catch(() => {});
+    await openExternalUrl(url).catch(() => {});
     return;
   }
   if (typeof window !== 'undefined') {

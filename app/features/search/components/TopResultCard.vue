@@ -3,8 +3,9 @@ import type { SearchResult, SearchResultArtist } from '@/features/search/types/s
 
 interface Props {
   result: SearchResult;
+  variant?: 'row' | 'cover';
 }
-const props = defineProps<Props>();
+const props = withDefaults(defineProps<Props>(), { variant: 'row' });
 
 const isArtist = computed(() => props.result.type === 'artist');
 const routeTo = computed(() => {
@@ -67,7 +68,7 @@ function primeNavigation(): void {
 </script>
 
 <template>
-  <div class="top-result-card">
+  <div class="top-result-card" :class="`top-result-card--${props.variant}`">
     <NuxtLink v-if="routeTo" :to="routeTo" class="top-result-card__inner" @click="primeNavigation">
       <div
         class="top-result-card__image-container"
@@ -77,10 +78,11 @@ function primeNavigation(): void {
         }">
         <NuxtImg
           v-if="props.result.thumbnailUrl"
+          v-skeleton
           :src="props.result.thumbnailUrl"
           :alt="props.result.title"
-          width="92"
-          height="92"
+          width="226"
+          height="226"
           format="webp"
           loading="eager"
           fetchpriority="high"
@@ -113,6 +115,7 @@ function primeNavigation(): void {
             </span>
           </ClientOnly>
           {{ props.result.title }}
+          <AppRankBadge :rank="props.result.rank" />
         </h2>
         <div class="top-result-card__meta">
           <span v-if="props.result.type !== 'artist'" class="top-result-card__artist">
@@ -164,10 +167,11 @@ function primeNavigation(): void {
         }">
         <NuxtImg
           v-if="props.result.thumbnailUrl"
+          v-skeleton
           :src="props.result.thumbnailUrl"
           :alt="props.result.title"
-          width="92"
-          height="92"
+          width="226"
+          height="226"
           format="webp"
           loading="eager"
           fetchpriority="high"
@@ -200,6 +204,7 @@ function primeNavigation(): void {
             </span>
           </ClientOnly>
           {{ props.result.title }}
+          <AppRankBadge :rank="props.result.rank" />
         </h2>
         <div class="top-result-card__meta">
           <span v-if="props.result.type !== 'artist'" class="top-result-card__artist">
@@ -253,16 +258,10 @@ function primeNavigation(): void {
 
 <style scoped lang="scss">
 .top-result-card {
-  background-color: var(--color-surface);
-  border-radius: var(--radius-md);
-  transition: background-color var(--transition-fast);
-  padding: var(--space-4);
   position: relative;
-  overflow: hidden;
+  min-width: 0;
 
   &:hover {
-    background-color: var(--color-surface-hover);
-
     .top-result-card__play-btn {
       opacity: 1;
       transform: translateY(0);
@@ -271,8 +270,8 @@ function primeNavigation(): void {
 
   &__inner {
     display: flex;
-    flex-direction: column;
-    gap: var(--space-4);
+    align-items: center;
+    gap: var(--space-5);
     text-decoration: none;
     color: inherit;
     height: 100%;
@@ -283,9 +282,10 @@ function primeNavigation(): void {
   }
 
   &__image-container {
-    width: 92px;
-    height: 92px;
-    border-radius: var(--radius-sm);
+    flex-shrink: 0;
+    width: 112px;
+    height: 112px;
+    border-radius: var(--radius-md);
     overflow: hidden;
     background-color: var(--color-surface-raised);
     display: flex;
@@ -293,7 +293,6 @@ function primeNavigation(): void {
     justify-content: center;
     font-size: 2rem;
     color: var(--color-text-secondary);
-    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
 
     &--artist {
       border-radius: 50%;
@@ -313,13 +312,13 @@ function primeNavigation(): void {
   &__info {
     display: flex;
     flex-direction: column;
-    gap: var(--space-2);
-    padding-right: calc(48px + var(--space-2));
+    gap: var(--space-1);
+    min-width: 0;
   }
 
   &__title {
-    font-size: 2rem;
-    font-weight: var(--font-weight-bold);
+    font-size: 1.75rem;
+    font-weight: var(--font-weight-heading);
     color: var(--color-text-primary);
     margin: 0;
     line-height: 1.2;
@@ -347,20 +346,60 @@ function primeNavigation(): void {
   }
 
   &__badge {
-    background-color: var(--color-surface-raised);
-    color: var(--color-text-primary);
-    padding: 2px 8px;
-    border-radius: 12px;
-    font-size: 11px;
-    text-transform: uppercase;
-    font-weight: var(--font-weight-bold);
-    letter-spacing: 0.05em;
+    color: var(--color-text-secondary);
+    font-size: var(--text-sm);
+  }
+
+  &--cover {
+    .top-result-card__inner {
+      flex-direction: column;
+      align-items: stretch;
+      gap: var(--space-3);
+    }
+
+    .top-result-card__image-container {
+      width: 100%;
+      height: auto;
+      aspect-ratio: 1;
+    }
+
+    .top-result-card__title {
+      display: block;
+      font-family: inherit;
+      font-size: var(--text-sm);
+      font-weight: var(--font-weight-medium);
+      letter-spacing: normal;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .top-result-card__meta {
+      overflow: hidden;
+      white-space: nowrap;
+    }
+
+    .top-result-card__artist {
+      overflow: hidden;
+      font-size: var(--text-xs);
+      text-overflow: ellipsis;
+
+      &:not(:empty) + .top-result-card__badge {
+        display: none;
+      }
+    }
+
+    .top-result-card__badge {
+      font-size: var(--text-xs);
+    }
+
+    .top-result-card__play-btn {
+      display: none;
+    }
   }
 
   &__play-btn {
-    position: absolute;
-    bottom: var(--space-4);
-    right: var(--space-4);
+    flex-shrink: 0;
+    margin-left: auto;
     width: 48px;
     height: 48px;
     border-radius: 50%;
@@ -373,7 +412,6 @@ function primeNavigation(): void {
     justify-content: center;
     font-size: 1.5rem;
     cursor: pointer;
-    box-shadow: 0 8px 8px rgba(0, 0, 0, 0.3);
     opacity: 0;
     transform: translateY(8px);
     transition: all 0.3s ease;

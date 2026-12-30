@@ -1,3 +1,5 @@
+import { resolveUserRank } from '#shared/utils/rank';
+
 import { UserModel } from '../../models/User';
 import { escapeRegExp } from '../../utils/origin';
 import { useAppSession } from '../../utils/session';
@@ -22,12 +24,15 @@ export default defineEventHandler(async (event) => {
 
   const escapedSearch = escapeRegExp(search);
 
+  const viewer = await UserModel.findOne({ sub: sessionData.user.sub }).select('following').lean();
+  const followedSubs = new Set(viewer?.following ?? []);
+
   const users = await UserModel.find({
     isPublicProfile: { $ne: false },
     sub: { $ne: sessionData.user.sub },
     name: { $regex: escapedSearch, $options: 'i' }
   })
-    .select('sub name picture')
+    .select('sub name picture roles')
     .limit(10)
     .lean();
 
@@ -35,7 +40,9 @@ export default defineEventHandler(async (event) => {
     users: users.map((u) => ({
       sub: u.sub,
       name: u.name,
-      picture: u.picture || ''
+      picture: u.picture || '',
+      rank: resolveUserRank(u.roles),
+      isFollowed: followedSubs.has(u.sub)
     }))
   };
 });

@@ -7,27 +7,33 @@
     "rememberMe": "Keep me signed in",
     "redirecting": "Redirecting to ranzaKonnect...",
     "openingInBrowser": "Opening in browser...",
-    "footer": "Secure authentication powered by ranzaKonnect",
     "tauriBrowserHint": "Complete sign in in the browser window that just opened, then return here.",
     "tauriStep1": "Sign in in the browser",
     "tauriStep2": "Return to ranzaKord",
     "closeWindow": "Close Window",
+    "browserFailed": "The browser could not be opened. Copy the link below instead.",
+    "linkHint": "Browser didn't open? Copy this link into it:",
+    "linkLabel": "Sign-in link",
+    "copyLink": "Copy link",
+    "linkCopied": "Copied",
     "termsText": "I agree to the {terms} and {privacy}.",
     "termsLink": "Terms and Conditions",
     "privacyLink": "Privacy Policy",
     "termsRequired": "You must accept the terms and conditions to continue.",
-    "termsModalTitle": "Terms and Conditions & Privacy Policy",
+    "termsModalTitle": "Terms and privacy",
     "terms": {
-      "introTitle": "1. Introduction",
+      "introTitle": "Introduction",
       "introText": "Welcome to ranzaKord. By using this application, you agree to these Terms and Conditions. Please read them carefully.",
-      "usageTitle": "2. Usage of the Service",
+      "usageTitle": "Using the service",
       "usageText": "You agree to use the service only for lawful purposes. You are responsible for all activities that occur under your account.",
-      "privacyTitle": "3. User Content and Privacy",
+      "privacyTitle": "Privacy",
       "privacyText": "We respect your privacy. Any data collected (such as your playlists and listening history) is solely for the purpose of improving your experience and enabling social features. You can manage your privacy settings in the application.",
-      "disclaimerTitle": "4. Disclaimer",
+      "disclaimerTitle": "Liability",
       "disclaimerText": "This service is provided \"as is\" without any warranties. The developers are not responsible for any issues arising from the use of this application.",
       "placeholder": "(These are placeholder terms and conditions for demonstration purposes.)"
-    }
+    },
+    "language": "Language",
+    "termsAccept": "Accept"
   },
   "logout": "Sign out",
   "profile": "Profile",
@@ -42,9 +48,8 @@
     "openAppManually": "Click here if the app didn't open automatically"
   },
   "unauthorized": {
-    "title": "Access Denied",
-    "message": "Sorry, you can't access this application.",
-    "opensource": "However, ranzaKord is completely open-source! You can clone the repository, run it locally, and modify it without any limitations.",
-    "github": "View Source on GitHub"
+    "title": "This account has no access yet",
+    "message": "ranzaKord is invite-only for now. The code is public, so you can also run your own copy.",
+    "github": "Source code"
   }
 }

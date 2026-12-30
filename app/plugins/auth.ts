@@ -5,15 +5,24 @@ export default defineNuxtPlugin({
     const { fetchUser, isAuthenticated } = useAuth();
     const publicRoutes = ['/login', '/auth/save-token', '/unauthorized'];
 
+    async function leaveMismatchedPage(): Promise<void> {
+      const { path } = useRouter().currentRoute.value;
+      if (!isAuthenticated.value) {
+        if (!publicRoutes.includes(path)) await navigateTo('/login');
+        return;
+      }
+      const hasAccess = useAuthStore().currentUser?.hasAccess ?? false;
+      if (hasAccess && (path === '/login' || path === '/unauthorized')) {
+        await navigateTo('/');
+      } else if (!hasAccess && path !== '/unauthorized' && path !== '/auth/save-token') {
+        await navigateTo('/unauthorized');
+      }
+    }
+
     async function refreshClientUser(): Promise<void> {
       if (typeof fetchUser !== 'function') return;
       await fetchUser();
-      const route = useRoute();
-      if (isAuthenticated.value && route.path === '/login') {
-        await navigateTo('/');
-      } else if (!isAuthenticated.value && !publicRoutes.includes(route.path)) {
-        await navigateTo('/login');
-      }
+      await leaveMismatchedPage();
     }
 
     if (import.meta.server) {
@@ -32,17 +41,8 @@ export default defineNuxtPlugin({
 
       if (nuxtApp?.isHydrating && typeof nuxtApp.hook === 'function') {
         nuxtApp.hook('app:mounted', () => {
-          const restored = restoreAndSyncClientUser();
-          if (restored) {
-            const route = useRoute();
-            const hasAccess = useAuthStore().currentUser?.hasAccess ?? false;
-            if (hasAccess && (route.path === '/login' || route.path === '/unauthorized')) {
-              void navigateTo('/');
-            } else if (!hasAccess && route.path !== '/unauthorized') {
-              void navigateTo('/unauthorized');
-            }
-          }
-          void refreshClientUser();
+          const settled = restoreAndSyncClientUser() ? leaveMismatchedPage() : Promise.resolve();
+          void settled.then(refreshClientUser);
         });
       } else {
         const restored = restoreAndSyncClientUser();

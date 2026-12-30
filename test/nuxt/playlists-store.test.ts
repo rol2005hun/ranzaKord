@@ -343,6 +343,70 @@ describe('usePlaylistsStore', () => {
       }
     );
 
+    it.each([
+      ['no song', []],
+      [
+        'only a live song',
+        [{ id: 'live', title: 'Az én apám (Live)', artist: 'Kárpátia', durationSeconds: 200 }]
+      ]
+    ])('falls back to the official video when there is %s', async (_name, songs) => {
+      const added: { videoId: string; thumbnailUrl: string }[] = [];
+      const wanted = { title: 'Az én apám', artist: 'Kárpátia', durationSeconds: 154 };
+      fetchMock.mockImplementation(async (url, options) => {
+        const path = String(url);
+        if (path.includes('/api/import/spotify')) {
+          const tracks = [{ ...wanted, videoId: '', thumbnailUrl: 'cover' }];
+          return { name: 'Video', description: '', imageUrl: '', tracks };
+        }
+        if (path.includes('/api/search')) {
+          return options.query.type === 'video' ? [{ ...wanted, id: 'official' }] : songs;
+        }
+        if (path.includes('/tracks')) {
+          added.push(options.body);
+          return { success: true };
+        }
+        return { id: 'video', name: 'Video', trackIds: [], tracks: [] };
+      });
+
+      const store = usePlaylistsStore();
+      await store.importPlaylist('http://sp', 'spotify');
+
+      expect(store.importResult?.failed).toBe(0);
+      expect(added).toEqual([
+        expect.objectContaining({ videoId: 'official', thumbnailUrl: 'cover' })
+      ]);
+    });
+
+    it('does not add a second version when the list already has the live one', async () => {
+      const live = { title: 'Huszár (Live)', artist: 'Kárpátia', durationSeconds: 189 };
+      const wanted = { title: 'Huszár', artist: 'Kárpátia', durationSeconds: 209 };
+      const added: string[] = [];
+      fetchMock.mockImplementation(async (url, options) => {
+        const path = String(url);
+        if (path.includes('/api/import/spotify')) {
+          const tracks = [{ ...wanted, videoId: '', thumbnailUrl: '' }];
+          return { name: 'Live', description: '', imageUrl: '', tracks };
+        }
+        if (path.includes('/api/search')) {
+          return options.query.type === 'video'
+            ? [{ ...wanted, id: 'official' }]
+            : [{ ...live, id: 'live' }];
+        }
+        if (path.includes('/tracks')) {
+          added.push(options.body.videoId);
+          return { success: true };
+        }
+        const tracks = [{ ...live, videoId: 'live', thumbnailUrl: '' }];
+        return { id: 'live-list', name: 'Live', trackIds: ['live'], tracks };
+      });
+
+      const store = usePlaylistsStore();
+      await store.importPlaylist('http://sp', 'spotify');
+
+      expect(added).toEqual([]);
+      expect(store.importResult?.alreadyExists).toBe(1);
+    });
+
     it('reports a track as failed when only a different song is found', async () => {
       const addedIds: string[] = [];
       fetchMock.mockImplementation(async (url, options) => {

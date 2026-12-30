@@ -3,6 +3,7 @@ import { computed, ref, onMounted } from 'vue';
 import OfflineDownloadButton from '@/features/offline/components/DownloadButton.vue';
 
 const player = usePlayer();
+const { locale } = useI18n({ useScope: 'global' });
 
 export interface TrackItemArtist {
   name: string;
@@ -154,10 +155,11 @@ function formatDuration(seconds: number): string {
 function formatDate(dateStr?: string): string {
   if (!dateStr) return '';
   const d = new Date(dateStr);
-  return d.toLocaleDateString('hu-HU', {
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit'
+  const isThisYear = d.getFullYear() === new Date().getFullYear();
+  return d.toLocaleDateString(locale.value, {
+    year: isThisYear ? undefined : 'numeric',
+    month: 'short',
+    day: 'numeric'
   });
 }
 
@@ -197,7 +199,7 @@ onMounted(() => {
         v-if="hasTimeColumn"
         class="app-track-list__col-time app-track-list__col-sortable"
         @click="handleSort('duration')">
-        <AppIcon name="ph:clock" />
+        {{ $t('core.musicDetail.durationColumn') }}
         <AppIcon
           v-if="sortBy === 'duration'"
           :name="sortOrder === 'asc' ? 'ph:arrow-up' : 'ph:arrow-down'"
@@ -206,7 +208,6 @@ onMounted(() => {
       <div v-if="hasDownloadColumn || hasActionColumn" class="app-track-list__col-action"></div>
     </div>
 
-    <!-- VIRTUAL CONTAINER -->
     <div v-if="virtual" class="app-track-list__virtual-container">
       <div class="app-track-list__virtual-spacer" :style="{ height: `${totalHeight}px` }">
         <div
@@ -319,6 +320,7 @@ onMounted(() => {
                   v-if="showThumbnails && track.thumbnailUrl"
                   class="app-track-list__track-thumb">
                   <NuxtImg
+                    v-skeleton
                     :src="track.thumbnailUrl"
                     :alt="track.title"
                     width="40"
@@ -350,6 +352,7 @@ onMounted(() => {
                   @click.stop>
                   <img
                     v-if="track.addedBy.picture"
+                    v-skeleton
                     :src="track.addedBy.picture"
                     :alt="track.addedBy.name"
                     class="w-5 h-5 rounded-full object-cover" />
@@ -411,7 +414,6 @@ onMounted(() => {
       </div>
     </div>
 
-    <!-- NORMAL CONTAINER -->
     <div v-else class="app-track-list__container">
       <div
         v-for="(track, index) in tracks"
@@ -483,6 +485,7 @@ onMounted(() => {
         <div class="app-track-list__track-info">
           <div v-if="showThumbnails && track.thumbnailUrl" class="app-track-list__track-thumb">
             <NuxtImg
+              v-skeleton
               :src="track.thumbnailUrl"
               :alt="track.title"
               width="40"
@@ -514,6 +517,7 @@ onMounted(() => {
             @click.stop>
             <img
               v-if="track.addedBy.picture"
+              v-skeleton
               :src="track.addedBy.picture"
               :alt="track.addedBy.name"
               class="w-5 h-5 rounded-full object-cover" />
@@ -615,8 +619,8 @@ onMounted(() => {
     -webkit-backdrop-filter: blur(12px);
     padding: var(--space-3) var(--space-6);
     color: var(--color-text-secondary);
-    font-size: var(--text-xs);
-    font-weight: var(--font-weight-semibold);
+    font-size: 0.8125rem;
+    font-weight: var(--font-weight-medium);
     line-height: 1;
     border-bottom: 1px solid var(--color-border);
     flex-shrink: 0;
@@ -673,7 +677,6 @@ onMounted(() => {
   &__virtual-spacer {
     position: relative;
     width: 100%;
-    /* We don't need fixed height here, it's set by inline style totalHeight */
   }
 
   &__virtual-window {
@@ -917,29 +920,24 @@ onMounted(() => {
     }
   }
 
-  @media (max-width: 768px) {
-    --track-list-idx: 32px;
-    --track-list-date: 0fr;
-    --track-list-plays: 0fr;
-    --track-list-action: 40px;
-
-    &__header {
-      padding: var(--space-3) var(--space-2);
+  @container (max-width: 600px) {
+    &__header,
+    &__track-num-wrapper,
+    &__track-date,
+    &__track-plays {
+      display: none;
     }
 
     &__track {
-      margin: 0 var(--space-1);
-      padding: 0 var(--space-1);
-      gap: var(--space-2);
+      grid-template-columns: minmax(0, 1fr) auto auto !important;
+      margin: 0;
+      padding: 0 var(--track-list-gutter, 1.25rem);
+      background: none;
     }
 
-    &__col-date,
-    &__track-date,
-    &__col-plays,
-    &__track-plays {
-      opacity: 0;
-      overflow: hidden;
-      white-space: nowrap;
+    &__track-thumb {
+      width: 44px;
+      height: 44px;
     }
 
     &__action-btn {

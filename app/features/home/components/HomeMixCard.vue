@@ -42,6 +42,7 @@ function onCardClick() {
       <div class="home-mix-card__cover">
         <img
           v-if="mix.thumbnailUrl"
+          v-skeleton
           :src="mix.thumbnailUrl"
           :alt="mix.title"
           class="home-mix-card__img"

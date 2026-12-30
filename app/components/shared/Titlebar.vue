@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import type { TitlebarPage } from '@/types';
+
 const nuxtApp = useNuxtApp();
 const route = useRoute();
 const layoutStore = useLayoutStore();
@@ -7,32 +9,37 @@ const { titlebarMeta } = useTitlebarMeta();
 const isTauriApp = typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
 const isMobile =
   typeof window !== 'undefined' && /android|ios|iphone|ipad/i.test(navigator.userAgent);
-const isMaximized = ref(false);
+const isAvailable = ref(true);
+const isMaximized = ref(isTauriApp && localStorage.getItem('window-maximized') !== 'false');
 const isWindowFullscreen = ref(false);
 const pageTitle = ref('');
 const imageFailed = ref(false);
 
-const routeIcon = computed(() => {
-  const path = route.path;
-  if (path === '/') return 'ph:house-fill';
-  if (path.startsWith('/search')) return 'ph:magnifying-glass';
-  if (path.startsWith('/offline')) return 'ph:wifi-slash';
-  if (path.startsWith('/stream-stats')) return 'ph:chart-line-up';
-  if (path.startsWith('/stats')) return 'ph:chart-bar-fill';
-  if (path.startsWith('/login')) return 'ph:sign-in';
-  if (path.startsWith('/unauthorized')) return 'ph:lock-key';
-  if (path.startsWith('/playlist/')) return 'ph:music-notes-fill';
-  if (path.startsWith('/album/')) return 'ph:vinyl-record';
-  if (path.startsWith('/artist/')) return 'ph:microphone-stage';
-  if (path.startsWith('/user/')) return 'ph:user-circle';
-  return '';
-});
+const PAGES: TitlebarPage[] = [
+  { path: '/search', icon: 'ph:magnifying-glass', title: 'search.page.title' },
+  { path: '/library', icon: 'ph:books', title: 'library.title' },
+  { path: '/settings', icon: 'ph:gear', title: 'settings.title' },
+  { path: '/offline', icon: 'ph:wifi-slash', title: 'offline.title' },
+  { path: '/stream-stats', icon: 'ph:chart-line-up', title: 'streamStats.title' },
+  { path: '/stats', icon: 'ph:chart-bar-fill', title: 'core.nav.wrapped' },
+  { path: '/login', icon: 'ph:sign-in', title: 'core.nav.signIn' },
+  { path: '/unauthorized', icon: 'ph:lock-key', title: 'auth.unauthorized.title' },
+  { path: '/playlist/', icon: 'ph:music-notes-fill' },
+  { path: '/album/', icon: 'ph:vinyl-record' },
+  { path: '/artist/', icon: 'ph:microphone-stage' },
+  { path: '/user/', icon: 'ph:user-circle' }
+];
+const HOME: TitlebarPage = { path: '/', icon: 'ph:house-fill', title: 'core.nav.home' };
+
+const currentPage = computed(() =>
+  route.path === HOME.path ? HOME : PAGES.find(({ path }) => route.path.startsWith(path))
+);
 
 const activeMeta = computed(() =>
   titlebarMeta.value.routePath === route.path ? titlebarMeta.value : {}
 );
 const resolvedImage = computed(() => (imageFailed.value ? '' : activeMeta.value.image || ''));
-const resolvedIcon = computed(() => activeMeta.value.icon || routeIcon.value);
+const resolvedIcon = computed(() => activeMeta.value.icon || currentPage.value?.icon || '');
 
 watch(
   () => activeMeta.value.image,
@@ -75,6 +82,7 @@ let resizeTimer: ReturnType<typeof setTimeout> | null = null;
 
 onMounted(async () => {
   isTitlebarUnmounted = false;
+  isAvailable.value = isTauriApp && !isMobile;
   syncPageTitle();
 
   if (typeof MutationObserver !== 'undefined') {
@@ -92,13 +100,15 @@ onMounted(async () => {
       const appWindow = getCurrentWindow();
       const syncWindowState = async () => {
         if (isTitlebarUnmounted) return;
-        isMaximized.value = await appWindow.isMaximized();
+        const isWaitingBehindSplash = !(await appWindow.isVisible());
+        isMaximized.value = isWaitingBehindSplash || (await appWindow.isMaximized());
         isWindowFullscreen.value = await appWindow.isFullscreen();
         localStorage.setItem('window-maximized', String(isMaximized.value));
-        document.documentElement.style.setProperty(
-          '--titlebar-height',
-          isWindowFullscreen.value ? '0px' : '32px'
-        );
+        if (isWindowFullscreen.value) {
+          document.documentElement.style.setProperty('--titlebar-height', '0px');
+        } else {
+          document.documentElement.style.removeProperty('--titlebar-height');
+        }
       };
       await syncWindowState();
       if (isTitlebarUnmounted) return;
@@ -143,22 +153,56 @@ async function close() {
   const { getCurrentWindow } = await import('@tauri-apps/api/window');
   getCurrentWindow().close();
 }
+
+const router = useRouter();
+const canGoBack = ref(false);
+const canGoForward = ref(false);
+
+function syncHistory(): void {
+  const state = window.history.state as { back?: string | null; forward?: string | null } | null;
+  canGoBack.value = Boolean(state?.back);
+  canGoForward.value = Boolean(state?.forward);
+}
+
+onMounted(syncHistory);
+watch(
+  () => route.fullPath,
+  () => window.setTimeout(syncHistory, 0)
+);
 </script>
 
 <template>
   <div
-    v-if="isTauriApp && !isMobile && !isWindowFullscreen"
+    v-if="isAvailable && !isWindowFullscreen"
     class="titlebar"
-    :class="{ 'titlebar--hidden': layoutStore.isMinimalistControlsHidden }"
+    :class="{
+      'titlebar--hidden': layoutStore.isMinimalistView && layoutStore.isMinimalistControlsHidden
+    }"
     role="region"
     aria-label="Window Titlebar">
     <div class="titlebar-left" data-tauri-drag-region>
       <img src="/logo.webp" alt="Logo" class="titlebar-icon" />
       <span class="titlebar-title">{{ $t('core.appName') }}</span>
+      <button
+        type="button"
+        class="titlebar-history"
+        :disabled="!canGoBack"
+        :aria-label="$t('core.actions.back')"
+        @click="router.back()">
+        <AppIcon name="ph:caret-left" />
+      </button>
+      <button
+        type="button"
+        class="titlebar-history"
+        :disabled="!canGoForward"
+        :aria-label="$t('core.actions.forward')"
+        @click="router.forward()">
+        <AppIcon name="ph:caret-right" />
+      </button>
     </div>
 
     <div class="titlebar-middle" data-tauri-drag-region>
-      <span v-if="pageTitle" class="titlebar-page-title">
+      <span v-if="pageTitle || currentPage?.title" class="titlebar-page-title">
         <img
           v-if="resolvedImage"
           :src="resolvedImage"
@@ -168,7 +212,7 @@ async function close() {
           :class="{ 'titlebar-page-avatar--rounded': activeMeta.rounded }"
           @error="imageFailed = true" />
         <AppIcon v-else-if="resolvedIcon" :name="resolvedIcon" class="titlebar-page-icon" />
-        <span class="titlebar-page-text">{{ pageTitle }}</span>
+        <span class="titlebar-page-text">{{ pageTitle || $t(currentPage?.title ?? '') }}</span>
       </span>
     </div>
 
@@ -210,7 +254,7 @@ async function close() {
   background: var(--color-surface);
   border-bottom: 1px solid var(--color-border);
   user-select: none;
-  display: flex;
+  display: none;
   justify-content: space-between;
   align-items: center;
   position: fixed;
@@ -227,6 +271,10 @@ async function close() {
     transform: translateY(-100%);
     pointer-events: none;
   }
+}
+
+html.is-tauri .titlebar {
+  display: flex;
 }
 
 .titlebar-left {
@@ -248,6 +296,27 @@ async function close() {
   font-weight: 600;
   color: var(--color-text-secondary);
   pointer-events: none;
+}
+
+.titlebar-history {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: none;
+  color: var(--color-text-primary);
+  cursor: pointer;
+
+  &:hover:not(:disabled) {
+    background: var(--color-surface-hover);
+  }
+
+  &:disabled {
+    opacity: 0.4;
+    cursor: default;
+  }
 }
 
 .titlebar-middle {

@@ -1,4 +1,5 @@
 import type { PlaylistSummary } from '../../playlists/types/playlists.types';
+import type { UserRank } from '#shared/types/rank.types';
 
 export interface UserProfileInfo {
   sub: string;
@@ -8,6 +9,7 @@ export interface UserProfileInfo {
   followersCount: number;
   followingCount: number;
   isFollowing: boolean;
+  rank?: UserRank;
 }
 
 export interface UserProfileResponse {
@@ -15,10 +17,14 @@ export interface UserProfileResponse {
   playlists: PlaylistSummary[];
 }
 
+export type ConnectionType = 'followers' | 'following';
+
 export interface UserConnection {
   sub: string;
   name: string;
   picture: string;
+  rank?: UserRank;
+  isFollowed?: boolean;
 }
 
 export interface UserConnectionsResponse {

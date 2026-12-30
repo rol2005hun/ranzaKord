@@ -56,7 +56,7 @@ const isVisible = computed(
 .web-update {
   position: fixed;
   right: var(--space-4);
-  bottom: calc(var(--player-height, 84px) + var(--space-4));
+  bottom: calc(var(--player-height) + var(--tabs-height) + var(--space-4));
   z-index: var(--z-toast);
   display: flex;
   align-items: center;
@@ -155,7 +155,7 @@ const isVisible = computed(
   .web-update {
     left: var(--space-3);
     right: var(--space-3);
-    bottom: calc(var(--player-height, 72px) + var(--space-14, 56px));
+    bottom: calc(var(--player-height) + var(--tabs-height) + var(--space-4));
     max-width: none;
   }
 }

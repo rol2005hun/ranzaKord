@@ -8,12 +8,15 @@
   "retryDownload": "Retry download",
   "error": "Download failed",
   "downloadPlaylist": "Download playlist",
-  "empty": "No downloaded tracks yet.",
-  "emptyHint": "Download tracks from any playlist to listen offline.",
-  "totalSize": "Total size",
+  "empty": "Take your music with you",
+  "emptyHint": "Open a playlist and press the download button. It plays on a plane, on the metro, or with no signal at all.",
   "deleteAll": "Delete all",
-  "deleteAllConfirm": "Are you sure you want to delete all downloaded tracks?",
+  "deleteAllConfirm": "{count} downloaded songs will be removed from this device. Your playlists stay, and you can download the songs again later.",
   "navLabel": "Offline Library",
-  "storageUsed": "{size} used",
-  "downloadProgress": "{current}/{total} tracks"
+  "storageUsed": "{size} of music on this device",
+  "downloadProgress": "{current}/{total} tracks",
+  "summary": "{count} songs, no internet needed",
+  "storageLimit": "You can download up to {size}",
+  "openLibrary": "Open my playlists",
+  "deleteAllTitle": "Delete all downloads?"
 }

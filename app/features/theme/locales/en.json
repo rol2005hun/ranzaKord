@@ -1,5 +1,4 @@
 {
-  "title": "Appearance",
   "themes": {
     "black": "Black",
     "graphite": "Graphite",
@@ -57,6 +56,15 @@
     "theme": "Theme",
     "decor": "Seasonal decoration",
     "accent": "Accent color",
+    "sidebar": "Side menu",
+    "wide": "Wide",
+    "narrow": "Narrow",
+    "queue": "Queue on the side",
+    "visible": "Visible",
+    "hidden": "Hidden",
+    "playerBar": "Player bar",
+    "fullWidth": "Full width",
+    "floating": "Floating",
     "pages": {
       "home": "Home",
       "playlist": "Playlist",

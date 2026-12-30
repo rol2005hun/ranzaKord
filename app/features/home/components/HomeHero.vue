@@ -6,16 +6,22 @@ import type {
   HomeDiscoveryData,
   RecommendedRadio
 } from '@/features/home/types/home.types';
+import type { MusicTrack } from '@/features/playlists/types/playlists.types';
 import type { SearchResult } from '@/features/search/types/search.types';
 
 import HomeMixCard from './HomeMixCard.vue';
 import HomeRadioCard from './HomeRadioCard.vue';
+import HomeQuickList from './HomeQuickList.vue';
 import HomeSectionSlider from './HomeSectionSlider.vue';
 
+const { t } = useI18n({ useScope: 'global' });
 const { currentUser } = useAuth();
 const themeStore = useThemeStore();
 
 const season = computed(() => (themeStore.activeDecor === 'none' ? null : themeStore.activeDecor));
+const isCover = computed(() => themeStore.layoutId === 'cover');
+const isStudio = computed(() => themeStore.layoutId === 'studio');
+const hasBanner = computed(() => isCover.value && !season.value);
 const isWalker = computed(() => season.value === 'walker');
 const isFootball = computed(() => season.value === 'football');
 const isChristmas = computed(() => season.value === 'christmas');
@@ -177,6 +183,32 @@ const listenAgainTracks = computed<SearchResult[]>(() => {
   return discoveryData.value.listenAgain || [];
 });
 
+const recentTracks = computed<MusicTrack[]>(() =>
+  listenAgainTracks.value.slice(0, 5).map((track) => ({
+    id: track.id,
+    title: track.title,
+    artist: track.artist,
+    artistId: track.artistId,
+    artists: track.artists,
+    thumbnailUrl: track.thumbnailUrl,
+    durationSeconds: track.durationSeconds || 0
+  }))
+);
+
+const daypart = ref('day');
+const greeting = computed(() => {
+  const text = t(`home.dayparts.${daypart.value}`);
+  const name = currentUser.value?.name;
+  return name ? t('home.greeting', { greeting: text, name }) : text;
+});
+
+onMounted(() => {
+  const hour = new Date().getHours();
+  if (hour >= 4 && hour < 10) daypart.value = 'morning';
+  else if (hour >= 10 && hour < 18) daypart.value = 'day';
+  else daypart.value = 'evening';
+});
+
 const pending = computed(() => {
   if (isWalker.value) return topTracksPending.value;
   if (isFootball.value) return wcPending.value;
@@ -185,8 +217,24 @@ const pending = computed(() => {
 });
 
 const recommendedTrack = computed(() => featuredTracks.value?.[0]);
+const bannerImage = computed(() =>
+  hasBanner.value && themeStore.accentId === 'neutral'
+    ? recommendedTrack.value?.thumbnailUrl
+    : undefined
+);
+const bannerColor = useImageColor(bannerImage);
+const bannerStyle = computed(() =>
+  bannerColor.value
+    ? {
+        '--hero-background': bannerColor.value,
+        '--hero-foreground': '#ffffff',
+        '--hero-button': '#ffffff',
+        '--hero-button-foreground': bannerColor.value
+      }
+    : undefined
+);
 const otherFeaturedTracks = computed(() =>
-  season.value ? featuredTracks.value : featuredTracks.value?.slice(1)
+  hasBanner.value ? featuredTracks.value?.slice(1) : featuredTracks.value
 );
 
 const { playQueue, togglePlay, currentTrack, startRadio, startDailyMix } = usePlayer();
@@ -213,6 +261,11 @@ function onPlaySeason() {
   if (firstTrack) onPlayFromList(firstTrack, featuredTracks.value ?? undefined);
 }
 
+function onPlayRecent(track: MusicTrack): void {
+  const source = listenAgainTracks.value.find((item) => item.id === track.id);
+  if (source) onPlayFromList(source, listenAgainTracks.value);
+}
+
 function onPlayMix(mix: DailyMix) {
   if (mix.tracks.length > 0) {
     startDailyMix(mix.title, mix.tracks);
@@ -234,25 +287,15 @@ function onPlayRadio(radio: RecommendedRadio) {
 
 <template>
   <div class="home-dashboard">
-    <section
-      class="home-dashboard__hero"
-      :class="season ? `home-dashboard__hero--season home-dashboard__hero--${season}` : ''">
+    <header class="home-dashboard__top" :class="{ 'home-dashboard__top--mobile': hasBanner }">
+      <h1 class="home-dashboard__greeting">{{ greeting }}</h1>
+    </header>
+
+    <section v-if="season" class="home-dashboard__hero" :class="`home-dashboard__hero--${season}`">
       <div class="home-dashboard__hero-content">
-        <i18n-t keypath="home.greeting" tag="p" class="home-dashboard__greeting" scope="global">
-          <template #name>
-            <span class="home-dashboard__greeting-name">
-              {{ currentUser?.name ?? $t('home.guest') }}
-            </span>
-          </template>
-        </i18n-t>
-        <h1 class="home-dashboard__title">
-          {{ season ? $t(`home.${season}Title`) : $t('home.title') }}
-        </h1>
-        <p class="home-dashboard__subtitle">
-          {{ season ? $t(`home.${season}Subtitle`) : $t('home.subtitle') }}
-        </p>
+        <h2 class="home-dashboard__title">{{ $t(`home.${season}Title`) }}</h2>
+        <p class="home-dashboard__subtitle">{{ $t(`home.${season}Subtitle`) }}</p>
         <button
-          v-if="season"
           type="button"
           class="home-dashboard__cta"
           :disabled="!featuredTracks?.length"
@@ -261,25 +304,53 @@ function onPlayRadio(radio: RecommendedRadio) {
           {{ $t('home.playSeason') }}
         </button>
       </div>
-      <HomeSeasonArt v-if="season" :decor="season" class="home-dashboard__season-art" />
-      <div v-else class="home-dashboard__hero-visual">
-        <ClientOnly>
-          <div v-if="pending || !recommendedTrack" class="home-dashboard__skeleton-visual">
-            <div class="skeleton skeleton--thumb" />
-          </div>
-          <TopResultCard
-            v-else
-            :result="recommendedTrack"
-            class="home-dashboard__recommended-card"
-            @play="onPlayFromList" />
-          <template #fallback>
-            <div class="home-dashboard__skeleton-visual">
-              <div class="skeleton skeleton--thumb" />
-            </div>
-          </template>
-        </ClientOnly>
-      </div>
+      <HomeSeasonArt :decor="season" class="home-dashboard__season-art" />
     </section>
+
+    <ClientOnly v-else-if="hasBanner">
+      <section v-if="recommendedTrack" class="home-dashboard__banner" :style="bannerStyle">
+        <div class="home-dashboard__banner-text">
+          <p>{{ $t('home.featuredForYou') }}</p>
+          <h2 class="home-dashboard__banner-title">{{ recommendedTrack.title }}</h2>
+          <p class="home-dashboard__banner-artist">
+            <AppTrackArtists :track="recommendedTrack" />
+          </p>
+          <button
+            type="button"
+            class="home-dashboard__cta"
+            @click="onPlayFromList(recommendedTrack)">
+            <AppIcon name="ph:play-fill" />
+            {{ $t('home.play') }}
+          </button>
+        </div>
+        <img
+          v-skeleton
+          :src="recommendedTrack.thumbnailUrl"
+          alt=""
+          class="home-dashboard__banner-image" />
+      </section>
+      <div v-else-if="pending" class="home-dashboard__banner-skeleton skeleton" />
+      <template #fallback>
+        <div class="home-dashboard__banner-skeleton skeleton" />
+      </template>
+    </ClientOnly>
+
+    <HomeQuickList v-if="isStudio" />
+
+    <ClientOnly>
+      <section v-if="listenAgainTracks.length > 0" class="home-dashboard__section">
+        <HomeSectionSlider variant="tracks">
+          <template #header>
+            <h2 class="home-dashboard__section-title">{{ $t('home.listenAgain') }}</h2>
+          </template>
+          <TrackCard
+            v-for="track in listenAgainTracks"
+            :key="`recent-${track.id}`"
+            :track="track"
+            @play="(t) => onPlayFromList(t, listenAgainTracks)" />
+        </HomeSectionSlider>
+      </section>
+    </ClientOnly>
 
     <ClientOnly>
       <section v-if="dailyMixes.length > 0 || discoveryPending" class="home-dashboard__section">
@@ -332,7 +403,6 @@ function onPlayRadio(radio: RecommendedRadio) {
         <HomeSectionSlider variant="radios">
           <template #header>
             <h2 class="home-dashboard__section-title">{{ $t('home.recommendedRadios') }}</h2>
-            <p class="home-dashboard__section-desc">{{ $t('home.recommendedRadiosDesc') }}</p>
           </template>
           <template v-if="discoveryPending">
             <div v-for="i in 8" :key="`radio-skel-${i}`" class="home-dashboard__mix-skeleton">
@@ -358,7 +428,6 @@ function onPlayRadio(radio: RecommendedRadio) {
           <div class="home-dashboard__section-header">
             <div>
               <h2 class="home-dashboard__section-title">{{ $t('home.recommendedRadios') }}</h2>
-              <p class="home-dashboard__section-desc">{{ $t('home.recommendedRadiosDesc') }}</p>
             </div>
           </div>
           <HomeSectionSlider variant="radios">
@@ -375,21 +444,6 @@ function onPlayRadio(radio: RecommendedRadio) {
           </HomeSectionSlider>
         </section>
       </template>
-    </ClientOnly>
-
-    <ClientOnly>
-      <section v-if="listenAgainTracks.length > 0" class="home-dashboard__section">
-        <HomeSectionSlider variant="tracks">
-          <template #header>
-            <h2 class="home-dashboard__section-title">{{ $t('home.listenAgain') }}</h2>
-          </template>
-          <TrackCard
-            v-for="track in listenAgainTracks"
-            :key="`recent-${track.id}`"
-            :track="track"
-            @play="(t) => onPlayFromList(t, listenAgainTracks)" />
-        </HomeSectionSlider>
-      </section>
     </ClientOnly>
 
     <section class="home-dashboard__section">
@@ -436,36 +490,60 @@ function onPlayRadio(radio: RecommendedRadio) {
         </template>
       </ClientOnly>
     </section>
+
+    <ClientOnly>
+      <section v-if="isStudio && recentTracks.length > 0" class="home-dashboard__section">
+        <h2 class="home-dashboard__section-title">{{ $t('home.recentlyPlayed') }}</h2>
+        <AppTrackList
+          class="home-dashboard__recent"
+          :tracks="recentTracks"
+          show-thumbnails
+          @play="onPlayRecent" />
+      </section>
+    </ClientOnly>
   </div>
 </template>
 
 <style lang="scss" scoped>
 .home-dashboard {
-  padding: var(--space-8);
+  padding: var(--page-padding);
+
+  &__top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-4);
+    margin-bottom: var(--space-6);
+
+    &--mobile {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      margin: 0;
+      overflow: hidden;
+      clip-path: inset(50%);
+    }
+  }
+
+  &__greeting {
+    font-family: var(--font-greeting);
+    font-size: var(--text-page);
+    line-height: var(--leading-greeting);
+  }
 
   &__hero {
-    position: relative;
     display: grid;
-    grid-template-columns: 1fr auto;
-    align-items: center;
-    gap: var(--space-8);
-    padding: var(--hero-padding);
+    grid-template-columns: minmax(0, 1fr) minmax(0, 460px);
+    min-height: 200px;
+    margin-bottom: var(--space-8);
+    overflow: hidden;
     border-radius: var(--radius-xl);
     background: var(--hero-background);
     color: var(--hero-foreground);
-    overflow: hidden;
-    margin-bottom: var(--space-10);
 
-    &--season {
-      --hero-foreground: #ffffff;
-      --hero-muted: #ffffff;
-      --hero-button: #ffffff;
-      --hero-button-foreground: #111111;
-
-      grid-template-columns: minmax(0, 1fr) minmax(0, 460px);
-      min-height: 240px;
-      padding: 0 0 0 var(--space-8);
-    }
+    --hero-foreground: #ffffff;
+    --hero-button: #ffffff;
+    --hero-button-foreground: #111111;
 
     &--christmas {
       background: #12392c;
@@ -477,7 +555,6 @@ function onPlayRadio(radio: RecommendedRadio) {
 
     &--walker {
       --hero-foreground: #0a0a0a;
-      --hero-muted: #0a0a0a;
       --hero-button: #0a0a0a;
       --hero-button-foreground: #ffde00;
 
@@ -490,50 +567,100 @@ function onPlayRadio(radio: RecommendedRadio) {
     height: 100%;
   }
 
-  &__hero--season &__hero-content {
-    padding: var(--space-6) 0;
-  }
-
   &__hero-content {
-    position: relative;
-    z-index: 1;
     display: flex;
     flex-direction: column;
-    gap: var(--space-4);
-  }
-
-  &__greeting {
-    font-family: var(--font-greeting);
-    font-size: var(--text-lg);
-    color: var(--hero-muted);
+    align-items: flex-start;
+    justify-content: center;
+    gap: var(--space-2);
+    padding: var(--space-6) var(--space-8);
   }
 
   &__title {
-    font-size: clamp(2rem, 3.4vw, 3rem);
-    font-weight: var(--font-weight-heading);
-    color: var(--hero-foreground);
-    line-height: 1.08;
+    font-size: clamp(1.625rem, 2.6vw, 2.25rem);
+    line-height: 1.1;
+    color: inherit;
   }
 
   &__subtitle {
-    font-size: var(--text-lg);
-    color: var(--hero-muted);
-    max-width: 400px;
+    color: inherit;
+  }
+
+  &__banner {
+    --banner-image-width: min(240px, 36cqi);
+
+    position: relative;
+    display: flex;
+    min-height: 240px;
+    margin-bottom: var(--space-8);
+    overflow: hidden;
+    border-radius: var(--radius-xl);
+    background: var(--hero-background);
+    color: var(--hero-foreground);
+  }
+
+  &__banner-text {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: center;
+    gap: var(--space-2);
+    min-width: 0;
+    margin-right: var(--banner-image-width);
+    padding: var(--space-6) var(--space-8);
+  }
+
+  &__banner-title {
+    display: -webkit-box;
+    max-width: 100%;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    color: inherit;
+    font-size: clamp(1.75rem, 4cqi, 2.75rem);
+    line-height: 1.2;
+    overflow-wrap: anywhere;
+  }
+
+  &__banner-artist {
+    --color-primary: var(--hero-foreground);
+    --color-text-primary: var(--hero-foreground);
+  }
+
+  &__banner-image {
+    position: absolute;
+    inset: 0 0 0 auto;
+    width: var(--banner-image-width);
+    height: 100%;
+    object-fit: cover;
+  }
+
+  &__banner-skeleton {
+    height: 240px;
+    margin-bottom: var(--space-8);
+    border-radius: var(--radius-xl);
+  }
+
+  &__recent {
+    margin: 0 calc(var(--space-3) * -1);
   }
 
   &__cta {
     display: inline-flex;
     align-items: center;
-    gap: var(--space-2);
-    padding: var(--space-3) var(--space-6);
-    background: var(--hero-button);
-    color: var(--hero-button-foreground);
+    gap: var(--space-3);
+    height: 46px;
+    margin-top: var(--space-2);
+    padding: 0 var(--space-6);
     border: 0;
     border-radius: var(--radius-control);
-    cursor: pointer;
+    background: var(--hero-button);
+    color: var(--hero-button-foreground);
+    font: inherit;
     font-weight: var(--font-weight-semibold);
-    font-size: var(--text-base);
-    width: fit-content;
+    cursor: pointer;
 
     &:hover:not(:disabled) {
       opacity: 0.88;
@@ -542,26 +669,6 @@ function onPlayRadio(radio: RecommendedRadio) {
     &:disabled {
       cursor: not-allowed;
     }
-  }
-
-  &__hero-visual {
-    position: relative;
-    width: 320px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-  }
-
-  &__recommended-card {
-    width: 100%;
-    text-align: left;
-  }
-
-  &__skeleton-visual {
-    width: 100%;
-    height: 210px;
-    border-radius: var(--radius-md);
-    overflow: hidden;
   }
 
   &__section {
@@ -580,33 +687,15 @@ function onPlayRadio(radio: RecommendedRadio) {
   }
 
   &__section-title {
-    font-size: var(--text-xl);
+    font-size: var(--text-section);
     font-weight: var(--font-weight-heading);
     color: var(--color-text-primary);
     margin-bottom: 0;
   }
 
-  &__section-desc {
-    font-size: var(--text-sm);
-    color: var(--color-text-secondary);
-    margin-top: var(--space-1);
-  }
-
-  &__mix-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
-    gap: var(--space-4);
-  }
-
   &__mix-skeleton {
     display: flex;
     flex-direction: column;
-  }
-
-  &__grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
-    gap: var(--space-4);
   }
 
   &__skeleton {
@@ -663,52 +752,68 @@ function onPlayRadio(radio: RecommendedRadio) {
   }
 }
 
-@keyframes float {
-  0%,
-  100% {
-    transform: translateY(0);
-  }
-  50% {
-    transform: translateY(-12px);
+@container page (max-width: 900px) {
+  .home-dashboard {
+    &__banner-text {
+      padding: var(--space-6);
+    }
   }
 }
 
-@media (max-width: 1024px) {
+@container page (max-width: 700px) {
   .home-dashboard {
-    padding: var(--space-6) var(--space-4) var(--space-10);
-
     &__hero {
-      grid-template-columns: 1fr;
-      text-align: center;
-      gap: var(--space-6);
-
-      &--season {
-        gap: 0;
-        padding: 0;
-      }
+      grid-template-columns: minmax(0, 1fr);
     }
 
     &__season-art {
-      height: 170px;
+      order: -1;
+      height: 150px;
     }
 
     &__hero-content {
-      align-items: center;
+      padding: var(--space-5);
+    }
+  }
+}
+
+@container page (max-width: 420px) {
+  .home-dashboard {
+    &__banner {
+      flex-direction: column-reverse;
     }
 
-    &__subtitle {
-      margin: 0 auto;
+    &__banner-text {
+      margin-right: 0;
     }
 
-    &__hero-visual {
+    &__banner-image {
+      position: static;
       width: 100%;
-      max-width: 320px;
-      margin: 0 auto;
+      height: auto;
+      aspect-ratio: 16 / 10;
+    }
+  }
+}
+
+@media (max-width: 768px) {
+  .home-dashboard {
+    &__top,
+    &__top--mobile {
+      position: static;
+      width: auto;
+      height: auto;
+      overflow: visible;
+      clip-path: none;
+      margin-bottom: var(--space-5);
     }
 
-    &__mix-grid {
-      grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
-      gap: var(--space-3);
+    &__banner {
+      border-radius: 1.5rem;
+    }
+
+    &__banner-text {
+      padding: var(--space-5);
     }
   }
 }

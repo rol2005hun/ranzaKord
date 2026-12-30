@@ -6,6 +6,8 @@ import { useUpdaterStore } from '@/features/updater/stores/useUpdaterStore';
 import { useAppUpdate } from '@/features/core/composables/useAppUpdate';
 import UpdateModal from '@/components/shared/UpdateModal.vue';
 
+import type * as TauriUtils from '@/utils/tauri';
+
 vi.mock('@tauri-apps/plugin-updater', () => ({
   check: vi.fn()
 }));
@@ -14,8 +16,9 @@ vi.mock('@tauri-apps/plugin-process', () => ({
   relaunch: vi.fn()
 }));
 
-vi.mock('@tauri-apps/plugin-opener', () => ({
-  openUrl: vi.fn()
+vi.mock('@/utils/tauri', async (importOriginal) => ({
+  ...(await importOriginal<typeof TauriUtils>()),
+  openExternalUrl: vi.fn()
 }));
 
 const TestComponent = defineComponent({
@@ -64,8 +67,9 @@ describe('Updater Feature', () => {
         global: {
           stubs: {
             AppModal: {
-              template: '<div v-if="modelValue"><slot/><slot name="footer"/></div>',
-              props: ['modelValue']
+              template:
+                '<div v-if="modelValue"><h2>{{ title }}</h2><slot/><slot name="footer"/></div>',
+              props: ['modelValue', 'title']
             },
             AppIcon: true,
             AppButton: true
@@ -90,8 +94,9 @@ describe('Updater Feature', () => {
         global: {
           stubs: {
             AppModal: {
-              template: '<div v-if="modelValue"><slot/><slot name="footer"/></div>',
-              props: ['modelValue']
+              template:
+                '<div v-if="modelValue"><h2>{{ title }}</h2><slot/><slot name="footer"/></div>',
+              props: ['modelValue', 'title']
             },
             AppIcon: true,
             AppButton: true
@@ -118,8 +123,9 @@ describe('Updater Feature', () => {
         global: {
           stubs: {
             AppModal: {
-              template: '<div v-if="modelValue"><slot/><slot name="footer"/></div>',
-              props: ['modelValue']
+              template:
+                '<div v-if="modelValue"><h2>{{ title }}</h2><slot/><slot name="footer"/></div>',
+              props: ['modelValue', 'title']
             },
             AppIcon: true,
             AppButton: {
@@ -133,14 +139,13 @@ describe('Updater Feature', () => {
       const downloadBtn = wrapper.find('button');
       expect(downloadBtn.exists()).toBe(true);
 
-      // Test the openUrl behavior
-      const { openUrl } = await import('@tauri-apps/plugin-opener');
+      const { openExternalUrl } = await import('@/utils/tauri');
       await downloadBtn.trigger('click');
 
       // wait for promise tick
       await new Promise((resolve) => setTimeout(resolve, 0));
 
-      expect(openUrl).toHaveBeenCalledWith('https://github.com/test/download.apk');
+      expect(openExternalUrl).toHaveBeenCalledWith('https://github.com/test/download.apk');
     });
 
     it('renders localized newVersion label instead of bare v when version is empty', async () => {
@@ -159,8 +164,9 @@ describe('Updater Feature', () => {
         global: {
           stubs: {
             AppModal: {
-              template: '<div v-if="modelValue"><slot/><slot name="footer"/></div>',
-              props: ['modelValue']
+              template:
+                '<div v-if="modelValue"><h2>{{ title }}</h2><slot/><slot name="footer"/></div>',
+              props: ['modelValue', 'title']
             },
             AppIcon: true,
             AppButton: true
@@ -168,8 +174,8 @@ describe('Updater Feature', () => {
         }
       });
 
-      const newVersionText = wrapper.find('.update-modal__version-new').text();
-      expect(newVersionText).not.toBe('v');
+      const newVersionText = wrapper.find('h2').text();
+      expect(newVersionText).not.toContain('{');
       expect(newVersionText.length).toBeGreaterThan(1);
       expect(wrapper.find('.update-modal__notes').exists()).toBe(false);
     });

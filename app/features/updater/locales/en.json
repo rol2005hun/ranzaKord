@@ -1,16 +1,10 @@
 {
   "updateAvailable": "Update Available",
-  "title": "Software Update",
   "mandatory": "Mandatory Update",
-  "newVersion": "New Version",
-  "releaseNotes": "Release Notes",
   "noReleaseNotes": "No release notes provided.",
   "downloading": "Downloading",
-  "downloadSize": "Download size",
-  "fileCount": "File count",
-  "releasedOn": "Released on",
   "readyToInstall": "Download complete! Restart to update.",
-  "skip": "Skip for Now",
+  "skip": "Later",
   "installing": "Installing...",
   "installAndRestart": "Install & Restart",
   "downloadApk": "Download Update",
@@ -21,5 +15,7 @@
   "webUpdateAction": "Update",
   "installNow": "Install",
   "androidReadyToInstall": "Download complete! Tap Install to continue.",
-  "androidPermissionRequired": "Allow installing unknown apps in Settings, then tap Install to continue."
+  "androidPermissionRequired": "Allow installing unknown apps in Settings, then tap Install to continue.",
+  "arrived": "New version: {version}",
+  "current": "you have {version}"
 }

@@ -75,5 +75,11 @@ const emit = defineEmits<{ select: [] }>();
     font-size: var(--text-xs);
     color: var(--color-text-secondary);
   }
+
+  @media (max-width: 768px) {
+    &__description {
+      display: none;
+    }
+  }
 }
 </style>

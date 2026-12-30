@@ -1,21 +1,21 @@
 {
-  "greeting": "Üdv, {name}!",
+  "greeting": "{greeting}, {name}!",
   "guest": "Vendég",
   "title": "A Zenéd,\nBárhol.",
   "subtitle": "Több millió dal reklámmentesen, a ranzaKord jóvoltából.",
   "cta": "Zene Keresése",
   "featured": "Kiemelt Zenék",
-  "recentlyPlayed": "Legutóbb Lejátszott",
+  "recentlyPlayed": "Legutóbb hallgatott",
   "christmasTitle": "Karácsonyi dallamok",
   "christmasSubtitle": "Hangolódj az ünnepekre a legszebb karácsonyi slágerekkel!",
   "christmasFeatured": "Ünnepi karácsonyi slágerek",
-  "madeForYou": "Neked készítettük",
+  "madeForYou": "Neked válogatva",
   "madeForYouGuest": "Neked készítettük",
   "dailyMix": "Napi mix {n}",
   "recommendedRadios": "Ajánlott rádiók",
   "recommendedRadiosDesc": "Zenék megállás nélkül kedvenc dalaid és előadóid alapján.",
   "radioBadge": "RÁDIÓ",
-  "listenAgain": "Hallgasd újra",
+  "listenAgain": "Folytasd, ahol abbahagytad",
   "playMix": "Mix lejátszása",
   "playRadio": "Rádió indítása",
   "andMore": "és még mások",
@@ -28,5 +28,12 @@
   "walkerTitle": "Walker válogatás",
   "walkerSubtitle": "A legtöbbet játszott dalok egy helyen.",
   "walkerFeatured": "Legtöbbet játszott",
-  "playSeason": "Lejátszás"
+  "playSeason": "Lejátszás",
+  "dayparts": {
+    "morning": "Jó reggelt",
+    "day": "Szép napot",
+    "evening": "Jó estét"
+  },
+  "featuredForYou": "Ezt ajánljuk neked",
+  "play": "Lejátszás"
 }

@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import LoginArtwork from '@/features/auth/components/LoginArtwork.vue';
+import LoginLink from '@/features/auth/components/LoginLink.vue';
 import LoginStadium from '@/features/auth/components/LoginStadium.vue';
 import TermsModal from '@/features/auth/components/TermsModal.vue';
 
@@ -9,12 +11,13 @@ definePageMeta({
 const { t, locale, setLocale } = useI18n({ useScope: 'global' });
 useHead({ title: t('core.nav.signIn') });
 
-const { loginWithRanzaKonnect, isAuthenticated, isTauri } = useAuth();
+const { getLoginUrl, loginWithRanzaKonnect, isAuthenticated, isTauri } = useAuth();
 
 const themeStore = useThemeStore();
 
 const isRedirecting = ref(false);
 const rememberMe = ref(false);
+const loginLink = ref('');
 const acceptedTerms = ref(false);
 const showTermsModal = ref(false);
 
@@ -22,14 +25,20 @@ const redirectingText = computed(() =>
   isTauri.value ? t('auth.login.openingInBrowser') : t('auth.login.redirecting')
 );
 
-const handleLogin = () => {
+const handleLogin = async (): Promise<void> => {
   if (!acceptedTerms.value) {
     const toast = useToast();
     toast.danger(t('auth.login.termsRequired'));
     return;
   }
   isRedirecting.value = true;
-  loginWithRanzaKonnect(rememberMe.value);
+  if (isTauri.value) loginLink.value = getLoginUrl(rememberMe.value);
+  try {
+    await loginWithRanzaKonnect(rememberMe.value);
+  } catch {
+    isRedirecting.value = false;
+    useToast().danger(t('auth.login.browserFailed'));
+  }
 };
 
 const handleDemoLogin = async () => {
@@ -82,482 +91,377 @@ if (isAuthenticated.value) {
 
 <template>
   <div id="main-content" class="login-page">
-    <div class="login-page__lang-toggle">
-      <button :class="{ active: locale === 'en' }" @click="setLocale('en')">EN</button>
-      <button :class="{ active: locale === 'hu' }" @click="setLocale('hu')">HU</button>
-    </div>
-
-    <Transition name="login-fade" mode="out-in">
-      <div
-        v-if="isRedirecting && isTauri"
-        key="tauri-waiting"
-        class="login-page__card login-page__card--tauri">
-        <div class="login-page__tauri-icon">
-          <AppIcon name="ph:globe-hemisphere-west-duotone" class="login-page__tauri-globe" />
-          <div class="login-page__tauri-pulse" />
+    <section class="login-page__side">
+      <div class="login-page__top">
+        <span class="login-page__brand">{{ $t('core.appName') }}</span>
+        <div class="login-page__languages" role="group" :aria-label="$t('auth.login.language')">
+          <button
+            type="button"
+            class="login-page__language"
+            :aria-pressed="locale === 'en'"
+            @click="setLocale('en')">
+            EN
+          </button>
+          <button
+            type="button"
+            class="login-page__language"
+            :aria-pressed="locale === 'hu'"
+            @click="setLocale('hu')">
+            HU
+          </button>
         </div>
-
-        <h1 class="login-page__title">
-          {{ $t('auth.login.openingInBrowser') }}
-        </h1>
-        <p class="login-page__subtitle login-page__subtitle--tauri">
-          {{
-            $t(
-              'auth.login.tauriBrowserHint',
-              'Complete sign in in the browser window that just opened, then return here.'
-            )
-          }}
-        </p>
-
-        <div class="login-page__tauri-steps">
-          <div class="login-page__tauri-step">
-            <div class="login-page__tauri-step-num">1</div>
-            <span>{{ $t('auth.login.tauriStep1', 'Sign in in the browser') }}</span>
-          </div>
-          <div class="login-page__tauri-step-arrow">
-            <AppIcon name="ph:arrow-right" />
-          </div>
-          <div class="login-page__tauri-step">
-            <div class="login-page__tauri-step-num">2</div>
-            <span>{{ $t('auth.login.tauriStep2', 'Return to ranzaKord') }}</span>
-          </div>
-        </div>
-
-        <AppButton
-          id="login-close-window"
-          class="login-page__btn login-page__btn--close"
-          variant="ghost"
-          size="md"
-          @click="handleCloseWindow">
-          <AppIcon name="ph:x-circle" />
-          {{ $t('auth.login.closeWindow', 'Close Window') }}
-        </AppButton>
       </div>
 
-      <div v-else key="login-card" class="login-page__card">
-        <div class="login-page__logo">
-          <AppIcon name="ph:music-note-fill" class="login-page__logo-icon" />
-          <span class="login-page__logo-text">{{ $t('core.appName') }}</span>
+      <Transition name="login-fade" mode="out-in">
+        <div v-if="isRedirecting && isTauri" key="tauri-waiting" class="login-page__form">
+          <h1 class="login-page__title">{{ $t('auth.login.openingInBrowser') }}</h1>
+          <p class="login-page__subtitle">{{ $t('auth.login.tauriBrowserHint') }}</p>
+
+          <ol class="login-page__steps">
+            <li class="login-page__step">
+              <span class="login-page__step-number" aria-hidden="true">1</span>
+              {{ $t('auth.login.tauriStep1') }}
+            </li>
+            <li class="login-page__step">
+              <span class="login-page__step-number" aria-hidden="true">2</span>
+              {{ $t('auth.login.tauriStep2') }}
+            </li>
+          </ol>
+
+          <LoginLink :url="loginLink" />
+
+          <AppButton
+            id="login-close-window"
+            class="login-page__btn"
+            variant="secondary"
+            size="lg"
+            @click="handleCloseWindow">
+            {{ $t('auth.login.closeWindow') }}
+          </AppButton>
         </div>
 
-        <h1 class="login-page__title">
-          {{ $t('auth.login.title') }}
-        </h1>
-        <p class="login-page__subtitle">{{ $t('auth.login.subtitle') }}</p>
+        <div v-else key="login-form" class="login-page__form">
+          <h1 class="login-page__title">{{ $t('auth.login.title') }}</h1>
+          <p class="login-page__subtitle">{{ $t('auth.login.subtitle') }}</p>
 
-        <div class="login-page__remember">
-          <label class="login-page__remember-label">
-            <input v-model="rememberMe" type="checkbox" class="login-page__remember-checkbox" />
-            <span>{{ $t('auth.login.rememberMe') }}</span>
-          </label>
-        </div>
-
-        <div class="login-page__terms">
-          <label class="login-page__terms-label">
-            <input v-model="acceptedTerms" type="checkbox" class="login-page__terms-checkbox" />
-            <span class="login-page__terms-text">
+          <div class="login-page__check">
+            <input
+              id="login-terms"
+              v-model="acceptedTerms"
+              type="checkbox"
+              class="login-page__checkbox login-page__terms-checkbox" />
+            <label for="login-terms">
               <i18n-t keypath="auth.login.termsText" tag="span" scope="global">
                 <template #terms>
-                  <a href="#" class="login-page__terms-link" @click.prevent="showTermsModal = true">
+                  <button
+                    type="button"
+                    class="login-page__terms-link"
+                    @click.prevent="showTermsModal = true">
                     {{ $t('auth.login.termsLink') }}
-                  </a>
+                  </button>
                 </template>
                 <template #privacy>
-                  <a href="#" class="login-page__terms-link" @click.prevent="showTermsModal = true">
+                  <button
+                    type="button"
+                    class="login-page__terms-link"
+                    @click.prevent="showTermsModal = true">
                     {{ $t('auth.login.privacyLink') }}
-                  </a>
+                  </button>
                 </template>
               </i18n-t>
-            </span>
-          </label>
+            </label>
+          </div>
+          <div class="login-page__check">
+            <input
+              id="login-remember"
+              v-model="rememberMe"
+              type="checkbox"
+              class="login-page__checkbox" />
+            <label for="login-remember">{{ $t('auth.login.rememberMe') }}</label>
+          </div>
+
+          <AppButton
+            id="login-with-ranzakonnect"
+            class="login-page__btn login-page__btn--main"
+            :disabled="isRedirecting"
+            size="lg"
+            @click="handleLogin">
+            <template v-if="isRedirecting">
+              <AppSpinner size="sm" class="login-page__spinner" />
+              {{ redirectingText }}
+            </template>
+            <template v-else>
+              <AppIcon name="ph:key-fill" />
+              {{ $t('auth.login.button') }}
+            </template>
+          </AppButton>
+
+          <LoginLink v-if="loginLink" :url="loginLink" />
+
+          <AppButton
+            id="login-demo"
+            class="login-page__btn"
+            variant="secondary"
+            size="lg"
+            @click="handleDemoLogin">
+            {{ $t('auth.login.demoButton') }}
+          </AppButton>
         </div>
+      </Transition>
+    </section>
 
-        <AppButton
-          id="login-with-ranzakonnect"
-          class="login-page__btn"
-          :disabled="isRedirecting"
-          size="lg"
-          @click="handleLogin">
-          <template v-if="isRedirecting">
-            <AppSpinner size="sm" class="login-page__spinner" />
-            {{ redirectingText }}
-          </template>
-          <template v-else>
-            <AppIcon name="ph:key-fill" />
-            {{ $t('auth.login.button') }}
-          </template>
-        </AppButton>
+    <div class="login-page__art" aria-hidden="true">
+      <LoginStadium v-if="themeStore.activeDecor === 'football'" />
+      <LoginArtwork v-else />
+    </div>
 
-        <AppButton
-          id="login-demo"
-          class="login-page__btn login-page__btn--demo"
-          variant="secondary"
-          size="lg"
-          @click="handleDemoLogin">
-          <AppIcon name="ph:play-circle-duotone" />
-          {{ $t('auth.login.demoButton', 'Próbáld ki a Demo-t') }}
-        </AppButton>
-
-        <p class="login-page__footer">{{ $t('auth.login.footer') }}</p>
-      </div>
-    </Transition>
-
-    <LoginStadium v-if="themeStore.activeDecor === 'football'" />
-
-    <TermsModal v-if="showTermsModal" @close="showTermsModal = false" />
+    <TermsModal v-model="showTermsModal" @accept="acceptedTerms = true" />
   </div>
 </template>
 
 <style lang="scss" scoped>
 .login-page {
-  height: 100%;
-  flex: 1;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  background-color: var(--color-bg);
   position: relative;
-  overflow-y: auto;
-  overflow-x: hidden;
-  padding: var(--space-4);
-  box-sizing: border-box;
+  display: grid;
+  flex: 1;
+  grid-template-columns: minmax(26rem, 5fr) 7fr;
+  min-height: 0;
+  background: var(--color-bg);
 
-  &__remember {
-    width: 100%;
-    margin-top: var(--space-2);
-    margin-bottom: var(--space-2);
+  &__side {
+    display: flex;
+    flex-direction: column;
+    box-sizing: border-box;
+    min-width: 0;
+    padding: var(--space-6) var(--space-8);
+    overflow-y: auto;
   }
 
-  &__remember-label {
+  &__top {
     display: flex;
     align-items: center;
-    justify-content: center;
-    gap: var(--space-2);
-    cursor: pointer;
-    font-size: var(--text-sm);
+    justify-content: space-between;
+  }
+
+  &__brand {
+    color: var(--color-text-primary);
+    font-size: var(--text-lg);
+    font-weight: var(--font-weight-semibold);
+  }
+
+  &__languages {
+    display: flex;
+    gap: var(--space-1);
+  }
+
+  &__language {
+    min-width: 44px;
+    height: 44px;
+    border: 0;
+    border-radius: var(--radius-control);
+    background: none;
     color: var(--color-text-secondary);
-    user-select: none;
-    transition: color var(--transition-base);
+    font: inherit;
+    font-size: var(--text-sm);
+    font-weight: var(--font-weight-medium);
+    cursor: pointer;
 
     &:hover {
       color: var(--color-text-primary);
     }
-  }
 
-  &__remember-checkbox {
-    width: 16px;
-    height: 16px;
-    cursor: pointer;
-    accent-color: var(--color-primary);
-  }
-
-  &__terms {
-    width: 100%;
-    margin-bottom: var(--space-4);
-  }
-
-  &__terms-label {
-    display: flex;
-    align-items: flex-start;
-    justify-content: center;
-    gap: var(--space-2);
-    cursor: pointer;
-    font-size: var(--text-sm);
-    color: var(--color-text-secondary);
-    user-select: none;
-    text-align: left;
-  }
-
-  &__terms-checkbox {
-    width: 16px;
-    height: 16px;
-    cursor: pointer;
-    accent-color: var(--color-primary);
-    margin-top: 2px;
-    flex-shrink: 0;
-  }
-
-  &__terms-text {
-    line-height: 1.4;
-  }
-
-  &__terms-link {
-    color: var(--color-text-primary);
-    text-decoration: underline;
-    text-underline-offset: 2px;
-    font-weight: var(--font-weight-medium);
-    transition: color var(--transition-fast);
-
-    &:hover {
-      color: var(--color-primary-hover, var(--color-primary));
-    }
-
-    &:focus-visible {
-      outline: 2px solid var(--color-primary);
-      outline-offset: 2px;
-      border-radius: var(--radius-xs);
+    &[aria-pressed='true'] {
+      background: var(--color-surface-raised);
+      color: var(--color-text-primary);
     }
   }
 
-  &__card {
-    position: relative;
-    z-index: 1;
-    margin: auto;
+  &__form {
     display: flex;
     flex-direction: column;
-    align-items: center;
-    gap: var(--space-5);
-    padding: var(--space-8) var(--space-8);
-    background: var(--color-surface);
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-xl);
-    max-width: 420px;
     width: 100%;
-    text-align: center;
-
-    @media (max-height: 680px) {
-      gap: var(--space-3);
-      padding: var(--space-6) var(--space-6);
-    }
-  }
-
-  &__logo {
-    display: flex;
-    align-items: center;
-    gap: var(--space-3);
-    margin-bottom: var(--space-2);
-
-    @media (max-height: 680px) {
-      margin-bottom: 0;
-    }
-  }
-
-  &__logo-icon {
-    font-size: 2.5rem;
-    color: var(--color-primary);
-
-    @media (max-height: 680px) {
-      font-size: 1.75rem;
-    }
-  }
-
-  &__logo-text {
-    font-size: var(--text-2xl);
-    font-weight: var(--font-weight-heading);
-    letter-spacing: var(--heading-spacing);
+    max-width: 25rem;
+    margin: auto;
+    padding: var(--space-6) 0;
     color: var(--color-text-primary);
-    display: flex;
-    align-items: center;
-
-    @media (max-height: 680px) {
-      font-size: var(--text-xl);
-    }
   }
 
   &__title {
-    font-size: var(--text-2xl);
+    margin: 0;
     font-family: var(--font-heading);
+    font-size: clamp(2.375rem, 3.6vw, 3.5rem);
     font-weight: var(--font-weight-heading);
     letter-spacing: var(--heading-spacing);
-    color: var(--color-text-primary);
-    line-height: var(--leading-tight);
-
-    @media (max-height: 680px) {
-      font-size: var(--text-xl);
-    }
+    line-height: 1.08;
+    text-wrap: balance;
   }
 
   &__subtitle {
-    font-size: var(--text-base);
+    margin: var(--space-3) 0 var(--space-6);
     color: var(--color-text-secondary);
+    font-size: 1.0625rem;
+  }
 
-    @media (max-height: 680px) {
-      font-size: var(--text-sm);
+  &__check {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--space-3);
+    padding: 0.4rem 0;
+    font-size: var(--text-sm);
+    line-height: 1.45;
+
+    label {
+      cursor: pointer;
     }
+  }
+
+  &__checkbox {
+    flex-shrink: 0;
+    width: 20px;
+    height: 20px;
+    margin: 0;
+    accent-color: var(--color-primary);
+    cursor: pointer;
+  }
+
+  &__terms-link {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    cursor: pointer;
   }
 
   &__btn {
+    --btn-radius: var(--radius-control);
+
     width: 100%;
+    min-height: 52px;
+    margin-top: var(--space-3);
 
-    &--demo {
-      margin-top: calc(var(--space-2) * -1);
-    }
-
-    &--close {
-      margin-top: var(--space-2);
-      color: var(--color-text-secondary);
-      font-size: var(--text-sm);
-      opacity: 0.7;
-      transition: opacity var(--transition-base);
-
-      &:hover {
-        opacity: 1;
-        color: var(--color-text-primary);
-      }
+    &--main {
+      margin-top: var(--space-5);
     }
   }
 
-  &__card--tauri {
-    gap: var(--space-5);
-  }
-
-  &__tauri-icon {
-    position: relative;
-    width: 72px;
-    height: 72px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    margin-bottom: var(--space-2);
-  }
-
-  &__tauri-globe {
-    font-size: 3rem;
-    color: var(--color-primary);
-    position: relative;
-    z-index: 1;
-    animation: tauri-globe-spin 6s linear infinite;
-  }
-
-  &__tauri-pulse {
-    position: absolute;
-    inset: -8px;
-    border-radius: var(--radius-full);
-    border: 2px solid var(--color-primary);
-    opacity: 0;
-    animation: tauri-pulse 2s ease-out infinite;
-  }
-
-  &__subtitle--tauri {
-    font-size: var(--text-sm);
-    max-width: 300px;
-    line-height: 1.6;
-  }
-
-  &__tauri-steps {
-    display: flex;
-    align-items: center;
-    gap: var(--space-3);
-    padding: var(--space-4) var(--space-5);
-    background: var(--color-surface-elevated, var(--color-surface));
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-lg);
-    width: 100%;
-  }
-
-  &__tauri-step {
-    display: flex;
-    align-items: center;
-    gap: var(--space-2);
-    flex: 1;
-    font-size: var(--text-xs);
-    color: var(--color-text-secondary);
-    font-weight: var(--font-weight-medium);
-  }
-
-  &__tauri-step-num {
-    width: 22px;
-    height: 22px;
-    border-radius: var(--radius-full);
-    background: var(--color-primary);
-    color: var(--color-primary-foreground);
-    font-size: 11px;
-    font-weight: var(--font-weight-bold);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    flex-shrink: 0;
-  }
-
-  &__tauri-step-arrow {
-    color: var(--color-text-muted, var(--color-text-secondary));
-    opacity: 0.4;
-    font-size: 1rem;
-    flex-shrink: 0;
+  :deep(.login-link) {
+    margin-top: var(--space-4);
   }
 
   &__spinner {
     --spinner-color: currentColor;
   }
 
-  &__footer {
-    font-size: var(--text-xs);
-    color: var(--color-text-secondary);
-    margin-top: var(--space-2);
+  &__steps {
+    display: grid;
+    gap: var(--space-3);
+    margin: 0;
+    padding: 0;
+    list-style: none;
   }
 
-  &__lang-toggle {
-    position: absolute;
-    top: calc(var(--safe-area-top, 0px) + var(--space-4));
-    right: var(--space-4);
+  &__step {
     display: flex;
-    gap: var(--space-1);
-    z-index: 10;
-    background: var(--color-surface-glass);
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-full);
-    padding: var(--space-1);
-    backdrop-filter: blur(12px);
+    align-items: center;
+    gap: var(--space-3);
+  }
 
-    button {
-      padding: var(--space-1) var(--space-3);
-      font-size: var(--text-xs);
-      font-weight: var(--font-weight-bold);
-      color: var(--color-text-secondary);
-      border-radius: var(--radius-full);
-      background: transparent;
-      border: none;
-      cursor: pointer;
-      transition: all var(--transition-base);
+  &__step-number {
+    display: grid;
+    flex-shrink: 0;
+    place-items: center;
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    background: var(--color-surface-raised);
+    font-size: var(--text-sm);
+    font-weight: var(--font-weight-semibold);
+  }
 
-      &:hover {
-        color: var(--color-text-primary);
-      }
+  &__art {
+    position: relative;
+    min-height: 0;
+    overflow: hidden;
+  }
 
-      &.active {
-        color: var(--color-text-primary);
-        background: var(--color-surface-hover);
-        box-shadow: var(--shadow-sm);
-      }
+  @media (max-width: 800px) {
+    display: flex;
+    flex-direction: column-reverse;
+    overflow-y: auto;
+
+    &__side {
+      flex: none;
+      padding: var(--space-4) var(--space-6) calc(var(--space-5) + var(--safe-area-bottom, 0px));
+      overflow: visible;
     }
+
+    &__top {
+      position: absolute;
+      z-index: 1;
+      top: calc(var(--space-3) + var(--safe-area-top, 0px));
+      right: var(--space-3);
+    }
+
+    &__brand {
+      display: none;
+    }
+
+    &__languages {
+      padding: var(--space-1);
+      border-radius: var(--radius-control);
+      background: var(--color-bg);
+    }
+
+    &__form {
+      max-width: 30rem;
+      margin: 0 auto;
+      padding: 0;
+    }
+
+    &__title {
+      font-size: 2.125rem;
+    }
+
+    &__subtitle {
+      margin: var(--space-2) 0 var(--space-4);
+      font-size: var(--text-base);
+    }
+
+    &__art {
+      flex: 1 0 150px;
+    }
+  }
+}
+
+[data-layout='cover'] .login-page__art {
+  margin: var(--space-4) var(--space-4) var(--space-4) 0;
+  border-radius: var(--radius-xl);
+  background: var(--color-hero);
+
+  @media (max-width: 800px) {
+    margin: var(--space-3) var(--space-3) 0;
+  }
+}
+
+[data-layout='studio'] .login-page__art {
+  border-left: 1px solid var(--color-border);
+
+  @media (max-width: 800px) {
+    border-bottom: 1px solid var(--color-border);
+    border-left: 0;
   }
 }
 
 .login-fade-enter-active,
 .login-fade-leave-active {
-  transition:
-    opacity 0.3s ease,
-    transform 0.3s ease;
+  transition: opacity 0.2s ease;
 }
 
-.login-fade-enter-from {
-  opacity: 0;
-  transform: translateY(12px) scale(0.98);
-}
-
+.login-fade-enter-from,
 .login-fade-leave-to {
   opacity: 0;
-  transform: translateY(-8px) scale(0.98);
-}
-
-@keyframes tauri-globe-spin {
-  from {
-    transform: rotate(0deg);
-  }
-  to {
-    transform: rotate(360deg);
-  }
-}
-
-@keyframes tauri-pulse {
-  0% {
-    opacity: 0.6;
-    transform: scale(1);
-  }
-  100% {
-    opacity: 0;
-    transform: scale(1.5);
-  }
 }
 </style>

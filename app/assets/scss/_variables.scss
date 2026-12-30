@@ -1,7 +1,8 @@
 :root {
   --font-sans: 'Geist', ui-sans-serif, system-ui, sans-serif;
   --font-heading: var(--font-sans);
-  --font-greeting: inherit;
+  --font-greeting: var(--font-heading);
+  --leading-greeting: 1.1;
   --font-weight-heading: 600;
   --heading-spacing: -0.02em;
   --text-display: 3rem;
@@ -64,19 +65,16 @@
   --max-width: 1200px;
 
   --sidebar-width: 240px;
-  --player-height: 88px;
+  --player-height: 86px;
+  --tabs-height: 0px;
+  --topbar-height: 68px;
   --z-player: 150;
   --z-sidebar: 120;
 }
 
-@media (max-width: 860px) {
+@media (max-width: 768px) {
   :root {
-    --player-height: 140px;
-  }
-}
-
-@media (max-width: 600px) {
-  :root {
-    --player-height: 70px;
+    --player-height: 64px;
+    --tabs-height: 64px;
   }
 }

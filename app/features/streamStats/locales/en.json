@@ -1,53 +1,46 @@
 {
-  "title": "Stream Speed Analytics",
-  "subtitle": "YouTube client resolution performance and caching (Production)",
+  "title": "Stream speed",
   "navLabel": "Stream Stats",
   "kpi": {
-    "totalRequests": "Total Requests",
-    "cacheHitRate": "Cache Hit Rate",
-    "avgResolutionTime": "Avg Resolution Time",
-    "fastestClient": "Fastest Client"
+    "totalRequests": "requests",
+    "cacheHitRate": "from cache",
+    "avgResolutionTime": "average resolve time",
+    "fastestClient": "fastest client"
   },
   "clients": {
-    "title": "Client Speed Comparison",
-    "name": "Client",
-    "resolvedCount": "Resolved Streams",
-    "avgSpeed": "Average",
-    "minSpeed": "Fastest",
-    "maxSpeed": "Slowest"
+    "title": "Clients",
+    "songs": "{count} songs"
   },
   "logs": {
-    "title": "Recent Stream Logs",
+    "title": "Recent requests",
+    "all": "All",
     "time": "Time",
-    "videoId": "Video ID",
+    "videoId": "Video",
     "client": "Client",
     "duration": "Duration",
     "status": "Status",
-    "deciphered": "Deciphered",
-    "size": "Audio Size"
+    "size": "Size"
   },
   "actions": {
     "refresh": "Refresh",
-    "clearData": "Clear All Data",
-    "clearing": "Clearing...",
-    "clearConfirm": "Are you sure you want to delete all stream speed records? This cannot be undone."
+    "clearData": "Delete data",
+    "clearTitle": "Delete the measurements?",
+    "clearConfirm": "All recorded speed data will be deleted and cannot be restored."
   },
   "status": {
-    "hit": "Cache Hit",
+    "hit": "From cache",
     "resolved": "Resolved",
     "failed": "Failed"
   },
   "pagination": {
-    "first": "First",
-    "prev": "Previous",
-    "next": "Next",
-    "last": "Last",
-    "showing": "Showing {from}-{to} of {total} records",
-    "perPage": "Per page:"
+    "prev": "Previous page",
+    "next": "Next page",
+    "showing": "{from}–{to} of {total}"
   },
-  "empty": "No stream statistics recorded yet.",
+  "empty": "No requests recorded here yet.",
   "toast": {
     "clearedSuccess": "Stream statistics cleared successfully.",
-    "loadError": "Failed to load stream statistics."
+    "loadError": "Failed to load stream statistics.",
+    "clearError": "Could not delete the data."
   }
 }

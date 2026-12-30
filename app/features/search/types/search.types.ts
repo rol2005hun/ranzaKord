@@ -1,3 +1,5 @@
+import type { UserRank } from '#shared/types/rank.types';
+
 export type SearchResultType = 'song' | 'artist' | 'album' | 'video' | 'playlist' | 'profile';
 
 export interface SearchResultArtist {
@@ -16,6 +18,7 @@ export interface SearchResult {
   thumbnailUrl: string;
   durationSeconds?: number;
   plays?: string;
+  rank?: UserRank;
 }
 
 export interface CategorizedSearchResults {
@@ -48,4 +51,9 @@ export interface AlbumDetail {
   thumbnailUrl: string;
   year?: string;
   tracks: SearchResult[];
+}
+
+export interface SearchMood {
+  id: string;
+  color: string;
 }

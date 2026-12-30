@@ -1,3 +1,7 @@
+#[cfg(any(target_os = "linux", test))]
+mod external_url;
+#[cfg(desktop)]
+mod splash;
 #[cfg(target_os = "windows")]
 mod taskbar_controls;
 
@@ -8,7 +12,7 @@ use std::sync::mpsc::{self, Sender};
 #[cfg(desktop)]
 use std::time::{Duration, Instant};
 #[cfg(desktop)]
-use tauri::{Manager, RunEvent, State};
+use tauri::{RunEvent, State};
 
 #[cfg(desktop)]
 enum DiscordCommand {
@@ -156,6 +160,30 @@ fn update_taskbar_playback_state(
     Ok(())
 }
 
+#[cfg(desktop)]
+#[tauri::command]
+async fn finish_splash(app: tauri::AppHandle) {
+    splash::finish(&app);
+}
+
+#[cfg(desktop)]
+#[tauri::command]
+async fn open_external_url(url: String) -> Result<(), String> {
+    if !url.starts_with("https://") && !url.starts_with("http://") {
+        return Err("Only web links can be opened".into());
+    }
+    #[cfg(target_os = "linux")]
+    {
+        tauri::async_runtime::spawn_blocking(move || external_url::open(&url))
+            .await
+            .map_err(|error| error.to_string())?
+    }
+    #[cfg(not(target_os = "linux"))]
+    {
+        tauri_plugin_opener::open_url(url, None::<&str>).map_err(|error| error.to_string())
+    }
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     #[allow(unused_mut)]
@@ -256,10 +284,7 @@ pub fn run() {
 
         builder = builder
             .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
-                if let Some(window) = app.get_webview_window("main") {
-                    let _ = window.show();
-                    let _ = window.set_focus();
-                }
+                splash::focus(app);
             }))
             .plugin(tauri_plugin_updater::Builder::new().build())
             .plugin(tauri_plugin_global_shortcut::Builder::new().build())
@@ -267,13 +292,19 @@ pub fn run() {
             .invoke_handler(tauri::generate_handler![
                 set_discord_presence,
                 clear_discord_presence,
-                update_taskbar_playback_state
+                update_taskbar_playback_state,
+                open_external_url,
+                finish_splash
             ]);
     }
 
     let app = builder
         .plugin(tauri_plugin_deep_link::init())
         .setup(|_app| {
+            #[cfg(desktop)]
+            if splash::open(_app.handle()).is_err() {
+                splash::finish(_app.handle());
+            }
             #[cfg(any(windows, target_os = "linux"))]
             {
                 use tauri_plugin_deep_link::DeepLinkExt;

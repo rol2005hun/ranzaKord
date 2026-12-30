@@ -13,7 +13,8 @@ const mockToastSuccess = vi.fn();
 const mockToastDanger = vi.fn();
 
 mockNuxtImport('useI18n', () => () => ({
-  t: (key: string) => key
+  t: (key: string) => key,
+  locale: ref('hu')
 }));
 
 mockNuxtImport('useAuth', () => () => ({
@@ -45,8 +46,7 @@ describe('AccountSettings.vue', () => {
         mocks: { $t: (k: string) => k },
         stubs: {
           AppIcon: true,
-          AppButton: true,
-          AppSettingsSection: { template: '<div><slot/></div>' }
+          AppButton: true
         }
       }
     });
@@ -72,7 +72,6 @@ describe('AccountSettings.vue', () => {
         stubs: {
           AppIcon: true,
           AppButton: true,
-          AppSettingsSection: { template: '<div><slot/></div>' },
           AppSettingsItem: {
             template: '<div>{{ title }}{{ description }}<slot/></div>',
             props: ['title', 'description']
@@ -111,7 +110,6 @@ describe('AccountSettings.vue', () => {
         stubs: {
           AppIcon: true,
           AppButton: true,
-          AppSettingsSection: { template: '<div><slot/></div>' },
           AppSettingsItem: {
             template: '<div>{{ title }}{{ description }}<slot/></div>',
             props: ['title', 'description']
@@ -160,7 +158,6 @@ describe('AccountSettings.vue', () => {
         stubs: {
           AppIcon: true,
           AppButton: true,
-          AppSettingsSection: { template: '<div><slot/></div>' },
           AppSettingsItem: {
             template: '<div>{{ title }}{{ description }}<slot/></div>',
             props: ['title', 'description']

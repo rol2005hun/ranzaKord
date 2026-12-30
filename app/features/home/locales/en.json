@@ -1,21 +1,21 @@
 {
-  "greeting": "Welcome, {name}!",
+  "greeting": "{greeting}, {name}!",
   "guest": "Guest",
   "title": "Your Music,\nAnywhere.",
   "subtitle": "Millions of songs without ads, powered by ranzaKord.",
   "cta": "Search Music",
   "featured": "Featured Tracks",
-  "recentlyPlayed": "Recently Played",
+  "recentlyPlayed": "Recently played",
   "christmasTitle": "Christmas Melodies",
   "christmasSubtitle": "Get into the holiday spirit with Christmas hits!",
   "christmasFeatured": "Festive Holiday Hits",
-  "madeForYou": "Made for you",
+  "madeForYou": "Picked for you",
   "madeForYouGuest": "Made For You",
   "dailyMix": "Daily Mix {n}",
   "recommendedRadios": "Recommended Radios",
   "recommendedRadiosDesc": "Non-stop music based on your favorite tracks and artists.",
   "radioBadge": "RADIO",
-  "listenAgain": "Listen Again",
+  "listenAgain": "Pick up where you left off",
   "playMix": "Play Mix",
   "playRadio": "Start Radio",
   "andMore": "and more",
@@ -28,5 +28,12 @@
   "walkerTitle": "Walker Selection",
   "walkerSubtitle": "The most played tracks in one place.",
   "walkerFeatured": "Most played",
-  "playSeason": "Play"
+  "playSeason": "Play",
+  "dayparts": {
+    "morning": "Good morning",
+    "day": "Good afternoon",
+    "evening": "Good evening"
+  },
+  "featuredForYou": "Recommended for you",
+  "play": "Play"
 }

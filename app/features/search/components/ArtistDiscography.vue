@@ -85,6 +85,7 @@ onBeforeUnmount(() => {
         <div class="artist-discography__cover-wrap">
           <img
             v-if="album.thumbnailUrl"
+            v-skeleton
             :src="album.thumbnailUrl"
             :alt="album.title"
             referrerpolicy="no-referrer"

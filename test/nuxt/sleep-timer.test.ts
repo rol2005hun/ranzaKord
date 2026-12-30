@@ -8,6 +8,7 @@ describe('useSleepTimer', () => {
     registerPauseCallback,
     startTimer,
     startEndOfTrack,
+    setWaitForTrackEnd,
     clearTimer,
     onTrackEnded,
     formatRemaining
@@ -65,6 +66,30 @@ describe('useSleepTimer', () => {
 
     expect(handled).toBe(true);
     expect(mockPause).toHaveBeenCalledOnce();
+    expect(sleepTimerMode.value).toBe('off');
+  });
+
+  it('lets the song finish when the time is up and waiting is on', () => {
+    const mockPause = vi.fn();
+    registerPauseCallback(mockPause);
+
+    startTimer(1);
+    setWaitForTrackEnd(true);
+    expect(onTrackEnded()).toBe(false);
+
+    vi.advanceTimersByTime(60000);
+    expect(mockPause).not.toHaveBeenCalled();
+    expect(sleepTimerMode.value).toBe('end-of-track');
+
+    expect(onTrackEnded()).toBe(true);
+    expect(mockPause).toHaveBeenCalledOnce();
+    expect(sleepTimerMode.value).toBe('off');
+  });
+
+  it('turns on and off on its own at the end of the song', () => {
+    setWaitForTrackEnd(true);
+    expect(sleepTimerMode.value).toBe('end-of-track');
+    setWaitForTrackEnd(false);
     expect(sleepTimerMode.value).toBe('off');
   });
 

@@ -61,51 +61,41 @@ describe('HomeHero', () => {
     });
   };
 
-  it('renders loading state correctly', () => {
+  const songs = [
+    { id: 'v1', title: 'Song 1', artist: 'Artist 1', type: 'song', durationSeconds: 100 },
+    { id: 'v2', title: 'Song 2', artist: 'Artist 2', type: 'song', durationSeconds: 200 },
+    { id: 'v3', title: 'Song 3', artist: 'Artist 3', type: 'song', durationSeconds: 300 }
+  ];
+
+  it('greets by the time of day and shows skeletons while loading', () => {
     const wrapper = mountHero();
-    expect(wrapper.find('.home-dashboard__greeting').text()).toContain('Roland');
-    expect(wrapper.find('.home-dashboard__skeleton-visual').exists()).toBe(true);
+    const greeting = wrapper.find('.home-dashboard__greeting').text();
+    expect(greeting).toContain('home.dayparts.');
+    expect(greeting).toContain('Roland');
     expect(wrapper.findAll('.home-dashboard__skeleton').length).toBeGreaterThan(0);
   });
 
-  it('renders loaded state correctly', async () => {
+  it('lists every featured track without a banner in the calm layout', () => {
     mockPending.value = false;
-    mockData.value = [
-      { id: 'v1', title: 'Song 1', artist: 'Artist 1', type: 'song' },
-      { id: 'v2', title: 'Song 2', artist: 'Artist 2', type: 'song' },
-      { id: 'v3', title: 'Song 3', artist: 'Artist 3', type: 'song' }
-    ];
+    mockData.value = songs;
+    useThemeStore().setLayout('calm');
 
     const wrapper = mountHero();
 
-    // TopResultCard should receive the first item
-    const topCard = wrapper.findComponent({ name: 'TopResultCard' });
-    expect(topCard.exists()).toBe(true);
-    expect(topCard.props('result').id).toBe('v1');
-
-    // TrackCards should receive the rest
+    expect(wrapper.find('.home-dashboard__banner').exists()).toBe(false);
     const trackCards = wrapper.findAllComponents({ name: 'TrackCard' });
-    expect(trackCards[0]?.props('track').id).toBe('v2');
+    expect(trackCards.map((card) => card.props('track').id)).toEqual(['v1', 'v2', 'v3']);
   });
 
-  it('handles playFromList correctly', async () => {
+  it('moves the first track into the banner in the cover layout', () => {
     mockPending.value = false;
-    mockData.value = [
-      { id: 'v1', title: 'Song 1', artist: 'Artist 1', type: 'song', durationSeconds: 100 },
-      { id: 'v2', title: 'Song 2', artist: 'Artist 2', type: 'song', durationSeconds: 200 }
-    ];
+    mockData.value = songs;
+    useThemeStore().setLayout('cover');
 
     const wrapper = mountHero();
-    // Mock playQueue using spyOn but usePlayer creates a new instance?
-    // Wait, usePlayer returns the same bound functions if they don't depend on instance, but actually they do.
-    // Let's just mock it globally or spy on it if possible.
-    // Actually, usePlayer returns a new object every time. But store.setQueue is called.
 
-    const topCard = wrapper.findComponent({ name: 'TopResultCard' });
-    topCard.vm.$emit('play', mockData.value[1]); // Play second track
-
-    // The component should call playQueue(tracks, 1)
-    // We can't easily assert playQueue was called without spying on the store or the internal function
-    // But we know it doesn't crash
+    expect(wrapper.find('.home-dashboard__banner-title').text()).toBe('Song 1');
+    const trackCards = wrapper.findAllComponents({ name: 'TrackCard' });
+    expect(trackCards.map((card) => card.props('track').id)).toEqual(['v2', 'v3']);
   });
 });

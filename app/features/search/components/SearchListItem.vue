@@ -126,6 +126,7 @@ const resolvedArtists = computed<SearchResultArtist[]>(() => {
     <div class="search-list-item__thumb">
       <img
         v-if="track.thumbnailUrl"
+        v-skeleton
         :src="track.thumbnailUrl"
         :alt="track.title"
         referrerpolicy="no-referrer"
@@ -152,6 +153,7 @@ const resolvedArtists = computed<SearchResultArtist[]>(() => {
           name="ph:speaker-none-fill"
           style="margin-right: 4px; font-size: 1.1em; vertical-align: text-bottom" />
         {{ track.title }}
+        <AppRankBadge :rank="track.rank" />
       </h3>
       <p class="search-list-item__subtitle">
         <span v-if="track.type === 'song'">

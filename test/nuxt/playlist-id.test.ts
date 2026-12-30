@@ -1,3 +1,4 @@
+import AppConfirmModal from '@/components/shared/ConfirmModal.vue';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { mount } from '@vue/test-utils';
 import PlaylistPage from '../../app/pages/playlist/[id].vue';
@@ -172,10 +173,11 @@ describe('playlist/[id].vue', () => {
 
     // open modal
     await wrapper.find('.playlist-page__action-btn--danger').trigger('click');
-    expect(wrapper.find('.playlist-page__confirm-dialog').exists()).toBe(true);
+    const dialog = wrapper.findComponent(AppConfirmModal);
+    expect(dialog.props('modelValue')).toBe(true);
 
     // confirm delete
-    await wrapper.find('.playlist-page__confirm-btn--danger').trigger('click');
+    dialog.vm.$emit('confirm');
     expect(mockRemove).toHaveBeenCalledWith('p1');
 
     await new Promise((r) => setTimeout(r, 0));

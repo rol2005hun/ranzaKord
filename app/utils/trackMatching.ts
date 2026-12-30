@@ -2,6 +2,9 @@ import type { MatchableTrack } from '@/types/trackMatching.types';
 
 const MIN_TITLE_SIMILARITY = 0.6;
 const CLOSE_DURATION_SECONDS = 3;
+const MAX_VIDEO_DURATION_GAP_SECONDS = 30;
+const ALTERNATE_VERSION =
+  /\b(?:live|koncert|concert|karaoke|cover|feldolgozas|instrumental|backing|remix|nightcore|slowed|sped|reverb|tutorial|reaction)\b/;
 const ARTIST_SEPARATOR = /\s*(?:,|&|\/|\bfeat\b\.?|\bft\b\.?|\bx\b)\s*/i;
 
 function normalizeText(text: string): string {
@@ -83,18 +86,65 @@ export function getTrackMatchScore(wanted: MatchableTrack, candidate: MatchableT
   return titleSimilarity + (isCloseDuration ? 0.5 : 0);
 }
 
-export function findBestTrackMatch<T extends MatchableTrack>(
-  wanted: MatchableTrack,
-  candidates: T[]
-): T | null {
+function findBest<T>(candidates: T[], getScore: (candidate: T) => number): T | null {
   let best: T | null = null;
   let bestScore = 0;
   for (const candidate of candidates) {
-    const score = getTrackMatchScore(wanted, candidate);
+    const score = getScore(candidate);
     if (score > bestScore) {
       best = candidate;
       bestScore = score;
     }
   }
   return best;
+}
+
+export function findBestTrackMatch<T extends MatchableTrack>(
+  wanted: MatchableTrack,
+  candidates: T[]
+): T | null {
+  return findBest(candidates, (candidate) => getTrackMatchScore(wanted, candidate));
+}
+
+export function isAlternateVersion(wanted: MatchableTrack, candidate: MatchableTrack): boolean {
+  return (
+    ALTERNATE_VERSION.test(normalizeText(candidate.title)) &&
+    !ALTERNATE_VERSION.test(normalizeText(wanted.title))
+  );
+}
+
+export function isUnwantedVersion(wanted: MatchableTrack, candidate: MatchableTrack): boolean {
+  const isSameLength =
+    Boolean(wanted.durationSeconds && candidate.durationSeconds) &&
+    Math.abs((wanted.durationSeconds ?? 0) - (candidate.durationSeconds ?? 0)) <=
+      CLOSE_DURATION_SECONDS;
+  return isAlternateVersion(wanted, candidate) && !isSameLength;
+}
+
+export function getVideoMatchScore(wanted: MatchableTrack, video: MatchableTrack): number {
+  if (isAlternateVersion(wanted, video)) return 0;
+  const videoTitle = normalizeText(video.title);
+
+  const durationGap =
+    wanted.durationSeconds && video.durationSeconds
+      ? Math.abs(wanted.durationSeconds - video.durationSeconds)
+      : null;
+  if (durationGap !== null && durationGap > MAX_VIDEO_DURATION_GAP_SECONDS) return 0;
+
+  const officialScore = getTrackMatchScore(wanted, video);
+  if (officialScore > 0) return 1 + officialScore;
+
+  const primaryArtist = normalizeText(wanted.artist.split(ARTIST_SEPARATOR)[0] ?? '');
+  const isNamedInTitle =
+    containsWords(videoTitle, primaryArtist) &&
+    containsWords(videoTitle, normalizeTitle(wanted.title));
+  const isSameLength = durationGap !== null && durationGap <= CLOSE_DURATION_SECONDS;
+  return isNamedInTitle && isSameLength ? 1 : 0;
+}
+
+export function findBestVideoMatch<T extends MatchableTrack>(
+  wanted: MatchableTrack,
+  videos: T[]
+): T | null {
+  return findBest(videos, (video) => getVideoMatchScore(wanted, video));
 }
