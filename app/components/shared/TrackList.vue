@@ -203,8 +203,7 @@ onMounted(() => {
           :name="sortOrder === 'asc' ? 'ph:arrow-up' : 'ph:arrow-down'"
           class="app-track-list__sort-icon" />
       </div>
-      <div v-if="hasDownloadColumn" class="app-track-list__col-action"></div>
-      <div v-if="hasActionColumn" class="app-track-list__col-action"></div>
+      <div v-if="hasDownloadColumn || hasActionColumn" class="app-track-list__col-action"></div>
     </div>
 
     <!-- VIRTUAL CONTAINER -->
@@ -266,8 +265,7 @@ onMounted(() => {
                 v-if="hasTimeColumn"
                 class="skeleton-box"
                 style="height: 14px; width: 40px"></div>
-              <div v-if="hasDownloadColumn"></div>
-              <div v-if="hasActionColumn"></div>
+              <div v-if="hasDownloadColumn || hasActionColumn"></div>
             </template>
 
             <template v-else>
@@ -591,8 +589,7 @@ onMounted(() => {
             </div>
             <div v-if="hasDateColumn" class="skeleton-box" style="height: 14px; width: 80px"></div>
             <div class="skeleton-box" style="height: 14px; width: 40px"></div>
-            <div v-if="hasDownloadColumn"></div>
-            <div v-if="hasActionColumn"></div>
+            <div v-if="hasDownloadColumn || hasActionColumn"></div>
           </div>
         </div>
       </template>
