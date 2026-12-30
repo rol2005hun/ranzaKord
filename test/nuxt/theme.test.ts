@@ -34,15 +34,22 @@ describe('Theme Module', () => {
     expect(document.documentElement.getAttribute('data-decor')).toBe('walker');
   });
 
-  it('applies the menu and queue preset of a layout', () => {
+  it('leaves both side menus as they are when the layout changes', () => {
     const layoutStore = useLayoutStore();
-    const { setLayout } = useTheme();
-    setLayout('cover');
-    expect(layoutStore.isSidebarExpanded).toBe(false);
-    expect(layoutStore.isRightSidebarOpen).toBe(false);
-    setLayout('studio');
-    expect(layoutStore.isSidebarExpanded).toBe(true);
-    expect(layoutStore.isRightSidebarOpen).toBe(true);
+    const { layouts, layoutId, setLayout } = useTheme();
+
+    for (const isOpen of [true, false]) {
+      layoutStore.setSidebarWidth(isOpen ? 320 : 0);
+      layoutStore.isRightSidebarOpen = isOpen;
+      const width = layoutStore.sidebarWidth;
+
+      for (const layout of layouts) {
+        setLayout(layout.id);
+        expect(layoutId.value).toBe(layout.id);
+        expect(layoutStore.sidebarWidth).toBe(width);
+        expect(layoutStore.isRightSidebarOpen).toBe(isOpen);
+      }
+    }
   });
 
   it('uses the decoration color until another accent is chosen', () => {

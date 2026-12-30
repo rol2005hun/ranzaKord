@@ -1,5 +1,4 @@
 import type { SettingsTabId } from '@/features/settings/types/settings.types';
-import type { SidebarPreset } from '@/features/theme/types/theme.types';
 import type { SidebarMode } from '@/features/player/types/sidebar.types';
 import type {
   VisualizerStyle,
@@ -53,18 +52,8 @@ export const useLayoutStore = defineStore(
           : Math.min(Math.max(width, SIDEBAR_WIDE_WIDTH), SIDEBAR_MAX_WIDTH);
     }
 
-    function setSidebarPreset(preset: SidebarPreset) {
-      sidebarWidth.value = preset === 'rail' ? SIDEBAR_RAIL_WIDTH : SIDEBAR_WIDE_WIDTH;
-    }
-
     function toggleSidebar() {
-      setSidebarPreset(isSidebarExpanded.value ? 'rail' : 'wide');
-    }
-
-    function applyLayoutPreset(sidebar: SidebarPreset, isQueuePanelOpen: boolean) {
-      setSidebarPreset(sidebar);
-      isRightSidebarOpen.value = isQueuePanelOpen;
-      if (isQueuePanelOpen) rightSidebarMode.value = 'queue';
+      sidebarWidth.value = isSidebarExpanded.value ? SIDEBAR_RAIL_WIDTH : SIDEBAR_WIDE_WIDTH;
     }
 
     const isSettingsOpen = ref(false);
@@ -200,9 +189,7 @@ export const useLayoutStore = defineStore(
       sidebarWidth,
       isSidebarExpanded,
       setSidebarWidth,
-      setSidebarPreset,
       toggleSidebar,
-      applyLayoutPreset,
       isRightSidebarOpen,
       rightSidebarMode,
       rightSidebarWidth,

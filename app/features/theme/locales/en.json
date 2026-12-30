@@ -12,11 +12,11 @@
     },
     "cover": {
       "name": "Cover",
-      "description": "Colorful header, narrow menu"
+      "description": "Colorful header, rounded corners"
     },
     "studio": {
       "name": "Studio",
-      "description": "Dense lists, queue on the side"
+      "description": "Dense lists, thin dividers"
     }
   },
   "decor": {

@@ -12,11 +12,11 @@
     },
     "cover": {
       "name": "Borító",
-      "description": "Színes fejléc, keskeny menü"
+      "description": "Színes fejléc, kerek sarkok"
     },
     "studio": {
       "name": "Stúdió",
-      "description": "Sűrű listák, várólista oldalt"
+      "description": "Sűrű listák, vékony vonalak"
     }
   },
   "decor": {

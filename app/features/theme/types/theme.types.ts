@@ -10,8 +10,6 @@ export type DecorMode = DecorId | 'auto' | 'none';
 
 export type ActiveDecor = DecorId | 'none';
 
-export type SidebarPreset = 'wide' | 'rail';
-
 export type ThemePreviewPage = 'home' | 'playlist' | 'player';
 
 export interface ThemeOption {
@@ -22,8 +20,6 @@ export interface ThemeOption {
 
 export interface LayoutOption {
   id: LayoutId;
-  sidebar: SidebarPreset;
-  queuePanel: boolean;
 }
 
 export interface AccentShades {

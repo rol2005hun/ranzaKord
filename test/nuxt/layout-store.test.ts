@@ -43,20 +43,6 @@ describe('useLayoutStore', () => {
     expect(store.isMiniPlayer).toBe(false);
   });
 
-  it('shows the queue when a layout opens the side panel', () => {
-    const store = useLayoutStore();
-    store.applyLayoutPreset('wide', true);
-    expect(store.isRightSidebarOpen).toBe(true);
-    expect(store.rightSidebarMode).toBe('queue');
-  });
-
-  it('keeps the side panel mode when a layout closes it', () => {
-    const store = useLayoutStore();
-    store.applyLayoutPreset('rail', false);
-    expect(store.isRightSidebarOpen).toBe(false);
-    expect(store.rightSidebarMode).toBe('info');
-  });
-
   it('toggles right sidebar', () => {
     const store = useLayoutStore();
     store.toggleRightSidebar();

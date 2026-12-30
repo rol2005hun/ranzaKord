@@ -71,11 +71,6 @@ const accentStyle = computed(() => {
       </div>
     </div>
 
-    <div v-if="layout === 'studio'" class="theme-preview__queue">
-      <span class="theme-preview__cover" />
-      <span v-for="item in 4" :key="item" class="theme-preview__line theme-preview__line--muted" />
-    </div>
-
     <div class="theme-preview__player">
       <span class="theme-preview__thumb" />
       <span class="theme-preview__progress" />
@@ -90,7 +85,7 @@ const accentStyle = computed(() => {
   --preview-block: var(--color-border-hover);
 
   display: grid;
-  grid-template: minmax(0, 1fr) 18% / 22% minmax(0, 1fr) auto;
+  grid-template: minmax(0, 1fr) 18% / 22% minmax(0, 1fr);
   width: 100%;
   aspect-ratio: 16 / 10;
   overflow: hidden;
@@ -103,7 +98,6 @@ const accentStyle = computed(() => {
 
   &--cover {
     --preview-radius: 4px;
-    grid-template-columns: 11% minmax(0, 1fr) auto;
   }
 
   &--walker {
@@ -130,10 +124,6 @@ const accentStyle = computed(() => {
     &:first-child {
       background: var(--color-text-secondary);
     }
-  }
-
-  &--cover &__nav {
-    height: 7px;
   }
 
   &--walker &__nav:first-child {
@@ -256,19 +246,6 @@ const accentStyle = computed(() => {
 
     .theme-preview__cover {
       width: 34%;
-    }
-  }
-
-  &__queue {
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-    width: 34px;
-    padding: 8px 6px;
-    border-left: 1px solid var(--color-border);
-
-    .theme-preview__line {
-      width: 100%;
     }
   }
 

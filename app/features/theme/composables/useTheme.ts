@@ -4,7 +4,6 @@ import type { LayoutId, ThemeId } from '../types/theme.types';
 
 export function useTheme() {
   const store = useThemeStore();
-  const layoutStore = useLayoutStore();
 
   function setTheme(id: ThemeId): void {
     store.setTheme(id);
@@ -12,8 +11,6 @@ export function useTheme() {
 
   function setLayout(id: LayoutId): void {
     store.setLayout(id);
-    const preset = LAYOUT_OPTIONS.find((layout) => layout.id === id);
-    if (preset) layoutStore.applyLayoutPreset(preset.sidebar, preset.queuePanel);
   }
 
   return {
