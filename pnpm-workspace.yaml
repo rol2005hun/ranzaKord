@@ -8,6 +8,15 @@ overrides:
   '@intlify/core': 11.7.3
   '@intlify/message-compiler': 11.7.3
   '@intlify/devtools-types': 11.7.3
+  '@mapbox/node-pre-gyp>tar': ^8.2.3
+  '@vercel/nft>glob': ^15.0.20
+  'readdir-glob>minimatch': ^11.0.31
+  'js-yaml@4': ^4.3.3
+  'fast-uri@3': ^3.1.9
+  'immutable@5': ^5.1.8
+  'undici@6': ^6.29.1
+  'es-toolkit@1': ^1.53.1
+  'postcss-selector-parser@7': ^7.1.8
 
 peerDependencyRules:
   ignoreMissing:
