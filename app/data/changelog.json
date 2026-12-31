@@ -1,5 +1,37 @@
 [
   {
+    "version": "v0.3.0",
+    "date": "2026-12-31",
+    "changes": {
+      "en": [
+        "Brand new look: choose from four layouts, three themes and any color, including the see-through Glass",
+        "Listen together: open a room, everyone hears the same second, and send emoji reactions",
+        "See what your friends are playing, play it too, or invite them to listen with you",
+        "New for you: fresh albums and singles from the artists you play most",
+        "Start a radio from any playing song. It learns from what you skip",
+        "A short recap of your week on the home page",
+        "Wrapped is now a full-screen story",
+        "Share your favorite lyrics as a picture",
+        "Import whole Spotify playlists, and download whole albums for offline listening",
+        "Choose which speaker or headphones the music plays on",
+        "Faster start, smoother scrolling and less memory use"
+      ],
+      "hu": [
+        "Teljesen új kinézet: négy elrendezés, három téma és bármilyen szín, köztük az áttetsző Üveg",
+        "Közös hallgatás: nyiss szobát, mindenki ugyanazt a pillanatot hallja, és emojikkal reagálhattok",
+        "Látod, mit hallgatnak a barátaid, elindíthatod te is, vagy meghívhatod őket közös hallgatásra",
+        "Új neked: friss albumok és kislemezek a kedvenc előadóidtól",
+        "Indíts rádiót a szóló dalból. Abból is tanul, amit átugrasz",
+        "Rövid heti összefoglaló a kezdőlapon",
+        "A Wrapped teljes képernyős történet lett",
+        "Oszd meg képként a kedvenc dalszövegedet",
+        "Teljes Spotify-listák importálása, és egész albumok letöltése net nélküli hallgatáshoz",
+        "Kiválaszthatod, melyik hangszórón vagy fülhallgatón szóljon a zene",
+        "Gyorsabb indulás, simább görgetés és kevesebb memóriahasználat"
+      ]
+    }
+  },
+  {
     "version": "v0.2.2-alpha.6",
     "date": "2026-12-28",
     "changes": {

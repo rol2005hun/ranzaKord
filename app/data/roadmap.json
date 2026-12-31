@@ -13,17 +13,6 @@
   {
     "status": "planned",
     "title": {
-      "en": "Listen Together",
-      "hu": "Közös zenehallgatás"
-    },
-    "description": {
-      "en": "Listen to music synchronously with your friends in real-time.",
-      "hu": "Hallgassatok zenét a barátaiddal szinkronban, valós időben."
-    }
-  },
-  {
-    "status": "planned",
-    "title": {
       "en": "Music News",
       "hu": "Zenei hírek"
     },
