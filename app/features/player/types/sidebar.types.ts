@@ -1,4 +1,4 @@
-export type SidebarMode = 'info' | 'lyrics' | 'queue';
+export type SidebarMode = 'info' | 'lyrics' | 'queue' | 'room';
 
 export interface LyricLine {
   time: number;

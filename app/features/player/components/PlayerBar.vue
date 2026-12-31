@@ -194,7 +194,9 @@ function toggleLyrics() {
 
 const isQueueActive = computed(
   () =>
-    isHydrated.value && layoutStore.isRightSidebarOpen && layoutStore.rightSidebarMode !== 'lyrics'
+    isHydrated.value &&
+    layoutStore.isRightSidebarOpen &&
+    !['lyrics', 'room'].includes(layoutStore.rightSidebarMode)
 );
 
 function toggleQueue(): void {
@@ -209,6 +211,12 @@ function openMinimalistFromSheet(): void {
   closeMobilePlayer();
   layoutStore.toggleMinimalistView();
 }
+
+const isPlayDisabled = computed(
+  () => !displayTrack.value || (player.isLocked.value && !player.error.value)
+);
+const isSkipDisabled = computed(() => !displayTrack.value || player.isLocked.value);
+const isOrderDisabled = computed(() => !displayTrack.value || player.isRemote.value);
 
 const isVolumeOpen = ref(false);
 const volumeRef = ref<HTMLElement | null>(null);
@@ -377,7 +385,7 @@ function onVolumeInput(event: Event) {
             </div>
             <button
               class="player-bar__mobile-play-btn"
-              :disabled="!displayTrack"
+              :disabled="isPlayDisabled"
               :aria-label="player.isPlaying.value ? $t('player.pause') : $t('player.play')"
               @click.stop="player.togglePlay()">
               <AppSpinner v-if="player.isLoading.value" size="sm" />
@@ -404,7 +412,7 @@ function onVolumeInput(event: Event) {
                   ? player.playbackOrder.value === 'random'
                   : false
               }"
-              :disabled="!displayTrack"
+              :disabled="isOrderDisabled"
               :aria-label="$t('player.shuffle')"
               @click="player.toggleShuffle()">
               <AppIcon name="ph:shuffle" />
@@ -414,7 +422,7 @@ function onVolumeInput(event: Event) {
           <AppTooltip :text="$t('player.prev')">
             <button
               class="player-bar__btn player-bar__btn--secondary"
-              :disabled="!displayTrack"
+              :disabled="isSkipDisabled"
               :aria-label="$t('player.prev')"
               @click="player.playPrev()">
               <AppIcon name="ph:skip-back" />
@@ -425,7 +433,7 @@ function onVolumeInput(event: Event) {
             <AppTooltip :text="player.isPlaying.value ? $t('player.pause') : $t('player.play')">
               <button
                 class="player-bar__btn player-bar__btn--play"
-                :disabled="!displayTrack"
+                :disabled="isPlayDisabled"
                 :aria-label="player.isPlaying.value ? $t('player.pause') : $t('player.play')"
                 @click="player.togglePlay()">
                 <AppSpinner v-if="player.isLoading.value" size="sm" />
@@ -445,7 +453,7 @@ function onVolumeInput(event: Event) {
           <AppTooltip :text="$t('player.next')">
             <button
               class="player-bar__btn player-bar__btn--secondary"
-              :disabled="isHydrated ? !player.hasNext.value || !player.currentTrack.value : true"
+              :disabled="isHydrated ? !player.hasNext.value || isSkipDisabled : true"
               :aria-label="$t('player.next')"
               @click="player.playNext()">
               <AppIcon name="ph:skip-forward" />
@@ -458,7 +466,7 @@ function onVolumeInput(event: Event) {
               :class="{
                 'player-bar__btn--active': isHydrated ? player.repeatMode.value !== 'off' : false
               }"
-              :disabled="!displayTrack"
+              :disabled="isOrderDisabled"
               :aria-label="$t('player.repeat')"
               @click="player.toggleRepeat()">
               <AppIcon
@@ -483,7 +491,7 @@ function onVolumeInput(event: Event) {
               min="0"
               :max="displayDuration || 1"
               :value="displayTime"
-              :disabled="!displayTrack"
+              :disabled="isSkipDisabled"
               step="any"
               :aria-label="$t('player.seek')"
               :style="{
@@ -516,6 +524,9 @@ function onVolumeInput(event: Event) {
       </div>
 
       <div class="player-bar__right">
+        <ClientOnly>
+          <RoomButton />
+        </ClientOnly>
         <AppTooltip :text="$t('player.lyrics')">
           <button
             id="player-lyrics-btn"
@@ -602,10 +613,15 @@ function onVolumeInput(event: Event) {
                 <AppIcon name="ph:caret-down-bold" />
               </button>
               <span class="mobile-player-sheet__label">
-                {{ playerStore.playbackContext?.name || $t('player.nowPlaying') }}
+                {{
+                  player.isRemote.value
+                    ? $t('rooms.title')
+                    : playerStore.playbackContext?.name || $t('player.nowPlaying')
+                }}
               </span>
               <PlayerMoreMenu
                 placement="bottom"
+                can-listen-together
                 :can-fullscreen="canFullscreen"
                 :is-fullscreen="isNativeFullscreen"
                 @minimalist="openMinimalistFromSheet"
@@ -654,6 +670,7 @@ function onVolumeInput(event: Event) {
                   min="0"
                   :max="displayDuration || 1"
                   :value="displayTime"
+                  :disabled="isSkipDisabled"
                   step="any"
                   :aria-label="$t('player.seek')"
                   :style="{
@@ -675,6 +692,7 @@ function onVolumeInput(event: Event) {
                 :class="{
                   'mobile-player-sheet__ctrl--active': player.playbackOrder.value === 'random'
                 }"
+                :disabled="isOrderDisabled"
                 :aria-label="$t('player.shuffle')"
                 @click="player.toggleShuffle()">
                 <AppIcon name="ph:shuffle" />
@@ -682,6 +700,7 @@ function onVolumeInput(event: Event) {
 
               <button
                 class="mobile-player-sheet__ctrl mobile-player-sheet__ctrl--skip"
+                :disabled="isSkipDisabled"
                 :aria-label="$t('player.prev')"
                 @click="player.playPrev()">
                 <AppIcon name="ph:skip-back" />
@@ -689,6 +708,7 @@ function onVolumeInput(event: Event) {
 
               <button
                 class="mobile-player-sheet__play"
+                :disabled="isPlayDisabled"
                 :aria-label="player.isPlaying.value ? $t('player.pause') : $t('player.play')"
                 @click="player.togglePlay()">
                 <AppSpinner v-if="player.isLoading.value" size="md" />
@@ -698,7 +718,7 @@ function onVolumeInput(event: Event) {
 
               <button
                 class="mobile-player-sheet__ctrl mobile-player-sheet__ctrl--skip"
-                :disabled="!player.hasNext.value"
+                :disabled="!player.hasNext.value || isSkipDisabled"
                 :aria-label="$t('player.next')"
                 @click="player.playNext()">
                 <AppIcon name="ph:skip-forward" />
@@ -709,12 +729,15 @@ function onVolumeInput(event: Event) {
                 :class="{
                   'mobile-player-sheet__ctrl--active': player.repeatMode.value !== 'off'
                 }"
+                :disabled="isOrderDisabled"
                 :aria-label="$t('player.repeat')"
                 @click="player.toggleRepeat()">
                 <AppIcon
                   :name="player.repeatMode.value === 'one' ? 'ph:repeat-once' : 'ph:repeat'" />
               </button>
             </div>
+
+            <RoomStrip />
 
             <div class="mobile-player-sheet__extras">
               <button
@@ -1856,6 +1879,11 @@ function onVolumeInput(event: Event) {
 
     &:active {
       transform: scale(0.95);
+    }
+
+    &:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
     }
   }
 

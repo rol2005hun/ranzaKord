@@ -69,7 +69,8 @@ export function useRoomSync() {
 
   async function sync(): Promise<void> {
     const playback = roomStore.room?.playback;
-    if (!playback) return;
+    const audio = player.audioElement.value;
+    if (!playback || !audio) return;
     const { item, isPlaying } = playback;
 
     if (!item) {
@@ -83,8 +84,6 @@ export function useRoomSync() {
     }
     if (isLoadingItem || playerStore.isLoading || playerStore.error) return;
 
-    const audio = player.audioElement.value;
-    if (!audio) return;
     if (!isPlaying) {
       if (playerStore.isPlaying) player.local.pause();
       const target = getTargetPosition();

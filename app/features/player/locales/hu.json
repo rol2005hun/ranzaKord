@@ -60,7 +60,8 @@
   "errors": {
     "playback": "Lejátszási hiba. Kérlek próbáld újra.",
     "stream": "A zene betöltése sikertelen. Kérlek próbáld újra.",
-    "translationFailed": "A fordítás sikertelen. Kérlek próbáld újra."
+    "translationFailed": "A fordítás sikertelen. Kérlek próbáld újra.",
+    "tapToPlay": "A böngésző rád vár. Nyomd meg a lejátszás gombot, és indul a zene."
   },
   "sleepTimer": "Elalváskapcsoló",
   "sleepTimerOff": "Kikapcsolás",

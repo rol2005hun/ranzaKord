@@ -2,9 +2,15 @@ import { setPlayerRemote } from '@/features/player/utils/playerRemote';
 import { toPlayerTrack } from '@/features/rooms/composables/useRoomSync';
 import { getClockOffset } from '@/features/rooms/utils/roomSync';
 import { readRoomStream } from '@/features/rooms/utils/roomStream';
+import { isTauriApp } from '@/utils/tauri';
 
 import type { PlayerRemote, Track } from '@/features/player/types/player.types';
-import type { ClockSample, HealthResponse, RoomSession } from '@/features/rooms/types/rooms.types';
+import type {
+  ClockSample,
+  HealthResponse,
+  RoomFetchError,
+  RoomSession
+} from '@/features/rooms/types/rooms.types';
 import type {
   RoomEvent,
   RoomPlaybackAction,
@@ -20,6 +26,7 @@ const SILENT_STREAM_MS = 50_000;
 const RECONNECT_DELAYS_MS = [500, 1000, 2000, 5000];
 const NEXT_RETRY_MS = 3000;
 const GONE_STATUSES = [401, 403, 404];
+const SAVED_CODE_KEY = 'room_code';
 
 let session: RoomSession | null = null;
 let clockTimer: ReturnType<typeof setInterval> | null = null;
@@ -27,6 +34,23 @@ let lastNext = { itemId: '', at: 0 };
 
 function toRoomTrack({ videoId, title, artist, thumbnailUrl, durationSeconds }: Track): RoomTrack {
   return { videoId, title, artist, thumbnailUrl, durationSeconds };
+}
+
+function saveCode(code: string | null): void {
+  try {
+    if (code) sessionStorage.setItem(SAVED_CODE_KEY, code);
+    else sessionStorage.removeItem(SAVED_CODE_KEY);
+  } catch {
+    void 0;
+  }
+}
+
+function readSavedCode(): string | null {
+  try {
+    return sessionStorage.getItem(SAVED_CODE_KEY);
+  } catch {
+    return null;
+  }
 }
 
 function wait(ms: number): Promise<void> {
@@ -69,6 +93,7 @@ export function useRoom() {
   function detach(): void {
     session?.controller.abort();
     session = null;
+    saveCode(null);
     if (clockTimer) clearInterval(clockTimer);
     clockTimer = null;
     lastNext = { itemId: '', at: 0 };
@@ -209,12 +234,14 @@ export function useRoom() {
     getNextTrack: () => {
       const [next] = roomStore.room?.queue ?? [];
       return next ? toPlayerTrack(next) : null;
-    }
+    },
+    canControl: () => roomStore.canControl
   };
 
   function attach(state: RoomState): void {
     detach();
     session = { code: state.code, controller: new AbortController() };
+    saveCode(state.code);
     roomStore.connection = 'connecting';
     roomStore.clockOffsetMs = state.serverTime - Date.now();
     setPlayerRemote(remote);
@@ -238,6 +265,24 @@ export function useRoom() {
     attach(await $fetch<RoomState>(useApiUrl(path), { method: 'POST' }));
   }
 
+  async function restoreRoom(): Promise<void> {
+    const code = readSavedCode();
+    if (session || !code) return;
+    await joinRoom(code).catch(() => saveCode(null));
+  }
+
+  function getInviteLink(): string {
+    const { baseUrl, siteUrl } = useRuntimeConfig().public;
+    const origin = isTauriApp() ? baseUrl || siteUrl : window.location.origin;
+    return `${origin.replace(/\/+$/, '')}/room/${roomStore.room?.code ?? ''}`;
+  }
+
+  function getErrorText(error: unknown): string {
+    const { data } = error as RoomFetchError;
+    const key = data?.data?.key;
+    return key ? t(`rooms.errors.${key}`) : t('rooms.actionFailed');
+  }
+
   function previewRoom(code: string): Promise<RoomPreview> {
     return $fetch<RoomPreview>(useApiUrl(`/api/rooms/${encodeURIComponent(code.trim())}`));
   }
@@ -257,5 +302,16 @@ export function useRoom() {
     await $fetch(url, { method: 'POST' }).catch(() => {});
   }
 
-  return { openRoom, joinRoom, previewRoom, updateSettings, addTrack, removeTrack, leave };
+  return {
+    openRoom,
+    joinRoom,
+    restoreRoom,
+    previewRoom,
+    updateSettings,
+    addTrack,
+    removeTrack,
+    leave,
+    getInviteLink,
+    getErrorText
+  };
 }

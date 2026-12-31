@@ -4,13 +4,15 @@ interface Props {
   isFullscreen?: boolean;
   canMinimize?: boolean;
   canFullscreen?: boolean;
+  canListenTogether?: boolean;
 }
 
 withDefaults(defineProps<Props>(), {
   placement: 'top',
   isFullscreen: false,
   canMinimize: false,
-  canFullscreen: false
+  canFullscreen: false,
+  canListenTogether: false
 });
 
 const emit = defineEmits<{
@@ -19,6 +21,7 @@ const emit = defineEmits<{
 
 const player = usePlayer();
 const layoutStore = useLayoutStore();
+const roomStore = useRoomStore();
 
 const isOpen = ref(false);
 const menuRef = ref<HTMLElement | null>(null);
@@ -40,6 +43,11 @@ function toggleFullscreen(): void {
 function openMiniPlayer(): void {
   close();
   layoutStore.toggleMiniPlayer();
+}
+
+function openRoom(): void {
+  close();
+  roomStore.openEntry();
 }
 
 onClickOutside(menuRef, close);
@@ -75,6 +83,10 @@ onClickOutside(menuRef, close);
         <SleepTimerButton />
         {{ $t('player.sleepTimer') }}
       </div>
+      <button v-if="canListenTogether" type="button" class="player-more__row" @click="openRoom">
+        <AppIcon name="ph:users-three" class="player-more__icon" />
+        {{ $t('rooms.title') }}
+      </button>
       <button v-if="canMinimize" type="button" class="player-more__row" @click="openMiniPlayer">
         <AppIcon name="ph:picture-in-picture" class="player-more__icon" />
         {{ $t('core.miniPlayer') }}

@@ -26,6 +26,8 @@ interface CachedPlayerRefs {
   repeatMode: ComputedRef<'off' | 'all' | 'one'>;
   hasNext: ComputedRef<boolean>;
   hasPrev: ComputedRef<boolean>;
+  isRemote: ComputedRef<boolean>;
+  isLocked: ComputedRef<boolean>;
   playbackContext: ComputedRef<PlaybackContext | null>;
   isKaraoke: ComputedRef<boolean>;
 }
@@ -1425,8 +1427,9 @@ export function usePlayer() {
       }
       if (requestId === currentPlayRequestId) {
         logPlaybackError('playTrack failed', err, activeAudio.value);
+        const isBlocked = err instanceof DOMException && err.name === 'NotAllowedError';
         if (!store.error) {
-          setPlaybackError(t('player.errors.stream'));
+          setPlaybackError(t(isBlocked ? 'player.errors.tapToPlay' : 'player.errors.stream'));
         }
       }
     } finally {
@@ -1813,6 +1816,8 @@ export function usePlayer() {
       repeatMode: computed(() => store.repeatMode),
       hasNext: computed(hasNextTrack),
       hasPrev: computed(() => store.hasPrev),
+      isRemote: computed(() => getPlayerRemote() !== null),
+      isLocked: computed(() => getPlayerRemote()?.canControl() === false),
       playbackContext: computed(() => store.playbackContext),
       isKaraoke: computed(() => store.isKaraoke)
     };
@@ -1832,6 +1837,8 @@ export function usePlayer() {
     repeatMode: refs.repeatMode,
     hasNext: refs.hasNext,
     hasPrev: refs.hasPrev,
+    isRemote: refs.isRemote,
+    isLocked: refs.isLocked,
     audioElement: activeAudio,
     audioElement1: audioElement1Computed,
     audioElement2: audioElement2Computed,

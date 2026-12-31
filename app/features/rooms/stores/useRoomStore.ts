@@ -6,10 +6,16 @@ export const useRoomStore = defineStore('room', () => {
   const room = shallowRef<RoomState | null>(null);
   const connection = ref<RoomConnection>('idle');
   const clockOffsetMs = ref(0);
+  const isStartOpen = ref(false);
+  const isSheetOpen = ref(false);
+  const isLeaveOpen = ref(false);
 
   const isInRoom = computed(() => room.value !== null);
   const isHost = computed(
     () => room.value !== null && room.value.hostSub === authStore.currentUser?.sub
+  );
+  const host = computed(() =>
+    room.value?.members.find((member) => member.sub === room.value?.hostSub)
   );
   const canControl = computed(() => isHost.value || room.value?.mode === 'commune');
 
@@ -24,20 +30,32 @@ export const useRoomStore = defineStore('room', () => {
     return Date.now() + clockOffsetMs.value;
   }
 
+  function openEntry(): void {
+    if (isInRoom.value) isSheetOpen.value = true;
+    else isStartOpen.value = true;
+  }
+
   function clear(): void {
     room.value = null;
     connection.value = 'idle';
+    isSheetOpen.value = false;
+    isLeaveOpen.value = false;
   }
 
   return {
     room,
     connection,
     clockOffsetMs,
+    isStartOpen,
+    isSheetOpen,
+    isLeaveOpen,
     isInRoom,
+    host,
     isHost,
     canControl,
     applyState,
     getServerNow,
+    openEntry,
     clear
   };
 });

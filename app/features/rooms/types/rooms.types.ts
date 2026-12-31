@@ -20,3 +20,7 @@ export interface RoomSession {
   code: string;
   controller: AbortController;
 }
+
+export interface RoomFetchError {
+  data?: { data?: { key?: string } };
+}

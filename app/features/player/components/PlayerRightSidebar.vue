@@ -530,6 +530,18 @@ const sidebarStyle = computed(() => ({
             <AppIcon name="ph:list-dashes" />
           </button>
         </AppTooltip>
+        <AppTooltip :text="$t('rooms.title')" position="bottom">
+          <button
+            id="sidebar-tab-room"
+            class="right-sidebar__tab"
+            :class="{
+              'right-sidebar__tab--active': layoutStore.rightSidebarMode === 'room'
+            }"
+            :aria-label="$t('rooms.title')"
+            @click="layoutStore.setRightSidebarMode('room')">
+            <AppIcon name="ph:users-three" />
+          </button>
+        </AppTooltip>
       </div>
       <AppTooltip v-if="canTranslate" :text="translateLabel" position="bottom">
         <button
@@ -556,7 +568,8 @@ const sidebarStyle = computed(() => ({
     </div>
 
     <div class="right-sidebar__body">
-      <div v-if="layoutStore.rightSidebarMode === 'info'" class="right-sidebar__info">
+      <RoomPanel v-if="layoutStore.rightSidebarMode === 'room'" has-title />
+      <div v-else-if="layoutStore.rightSidebarMode === 'info'" class="right-sidebar__info">
         <template v-if="!isHydrated">
           <div class="right-sidebar__artwork-wrap">
             <AppSkeleton width="100%" height="100%" border-radius="var(--radius-lg)" />

@@ -112,6 +112,7 @@ export interface PlayerRemote {
   add: (track: Track) => void;
   leave: () => void;
   getNextTrack: () => Track | null;
+  canControl: () => boolean;
 }
 
 export interface LocalPlayerControls {

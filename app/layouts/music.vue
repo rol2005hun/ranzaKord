@@ -306,6 +306,10 @@ onMounted(() => {
       :open="isImportPlaylistOpen"
       @close="isImportPlaylistOpen = false"
       @imported="onPlaylistImported" />
+
+    <ClientOnly>
+      <RoomDialogs />
+    </ClientOnly>
   </div>
 </template>
 

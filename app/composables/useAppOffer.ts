@@ -4,7 +4,7 @@ import { isPwaApp } from '@/utils/pwa';
 import { isTauriApp } from '@/utils/tauri';
 
 const OFFER_DELAY_MS = 1500;
-const HIDDEN_ROUTES = ['/login', '/auth', '/unauthorized'];
+const HIDDEN_ROUTES = ['/login', '/auth', '/unauthorized', '/room'];
 
 export function detectPlatform(userAgent: string): AppPlatform {
   if (/iphone|ipad|ipod/i.test(userAgent)) return 'ios';

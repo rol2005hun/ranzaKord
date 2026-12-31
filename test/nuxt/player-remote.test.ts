@@ -23,7 +23,8 @@ function createRemote(): PlayerRemote {
     load: vi.fn(),
     add: vi.fn(),
     leave: vi.fn(),
-    getNextTrack: vi.fn().mockReturnValue(null)
+    getNextTrack: vi.fn().mockReturnValue(null),
+    canControl: vi.fn().mockReturnValue(true)
   };
 }
 
