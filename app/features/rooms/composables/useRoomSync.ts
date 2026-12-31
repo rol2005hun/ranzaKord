@@ -137,6 +137,18 @@ export function useRoomSync() {
     correctDrift(audio);
   }
 
+  function jump(): void {
+    const item = roomStore.room?.playback.item;
+    const isReady = item && loadedItemId === item.itemId && !isLoadingItem;
+    if (!isReady || roomStore.isHeld || playerStore.isLoading || playerStore.error) {
+      void sync();
+      return;
+    }
+    lastSeekAt = Date.now();
+    player.local.setRateCorrection(1);
+    player.local.seek(getTargetPosition());
+  }
+
   function hold(): void {
     roomStore.isHeld = true;
     player.local.pause();
@@ -164,5 +176,5 @@ export function useRoomSync() {
     player.local.setRateCorrection(1);
   }
 
-  return { sync, hold, release, hasTrackEnded, startSync, stopSync };
+  return { sync, jump, getTargetPosition, hold, release, hasTrackEnded, startSync, stopSync };
 }

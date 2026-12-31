@@ -4,6 +4,12 @@ export interface ShownReaction extends RoomReaction {
   offset: number;
 }
 
+export interface PendingSeek {
+  itemId: string;
+  positionSeconds: number;
+  updatedAt: number;
+}
+
 export type RoomConnection = 'idle' | 'connecting' | 'connected' | 'reconnecting';
 
 export type SyncAction = { type: 'rate'; rate: number } | { type: 'seek' };

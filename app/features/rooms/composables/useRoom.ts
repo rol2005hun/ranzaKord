@@ -8,6 +8,7 @@ import type { PlaybackContext, PlayerRemote, Track } from '@/features/player/typ
 import type {
   ClockSample,
   HealthResponse,
+  PendingSeek,
   RoomFetchError,
   RoomSession,
   StreamResult
@@ -29,6 +30,7 @@ const RECONNECT_DELAYS_MS = [500, 1000, 2000, 5000];
 const NEXT_RETRY_MS = 3000;
 const LASTING_ERRORS = [401, 403, 404, 409];
 const MAX_UPCOMING = 100;
+const JUMP_SECONDS = 0.6;
 const SAVED_CODE_KEY = 'room_code';
 
 let session: RoomSession | null = null;
@@ -36,6 +38,14 @@ let clockTimer: ReturnType<typeof setInterval> | null = null;
 let lastNext = { itemId: '', at: 0 };
 let savedContext: PlaybackContext | null | undefined;
 let isSwitchingRoom = false;
+let pendingSeek: PendingSeek | null = null;
+let confirmedState: RoomState | null = null;
+
+function applyPendingSeek(state: RoomState): RoomState {
+  if (!pendingSeek || state.playback.item?.itemId !== pendingSeek.itemId) return state;
+  const { positionSeconds, updatedAt } = pendingSeek;
+  return { ...state, playback: { ...state.playback, positionSeconds, updatedAt } };
+}
 
 function toRoomTrack({ videoId, title, artist, thumbnailUrl, durationSeconds }: Track): RoomTrack {
   return { videoId, title, artist, thumbnailUrl, durationSeconds };
@@ -71,14 +81,24 @@ export function useRoom() {
   const playerStore = usePlayerStore();
   const toast = useToast();
   const { t } = useNuxtApp().$i18n;
-  const { sync, hold, release, hasTrackEnded, startSync, stopSync } = useRoomSync();
+  const { sync, jump, getTargetPosition, hold, release, hasTrackEnded, startSync, stopSync } =
+    useRoomSync();
 
   function getRoomUrl(path = ''): string {
     return useApiUrl(`/api/rooms/${session?.code ?? ''}${path}`);
   }
 
   function receive(state: RoomState): void {
-    if (session?.code === state.code && roomStore.applyState(state)) void sync();
+    if (session?.code !== state.code) return;
+    const previousItemId = roomStore.room?.playback.item?.itemId;
+    const previousPosition = getTargetPosition();
+    if (!roomStore.applyState(applyPendingSeek(state))) return;
+    confirmedState = state;
+    const hasJumped =
+      previousItemId === state.playback.item?.itemId &&
+      Math.abs(getTargetPosition() - previousPosition) > JUMP_SECONDS;
+    if (hasJumped) jump();
+    else void sync();
   }
 
   async function measureClock(): Promise<ClockSample> {
@@ -107,6 +127,8 @@ export function useRoom() {
     if (clockTimer) clearInterval(clockTimer);
     clockTimer = null;
     lastNext = { itemId: '', at: 0 };
+    pendingSeek = null;
+    confirmedState = null;
     setPlayerRemote(null);
     stopSync();
     roomStore.clear();
@@ -203,6 +225,21 @@ export function useRoom() {
     }
   }
 
+  async function seekTo(positionSeconds: number): Promise<void> {
+    const itemId = roomStore.room?.playback.item?.itemId;
+    if (!itemId || !roomStore.canControl || !confirmedState) {
+      await control({ type: 'seek', positionSeconds });
+      return;
+    }
+    const seek: PendingSeek = { itemId, positionSeconds, updatedAt: roomStore.getServerNow() };
+    pendingSeek = seek;
+    receive(confirmedState);
+    await control({ type: 'seek', positionSeconds });
+    if (pendingSeek !== seek) return;
+    pendingSeek = null;
+    if (confirmedState) receive(confirmedState);
+  }
+
   async function addTrack(track: Track): Promise<void> {
     try {
       receive(
@@ -273,7 +310,7 @@ export function useRoom() {
     toggle,
     resume,
     pause,
-    seek: (positionSeconds) => void control({ type: 'seek', positionSeconds }),
+    seek: (positionSeconds) => void seekTo(positionSeconds),
     next: playNext,
     onTrackEnded: () => {
       if (roomStore.canControl && hasTrackEnded()) playNext();
