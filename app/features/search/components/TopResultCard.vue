@@ -9,7 +9,7 @@ interface Props {
 }
 const props = withDefaults(defineProps<Props>(), { variant: 'row' });
 
-const isArtist = computed(() => props.result.type === 'artist');
+const isRound = computed(() => ['artist', 'profile'].includes(props.result.type));
 const routeTo = computed(() => {
   if (props.result.type === 'artist') return `/artist/${props.result.id}`;
   if (props.result.type === 'album') return `/album/${props.result.id}`;
@@ -75,7 +75,7 @@ function primeNavigation(): void {
       <div
         class="top-result-card__image-container"
         :class="{
-          'top-result-card__image-container--artist': isArtist,
+          'top-result-card__image-container--artist': isRound,
           'top-result-card__image-container--active': isCurrentlyPlaying
         }">
         <NuxtImg
@@ -99,6 +99,7 @@ function primeNavigation(): void {
                 ? 'ph:microphone-stage'
                 : 'ph:music-notes-simple'
           " />
+        <AppRankBadge :rank="props.result.rank" is-overlay class="top-result-card__rank" />
       </div>
       <div class="top-result-card__info">
         <h2 class="top-result-card__title" :class="{ 'text-primary': isCurrentlyPlaying }">
@@ -117,7 +118,6 @@ function primeNavigation(): void {
             </span>
           </ClientOnly>
           {{ props.result.title }}
-          <AppRankBadge :rank="props.result.rank" />
         </h2>
         <div class="top-result-card__meta">
           <span v-if="props.result.type !== 'artist'" class="top-result-card__artist">
@@ -164,7 +164,7 @@ function primeNavigation(): void {
       <div
         class="top-result-card__image-container"
         :class="{
-          'top-result-card__image-container--artist': isArtist,
+          'top-result-card__image-container--artist': isRound,
           'top-result-card__image-container--active': isCurrentlyPlaying
         }">
         <NuxtImg
@@ -188,6 +188,7 @@ function primeNavigation(): void {
                 ? 'ph:microphone-stage'
                 : 'ph:music-notes-simple'
           " />
+        <AppRankBadge :rank="props.result.rank" is-overlay class="top-result-card__rank" />
       </div>
       <div class="top-result-card__info">
         <h2 class="top-result-card__title" :class="{ 'text-primary': isCurrentlyPlaying }">
@@ -206,7 +207,6 @@ function primeNavigation(): void {
             </span>
           </ClientOnly>
           {{ props.result.title }}
-          <AppRankBadge :rank="props.result.rank" />
         </h2>
         <div class="top-result-card__meta">
           <span v-if="props.result.type !== 'artist'" class="top-result-card__artist">
@@ -284,11 +284,11 @@ function primeNavigation(): void {
   }
 
   &__image-container {
+    position: relative;
     flex-shrink: 0;
     width: 112px;
     height: 112px;
     border-radius: var(--radius-md);
-    overflow: hidden;
     background-color: var(--color-surface-raised);
     display: flex;
     align-items: center;
@@ -303,7 +303,16 @@ function primeNavigation(): void {
     img {
       width: 100%;
       height: 100%;
+      border-radius: inherit;
       object-fit: cover;
+    }
+
+    .top-result-card__rank {
+      right: 3%;
+      bottom: 3%;
+      width: 1.4em;
+      height: 1.4em;
+      font-size: 1.25rem;
     }
 
     &--active {

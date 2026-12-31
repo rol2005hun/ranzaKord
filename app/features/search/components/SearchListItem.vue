@@ -142,6 +142,7 @@ const resolvedArtists = computed<SearchResultArtist[]>(() => {
         <AppIcon v-if="isPlaying" name="ph:pause-fill" />
         <AppIcon v-else name="ph:play-fill" />
       </div>
+      <AppRankBadge :rank="track.rank" is-overlay />
     </div>
 
     <div class="search-list-item__info">
@@ -155,7 +156,6 @@ const resolvedArtists = computed<SearchResultArtist[]>(() => {
           name="ph:speaker-none-fill"
           style="margin-right: 4px; font-size: 1.1em; vertical-align: text-bottom" />
         {{ track.title }}
-        <AppRankBadge :rank="track.rank" />
       </h3>
       <p class="search-list-item__subtitle">
         <span v-if="track.type === 'song'">
@@ -321,12 +321,12 @@ const resolvedArtists = computed<SearchResultArtist[]>(() => {
     display: flex;
     align-items: center;
     justify-content: center;
-    overflow: hidden;
     flex-shrink: 0;
 
     img {
       width: 100%;
       height: 100%;
+      border-radius: inherit;
       object-fit: cover;
     }
   }
@@ -334,6 +334,7 @@ const resolvedArtists = computed<SearchResultArtist[]>(() => {
   &__overlay {
     position: absolute;
     inset: 0;
+    border-radius: inherit;
     background: rgba(0, 0, 0, 0.4);
     display: flex;
     align-items: center;

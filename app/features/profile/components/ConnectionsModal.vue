@@ -100,7 +100,7 @@ async function toggleFollow(user: UserConnection): Promise<void> {
           :name="user.name"
           :picture="user.picture"
           @open="close">
-          <template #badge><AppRankBadge :rank="user.rank" /></template>
+          <template #badge><AppRankBadge :rank="user.rank" is-overlay /></template>
           <AppButton
             v-if="user.sub !== authStore.currentUser?.sub"
             class="connections-modal__follow"

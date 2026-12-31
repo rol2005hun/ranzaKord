@@ -76,22 +76,32 @@ onMounted(() => {
   <div class="music-page">
     <h1 v-if="isLoading" class="music-page__sr-title">{{ props.title || 'Music' }}</h1>
     <div v-if="isLoading" class="music-page__skeleton" aria-hidden="true">
-      <div class="music-page__skeleton-header">
-        <div
-          class="music-page__skeleton-cover app-skeleton"
-          :class="{ 'music-page__skeleton-cover--rounded': roundedImage }"></div>
-        <div class="music-page__skeleton-info">
-          <div class="skeleton-line skeleton-line--badge app-skeleton"></div>
-          <div class="skeleton-line skeleton-line--title app-skeleton"></div>
-          <div class="skeleton-line skeleton-line--meta app-skeleton"></div>
-        </div>
-        <div v-if="$slots['skeleton-center-header']" class="music-page__skeleton-center-header">
-          <slot name="skeleton-center-header" />
-        </div>
-        <div v-if="showPlayButton" class="music-page__skeleton-actions">
-          <div class="skeleton-btn skeleton-btn--play app-skeleton"></div>
-          <div class="skeleton-btn skeleton-btn--secondary app-skeleton"></div>
-          <div class="skeleton-btn skeleton-btn--secondary app-skeleton"></div>
+      <div class="music-page__header">
+        <div class="music-page__header-content">
+          <div class="music-page__portrait">
+            <div
+              class="music-page__cover app-skeleton"
+              :class="{ 'music-page__cover--rounded': roundedImage }"></div>
+          </div>
+          <div class="music-page__info">
+            <div class="skeleton-line skeleton-line--badge app-skeleton"></div>
+            <div class="music-page__title skeleton-line skeleton-line--title app-skeleton"></div>
+            <div class="music-page__meta">
+              <div class="skeleton-line skeleton-line--meta app-skeleton"></div>
+            </div>
+          </div>
+          <div v-if="$slots['skeleton-center-header']" class="music-page__center-header">
+            <slot name="skeleton-center-header" />
+          </div>
+          <div class="music-page__actions">
+            <slot name="skeleton-actions">
+              <template v-if="showPlayButton">
+                <div class="skeleton-btn skeleton-btn--play app-skeleton"></div>
+                <div class="skeleton-btn skeleton-btn--secondary app-skeleton"></div>
+                <div class="skeleton-btn skeleton-btn--secondary app-skeleton"></div>
+              </template>
+            </slot>
+          </div>
         </div>
       </div>
       <div class="music-page__skeleton-tracks">
@@ -156,30 +166,34 @@ onMounted(() => {
       <div class="music-page__scroll-area" tabindex="0" @scroll="onContentScroll">
         <div ref="headerRef" class="music-page__header">
           <div class="music-page__header-content">
-            <div class="music-page__cover" :class="{ 'music-page__cover--rounded': roundedImage }">
-              <NuxtImg
-                v-if="imageUrl && !hasImageError"
-                v-skeleton
-                :src="resizeImageUrl(imageUrl, IMAGE_SIZE.card)"
-                :alt="props.title || 'Cover'"
-                width="240"
-                height="240"
-                format="webp"
-                loading="eager"
-                fetchpriority="high"
-                referrerpolicy="no-referrer"
-                data-managed-retry="true"
-                preload
-                @error="handleImageError" />
-              <slot v-else name="fallback-icon">
-                <AppIcon name="ph:music-notes" />
-              </slot>
+            <div class="music-page__portrait">
+              <div
+                class="music-page__cover"
+                :class="{ 'music-page__cover--rounded': roundedImage }">
+                <NuxtImg
+                  v-if="imageUrl && !hasImageError"
+                  v-skeleton
+                  :src="resizeImageUrl(imageUrl, IMAGE_SIZE.card)"
+                  :alt="props.title || 'Cover'"
+                  width="240"
+                  height="240"
+                  format="webp"
+                  loading="eager"
+                  fetchpriority="high"
+                  referrerpolicy="no-referrer"
+                  data-managed-retry="true"
+                  preload
+                  @error="handleImageError" />
+                <slot v-else name="fallback-icon">
+                  <AppIcon name="ph:music-notes" />
+                </slot>
+              </div>
+              <slot name="cover-badge" />
             </div>
             <div class="music-page__info">
               <div v-if="badge" class="music-page__badge">{{ badge }}</div>
               <h1 class="music-page__title" data-allow-mismatch>
                 {{ props.title }}
-                <slot name="title-badge" />
               </h1>
               <div v-if="$slots.meta" class="music-page__meta">
                 <slot name="meta" />
@@ -247,87 +261,19 @@ onMounted(() => {
   &__skeleton {
     display: flex;
     flex-direction: column;
-  }
+    padding-top: var(--space-3);
 
-  &__skeleton-header {
-    display: grid;
-    grid-template-areas:
-      'cover info info'
-      'cover actions search';
-    grid-template-columns: auto auto minmax(0, 1fr);
-    grid-template-rows: 1fr auto;
-    column-gap: var(--space-8);
-    row-gap: var(--space-5);
-    align-items: end;
-    margin: var(--space-6);
-    padding: var(--hero-padding);
-
-    @container (max-width: 1000px) {
-      grid-template-areas:
-        'cover info'
-        'cover actions'
-        'cover search';
-      grid-template-columns: auto minmax(0, 1fr);
-      grid-template-rows: 1fr auto auto;
-      row-gap: var(--space-4);
+    .music-page__header-content {
+      background: none;
     }
 
-    @container (max-width: 768px) {
-      grid-template-areas:
-        'cover info info'
-        'actions actions search';
-      grid-template-columns: auto auto minmax(0, 1fr);
-      grid-template-rows: 1fr auto;
-      column-gap: var(--space-4);
-      row-gap: var(--space-4);
-      align-items: center;
+    .music-page__info {
+      width: 100%;
     }
 
-    @container (max-width: 768px) {
-      margin: var(--space-4);
+    .music-page__meta {
+      min-height: 1.5rem;
     }
-  }
-
-  &__skeleton-cover {
-    grid-area: cover;
-    width: var(--cover-size);
-    height: var(--cover-size);
-    border-radius: var(--radius-lg);
-    flex-shrink: 0;
-
-    &--rounded {
-      border-radius: 50%;
-    }
-
-    @container (max-width: 768px) {
-      width: 148px;
-      height: 148px;
-    }
-  }
-
-  &__skeleton-info {
-    grid-area: info;
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-3);
-    min-width: 0;
-  }
-
-  &__skeleton-center-header {
-    grid-area: search;
-    display: flex;
-    justify-content: flex-end;
-    align-items: center;
-    align-self: center;
-    min-width: 0;
-  }
-
-  &__skeleton-actions {
-    grid-area: actions;
-    display: flex;
-    align-items: center;
-    gap: var(--space-3);
-    flex-wrap: wrap;
   }
 
   &__skeleton-tracks {
@@ -387,7 +333,7 @@ onMounted(() => {
         grid-template-areas:
           'cover info'
           'cover actions'
-          'cover search';
+          'search search';
         grid-template-columns: auto minmax(0, 1fr);
         grid-template-rows: 1fr auto auto;
         row-gap: var(--space-4);
@@ -509,8 +455,13 @@ onMounted(() => {
     }
   }
 
-  &__cover {
+  &__portrait {
     grid-area: cover;
+    align-self: center;
+    position: relative;
+  }
+
+  &__cover {
     width: var(--cover-size);
     height: var(--cover-size);
     border-radius: var(--radius-lg);
@@ -766,28 +717,19 @@ onMounted(() => {
     &--badge {
       width: 60px;
       height: 12px;
-      margin-bottom: var(--space-1);
+      margin-block: 5px;
     }
 
     &--title {
-      width: min(360px, 100%);
-      height: 36px;
-      margin-bottom: var(--space-1);
-
-      @container (max-width: 768px) {
-        width: 82%;
-        height: 22px;
-      }
+      width: min(360px, 82%);
+      height: 1.1em;
+      margin-bottom: 0;
     }
 
     &--meta {
-      width: min(240px, 100%);
+      width: min(240px, 58%);
       height: 12px;
       margin-bottom: 0;
-
-      @container (max-width: 768px) {
-        width: 58%;
-      }
     }
 
     &--track-title {
@@ -802,28 +744,19 @@ onMounted(() => {
   }
 
   .skeleton-btn {
-    border-radius: var(--radius-play);
     flex-shrink: 0;
 
     &--play {
-      width: 56px;
-      height: 56px;
-
-      @container (max-width: 768px) {
-        width: 44px;
-        height: 44px;
-      }
+      width: 132px;
+      height: 46px;
+      border-radius: var(--radius-control);
     }
 
     &--secondary {
       width: 44px;
       height: 44px;
+      border-radius: var(--radius-lg);
       opacity: 0.65;
-
-      @container (max-width: 768px) {
-        width: 36px;
-        height: 36px;
-      }
     }
   }
 }

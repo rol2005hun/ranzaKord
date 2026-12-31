@@ -18,7 +18,23 @@ describe('MusicPage Component', () => {
 
     expect(wrapper.find('.music-page__skeleton').exists()).toBe(true);
     expect(wrapper.find('.music-page__error').exists()).toBe(false);
-    expect(wrapper.find('.music-page__header').exists()).toBe(false);
+    expect(wrapper.find('.music-page__body').exists()).toBe(false);
+  });
+
+  it('builds the skeleton from the same layout classes as the finished header', () => {
+    const global = {
+      stubs: { AppIcon: true, NuxtImg: true },
+      mocks: { $t: (key: string) => key }
+    };
+    const slots = { meta: 'meta' };
+    const layoutClasses = ['header-content', 'cover', 'info', 'title', 'meta', 'actions'];
+
+    for (const isLoading of [true, false]) {
+      const wrapper = mount(MusicPage, { props: { isLoading, title: 'Album' }, slots, global });
+      for (const name of layoutClasses) {
+        expect(wrapper.find(`.music-page__header .music-page__${name}`).exists()).toBe(true);
+      }
+    }
   });
 
   it('renders error state when isError is true', () => {

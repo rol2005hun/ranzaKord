@@ -136,6 +136,11 @@ const openConnections = (type: ConnectionType): void => {
         <AppIcon name="ph:user-fill" />
       </template>
 
+      <template #skeleton-actions>
+        <AppSkeleton width="150px" height="46px" border-radius="var(--radius-control)" />
+        <AppSkeleton width="44px" height="44px" border-radius="var(--radius-lg)" />
+      </template>
+
       <template #skeleton-tracks>
         <div class="user-page__content">
           <div class="user-page__grid">
@@ -149,8 +154,12 @@ const openConnections = (type: ConnectionType): void => {
         </div>
       </template>
 
-      <template #title-badge>
-        <AppRankBadge :rank="profile?.rank" class="user-page__rank" />
+      <template #cover-badge>
+        <AppRankBadge
+          :rank="profile?.rank"
+          is-overlay
+          class="user-page__rank"
+          :data-tooltip="profile?.rank ? $t(`core.rank.${profile.rank}`) : undefined" />
       </template>
 
       <template #meta>
@@ -243,9 +252,13 @@ const openConnections = (type: ConnectionType): void => {
 .user-page {
   height: 100%;
 
-  &__rank {
-    margin-left: 0.35em;
-    font-size: 0.5em;
+  .user-page__rank {
+    right: 3%;
+    bottom: 3%;
+    width: 1.4em;
+    height: 1.4em;
+    font-size: 2rem;
+    box-shadow: none;
   }
 
   &__stat {
@@ -360,9 +373,17 @@ const openConnections = (type: ConnectionType): void => {
       font-size: 2.25rem;
     }
 
+    .user-page__rank {
+      font-size: 1.5rem;
+    }
+
     :deep(.music-page__meta),
     :deep(.music-page__actions) {
       justify-content: center;
+    }
+
+    :deep(.music-page__info > .skeleton-line) {
+      margin-inline: auto;
     }
 
     &__stat {

@@ -31,12 +31,10 @@ function open(): void {
       <span class="person-row__avatar">
         <img v-if="props.picture" :src="props.picture" alt="" loading="lazy" />
         <AppIcon v-else name="ph:user-fill" />
+        <slot name="badge" />
       </span>
       <span class="person-row__text">
-        <span class="person-row__name">
-          <span class="person-row__label">{{ props.name }}</span>
-          <slot name="badge" />
-        </span>
+        <span class="person-row__name">{{ props.name }}</span>
         <span v-if="props.detail" class="person-row__detail">{{ props.detail }}</span>
       </span>
     </NuxtLink>
@@ -66,18 +64,18 @@ function open(): void {
     color: var(--color-text-primary);
     text-decoration: none;
 
-    &:hover .person-row__label {
+    &:hover .person-row__name {
       text-decoration: underline;
     }
   }
 
   &__avatar {
+    position: relative;
     display: grid;
     flex-shrink: 0;
     place-items: center;
     width: 44px;
     height: 44px;
-    overflow: hidden;
     border-radius: var(--radius-full);
     background: var(--color-surface-hover);
     color: var(--color-text-secondary);
@@ -86,6 +84,7 @@ function open(): void {
     img {
       width: 100%;
       height: 100%;
+      border-radius: inherit;
       object-fit: cover;
     }
   }
@@ -97,13 +96,7 @@ function open(): void {
   }
 
   &__name {
-    display: flex;
-    align-items: center;
-    gap: var(--space-2);
     font-weight: var(--font-weight-medium);
-  }
-
-  &__label {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
