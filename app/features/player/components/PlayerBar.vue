@@ -192,20 +192,7 @@ function toggleLyrics() {
   }
 }
 
-const isQueueActive = computed(
-  () =>
-    isHydrated.value &&
-    layoutStore.isRightSidebarOpen &&
-    !['lyrics', 'room'].includes(layoutStore.rightSidebarMode)
-);
-
-function toggleQueue(): void {
-  if (isQueueActive.value) {
-    layoutStore.closeRightSidebar();
-  } else {
-    layoutStore.openRightSidebar('queue');
-  }
-}
+const isPanelOpen = computed(() => isHydrated.value && layoutStore.isRightSidebarOpen);
 
 function openMinimalistFromSheet(): void {
   closeMobilePlayer();
@@ -524,29 +511,15 @@ function onVolumeInput(event: Event) {
       </div>
 
       <div class="player-bar__right">
-        <ClientOnly>
-          <RoomButton />
-        </ClientOnly>
-        <AppTooltip :text="$t('player.lyrics')">
+        <AppTooltip :text="$t(isPanelOpen ? 'player.closeInfoPanel' : 'player.openInfoPanel')">
           <button
-            id="player-lyrics-btn"
+            id="player-panel-btn"
             class="player-bar__btn"
-            :class="{
-              'player-bar__btn--active': isLyricsActive || layoutStore.isMobileLyricsOpen
-            }"
-            :aria-label="$t('player.lyrics')"
-            @click="toggleLyrics">
-            <AppIcon name="ph:microphone-stage" />
-          </button>
-        </AppTooltip>
-        <AppTooltip :text="$t('player.queue')">
-          <button
-            id="player-queue-btn"
-            class="player-bar__btn"
-            :class="{ 'player-bar__btn--active': isQueueActive }"
-            :aria-label="$t('player.queue')"
-            @click="toggleQueue">
-            <AppIcon name="ph:queue" />
+            :class="{ 'player-bar__btn--active': isPanelOpen }"
+            :aria-label="$t(isPanelOpen ? 'player.closeInfoPanel' : 'player.openInfoPanel')"
+            :aria-expanded="isPanelOpen"
+            @click="layoutStore.toggleRightSidebar()">
+            <AppIcon name="ph:sidebar-simple" class="player-bar__panel-icon" />
           </button>
         </AppTooltip>
         <PlayerMoreMenu
@@ -936,6 +909,10 @@ function onVolumeInput(event: Event) {
     align-items: center;
   }
 
+  &__panel-icon {
+    transform: scaleX(-1);
+  }
+
   &__artwork-frame {
     position: relative;
     flex-shrink: 0;
@@ -1259,7 +1236,7 @@ function onVolumeInput(event: Event) {
   }
 
   @media (min-width: 769px) and (max-width: 1100px) {
-    --side-actions-width: 144px;
+    --side-actions-width: 108px;
 
     grid-template-columns: minmax(216px, 1fr) minmax(0, 20rem) minmax(216px, 1fr);
     gap: var(--space-4);

@@ -37,7 +37,6 @@
   "leaveClose": "A szoba bezárul, mert csak egy ember maradna bent.",
   "leaveAlone": "Egyedül vagy bent, ezért a szoba bezárul.",
   "leaveConfirm": "Kilépés",
-  "yourRoom": "Szobád · {count}",
   "roomOf": "{name} szobája",
   "youControl": "Te irányítasz",
   "everyoneControls": "Mindenki irányít",

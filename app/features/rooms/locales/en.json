@@ -37,7 +37,6 @@
   "leaveClose": "The room closes, because only one person would stay.",
   "leaveAlone": "You are alone here, so the room closes.",
   "leaveConfirm": "Leave",
-  "yourRoom": "Your room · {count}",
   "roomOf": "{name}'s room",
   "youControl": "You are in charge",
   "everyoneControls": "Everyone is in charge",
