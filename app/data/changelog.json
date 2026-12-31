@@ -4,20 +4,16 @@
     "date": "2026-12-28",
     "changes": {
       "en": [
-        "Added rate-limited MusicBrainz and setlist.fm fallbacks for artist concerts with warning logs and NUXT_SETLIST_FM_API_KEY configuration",
-        "Compacted the mobile playlist/artist/album hero header into a sleek horizontal layout with a 72×72 cover, left-aligned title/meta, and inline search bar beside a 44×44 play button",
-        "Improved mobile responsiveness across SettingsModal (header, 36×36 close button, 100dvh, safe-area), user profile (2-column playlist grid), Wrapped hero meta, SearchInput padding, Navbar download menu item, and --player-height",
-        "Fixed the mobile PlayerBar skeleton layout with two separate circular action skeletons and responsive title/artist bars that never overlap or collapse",
-        "Cast rapidapiKey and setlistFmApiKey runtime config values to string in artist-extras.get.ts to fix production Nitro build errors",
-        "Integrated the scheduled Christmas greeting script and tidied environment examples and the bumpp release script"
+        "More upcoming concerts show up on artist pages",
+        "Playlists, albums and artists fit better on phones, so you see more songs at once",
+        "Settings, profiles and your yearly recap are easier to use on phones",
+        "A little Christmas surprise in the app"
       ],
       "hu": [
-        "MusicBrainz és setlist.fm tartalék források az előadói koncertekhez (rate-limit, figyelmeztető logok és NUXT_SETLIST_FM_API_KEY konfiguráció)",
-        "Kompaktabb mobil lejátszási lista / előadó / album fejléc: 72×72 borító balra igazított cím/meta mellett, egy sorban a keresővel és a 44×44 lejátszás gombbal",
-        "Jobb mobil reszponzivitás a Beállítások ablakban (fejléc, 36×36 bezáró gomb, 100dvh, safe-area), a profiloldalon (2 oszlopos listarács), a Wrapped fejlécben, a keresőmezőben, a menübe költöztetett letöltés gombnál és a --player-height változónál",
-        "Javított mobil PlayerBar skeleton: két külön kör az ovális helyett és szépen illeszkedő, nem eltűnő cím/előadó sávok",
-        "Javítva a prod build TS2339 hiba az artist-extras.get.ts fájlban a runtime config API kulcsok stringgé alakításával",
-        "Bekötve az időzített karácsonyi animáció script, valamint rendbe tett .env példafájlok és átnevezett bumpp verziófrissítő parancs"
+        "Több közelgő koncert látszik az előadók oldalán",
+        "Telefonon jobban elférnek a listák, albumok és előadók, így egyszerre több dalt látsz",
+        "Telefonon kényelmesebb lett a Beállítások, a profil és az éves összesítő",
+        "Egy kis karácsonyi meglepetés az appban"
       ]
     }
   },
@@ -26,20 +22,18 @@
     "date": "2026-12-24",
     "changes": {
       "en": [
-        "Fixed flat/muffled audio by bypassing the HRTF Spatial PannerNode when Spatial Audio is disabled, restoring clean full stereo width and clarity",
-        "Improved audio quality with automatic EQ preamp headroom, lowshelf/highshelf outer EQ bands, a new Default 10-band EQ preset (0.5 dB steps), DRC audio format deprioritization, and Opus itag 774 priority",
-        "Added native in-app APK updates for Android with live download progress and direct installer launch, plus a sleek floating update notification banner on web",
-        "Hardened streaming and playback reliability with matched-visitorData WebPO multi-client fallback, IPv4 pinning, cache resets on credential updates, aborted-request cache protection, negative caching, 3× network recovery retries, and crossfade preload recovery",
-        "Exposed X-Selected-Client, X-Selected-Itag, and X-Selected-Drc headers on /api/stream and silenced non-fatal retry/probe console logs",
-        "Fixed Music Video sync seek storms with error retries, Future theme download button hover contrast, centered Daily Mix play buttons, and disabled Service Worker caching in local dev mode"
+        "Music sounds clear and wide again, no longer muffled",
+        "Better equalizer: less distortion and a new default preset",
+        "On Android you can update right inside the app",
+        "Songs start more reliably and stop less often on a weak connection",
+        "Music videos no longer disappear while playing"
       ],
       "hu": [
-        "Javítva a tompa, szűk hangzás: kikapcsolt Spatial Audio mellett teljesen kikerüljük a HRTF PannerNode-ot, így visszatért a tiszta, széles sztereó hangkép",
-        "Javított hangzás és EQ: automatikus EQ preamp headroom a torzítás ellen, lowshelf/highshelf szélső sávok, új Alapértelmezett 10-sávos preset (0.5 dB lépésköz), DRC-s hangformátumok hátrasorolása és Opus itag 774 prioritás",
-        "Natív, alkalmazáson belüli APK frissítő Androidon élő letöltési csíkkal és közvetlen telepítő-indítással, valamint lebegő frissítés-értesítő kártya weben",
-        "Stabilabb streaming és lejátszás: visitorData-val párosított WebPO kliensverseny fallback, IPv4 rögzítés, streamCache ürítés hitelesítés-frissítéskor, megszakított kérések elleni cache-védelem, 3× újrapróbálás és hibás crossfade preload helyreállítás",
-        "X-Selected-Client, X-Selected-Itag és X-Selected-Drc fejlécek a /api/stream válaszon, és csak a végleges hibák logolása a konzolra",
-        "Javítva a zenei videó eltűnése (seek-vihar elleni védelem + 3× retry), a Future téma letöltés gomb hover kontrasztja, a Napi mix play gomb középre igazítása és a Service Worker tiltása helyi dev módban"
+        "Újra tiszta és széles a hangzás, nem tompa",
+        "Jobb hangszínszabályzó: kevesebb torzítás és új alapbeállítás",
+        "Androidon már az appon belül is frissíthetsz",
+        "Megbízhatóbban indulnak a dalok, és gyenge netnél is ritkábban állnak meg",
+        "A videóklip már nem tűnik el lejátszás közben"
       ]
     }
   },
@@ -48,20 +42,18 @@
     "date": "2026-12-18",
     "changes": {
       "en": [
-        "Expanded ranzaKord Wrapped with listening rhythm, streaks, time-of-day personas, seasonal breakdowns, binge records, Music Twin matching, and clickable artist links",
-        "Added a new Dynamic (Hi-Fi) 10-band equalizer preset for a cleaner, punchier, and more balanced sound",
-        "Major performance and memory optimization across Home, player, server, and Tauri: stopped idle 60fps canvas/CSS visualizer loops, eliminated 4x/sec queue serialization, bounded client/server/Nitro caches, parallelized Home discovery, and added MongoDB indexes",
-        "Home slider cards now dynamically snap to whole visible columns so cards never clip at the edge of the viewport",
-        "Fixed mid-stream playback dropouts (MEDIA_ERR_NETWORK / PIPELINE_ERROR_READ) with verified 1 MB range chunk buffering, audio-only format prioritization, Cache-Control: no-store headers, crossfade duration sync, and detailed console diagnostics",
-        "Fixed SSR layout hydration mismatch, Tauri refresh login flash, auto-hiding desktop titlebar in Minimalist View, web app update handling, and desktop global shortcut permissions"
+        "Bigger Wrapped: listening streaks, your time of day, your longest session and your music twin",
+        "New Dynamic (Hi-Fi) equalizer preset for a fuller, punchier sound",
+        "The app is faster and uses less memory",
+        "Songs no longer cut out at random",
+        "Cards on the home page are no longer cut in half at the edge"
       ],
       "hu": [
-        "Bővített ranzaKord Wrapped élmény: hallgatási ritmus, leghosszabb szériák, napszakos személyiség, évszakos bontás, maratoni rekord, Zenei Ikerpárosítás és kattintható előadók",
-        "Új Dinamikus (Hi-Fi) 10-sávos equalizer preset a tisztább, teltebb és ütősebb hangzásért",
-        "Teljesítmény- és memóriaszivárgás-optimalizálás a főoldalon, a lejátszóban, a szerveren és a Tauri rétegben: felesleges 60fps ciklusok és 4x/mp-es localStorage írások megszüntetése, korlátos LRU cache-ek, párhuzamos felfedezés és MongoDB indexek",
-        "A kezdőlap csúszkáin a kártyák szélessége dinamikusan egész oszlopokhoz igazodik, így nem lógnak ki félbevágva a szélén",
-        "Javítva a lejátszás közbeni véletlenszerű megszakadások (MEDIA_ERR_NETWORK / PIPELINE_ERROR_READ) ellenőrzött 1 MB-os chunk puffereléssel, audio-only formátumprioritással, crossfade időtartam-szinkronnal és részletes konzol diagnosztikával",
-        "Javítva az SSR hidratálási eltérés, a Tauri frissítéskori bejelentkező villanás, a Minimalista nézetben automatikusan elrejtődő asztali címsor, a webes frissítéskezelő és a globális gyorsbillentyű jogosultságok"
+        "Bővült a Wrapped: hallgatási szériák, a te napszakod, a leghosszabb zenézésed és a zenei ikertestvéred",
+        "Új Dinamikus (Hi-Fi) hangszínbeállítás a teltebb, ütősebb hangzásért",
+        "Gyorsabb az app, és kevesebb memóriát használ",
+        "A dalok már nem szakadnak meg véletlenszerűen",
+        "A kezdőlapon a kártyák már nem lógnak ki félbevágva a szélen"
       ]
     }
   },
@@ -70,20 +62,16 @@
     "date": "2026-12-05",
     "changes": {
       "en": [
-        "Refined Light, Ocean, and Rose themes with softer eye-friendly surfaces, balanced text contrast, neutral borders, and theme-aware card shadows",
-        "Fixed settings sync reverting theme selection and turning adaptive theme back on when customizing theme colors",
-        "Minimalist View now smoothly auto-hides all controls after idle inactivity across visualizer, ambient, and music video modes (even with lyrics open)",
-        "Added skeleton loading states with static labels and headers for ranzaKord Wrapped and Stream Stats, plus parallel artist image loading in Wrapped",
-        "Fixed Future theme sticky tracklist headers, top lyrics clarity, playlist/artist bottom spacing, and subtle cursor-only sidebar resize handles",
-        "Scoped Tauri updater capability to desktop targets to fix Android builds and removed the completed artist info item from the roadmap"
+        "The Light, Ocean and Rose themes are easier on the eyes and easier to read",
+        "Your chosen color no longer switches back by itself",
+        "In Minimalist view the buttons fade away when you are not using them, even with lyrics open",
+        "Artist pictures load faster"
       ],
       "hu": [
-        "Átdolgozott Világos, Ocean és Rózsa témák szemkímélő felületekkel, letisztult szövegkontraszttal, szolid szegélyekkel és témafüggő kártyaárnyékokkal",
-        "Javítva a beállítás-szinkronizáció, amely egyedi szín választásakor visszaváltott Future témára és bekapcsolta az adaptív témát",
-        "A Minimalista nézet inaktivitás esetén finoman elrejti az összes vezérlőt minden módban (megnyitott dalszöveg mellett is)",
-        "Skeleton betöltés statikus címkékkel és fejlécekkel a ranzaKord Wrapped és a Stream statisztika oldalakon, valamint párhuzamos előadókép-betöltés",
-        "Javítva a Future téma átlátszó fejléce és felső dalszöveg élessége, a lejátszási lista/előadó alsó térköze, valamint a finomabb oldalsáv átméretező sávok",
-        "Asztali platformokra korlátozott Tauri frissítő jogosultság az Android build javításához, és a megvalósult előadói infó elem eltávolítása a roadmapről"
+        "Szemkímélőbb és olvashatóbb lett a Világos, az Ocean és a Rózsa téma",
+        "A kiválasztott szín már nem vált vissza magától",
+        "A Minimalista nézetben eltűnnek a gombok, ha nem nyúlsz hozzájuk, nyitott dalszövegnél is",
+        "Gyorsabban betöltenek az előadók képei"
       ]
     }
   },
@@ -92,32 +80,24 @@
     "date": "2026-12-04",
     "changes": {
       "en": [
-        "New modern Future theme featuring an editorial hero, horizontal Daily Mix cards, portrait Radio posters, a sleek Spotify-style player bar, and GPU-optimized animations",
-        "Auto-updater for Tauri desktop and PWA clients with release notes modal and one-click updates",
-        "Windows taskbar media controls (Play/Pause, Previous, Next, Shuffle, Repeat, and loading state) in the desktop app",
-        "Minimalist View (formerly Fullscreen Visualizer) with scroll-reveal Artist Insights, auto-translated bios, upcoming concerts, visualizer style selector, and automatic music video fallback",
-        "Upgraded MiniPlayer with volume slider, always-on-top pin toggle, and smooth lag-free fade transitions",
-        "Parallel YouTube stream client racing, 1080p/1440p music video prioritization, and improved iOS/403 fallback handling",
-        "Tauri titlebar now displays the current page title and icon/avatar alongside navbar back/forward history buttons",
-        "YouTube & Server settings panel now supports deleting individual DB config records (Cookies, PO Token, Visitor Data, Google Account) with instant cache reset",
-        "Slidable artist discography album carousel, enhanced album pages with thumbnails/play counts/downloads, and annual Wrapped overview with community leaderboard",
-        "Unified reusable search input across navbar, playlist, album, and artist pages, plus smooth global modal open/close animations and unified custom tooltips",
-        "Inline desktop player bar controls, faster route preloading, offline startup user caching, and automatic remote image retry",
-        "Fixed playlist in-page search resetting to full-page skeleton, equalizer thumb centering in seasonal themes, stale rapid-toggle Discord RPC states, and various search/artist bugs"
+        "New Future theme with a redesigned home page",
+        "The app tells you when there is an update and installs it with one click",
+        "Control the music from the Windows taskbar preview",
+        "Minimalist view: artist bio, upcoming concerts and selectable visuals",
+        "The mini player has a volume slider and can be pinned",
+        "Browse all albums on artist pages",
+        "Back and forward buttons in the top bar",
+        "Sharper music videos and faster page loading"
       ],
       "hu": [
-        "Új, modern Jövő (Future) téma újratervezett kezdőlappal, vízszintes Napi mix kártyákkal, álló poszteres rádiókkal, Spotify-stílusú alsó lejátszósávval és GPU-optimalizált animációkkal",
-        "Automatikus frissítéskezelő a Tauri asztali és PWA kliensekhez változáslistával és egykattintásos frissítéssel",
-        "Windows tálca előnézeti médiavezérlők (Lejátszás/Szünet, Előző, Következő, Keverés, Ismétlés és töltésjelző) az asztali alkalmazásban",
-        "Minimalista nézet (korábban teljes képernyős vizualizáló) legörgethető Előadói információkkal, automatikus életrajz-fordítással, közelgő koncertekkel, vizualizáció-választóval és automatikus videóklip tartalékkal",
-        "Fejlesztett MiniPlayer hangerőszabályzóval, rögzítés (pin) gombbal és sima, akadásmentes fade animációval",
-        "Párhuzamos YouTube stream kliens-versenyeztetés, 1080p/1440p videóklip priorizálás és megbízhatóbb iOS/403 hibakezelés",
-        "Aktuális oldal címe és ikonja/avatárja a Tauri címsorban, valamint vissza/előre navigációs gombok a felső sávban",
-        "Adatbázis rekordok (Sütik, PO Token, Visitor Data, Google Fiók) közvetlen törlése a YouTube & Szerver állapotkártyákról azonnali cache ürítéssel",
-        "Lapozható diszkográfia album-karusszel az előadói oldalakon, bővített album nézet és közösségi ranglistával frissített éves Wrapped összesítő",
-        "Egységesített, újrafelhasználható keresőmező minden oldalon, folyamatos globális modál nyitási/zárási animációk és egységes egyedi tooltipek",
-        "Közvetlen asztali lejátszósáv gombok, gyorsabb oldaltöltés előtöltéssel, offline indítási gyorsítótár és automatikus kép-újrapróbálás",
-        "Javítva a lejátszási listán belüli keresés teljes újratöltődése, az equalizer pöttyök központosítása, gyors váltáskori Discord RPC hibák és számos keresési/előadói hiba"
+        "Új Jövő (Future) téma, átrajzolt kezdőlappal",
+        "Az app szól, ha van frissítés, és egy kattintással telepíti",
+        "A zenét a Windows tálca előnézetéből is vezérelheted",
+        "Minimalista nézet: előadói életrajz, közelgő koncertek és választható látványelemek",
+        "A minilejátszón van hangerőszabályzó, és rögzíteni is lehet",
+        "Az előadók oldalán végignézheted az összes albumot",
+        "Vissza és előre gombok a felső sávban",
+        "Élesebb videóklipek és gyorsabb oldalbetöltés"
       ]
     }
   },
@@ -126,20 +106,14 @@
     "date": "2026-11-30",
     "changes": {
       "en": [
-        "Redesigned Tauri external OAuth callback page with animated glassmorphic UI and browser tab close fallback",
-        "Enhanced login page with Tauri waiting screen, split-color brand logo, and responsive overflow-free layout",
-        "Minimized Discord RPC latency with a non-blocking Rust worker thread and instant playback state sync",
-        "Added paused Discord Rich Presence status with pause badge icon and playback position indicator",
-        "Desktop player bar now groups extra controls into the compact popover menu next to the volume slider",
-        "Unified custom tooltip styling on the offline download button and fixed MiniPlayer titlebar overlap and corner artifacts"
+        "Nicer and simpler sign-in",
+        "Discord shows what you are listening to right away, even when it is paused",
+        "The extra player buttons moved into a tidy menu"
       ],
       "hu": [
-        "Megújult Tauri külső OAuth callback oldal animált üveghatású felülettel és ablakbezárási visszajelzéssel",
-        "Szépített bejelentkező oldal Tauri várakozó nézettel, kétszínű ranzaKord logóval és reszponzív, görgetésmentes elrendezéssel",
-        "Minimalizált Discord RPC késés külön háttérszállal a Rust oldalon és azonnali állapot-szinkronizációval",
-        "Szüneteltetett Discord Rich Presence állapot pause ikonnal és az aktuális lejátszási pozíció kijelzésével",
-        "Asztali nézetben is felugró menübe rendezett extra lejátszó vezérlők a hangerőszabályzó bal oldalán",
-        "Egységes egyedi tooltip stílus a letöltés gombon, valamint a MiniPlayer fejléc-átfedés és sarokhibák javítása"
+        "Szebb és egyszerűbb bejelentkezés",
+        "A Discordon azonnal látszik, mit hallgatsz, az is, ha szünetel",
+        "A lejátszó extra gombjai egy átlátható menübe kerültek"
       ]
     }
   },
@@ -148,24 +122,16 @@
     "date": "2026-11-20",
     "changes": {
       "en": [
-        "Stream speed analytics developer dashboard with server-side pagination and client latency tracking",
-        "Persistent playback state: automatically saves and restores the last played track and timestamp",
-        "Improved LRCLIB lyrics synchronization with search fallback and title cleaning",
-        "Visible contrast loading spinners on play buttons and track rows during buffering",
-        "Informative toast error notifications for playback and stream loading failures",
-        "Resolved Range 416 audio stream issues and enhanced multi-client YouTube isolation",
-        "Tauri desktop app CORS preflight fixes and production backend fallback",
-        "SponsorBlock integration: automatically skip music video intros, dialogues, and outros with visual seekbar indicators"
+        "The app remembers your last song and where you left off",
+        "Lyrics follow the music more accurately",
+        "Intros, talking and credits in music videos are skipped automatically",
+        "You can see when a song is loading, and you get a message if it cannot be played"
       ],
       "hu": [
-        "Stream sebesség elemzés fejlesztői felület szerveroldali lapozással és kliens késleltetés statisztikával",
-        "Utoljára hallgatott szám és lejátszási idő automatikus mentése és visszaállítása",
-        "Pontosabb dalszöveg szinkronizáció LRCLIB keresési tartalékkal és cím tisztítással",
-        "Jól látható, kontrasztos betöltési ikonok a lejátszás gombokon és a számlistában",
-        "Egyértelmű felugró hibaüzenetek lejátszási és stream betöltési hibák esetén",
-        "Range 416 audió hibák javítása és megbízhatóbb többklienses YouTube feloldás",
-        "Tauri asztali alkalmazás CORS előzetes kérések és backend kapcsolódás javítása",
-        "SponsorBlock integráció: zenei klipek intróinak, beszédes részeinek és stáblistájának automatikus átugrása vizuális sávjelöléssel"
+        "Az app megjegyzi az utolsó dalt, és hogy hol tartottál benne",
+        "A dalszöveg pontosabban követi a zenét",
+        "A klipek intróit, beszédes részeit és stáblistáját automatikusan átugorja",
+        "Látszik, ha egy dal még tölt, és üzenetet kapsz, ha nem játszható le"
       ]
     }
   },
@@ -174,24 +140,18 @@
     "date": "2026-11-12",
     "changes": {
       "en": [
-        "New festive Christmas holiday theme with interactive snowfall effect, Santa hat branding, and holiday recommendations",
-        "Adaptive theme color improvements: contrast calibration and enhanced saturation for dark UI accessibility",
-        "Music video mode in fullscreen visualizer with YouTube sync",
-        "Redesigned playlist modal with full-height cover art and refined form layout",
-        "Slider thumb centering and minimum track alignment fixes across player and visualizer",
-        "Streaming reliability improvements with authenticated playback and bot-bypass enhancements",
-        "Complete Hungarian and English localization across privacy settings, toasts, and player actions",
-        "Updated dependencies and full Nuxt 4 & Tauri v2 optimizations"
+        "New Christmas theme with snowfall and holiday music picks",
+        "Watch music videos in full screen",
+        "Colors that adapt to the song are easier to read",
+        "Redesigned playlist window with a bigger cover",
+        "The whole app is available in Hungarian and English"
       ],
       "hu": [
-        "Új karácsonyi ünnepi téma interaktív hóeséssel, Mikulás sapkával és ünnepi zeneajánlókkal",
-        "Dinamikus témaszínek fejlesztése: megnövelt kontraszt és telítettség a sötét hátterekhez és jobb láthatósághoz",
-        "Videóklip mód a teljes képernyős vizualizálóban YouTube szinkronizációval",
-        "Megújult lejátszási lista ablak megnövelt borítóképpel és igazított űrlap elrendezéssel",
-        "Csúszkák és gombok pontos középre igazítása a lejátszón és a vizualizálón",
-        "Megbízhatóbb zenelejátszás és streamelés bot-védelem javításokkal",
-        "Teljes magyar és angol fordítás az adatvédelmi beállításokhoz, értesítésekhez és vezérlőkhöz",
-        "Frissített csomagfüggőségek, Nuxt 4 és Tauri v2 optimalizációk"
+        "Új karácsonyi téma hóeséssel és ünnepi zeneajánlókkal",
+        "Videóklipek teljes képernyőn",
+        "Jobban olvashatók a dalhoz igazodó színek",
+        "Megújult a lejátszási lista ablaka, nagyobb borítóval",
+        "Az egész app elérhető magyarul és angolul"
       ]
     }
   },
@@ -199,18 +159,8 @@
     "version": "v0.1.0-alpha.2",
     "date": "2026-07-12",
     "changes": {
-      "en": [
-        "Private user profile visibility and security fixes",
-        "Tauri mobile and Android icon build enhancements",
-        "Sitemap generation fixes",
-        "Additional unit and integration tests"
-      ],
-      "hu": [
-        "Privát felhasználói profilok láthatósági és biztonsági javításai",
-        "Tauri mobil és Android ikon generálás javításai",
-        "Oldaltérkép (sitemap) generálási javítások",
-        "Bővített egység- és integrációs tesztek"
-      ]
+      "en": ["Private profiles are better protected", "Small fixes"],
+      "hu": ["Jobban védettek a privát profilok", "Apró javítások"]
     }
   },
   {
@@ -218,28 +168,22 @@
     "date": "2026-07-11",
     "changes": {
       "en": [
-        "Public user profiles",
-        "Playlists can be set to public or private",
-        "Dynamic theme support",
-        "Built-in Equalizer (EQ)",
-        "Collaborative playlists with other users",
-        "Queue system improvements",
-        "Demo mode added",
-        "Changelog and roadmap features added to Settings",
-        "Various page revamps and design improvements",
-        "Bug fixes and performance optimizations"
+        "The very first version of ranzaKord",
+        "User profiles others can visit",
+        "Public and private playlists",
+        "Playlists you can edit together with others",
+        "Colors that adapt to the song that is playing",
+        "Built-in equalizer",
+        "Try the app without signing in"
       ],
       "hu": [
-        "Publikus felhasználói profilok",
-        "Publikussá és priváttá tehető lejátszási listák",
-        "Dinamikus téma (alkalmazkodik a dalokhoz)",
-        "Beépített hangszínszabályzó (EQ)",
-        "Közös lejátszási listák szerkesztése más felhasználókkal",
-        "Várólista (queue) kezelésének javítása",
-        "Demó mód bevezetése",
-        "Változások naplója (Changelog) és jövőbeli fejlesztések (Roadmap) megjelenítése",
-        "Számos oldal megújítása és dizájn frissítése",
-        "Hibajavítások és teljesítményoptimalizálás"
+        "A ranzaKord legelső változata",
+        "Felhasználói profilok, amelyeket mások is megnézhetnek",
+        "Publikus és privát lejátszási listák",
+        "Lejátszási listák, amelyeket másokkal közösen szerkeszthetsz",
+        "A szóló dalhoz igazodó színek",
+        "Beépített hangszínszabályzó",
+        "Az app bejelentkezés nélkül is kipróbálható"
       ]
     }
   }
