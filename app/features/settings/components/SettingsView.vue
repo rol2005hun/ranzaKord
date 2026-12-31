@@ -58,7 +58,8 @@ watch(
   activeTab,
   () => {
     revealActiveTab('smooth');
-    if (contentRef.value) contentRef.value.scrollTop = 0;
+    const page = contentRef.value?.closest('main');
+    if (page) page.scrollTop = 0;
   },
   { flush: 'post' }
 );
@@ -112,7 +113,6 @@ watch(tabs, () => measure(), { flush: 'post' });
         ref="contentRef"
         class="settings__content"
         role="region"
-        tabindex="0"
         :aria-label="$t(tabs.find(({ id }) => id === activeTab)?.label ?? 'settings.title')">
         <AccountSettings v-if="activeTab === 'account'" />
         <AppearanceSettings v-else-if="activeTab === 'appearance'" />
@@ -141,33 +141,11 @@ watch(tabs, () => measure(), { flush: 'post' });
   --toggle-height: 28px;
   --toggle-inset: 4px;
 
-  position: absolute;
-  inset: var(--space-4) 0 0;
-  display: flex;
-  flex-direction: column;
   box-sizing: border-box;
   padding: var(--page-padding);
-  padding-bottom: 0;
-
-  &__layout {
-    display: flex;
-    flex: 1;
-    flex-direction: column;
-    min-height: 0;
-  }
 
   &__content {
-    flex: 1;
     min-width: 0;
-    min-height: 0;
-    margin-right: calc(var(--page-gutter) * -1);
-    padding: 0 var(--page-gutter) var(--space-8) 0;
-    overflow-y: auto;
-    overscroll-behavior: contain;
-
-    &:focus-visible {
-      outline-offset: -2px;
-    }
 
     > :deep(*) {
       max-width: 680px;
@@ -176,7 +154,6 @@ watch(tabs, () => measure(), { flush: 'post' });
 
   &__header {
     display: flex;
-    flex-shrink: 0;
     align-items: center;
     justify-content: space-between;
     gap: var(--space-4);
@@ -216,12 +193,14 @@ watch(tabs, () => measure(), { flush: 'post' });
   }
 
   &__nav {
-    position: relative;
+    position: sticky;
+    top: 0;
+    z-index: 2;
     display: flex;
-    flex-shrink: 0;
     gap: var(--space-2);
-    margin: 0 calc(var(--page-gutter) * -1) var(--space-6);
-    padding: 4px var(--page-gutter);
+    margin: 0 calc(var(--page-gutter) * -1) var(--space-4);
+    padding: var(--space-2) var(--page-gutter);
+    background: var(--color-bg);
     overflow-x: auto;
     overscroll-behavior-x: contain;
     scrollbar-width: none;
@@ -260,7 +239,6 @@ watch(tabs, () => measure(), { flush: 'post' });
   @container page (min-width: 780px) {
     &__layout {
       display: grid;
-      grid-template-rows: minmax(0, 1fr);
       grid-template-columns: 220px minmax(0, 1fr);
       gap: clamp(var(--space-8), 5cqi, 3.5rem);
     }
@@ -270,11 +248,13 @@ watch(tabs, () => measure(), { flush: 'post' });
     }
 
     &__nav {
+      top: var(--space-4);
       flex-direction: column;
+      align-self: start;
       gap: 2px;
       margin: 0 0 0 calc(var(--space-3) * -1);
       padding: 0;
-      overflow: hidden auto;
+      background: none;
     }
 
     &__tab {

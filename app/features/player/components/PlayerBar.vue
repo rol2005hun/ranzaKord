@@ -511,17 +511,6 @@ function onVolumeInput(event: Event) {
       </div>
 
       <div class="player-bar__right">
-        <AppTooltip :text="$t(isPanelOpen ? 'player.closeInfoPanel' : 'player.openInfoPanel')">
-          <button
-            id="player-panel-btn"
-            class="player-bar__btn"
-            :class="{ 'player-bar__btn--active': isPanelOpen }"
-            :aria-label="$t(isPanelOpen ? 'player.closeInfoPanel' : 'player.openInfoPanel')"
-            :aria-expanded="isPanelOpen"
-            @click="layoutStore.toggleRightSidebar()">
-            <AppIcon name="ph:sidebar-simple" class="player-bar__panel-icon" />
-          </button>
-        </AppTooltip>
         <PlayerMoreMenu
           :is-fullscreen="isNativeFullscreen"
           :can-minimize="isDesktopTauri"
@@ -566,6 +555,18 @@ function onVolumeInput(event: Event) {
             <AppSkeleton v-else height="4px" width="100px" class="player-bar__slider--volume" />
           </div>
         </div>
+
+        <AppTooltip :text="$t(isPanelOpen ? 'player.closeInfoPanel' : 'player.openInfoPanel')">
+          <button
+            id="player-panel-btn"
+            class="player-bar__btn"
+            :class="{ 'player-bar__btn--active': isPanelOpen }"
+            :aria-label="$t(isPanelOpen ? 'player.closeInfoPanel' : 'player.openInfoPanel')"
+            :aria-expanded="isPanelOpen"
+            @click="layoutStore.toggleRightSidebar()">
+            <AppIcon name="ph:sidebar-simple" class="player-bar__panel-icon" />
+          </button>
+        </AppTooltip>
       </div>
     </aside>
 
