@@ -69,14 +69,14 @@ watch(() => [props.userId, props.type, props.count], load, { immediate: true });
             rounded: true
           })
         ">
-        <span class="profile-connections__avatar">
-          <img v-if="person.picture" :src="person.picture" alt="" loading="lazy" />
-          <AppIcon v-else name="ph:user-fill" />
+        <span class="profile-connections__portrait">
+          <span class="profile-connections__avatar">
+            <img v-if="person.picture" :src="person.picture" alt="" loading="lazy" />
+            <AppIcon v-else name="ph:user-fill" />
+          </span>
+          <AppRankBadge :rank="person.rank" is-overlay class="profile-connections__rank" />
         </span>
-        <span class="profile-connections__name">
-          <AppRankBadge :rank="person.rank" />
-          {{ person.name }}
-        </span>
+        <span class="profile-connections__name">{{ person.name }}</span>
       </NuxtLink>
     </div>
   </section>
@@ -133,13 +133,26 @@ watch(() => [props.userId, props.type, props.count], load, { immediate: true });
     }
   }
 
+  &__portrait {
+    position: relative;
+    display: block;
+    max-width: 128px;
+    margin: 0 auto var(--space-3);
+
+    .profile-connections__rank {
+      right: 3%;
+      bottom: 3%;
+      width: 1.625rem;
+      height: 1.625rem;
+      font-size: 1.0625rem;
+    }
+  }
+
   &__avatar {
     display: grid;
     place-items: center;
     width: 100%;
-    max-width: 128px;
     aspect-ratio: 1;
-    margin: 0 auto var(--space-3);
     overflow: hidden;
     border-radius: 50%;
     background: var(--color-surface-raised);
