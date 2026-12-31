@@ -28,6 +28,8 @@ interface CachedPlayerRefs {
   hasPrev: ComputedRef<boolean>;
   isRemote: ComputedRef<boolean>;
   isLocked: ComputedRef<boolean>;
+  isPlayLocked: ComputedRef<boolean>;
+  nextTrack: ComputedRef<Track | null>;
   playbackContext: ComputedRef<PlaybackContext | null>;
   isKaraoke: ComputedRef<boolean>;
 }
@@ -76,6 +78,13 @@ const initializedPlayerStores = new WeakSet<object>();
 const cachedStoreRefs = new WeakMap<object, CachedPlayerRefs>();
 const audioElement1Computed = computed(() => audio1Ref.value);
 const audioElement2Computed = computed(() => audio2Ref.value);
+
+const pausedByApp = new WeakSet<HTMLAudioElement>();
+
+function pauseElement(el: HTMLAudioElement): void {
+  if (!el.paused) pausedByApp.add(el);
+  el.pause();
+}
 
 function stopCrossfadeTimers() {
   if (crossfadeRafId !== null) {
@@ -651,6 +660,8 @@ export function usePlayer() {
       el.addEventListener(
         'pause',
         () => {
+          const isExpected = pausedByApp.delete(el);
+          if (!isExpected && !el.ended) getPlayerRemote()?.onInterrupted();
           if (index === activeAudioIndex.value && !isCrossfading) {
             store.isPlaying = false;
             if ('mediaSession' in navigator) navigator.mediaSession.playbackState = 'paused';
@@ -787,19 +798,20 @@ export function usePlayer() {
       updateMediaSession(store.currentTrack);
     }
 
-    if (store.currentTrack) {
+    if (store.currentTrack && !getPlayerRemote()) {
+      const bindRequestId = currentPlayRequestId;
       const restoredVideoId = store.currentTrack.videoId;
       const savedTime = store.currentTimeSeconds;
       const wasPlaying = store.isPlaying;
       let restoreTimer: ReturnType<typeof setTimeout> | null = null;
 
-      if (wasPlaying) store.isLoading = true;
+      store.isLoading = wasPlaying;
       if (savedTime > 0) isRestoring = true;
 
       const el = el1;
       getStreamUrl(restoredVideoId)
         .then((url) => {
-          if (store.currentTrack?.videoId !== restoredVideoId || currentPlayRequestId > 0) return;
+          if (!isStillRestoredTrack()) return;
           el.src = url;
           el.load();
         })
@@ -812,7 +824,7 @@ export function usePlayer() {
         });
 
       const isStillRestoredTrack = () =>
-        store.currentTrack?.videoId === restoredVideoId && currentPlayRequestId === 0;
+        store.currentTrack?.videoId === restoredVideoId && currentPlayRequestId === bindRequestId;
 
       const applySavedTime = () => {
         if (!isStillRestoredTrack()) return;
@@ -1028,8 +1040,10 @@ export function usePlayer() {
       if (progress >= 1) {
         isCrossfading = false;
         crossfadeTriggered = false;
-        outAudio?.pause();
-        if (outAudio) outAudio.currentTime = 0;
+        if (outAudio) {
+          pauseElement(outAudio);
+          outAudio.currentTime = 0;
+        }
         stopCrossfadeTimers();
       }
     }
@@ -1313,11 +1327,11 @@ export function usePlayer() {
     const requestId = ++currentPlayRequestId;
 
     if (audio1Ref.value) {
-      audio1Ref.value.pause();
+      pauseElement(audio1Ref.value);
       audio1Ref.value.currentTime = 0;
     }
     if (audio2Ref.value) {
-      audio2Ref.value.pause();
+      pauseElement(audio2Ref.value);
       audio2Ref.value.currentTime = 0;
     }
 
@@ -1365,7 +1379,7 @@ export function usePlayer() {
 
       const otherEl = activeAudioIndex.value === 0 ? audio2Ref.value : audio1Ref.value;
       if (otherEl && otherEl !== el) {
-        otherEl.pause();
+        pauseElement(otherEl);
         otherEl.currentTime = 0;
         if (typeof otherEl.removeAttribute === 'function') {
           otherEl.removeAttribute('src');
@@ -1397,7 +1411,7 @@ export function usePlayer() {
       applyPlaybackRate();
       await el.play();
       if (requestId !== currentPlayRequestId) {
-        el.pause();
+        pauseElement(el);
         el.currentTime = 0;
         return;
       }
@@ -1452,10 +1466,10 @@ export function usePlayer() {
 
   function pause() {
     if (audio1Ref.value) {
-      audio1Ref.value.pause();
+      pauseElement(audio1Ref.value);
     }
     if (audio2Ref.value) {
-      audio2Ref.value.pause();
+      pauseElement(audio2Ref.value);
     }
     if (activeAudio.value) {
       store.isPlaying = false;
@@ -1475,7 +1489,7 @@ export function usePlayer() {
     resumeAudioContext();
     const otherEl = activeAudioIndex.value === 0 ? audio2Ref.value : audio1Ref.value;
     if (otherEl && otherEl !== activeAudio.value) {
-      otherEl.pause();
+      pauseElement(otherEl);
     }
     if (activeAudio.value && store.currentTrack) {
       if (
@@ -1815,9 +1829,14 @@ export function usePlayer() {
       playbackOrder: computed(() => store.playbackOrder),
       repeatMode: computed(() => store.repeatMode),
       hasNext: computed(hasNextTrack),
-      hasPrev: computed(() => store.hasPrev),
+      hasPrev: computed(() => (getPlayerRemote() ? store.currentTrack !== null : store.hasPrev)),
       isRemote: computed(() => getPlayerRemote() !== null),
       isLocked: computed(() => getPlayerRemote()?.canControl() === false),
+      isPlayLocked: computed(() => {
+        const remote = getPlayerRemote();
+        return remote !== null && !remote.canControl() && !remote.needsUser();
+      }),
+      nextTrack: computed(() => (hasNextTrack() ? getNextTrack() : null)),
       playbackContext: computed(() => store.playbackContext),
       isKaraoke: computed(() => store.isKaraoke)
     };
@@ -1839,6 +1858,8 @@ export function usePlayer() {
     hasPrev: refs.hasPrev,
     isRemote: refs.isRemote,
     isLocked: refs.isLocked,
+    isPlayLocked: refs.isPlayLocked,
+    nextTrack: refs.nextTrack,
     audioElement: activeAudio,
     audioElement1: audioElement1Computed,
     audioElement2: audioElement2Computed,

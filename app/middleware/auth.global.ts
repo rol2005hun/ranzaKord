@@ -41,9 +41,7 @@ export default defineNuxtRouteMiddleware((to) => {
     }
 
     if (hasAccess && to.path === '/' && roomInvite.value?.startsWith('/room/')) {
-      const invitePath = roomInvite.value;
-      roomInvite.value = null;
-      return navigateTo(invitePath);
+      return navigateTo(roomInvite.value);
     }
   }
 });

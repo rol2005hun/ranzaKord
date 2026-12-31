@@ -55,7 +55,7 @@ describe('auth.global.ts middleware', () => {
 
     authStore.setUser({ sub: '1', name: 'Test', email: '', hasAccess: true });
     expect(fn({ path: '/' })).toEqual({ path: '/room/KQ7M2P' });
-    expect(fn({ path: '/' })).toBeUndefined();
+    useCookie('room_invite').value = null;
   });
 
   it('allows other routes if authenticated', () => {

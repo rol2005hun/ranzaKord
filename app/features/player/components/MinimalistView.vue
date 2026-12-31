@@ -995,12 +995,13 @@ function scrollToInsights() {
                 }"
                 :data-tooltip="$t('player.shuffle')"
                 :aria-label="$t('player.shuffle')"
+                :disabled="player.isRemote.value"
                 @click.stop="player.toggleShuffle()">
                 <AppIcon name="ph:shuffle" />
               </button>
               <button
                 class="minimalist-view__playback-btn"
-                :disabled="!player.currentTrack.value"
+                :disabled="!player.currentTrack.value || player.isLocked.value"
                 :data-tooltip="$t('player.prev')"
                 :aria-label="$t('player.prev')"
                 @click.stop="player.playPrev()">
@@ -1009,7 +1010,7 @@ function scrollToInsights() {
               <button
                 class="minimalist-view__playback-btn minimalist-view__playback-btn--play"
                 data-morph-source="play"
-                :disabled="!player.currentTrack.value"
+                :disabled="!player.currentTrack.value || player.isPlayLocked.value"
                 :data-tooltip="player.isPlaying.value ? $t('player.pause') : $t('player.play')"
                 :aria-label="player.isPlaying.value ? $t('player.pause') : $t('player.play')"
                 @click.stop="player.togglePlay()">
@@ -1018,7 +1019,7 @@ function scrollToInsights() {
               </button>
               <button
                 class="minimalist-view__playback-btn"
-                :disabled="!player.currentTrack.value"
+                :disabled="!player.currentTrack.value || player.isLocked.value"
                 :data-tooltip="$t('player.next')"
                 :aria-label="$t('player.next')"
                 @click.stop="player.playNext()">
@@ -1031,6 +1032,7 @@ function scrollToInsights() {
                 }"
                 :data-tooltip="$t('player.repeat')"
                 :aria-label="$t('player.repeat')"
+                :disabled="player.isRemote.value"
                 @click.stop="player.toggleRepeat()">
                 <AppIcon
                   :name="player.repeatMode.value === 'one' ? 'ph:repeat-once' : 'ph:repeat'" />

@@ -248,6 +248,16 @@ const resolvedArtists = computed<SearchResultArtist[]>(() => {
       </p>
     </div>
 
+    <RoomAddButton
+      v-if="track.type === 'song'"
+      :track="{
+        videoId: track.id,
+        title: track.title,
+        artist: track.artist,
+        thumbnailUrl: track.thumbnailUrl,
+        durationSeconds: track.durationSeconds || 0
+      }" />
+
     <div v-if="track.type === 'song'" class="search-list-item__actions">
       <button class="search-list-item__action" :aria-label="$t('search.list.options')" @click.stop>
         <AppIcon name="ph:dots-three-bold" />

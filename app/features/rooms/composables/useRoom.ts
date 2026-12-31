@@ -4,12 +4,13 @@ import { getClockOffset } from '@/features/rooms/utils/roomSync';
 import { readRoomStream } from '@/features/rooms/utils/roomStream';
 import { isTauriApp } from '@/utils/tauri';
 
-import type { PlayerRemote, Track } from '@/features/player/types/player.types';
+import type { PlaybackContext, PlayerRemote, Track } from '@/features/player/types/player.types';
 import type {
   ClockSample,
   HealthResponse,
   RoomFetchError,
-  RoomSession
+  RoomSession,
+  StreamResult
 } from '@/features/rooms/types/rooms.types';
 import type {
   RoomEvent,
@@ -22,15 +23,18 @@ import type {
 
 const CLOCK_SAMPLES = 4;
 const CLOCK_REFRESH_MS = 60_000;
-const SILENT_STREAM_MS = 50_000;
+const SILENT_STREAM_MS = 35_000;
 const RECONNECT_DELAYS_MS = [500, 1000, 2000, 5000];
 const NEXT_RETRY_MS = 3000;
-const GONE_STATUSES = [401, 403, 404];
+const LASTING_ERRORS = [401, 403, 404, 409];
+const MAX_UPCOMING = 100;
 const SAVED_CODE_KEY = 'room_code';
 
 let session: RoomSession | null = null;
 let clockTimer: ReturnType<typeof setInterval> | null = null;
 let lastNext = { itemId: '', at: 0 };
+let savedContext: PlaybackContext | null | undefined;
+let isSwitchingRoom = false;
 
 function toRoomTrack({ videoId, title, artist, thumbnailUrl, durationSeconds }: Track): RoomTrack {
   return { videoId, title, artist, thumbnailUrl, durationSeconds };
@@ -53,15 +57,20 @@ function readSavedCode(): string | null {
   }
 }
 
+function isLastingError(error: unknown): boolean {
+  return LASTING_ERRORS.includes((error as RoomFetchError).status ?? 0);
+}
+
 function wait(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
 export function useRoom() {
   const roomStore = useRoomStore();
+  const playerStore = usePlayerStore();
   const toast = useToast();
   const { t } = useNuxtApp().$i18n;
-  const { sync, reload, startSync, stopSync } = useRoomSync();
+  const { sync, hold, release, hasTrackEnded, startSync, stopSync } = useRoomSync();
 
   function getRoomUrl(path = ''): string {
     return useApiUrl(`/api/rooms/${session?.code ?? ''}${path}`);
@@ -100,6 +109,8 @@ export function useRoom() {
     setPlayerRemote(null);
     stopSync();
     roomStore.clear();
+    if (savedContext !== undefined) playerStore.playbackContext = savedContext;
+    savedContext = undefined;
   }
 
   function handleEvent(data: string): void {
@@ -108,11 +119,12 @@ export function useRoom() {
       receive(event.room);
       return;
     }
+    if (isSwitchingRoom) return;
     detach();
     toast.info(t('rooms.closed'));
   }
 
-  async function listenOnce(current: RoomSession): Promise<boolean> {
+  async function listenOnce(current: RoomSession): Promise<StreamResult> {
     const attempt = new AbortController();
     const abort = (): void => attempt.abort();
     let silence = setTimeout(abort, SILENT_STREAM_MS);
@@ -123,8 +135,9 @@ export function useRoom() {
         signal: attempt.signal,
         cache: 'no-store'
       });
-      if (GONE_STATUSES.includes(response.status)) return false;
-      if (!response.ok || !response.body) return true;
+      if (response.status === 403) return 'removed';
+      if (LASTING_ERRORS.includes(response.status)) return 'closed';
+      if (!response.ok || !response.body) return 'interrupted';
       roomStore.connection = 'connected';
       await readRoomStream(response.body, {
         onEvent: handleEvent,
@@ -134,26 +147,40 @@ export function useRoom() {
         }
       });
     } catch {
-      return true;
+      return 'interrupted';
     } finally {
       clearTimeout(silence);
       current.controller.signal.removeEventListener('abort', abort);
     }
-    return true;
+    return 'interrupted';
+  }
+
+  async function rejoin(): Promise<StreamResult> {
+    try {
+      receive(await $fetch<RoomState>(getRoomUrl('/join'), { method: 'POST' }));
+      return 'rejoined';
+    } catch (error) {
+      return isLastingError(error) ? 'closed' : 'interrupted';
+    }
   }
 
   async function listen(current: RoomSession): Promise<void> {
     let failures = 0;
     while (session === current) {
       const startedAt = Date.now();
-      const isRoomOpen = await listenOnce(current);
+      let result = await listenOnce(current);
+      if (session === current && result === 'removed') result = await rejoin();
       if (session !== current) return;
-      if (!isRoomOpen) {
+      if (result === 'closed') {
         detach();
         toast.info(t('rooms.closed'));
         return;
       }
       roomStore.connection = 'reconnecting';
+      if (result === 'rejoined') {
+        failures = 0;
+        continue;
+      }
       failures = Date.now() - startedAt > SILENT_STREAM_MS ? 0 : failures + 1;
       await wait(RECONNECT_DELAYS_MS[Math.min(failures, RECONNECT_DELAYS_MS.length) - 1] ?? 500);
     }
@@ -199,25 +226,51 @@ export function useRoom() {
     void control({ type: 'next', itemId: item.itemId });
   }
 
+  function needsUser(): boolean {
+    return roomStore.isHeld || playerStore.error !== null;
+  }
+
+  async function loadOwnTrack(isPlaying: boolean): Promise<void> {
+    const { currentTrack, queue, currentTimeSeconds } = playerStore;
+    if (!currentTrack) return;
+    const index = queue.findIndex(({ videoId }) => videoId === currentTrack.videoId);
+    await control({
+      type: 'load',
+      track: toRoomTrack(currentTrack),
+      upcoming: index < 0 ? [] : queue.slice(index + 1, index + 1 + MAX_UPCOMING).map(toRoomTrack),
+      positionSeconds: currentTimeSeconds,
+      isPlaying
+    });
+  }
+
   function resume(): void {
-    if (usePlayerStore().error) reload();
-    if (!roomStore.room?.playback.isPlaying) void control({ type: 'play' });
+    const playback = roomStore.room?.playback;
+    if (needsUser()) release();
+    if (!playback?.item) void loadOwnTrack(true);
+    else if (!playback.isPlaying) void control({ type: 'play' });
+  }
+
+  function pause(): void {
+    if (roomStore.canControl) void control({ type: 'pause' });
+    else hold();
   }
 
   function toggle(): void {
-    const isStuck = usePlayerStore().error !== null;
-    if (roomStore.room?.playback.isPlaying && !isStuck) void control({ type: 'pause' });
+    if (roomStore.room?.playback.isPlaying && !needsUser()) void control({ type: 'pause' });
     else resume();
   }
 
   const remote: PlayerRemote = {
     toggle,
     resume,
-    pause: () => void control({ type: 'pause' }),
+    pause,
     seek: (positionSeconds) => void control({ type: 'seek', positionSeconds }),
     next: playNext,
     onTrackEnded: () => {
-      if (roomStore.canControl) playNext();
+      if (roomStore.canControl && hasTrackEnded()) playNext();
+    },
+    onInterrupted: () => {
+      if (roomStore.room?.playback.isPlaying) roomStore.isHeld = true;
     },
     load: (tracks, startIndex) => {
       const track = tracks[startIndex];
@@ -226,8 +279,14 @@ export function useRoom() {
         void addTrack(track);
         return;
       }
-      const upcoming = tracks.slice(startIndex + 1).map(toRoomTrack);
-      void control({ type: 'load', track: toRoomTrack(track), upcoming });
+      roomStore.isHeld = false;
+      void control({
+        type: 'load',
+        track: toRoomTrack(track),
+        upcoming: tracks.slice(startIndex + 1, startIndex + 1 + MAX_UPCOMING).map(toRoomTrack),
+        positionSeconds: 0,
+        isPlaying: true
+      });
     },
     add: (track) => void addTrack(track),
     leave: () => void leave(),
@@ -235,11 +294,13 @@ export function useRoom() {
       const [next] = roomStore.room?.queue ?? [];
       return next ? toPlayerTrack(next) : null;
     },
-    canControl: () => roomStore.canControl
+    canControl: () => roomStore.canControl,
+    needsUser
   };
 
   function attach(state: RoomState): void {
     detach();
+    savedContext = playerStore.playbackContext;
     session = { code: state.code, controller: new AbortController() };
     saveCode(state.code);
     roomStore.connection = 'connecting';
@@ -252,23 +313,41 @@ export function useRoom() {
     void listen(session);
   }
 
+  async function enter(path: string, body?: RoomSettings): Promise<void> {
+    isSwitchingRoom = true;
+    try {
+      attach(await $fetch<RoomState>(useApiUrl(path), { method: 'POST', body }));
+    } finally {
+      isSwitchingRoom = false;
+    }
+  }
+
   async function openRoom(settings: RoomSettings): Promise<void> {
-    const { currentTrack, currentTimeSeconds, isPlaying } = usePlayerStore();
-    attach(await $fetch<RoomState>(useApiUrl('/api/rooms'), { method: 'POST', body: settings }));
-    if (!currentTrack || !isPlaying) return;
-    await control({ type: 'load', track: toRoomTrack(currentTrack), upcoming: [] });
-    await control({ type: 'seek', positionSeconds: currentTimeSeconds });
+    const { isPlaying } = playerStore;
+    await enter('/api/rooms', settings);
+    await loadOwnTrack(isPlaying);
   }
 
   async function joinRoom(code: string): Promise<void> {
-    const path = `/api/rooms/${encodeURIComponent(code.trim())}/join`;
-    attach(await $fetch<RoomState>(useApiUrl(path), { method: 'POST' }));
+    await enter(`/api/rooms/${encodeURIComponent(code.trim())}/join`);
   }
 
   async function restoreRoom(): Promise<void> {
     const code = readSavedCode();
-    if (session || !code) return;
-    await joinRoom(code).catch(() => saveCode(null));
+    if (!code) return;
+    for (const delayMs of [0, ...RECONNECT_DELAYS_MS]) {
+      await wait(delayMs);
+      if (session) return;
+      try {
+        await joinRoom(code);
+        return;
+      } catch (error) {
+        if (isLastingError(error)) {
+          saveCode(null);
+          return;
+        }
+      }
+    }
   }
 
   function getInviteLink(): string {

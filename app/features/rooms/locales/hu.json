@@ -59,5 +59,7 @@
     "invalidInput": "Ez most nem sikerült. Próbáld újra",
     "queueFull": "A közös sor megtelt",
     "tooManyRooms": "Most túl sok szoba van nyitva. Próbáld újra később"
-  }
+  },
+  "addToQueue": "Hozzáadás a közös sorhoz",
+  "addTrack": "{title} hozzáadása a közös sorhoz"
 }

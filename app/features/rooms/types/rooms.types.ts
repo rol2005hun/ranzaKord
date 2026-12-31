@@ -21,6 +21,9 @@ export interface RoomSession {
   controller: AbortController;
 }
 
+export type StreamResult = 'interrupted' | 'removed' | 'rejoined' | 'closed';
+
 export interface RoomFetchError {
+  status?: number;
   data?: { data?: { key?: string } };
 }

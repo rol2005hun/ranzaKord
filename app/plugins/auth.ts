@@ -1,3 +1,5 @@
+import { saveRoomInvite } from '@/features/rooms/utils/roomInvite';
+
 export default defineNuxtPlugin({
   name: 'auth',
   enforce: 'post',
@@ -8,6 +10,7 @@ export default defineNuxtPlugin({
     async function leaveMismatchedPage(): Promise<void> {
       const { path } = useRouter().currentRoute.value;
       if (!isAuthenticated.value) {
+        saveRoomInvite(path);
         if (!publicRoutes.includes(path)) await navigateTo('/login');
         return;
       }

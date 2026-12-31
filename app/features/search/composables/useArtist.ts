@@ -11,7 +11,7 @@ import type {
 
 export function useArtist(id: string) {
   const headers = useRequestHeaders(['cookie']);
-  const { playTrack, togglePlay, isPlaying, currentTrack, playQueue } = usePlayer();
+  const { togglePlay, isPlaying, currentTrack, playQueue } = usePlayer();
   const playerStore = usePlayerStore();
 
   const {
@@ -203,8 +203,7 @@ export function useArtist(id: string) {
       durationSeconds: t.durationSeconds || 0
     }));
 
-    playerStore.setQueue(queue);
-    if (queue[0]) playTrack(queue[0]);
+    playQueue(queue);
   }
 
   function onPlayTopSong(track: TrackListItem, index: number) {

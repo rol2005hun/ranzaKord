@@ -343,6 +343,14 @@ onMounted(() => {
                     <AppTrackArtists :track="track" class="artists-list" />
                   </div>
                 </div>
+                <RoomAddButton
+                  :track="{
+                    videoId: track.id,
+                    title: track.title,
+                    artist: track.artist,
+                    thumbnailUrl: track.thumbnailUrl || '',
+                    durationSeconds: track.durationSeconds
+                  }" />
               </div>
 
               <div v-if="hasDateColumn" class="app-track-list__track-date">
@@ -508,6 +516,14 @@ onMounted(() => {
               <AppTrackArtists :track="track" class="artists-list" />
             </div>
           </div>
+          <RoomAddButton
+            :track="{
+              videoId: track.id,
+              title: track.title,
+              artist: track.artist,
+              thumbnailUrl: track.thumbnailUrl || '',
+              durationSeconds: track.durationSeconds
+            }" />
         </div>
 
         <div v-if="hasDateColumn" class="app-track-list__track-date">

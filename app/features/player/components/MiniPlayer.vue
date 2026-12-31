@@ -4,14 +4,12 @@ import { IMAGE_SIZE, resizeImageUrl } from '@/utils/image';
 const player = usePlayer();
 const layoutStore = useLayoutStore();
 const themeStore = useThemeStore();
-const playerStore = usePlayerStore();
 const { t } = useI18n();
 
 const isPinned = ref(true);
 const hasImageError = ref(false);
 
 const track = computed(() => player.currentTrack.value);
-const nextTrack = computed(() => (playerStore.hasNext ? playerStore.nextTrack() : null));
 const coverUrl = computed(() =>
   hasImageError.value ? undefined : track.value?.thumbnailUrl || undefined
 );
@@ -129,7 +127,11 @@ async function closeApp(): Promise<void> {
       <div class="mini-player__body">
         <div class="mini-player__window">
           <span class="mini-player__next">
-            {{ nextTrack ? t('player.upNext', { title: nextTrack.title }) : t('core.appName') }}
+            {{
+              player.nextTrack.value
+                ? t('player.upNext', { title: player.nextTrack.value.title })
+                : t('core.appName')
+            }}
           </span>
           <button
             type="button"
@@ -172,7 +174,7 @@ async function closeApp(): Promise<void> {
             type="button"
             class="mini-player__btn mini-player__btn--mode"
             :class="{ 'mini-player__btn--active': player.playbackOrder.value === 'random' }"
-            :disabled="!track"
+            :disabled="!track || player.isRemote.value"
             :aria-label="t('player.shuffle')"
             :aria-pressed="player.playbackOrder.value === 'random'"
             @click="player.toggleShuffle()">
@@ -181,7 +183,7 @@ async function closeApp(): Promise<void> {
           <button
             type="button"
             class="mini-player__btn"
-            :disabled="!player.hasPrev.value"
+            :disabled="!player.hasPrev.value || player.isLocked.value"
             :aria-label="t('player.prev')"
             @click="player.playPrev()">
             <AppIcon name="ph:skip-back" size="1rem" />
@@ -189,7 +191,7 @@ async function closeApp(): Promise<void> {
           <button
             type="button"
             class="mini-player__btn mini-player__btn--play"
-            :disabled="!track"
+            :disabled="!track || player.isPlayLocked.value"
             :aria-label="player.isPlaying.value ? t('player.pause') : t('player.play')"
             @click="player.togglePlay()">
             <AppSpinner v-if="player.isLoading.value" size="sm" />
@@ -201,7 +203,7 @@ async function closeApp(): Promise<void> {
           <button
             type="button"
             class="mini-player__btn"
-            :disabled="!player.hasNext.value"
+            :disabled="!player.hasNext.value || player.isLocked.value"
             :aria-label="t('player.next')"
             @click="player.playNext()">
             <AppIcon name="ph:skip-forward" size="1rem" />
@@ -210,7 +212,7 @@ async function closeApp(): Promise<void> {
             type="button"
             class="mini-player__btn mini-player__btn--mode"
             :class="{ 'mini-player__btn--active': player.repeatMode.value !== 'off' }"
-            :disabled="!track"
+            :disabled="!track || player.isRemote.value"
             :aria-label="t('player.repeat')"
             :aria-pressed="player.repeatMode.value !== 'off'"
             @click="player.toggleRepeat()">
@@ -230,7 +232,7 @@ async function closeApp(): Promise<void> {
           step="0.5"
           :max="player.durationSeconds.value || 100"
           :value="player.currentTimeSeconds.value"
-          :disabled="!track"
+          :disabled="!track || player.isLocked.value"
           :aria-label="t('player.seek')"
           :aria-valuetext="formatTime(player.currentTimeSeconds.value)"
           :style="{ '--progress': `${progress * 100}%` }"

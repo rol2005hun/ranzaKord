@@ -18,7 +18,7 @@ const MAX_ROOMS = 500;
 const MAX_QUEUE_LENGTH = 100;
 const MIN_MEMBERS_WITHOUT_HOST = 2;
 
-export const RECONNECT_GRACE_MS = 45_000;
+export const RECONNECT_GRACE_MS = 60_000;
 
 const rooms = new Map<string, RoomRecord>();
 const codeBySub = new Map<string, string>();
@@ -215,7 +215,7 @@ export function leaveRoom(code: string, sub: string): void {
   leaveCurrentRoom(sub);
 }
 
-export function previewRoom(code: string): RoomPreview {
+export function previewRoom(code: string, sub?: string): RoomPreview {
   const room = getRoom(code);
   return {
     code: room.code,
@@ -223,6 +223,7 @@ export function previewRoom(code: string): RoomPreview {
     memberNames: [...room.members.values()].map(({ name }) => name),
     maxMembers: room.maxMembers,
     isFull: room.members.size >= room.maxMembers,
+    isMember: sub !== undefined && room.members.has(sub),
     track: room.playback.item
   };
 }
@@ -252,6 +253,7 @@ export function controlRoomPlayback(
   switch (action.type) {
     case 'load':
       playItem(room, toQueueItem(action.track, sub));
+      setPlayback(room, action.positionSeconds, action.isPlaying);
       setQueue(
         room,
         getPickedItems(room),

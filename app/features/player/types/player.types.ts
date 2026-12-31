@@ -108,11 +108,13 @@ export interface PlayerRemote {
   seek: (seconds: number) => void;
   next: () => void;
   onTrackEnded: () => void;
+  onInterrupted: () => void;
   load: (tracks: Track[], startIndex: number) => void;
   add: (track: Track) => void;
   leave: () => void;
   getNextTrack: () => Track | null;
   canControl: () => boolean;
+  needsUser: () => boolean;
 }
 
 export interface LocalPlayerControls {

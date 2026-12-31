@@ -52,6 +52,7 @@ export interface RoomPreview {
   memberNames: string[];
   maxMembers: number;
   isFull: boolean;
+  isMember: boolean;
   track: RoomTrack | null;
 }
 
@@ -60,6 +61,12 @@ export type RoomPlaybackAction =
   | { type: 'pause' }
   | { type: 'seek'; positionSeconds: number }
   | { type: 'next'; itemId: string }
-  | { type: 'load'; track: RoomTrack; upcoming: RoomTrack[] };
+  | {
+      type: 'load';
+      track: RoomTrack;
+      upcoming: RoomTrack[];
+      positionSeconds: number;
+      isPlaying: boolean;
+    };
 
 export type RoomEvent = { type: 'state'; room: RoomState } | { type: 'closed' };

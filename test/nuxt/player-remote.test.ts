@@ -20,11 +20,13 @@ function createRemote(): PlayerRemote {
     seek: vi.fn(),
     next: vi.fn(),
     onTrackEnded: vi.fn(),
+    onInterrupted: vi.fn(),
     load: vi.fn(),
     add: vi.fn(),
     leave: vi.fn(),
     getNextTrack: vi.fn().mockReturnValue(null),
-    canControl: vi.fn().mockReturnValue(true)
+    canControl: vi.fn().mockReturnValue(true),
+    needsUser: vi.fn().mockReturnValue(false)
   };
 }
 
@@ -79,6 +81,37 @@ describe('player remote', () => {
     vi.mocked(remote.getNextTrack).mockReturnValue(toTrack('b'));
     setPlayerRemote({ ...remote });
     expect(hasNext.value).toBe(true);
+  });
+
+  it('tells a pause from outside apart from its own', async () => {
+    const player = usePlayer();
+    const elements = [new Audio(), new Audio()] as const;
+    elements.forEach((element) => {
+      vi.spyOn(element, 'pause').mockImplementation(() => {
+        element.dispatchEvent(new Event('pause'));
+      });
+      Object.defineProperty(element, 'paused', { value: false });
+    });
+    player.bindAudio(...elements);
+
+    player.local.pause();
+    expect(remote.onInterrupted).not.toHaveBeenCalled();
+    elements[0].dispatchEvent(new Event('pause'));
+    expect(remote.onInterrupted).toHaveBeenCalledOnce();
+  });
+
+  it('loads the own track again into new audio elements', async () => {
+    setPlayerRemote(null);
+    useOfflineStore().getObjectUrl = vi.fn().mockResolvedValue(undefined);
+    const player = usePlayer();
+    const store = usePlayerStore();
+    store.setTrack(toTrack('own'));
+    player.bindAudio(new Audio(), new Audio());
+    await player.playTrack(toTrack('own'), false, true).catch(() => {});
+
+    const element = new Audio();
+    player.bindAudio(element, new Audio());
+    await vi.waitFor(() => expect(element.src).toContain('v=own'));
   });
 
   it('gives the controls back after leaving', () => {

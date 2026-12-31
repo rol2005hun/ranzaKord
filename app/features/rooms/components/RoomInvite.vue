@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { IMAGE_SIZE, resizeImageUrl } from '@/utils/image';
 
+import type { RoomFetchError } from '@/features/rooms/types/rooms.types';
 import type { RoomPreview } from '#shared/types/room.types';
 
 interface Props {
@@ -13,9 +14,15 @@ const layoutStore = useLayoutStore();
 const { previewRoom, joinRoom, getErrorText } = useRoom();
 const { t } = useI18n();
 
+const roomInvite = useCookie<string | null>('room_invite');
 const preview = ref<RoomPreview | null>(null);
 const errorText = ref('');
 const isJoining = ref(false);
+
+const canJoin = computed(
+  () =>
+    preview.value !== null && !errorText.value && (preview.value.isMember || !preview.value.isFull)
+);
 
 const coverUrl = computed(() => {
   const track = preview.value?.track;
@@ -29,7 +36,9 @@ const coverUrl = computed(() => {
 async function load(): Promise<void> {
   try {
     preview.value = await previewRoom(props.code);
+    roomInvite.value = null;
   } catch (error) {
+    if ((error as RoomFetchError).status !== 401) roomInvite.value = null;
     errorText.value = getErrorText(error);
   }
 }
@@ -68,11 +77,11 @@ useHead({ title: () => t('rooms.title') });
           {{ $t('rooms.insideNow', { names: preview.memberNames.join(', ') }) }}
         </p>
       </template>
-      <p v-if="errorText || preview?.isFull" class="room-invite__text" role="alert">
+      <p v-if="errorText || !canJoin" class="room-invite__text" role="alert">
         {{ errorText || $t('rooms.full') }}
       </p>
       <AppButton
-        v-if="preview && !preview.isFull && !errorText"
+        v-if="canJoin"
         class="room-invite__join"
         size="lg"
         :loading="isJoining"

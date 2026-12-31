@@ -1,3 +1,5 @@
+import { ROOM_INVITE_COOKIE, saveRoomInvite } from '@/features/rooms/utils/roomInvite';
+
 import type { FetchRequest, FetchOptions } from 'ofetch';
 
 export default defineNuxtPlugin({
@@ -23,10 +25,13 @@ export default defineNuxtPlugin({
             !window.location.pathname.startsWith('/auth/save-token')
           ) {
             document.cookie.split(';').forEach((c) => {
+              if (c.trim().startsWith(`${ROOM_INVITE_COOKIE}=`)) return;
               document.cookie = c
                 .replace(/^ +/, '')
                 .replace(/=.*/, `=;expires=${new Date(0).toUTCString()};path=/`);
             });
+
+            saveRoomInvite(window.location.pathname);
 
             localStorage.removeItem('auth_token');
             sessionStorage.removeItem('auth_token');

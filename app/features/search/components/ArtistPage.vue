@@ -31,8 +31,7 @@ const {
   onScroll
 } = useArtist(props.artistId);
 
-const { playTrack } = usePlayer();
-const playerStore = usePlayerStore();
+const { playQueue } = usePlayer();
 
 const { setTitlebarMeta, primeTitlebarMeta, getPrimedTitlebarMeta } = useTitlebarMeta();
 const route = useRoute();
@@ -76,8 +75,7 @@ function onShuffleArtist() {
   if (popularTracks.value.length === 0) return;
   const queue = [...popularTracks.value].sort(() => Math.random() - 0.5);
 
-  playerStore.setQueue(queue);
-  if (queue[0]) playTrack(queue[0]);
+  playQueue(queue);
 }
 
 function onNavigateAlbum(album: SearchResult) {

@@ -59,5 +59,7 @@
     "invalidInput": "That did not work. Try again",
     "queueFull": "The shared queue is full",
     "tooManyRooms": "There are too many rooms open right now. Try again later"
-  }
+  },
+  "addToQueue": "Add to the shared queue",
+  "addTrack": "Add {title} to the shared queue"
 }

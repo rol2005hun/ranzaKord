@@ -6,6 +6,7 @@ export const useRoomStore = defineStore('room', () => {
   const room = shallowRef<RoomState | null>(null);
   const connection = ref<RoomConnection>('idle');
   const clockOffsetMs = ref(0);
+  const isHeld = ref(false);
   const isStartOpen = ref(false);
   const isSheetOpen = ref(false);
   const isLeaveOpen = ref(false);
@@ -38,6 +39,7 @@ export const useRoomStore = defineStore('room', () => {
   function clear(): void {
     room.value = null;
     connection.value = 'idle';
+    isHeld.value = false;
     isSheetOpen.value = false;
     isLeaveOpen.value = false;
   }
@@ -46,6 +48,7 @@ export const useRoomStore = defineStore('room', () => {
     room,
     connection,
     clockOffsetMs,
+    isHeld,
     isStartOpen,
     isSheetOpen,
     isLeaveOpen,

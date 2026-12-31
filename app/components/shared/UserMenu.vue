@@ -3,6 +3,7 @@ const { currentUser, logout, isAuthenticated } = useAuth();
 const { isStandalone, isInstalled } = usePwaInstall();
 const { primeTitlebarMeta } = useTitlebarMeta();
 const authStore = useAuthStore();
+const roomStore = useRoomStore();
 
 const isOpen = ref(false);
 const isTauri = ref(false);
@@ -29,6 +30,11 @@ function openProfile(): void {
     icon: 'ph:user-circle',
     rounded: true
   });
+  close();
+}
+
+function openListenTogether(): void {
+  roomStore.openEntry();
   close();
 }
 
@@ -73,6 +79,13 @@ function signOut(): void {
         <AppIcon name="ph:user" class="user-menu__icon" />
         {{ $t('auth.profile') }}
       </NuxtLink>
+      <button
+        type="button"
+        class="user-menu__item user-menu__item--mobile"
+        @click="openListenTogether">
+        <AppIcon name="ph:users-three" class="user-menu__icon" />
+        {{ $t('rooms.title') }}
+      </button>
       <NuxtLink to="/settings" class="user-menu__item" @click="close">
         <AppIcon name="ph:gear" class="user-menu__icon" />
         {{ $t('core.actions.settings') }}
@@ -182,6 +195,12 @@ function signOut(): void {
 
     &--danger {
       color: var(--color-danger);
+    }
+
+    &--mobile {
+      @media (min-width: 769px) {
+        display: none;
+      }
     }
   }
 

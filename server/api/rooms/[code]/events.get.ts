@@ -24,5 +24,10 @@ export default defineRoomHandler(async ({ event, user, code }) => {
   });
 
   setResponseHeader(event, 'X-Accel-Buffering', 'no');
+  if (event.node.req.socket.destroyed) {
+    clearInterval(heartbeat);
+    unsubscribe();
+    return;
+  }
   await stream.send();
 });

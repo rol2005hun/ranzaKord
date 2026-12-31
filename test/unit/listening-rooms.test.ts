@@ -131,12 +131,32 @@ describe('listening rooms', () => {
       controlRoomPlayback(code, 'host', {
         type: 'load',
         track: toTrack(videoId),
-        upcoming: upcoming.map(toTrack)
+        upcoming: upcoming.map(toTrack),
+        positionSeconds: 0,
+        isPlaying: true
       }).queue.map((item) => item.videoId);
 
     expect(load('a', ['b', 'c'])).toEqual(['b', 'c']);
     addRoomTrack(code, 'guest', toTrack('picked'));
     expect(load('x', ['y'])).toEqual(['picked', 'y']);
+  });
+
+  it('takes over a paused track at the same position', () => {
+    const { code } = openRoom();
+    const { playback } = controlRoomPlayback(code, 'host', {
+      type: 'load',
+      track: toTrack('a'),
+      upcoming: [],
+      positionSeconds: 42,
+      isPlaying: false
+    });
+    expect(playback).toMatchObject({ positionSeconds: 42, isPlaying: false });
+  });
+
+  it('tells members apart from visitors in the preview', () => {
+    const { code } = openRoom([guest], 'host', 2);
+    expect(previewRoom(code, 'guest')).toMatchObject({ isFull: true, isMember: true });
+    expect(previewRoom(code, 'third').isMember).toBe(false);
   });
 
   it('lets guests remove only their own tracks', () => {

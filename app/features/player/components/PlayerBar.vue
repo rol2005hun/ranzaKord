@@ -199,9 +199,7 @@ function openMinimalistFromSheet(): void {
   layoutStore.toggleMinimalistView();
 }
 
-const isPlayDisabled = computed(
-  () => !displayTrack.value || (player.isLocked.value && !player.error.value)
-);
+const isPlayDisabled = computed(() => !displayTrack.value || player.isPlayLocked.value);
 const isSkipDisabled = computed(() => !displayTrack.value || player.isLocked.value);
 const isOrderDisabled = computed(() => !displayTrack.value || player.isRemote.value);
 

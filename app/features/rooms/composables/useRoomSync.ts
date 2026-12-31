@@ -13,6 +13,7 @@ let loadedItemId: string | null = null;
 let shownItemId: string | null = null;
 let lastSeekAt = 0;
 let isLoadingItem = false;
+let boundAudio: HTMLAudioElement | null = null;
 let syncTimer: ReturnType<typeof setInterval> | null = null;
 
 export function toPlayerTrack(item: RoomQueueItem): Track {
@@ -52,10 +53,42 @@ export function useRoomSync() {
     playerStore.currentTimeSeconds = getTargetPosition();
   }
 
+  function isAtEnd(audio: HTMLAudioElement): boolean {
+    return audio.duration > 0 && getTargetPosition() > audio.duration - TRACK_END_SECONDS;
+  }
+
+  function hasTrackEnded(): boolean {
+    const audio = player.audioElement.value;
+    return audio !== null && isAtEnd(audio);
+  }
+
+  function restart(): void {
+    player.local.seek(getTargetPosition());
+    player.local.resume();
+  }
+
+  function checkAudioElement(): void {
+    const audio = player.audioElement1.value;
+    if (audio === boundAudio) return;
+    if (boundAudio) {
+      loadedItemId = null;
+      isLoadingItem = false;
+      roomStore.isHeld = false;
+    }
+    boundAudio = audio;
+  }
+
+  function adoptCurrentTrack(item: RoomQueueItem, audio: HTMLAudioElement): void {
+    const isSameTrack = playerStore.currentTrack?.videoId === item.videoId;
+    const isReady = audio.readyState > 0 && !audio.ended;
+    if (loadedItemId || !isSameTrack || !isReady || playerStore.error) return;
+    loadedItemId = item.itemId;
+    shownItemId = item.itemId;
+  }
+
   function correctDrift(audio: HTMLAudioElement): void {
     const target = getTargetPosition();
-    const isNearEnd = audio.duration > 0 && target > audio.duration - TRACK_END_SECONDS;
-    if (audio.seeking || audio.ended || isNearEnd) return;
+    if (audio.seeking || isAtEnd(audio)) return;
 
     const action = getSyncAction(audio.currentTime, target);
     if (action.type === 'rate') {
@@ -71,18 +104,20 @@ export function useRoomSync() {
     const playback = roomStore.room?.playback;
     const audio = player.audioElement.value;
     if (!playback || !audio) return;
+    checkAudioElement();
     const { item, isPlaying } = playback;
 
     if (!item) {
       if (playerStore.isPlaying) player.local.pause();
       return;
     }
+    adoptCurrentTrack(item, audio);
     if (loadedItemId !== item.itemId) {
-      if (isPlaying) await loadItem(item);
+      if (isPlaying && !roomStore.isHeld) await loadItem(item);
       else showItem(item);
       return;
     }
-    if (isLoadingItem || playerStore.isLoading || playerStore.error) return;
+    if (roomStore.isHeld || isLoadingItem || playerStore.isLoading || playerStore.error) return;
 
     if (!isPlaying) {
       if (playerStore.isPlaying) player.local.pause();
@@ -91,19 +126,25 @@ export function useRoomSync() {
       return;
     }
     if (audio.ended) {
-      getPlayerRemote()?.onTrackEnded();
+      if (isAtEnd(audio)) getPlayerRemote()?.onTrackEnded();
+      else restart();
       return;
     }
     if (!playerStore.isPlaying) {
-      player.local.seek(getTargetPosition());
-      player.local.resume();
+      restart();
       return;
     }
     correctDrift(audio);
   }
 
-  function reload(): void {
-    loadedItemId = null;
+  function hold(): void {
+    roomStore.isHeld = true;
+    player.local.pause();
+  }
+
+  function release(): void {
+    roomStore.isHeld = false;
+    if (playerStore.error) loadedItemId = null;
     void sync();
   }
 
@@ -119,8 +160,9 @@ export function useRoomSync() {
     shownItemId = null;
     isLoadingItem = false;
     lastSeekAt = 0;
+    boundAudio = null;
     player.local.setRateCorrection(1);
   }
 
-  return { sync, reload, startSync, stopSync };
+  return { sync, hold, release, hasTrackEnded, startSync, stopSync };
 }

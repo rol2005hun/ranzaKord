@@ -73,7 +73,7 @@ export function parseRoomTrack(body: unknown): RoomTrack | null {
 }
 
 export function parsePlaybackAction(body: unknown): RoomPlaybackAction | null {
-  const { type, positionSeconds, itemId, track, upcoming } = toRecord(body);
+  const { type, positionSeconds, itemId, track, upcoming, isPlaying } = toRecord(body);
 
   switch (type) {
     case 'play':
@@ -90,6 +90,8 @@ export function parsePlaybackAction(body: unknown): RoomPlaybackAction | null {
         parsedTrack && {
           type,
           track: parsedTrack,
+          positionSeconds: isSeconds(positionSeconds) ? positionSeconds : 0,
+          isPlaying: isPlaying !== false,
           upcoming: tracks.flatMap((item) => parseRoomTrack(item) ?? [])
         }
       );
