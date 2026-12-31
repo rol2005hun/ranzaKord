@@ -3,6 +3,11 @@ import { effectScope } from 'vue';
 
 import { useMusicVideo } from '@/features/player/composables/useMusicVideo';
 import { useSponsorBlock } from '@/features/player/composables/useSponsorBlock';
+import {
+  getLocalStreamUrl,
+  isLocalStreamUrl,
+  pauseLocalStream
+} from '@/features/player/utils/localStream';
 import { getPlayerRemote } from '@/features/player/utils/playerRemote';
 import { signStreamUrl } from '@/features/player/utils/streamUrl';
 
@@ -342,6 +347,10 @@ export function usePlayer() {
       const objectUrl = await offlineStore.getObjectUrl(finalVideoId);
       if (objectUrl) return objectUrl;
     }
+    if (!cacheBust) {
+      const localUrl = await getLocalStreamUrl(finalVideoId);
+      if (localUrl) return localUrl;
+    }
     const suffix = cacheBust ? `&_cb=${Date.now()}` : '';
     return signStreamUrl(getApiUrl(`/api/stream?v=${finalVideoId}${suffix}`));
   }
@@ -401,12 +410,6 @@ export function usePlayer() {
     }
 
     return Math.max(0, effectiveEnd - currentTime - skippedAhead);
-  }
-
-  function withCacheBust(url: string): string {
-    if (!url.includes('/api/stream')) return url;
-    const base = url.replace(/&_cb=\d+/, '');
-    return `${base}&_cb=${Date.now()}`;
   }
 
   async function preloadNextTrack(track: Track): Promise<void> {
@@ -743,8 +746,10 @@ export function usePlayer() {
           if (index === activeAudioIndex.value) {
             const current = store.currentTrack;
             const mediaErrCode = el.error?.code;
+            const isLocal = isLocalStreamUrl(el.src);
+            pauseLocalStream(el.src);
             const isRecoverableNetwork =
-              mediaErrCode === 2 &&
+              (mediaErrCode === 2 || isLocal) &&
               current?.videoId &&
               (typeof navigator === 'undefined' || navigator.onLine);
 
@@ -941,13 +946,13 @@ export function usePlayer() {
         .catch(() => {});
     }
 
-    getStreamUrl(nextTrack.videoId)
+    const hadBrokenPreload = Boolean(inAudio.error);
+    if (hadBrokenPreload) pauseLocalStream(inAudio.src);
+    getStreamUrl(nextTrack.videoId, hadBrokenPreload)
       .then((url) => {
-        const hadBrokenPreload = Boolean(inAudio.error);
-        const effectiveUrl = hadBrokenPreload ? withCacheBust(url) : url;
         const isNewSrc = hadBrokenPreload || inAudio.src !== url;
         if (isNewSrc) {
-          inAudio.src = effectiveUrl;
+          inAudio.src = url;
           inAudio.load();
         }
 
@@ -979,10 +984,13 @@ export function usePlayer() {
             return;
           }
           logPlaybackError('startCrossfade play failed', err, inAudio);
-          setTimeout(() => {
+          setTimeout(async () => {
             if (store.currentTrack?.videoId !== nextTrack.videoId) return;
             if (inAudio.currentTime > 0 && !inAudio.error) return;
-            inAudio.src = withCacheBust(url);
+            pauseLocalStream(url);
+            const freshUrl = await getStreamUrl(nextTrack.videoId, true);
+            if (store.currentTrack?.videoId !== nextTrack.videoId) return;
+            inAudio.src = freshUrl;
             inAudio.load();
             inAudio.play().catch(() => {});
           }, 1500);
@@ -1439,9 +1447,11 @@ export function usePlayer() {
         });
         return;
       }
+      const failedUrl = activeAudio.value?.src ?? '';
+      const isBlocked = err instanceof DOMException && err.name === 'NotAllowedError';
+      if (isLocalStreamUrl(failedUrl) && !isBlocked) return;
       if (requestId === currentPlayRequestId) {
         logPlaybackError('playTrack failed', err, activeAudio.value);
-        const isBlocked = err instanceof DOMException && err.name === 'NotAllowedError';
         if (!store.error) {
           setPlaybackError(t(isBlocked ? 'player.errors.tapToPlay' : 'player.errors.stream'));
         }
@@ -1454,14 +1464,14 @@ export function usePlayer() {
   }
 
   async function prefetchNextTrack(): Promise<void> {
-    if (!import.meta.client) return;
+    if (!import.meta.client || useAuthStore().currentUser?.isDemo) return;
     const next = getNextTrack();
-    if (next?.videoId) {
-      const url = await signStreamUrl(getApiUrl(`/api/stream?v=${next.videoId}`));
-      fetch(url, {
-        headers: { Range: 'bytes=0-0' }
-      }).catch(() => {});
-    }
+    if (!next?.videoId) return;
+    const url = await getStreamUrl(next.videoId);
+    if (url.startsWith('blob:') || isLocalStreamUrl(url)) return;
+    fetch(url, {
+      headers: { Range: 'bytes=0-0' }
+    }).catch(() => {});
   }
 
   function pause() {

@@ -1,3 +1,5 @@
+import { isLocalStreamUrl } from '@/features/player/utils/localStream';
+
 import type {
   StoredStreamTicket,
   StreamTicketResponse
@@ -47,6 +49,7 @@ export function resetStreamTicket(): void {
 }
 
 export async function signStreamUrl(url: string): Promise<string> {
+  if (isLocalStreamUrl(url)) return url;
   const unsignedUrl = url.replace(/&ticket=[^&]*/, '');
   const ticket = await getTicket();
   return ticket ? `${unsignedUrl}&ticket=${encodeURIComponent(ticket)}` : unsignedUrl;

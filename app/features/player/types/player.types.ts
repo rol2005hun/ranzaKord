@@ -124,3 +124,5 @@ export interface LocalPlayerControls {
   seek: (seconds: number) => void;
   setRateCorrection: (rate: number) => void;
 }
+
+export type LocalStreamKind = 'audio' | 'video';

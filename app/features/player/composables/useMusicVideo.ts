@@ -1,3 +1,4 @@
+import { getLocalStreamUrl, pauseLocalStream } from '@/features/player/utils/localStream';
 import { signStreamUrl } from '@/features/player/utils/streamUrl';
 
 import type {
@@ -58,6 +59,8 @@ async function requestVideoUrl(track: MusicVideoTrackInput): Promise<string | nu
   if (data.results.length > 0) {
     const vidId = data.results[0]?.videoId;
     if (vidId) {
+      const localUrl = await getLocalStreamUrl(vidId, 'video');
+      if (localUrl) return localUrl;
       const streamUrl = await signStreamUrl(useApiUrl(`/api/stream?v=${vidId}&type=video`));
       fetch(streamUrl, {
         method: 'GET',
@@ -176,6 +179,7 @@ export function useMusicVideo() {
 
   function resetMusicVideo(): void {
     activeRequestId++;
+    if (musicVideoUrl.value) pauseLocalStream(musicVideoUrl.value);
     if (lastTrackKey.value) {
       videoCache.delete(lastTrackKey.value);
       notFoundCache.delete(lastTrackKey.value);

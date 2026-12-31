@@ -1,3 +1,8 @@
+import {
+  getLocalStreamUrl,
+  isLocalStreamUrl,
+  pauseLocalStream
+} from '@/features/player/utils/localStream';
 import { signStreamUrl } from '@/features/player/utils/streamUrl';
 
 import {
@@ -107,7 +112,8 @@ export const useOfflineStore = defineStore('offline', () => {
     downloadProgress.value[track.videoId] = 0;
 
     try {
-      const streamUrl = await signStreamUrl(useApiUrl(`/api/stream?v=${track.videoId}`));
+      const getServerUrl = () => signStreamUrl(useApiUrl(`/api/stream?v=${track.videoId}`));
+      let streamUrl = (await getLocalStreamUrl(track.videoId)) ?? (await getServerUrl());
       const chunks: Uint8Array[] = [];
       let received = 0;
       let offset = 0;
@@ -128,8 +134,14 @@ export const useOfflineStore = defineStore('offline', () => {
         if (response.status === 416 && offset > 0) {
           break;
         }
-        if (response.status === 410 && offset > 0 && !hasRestarted) {
-          hasRestarted = true;
+        const isLocalFailure = !response.ok && isLocalStreamUrl(streamUrl);
+        if (isLocalFailure || (response.status === 410 && offset > 0 && !hasRestarted)) {
+          if (isLocalFailure) {
+            pauseLocalStream(streamUrl);
+            streamUrl = await getServerUrl();
+          } else {
+            hasRestarted = true;
+          }
           chunks.length = 0;
           received = 0;
           offset = 0;

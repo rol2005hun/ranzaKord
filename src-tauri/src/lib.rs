@@ -1,5 +1,7 @@
 #[cfg(any(target_os = "linux", test))]
 mod external_url;
+#[cfg(target_os = "windows")]
+mod local_stream;
 #[cfg(desktop)]
 mod splash;
 #[cfg(target_os = "windows")]
@@ -294,8 +296,23 @@ pub fn run() {
                 clear_discord_presence,
                 update_taskbar_playback_state,
                 open_external_url,
+                #[cfg(target_os = "windows")]
+                local_stream::prepare_local_stream,
                 finish_splash
             ]);
+    }
+
+    #[cfg(target_os = "windows")]
+    {
+        builder = builder.register_asynchronous_uri_scheme_protocol(
+            local_stream::SCHEME,
+            |context, request, responder| {
+                let app = context.app_handle().clone();
+                tauri::async_runtime::spawn(async move {
+                    responder.respond(local_stream::respond(&app, request).await);
+                });
+            },
+        );
     }
 
     let app = builder
@@ -312,6 +329,10 @@ pub fn run() {
             }
             #[cfg(target_os = "windows")]
             {
+                use tauri::Manager;
+                if let Ok(streams) = local_stream::LocalStreams::new() {
+                    _app.manage(streams);
+                }
                 taskbar_controls::init_taskbar_controls(_app.handle().clone());
             }
             Ok(())
