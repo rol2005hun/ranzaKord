@@ -4,6 +4,11 @@ import type {
   ArtistExternalLink
 } from '../../app/features/player/types/artistInsights.types';
 
+interface CachedArtistExtras {
+  isComplete: boolean;
+  extras: ArtistExtrasResponse;
+}
+
 interface WikipediaSummaryResponse {
   type?: string;
   title?: string;
@@ -158,20 +163,31 @@ const MUSICBRAINZ_HEADERS = {
   'User-Agent': 'ranzaKord/1.0 (https://kord.ranzak.dev)'
 };
 const MUSICBRAINZ_MIN_INTERVAL_MS = 1100;
+const MUSICBRAINZ_MAX_ATTEMPTS = 3;
+const TRACKER_COOLDOWN_MS = 60 * 60 * 1000;
+const INCOMPLETE_TTL_MS = 10 * 60 * 1000;
+let trackerBlockedUntil = 0;
 let musicBrainzQueue: Promise<void> = Promise.resolve();
 let lastMusicBrainzRequestAt = 0;
 
 function fetchMusicBrainz<T>(url: string, timeoutMs = 4000): Promise<T | null> {
-  const run = async (): Promise<T | null> => {
+  const request = async (): Promise<Response> => {
     const elapsed = Date.now() - lastMusicBrainzRequestAt;
     if (elapsed < MUSICBRAINZ_MIN_INTERVAL_MS) {
       await new Promise((resolve) => setTimeout(resolve, MUSICBRAINZ_MIN_INTERVAL_MS - elapsed));
     }
     lastMusicBrainzRequestAt = Date.now();
-    const res = await fetch(url, {
+    return fetch(url, {
       signal: AbortSignal.timeout(timeoutMs),
       headers: MUSICBRAINZ_HEADERS
     });
+  };
+
+  const run = async (): Promise<T | null> => {
+    let res = await request();
+    for (let attempt = 1; res.status === 503 && attempt < MUSICBRAINZ_MAX_ATTEMPTS; attempt++) {
+      res = await request();
+    }
     if (!res.ok) {
       console.warn(`[artist-extras] MusicBrainz HTTP ${res.status} for ${url}`);
       return null;
@@ -340,11 +356,21 @@ async function fetchWikipediaBio(cleanName: string): Promise<{ bio?: string; url
   return {};
 }
 
+function pauseTracker(response: Response): void {
+  const retryAfterMs = Number(response.headers.get('retry-after')) * 1000;
+  const cooldownMs = retryAfterMs > 0 ? retryAfterMs : TRACKER_COOLDOWN_MS;
+  trackerBlockedUntil = Date.now() + cooldownMs;
+  console.warn(
+    `[artist-extras] RapidAPI limit reached, pausing for ${Math.ceil(cooldownMs / 60_000)} min`
+  );
+}
+
 async function fetchConcertsFromTracker(
   cleanName: string,
   rapidapiKey: string
-): Promise<ArtistConcert[]> {
+): Promise<ArtistConcert[] | null> {
   if (!rapidapiKey) return [];
+  if (Date.now() < trackerBlockedUntil) return null;
   const headers = {
     Accept: 'application/json',
     'x-rapidapi-key': rapidapiKey,
@@ -358,9 +384,13 @@ async function fetchConcertsFromTracker(
       headers
     }
   );
+  if (searchRes.status === 429) {
+    pauseTracker(searchRes);
+    return null;
+  }
   if (!searchRes.ok) {
     console.warn(`[artist-extras] RapidAPI search HTTP ${searchRes.status} for "${cleanName}"`);
-    return [];
+    return null;
   }
   const searchData = (await searchRes.json()) as TrackerSearchResponse;
   const artists = searchData.artists || [];
@@ -378,9 +408,13 @@ async function fetchConcertsFromTracker(
       headers
     }
   );
+  if (eventsRes.status === 429) {
+    pauseTracker(eventsRes);
+    return null;
+  }
   if (!eventsRes.ok) {
     console.warn(`[artist-extras] RapidAPI events HTTP ${eventsRes.status} for "${cleanName}"`);
-    return [];
+    return null;
   }
   const eventsData = (await eventsRes.json()) as TrackerArtistEventsResponse;
   const venueMap = new Map<number, TrackerVenue>();
@@ -405,22 +439,11 @@ async function fetchConcertsFromTracker(
   return concerts;
 }
 
-export default defineCachedEventHandler(
-  async (event): Promise<ArtistExtrasResponse> => {
-    const query = getQuery(event);
-    const rawName = (query['name'] as string | undefined)?.trim() || '';
-
-    if (!rawName) {
-      return {
-        genres: [],
-        concerts: [],
-        externalLinks: []
-      };
-    }
-
+const getArtistExtras = defineCachedFunction(
+  async (rawName: string): Promise<CachedArtistExtras> => {
     const cleanName = rawName.replace(/\s*-\s*(topic|téma)$/i, '').trim();
     const encodedName = encodeURIComponent(cleanName);
-    const config = useRuntimeConfig(event);
+    const config = useRuntimeConfig();
     const rapidapiKey = String(config.rapidapiKey || process.env.NUXT_RAPIDAPI_KEY || '').trim();
     const setlistFmApiKey = String(
       config.setlistFmApiKey || process.env.NUXT_SETLIST_FM_API_KEY || ''
@@ -472,7 +495,13 @@ export default defineCachedEventHandler(
     }
 
     let concerts: ArtistConcert[] =
-      concertsResult.status === 'fulfilled' ? concertsResult.value : [];
+      concertsResult.status === 'fulfilled' ? (concertsResult.value ?? []) : [];
+    const isComplete =
+      wikiResult.status === 'fulfilled' &&
+      mbResult.status === 'fulfilled' &&
+      mbResult.value !== null &&
+      concertsResult.status === 'fulfilled' &&
+      concertsResult.value !== null;
 
     if (concerts.length === 0 && artistMbid) {
       try {
@@ -491,22 +520,22 @@ export default defineCachedEventHandler(
     }
 
     return {
-      bio,
-      origin,
-      activeYears,
-      genres,
-      concerts,
-      externalLinks
+      isComplete,
+      extras: { bio, origin, activeYears, genres, concerts, externalLinks }
     };
   },
   {
     maxAge: 60 * 60 * 6,
-    name: 'artist-extras-v6',
-    getKey: (event) => {
-      const query = getQuery(event);
-      return String(query['name'] || '')
-        .trim()
-        .toLowerCase();
-    }
+    name: 'artist-extras-v7',
+    getKey: (rawName: string) => rawName.toLowerCase(),
+    validate: (entry) =>
+      entry.value !== undefined &&
+      (entry.value.isComplete || Date.now() - (entry.mtime ?? 0) < INCOMPLETE_TTL_MS)
   }
 );
+
+export default defineEventHandler(async (event): Promise<ArtistExtrasResponse> => {
+  const rawName = String(getQuery(event)['name'] ?? '').trim();
+  if (!rawName) return { genres: [], concerts: [], externalLinks: [] };
+  return (await getArtistExtras(rawName)).extras;
+});
