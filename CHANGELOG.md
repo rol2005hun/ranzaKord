@@ -19,13 +19,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Wrapped Story**: Wrapped was rebuilt as an interactive full-screen story.
 - **Imports & Downloads**: Full Spotify playlist imports with verified matches, whole album downloads and downloading popular songs.
 - **Audio Output Picker**: Choose the playback device where the platform supports it.
+- **Seasonal Decorations**: Christmas, football and Walker ornaments that work with every theme and layout.
 - **Local Streaming**: The Windows app streams directly from YouTube when possible.
 
 ### Changed
 
 - **Performance**: Overlays load on demand, the queue moved to IndexedDB, database reads and caches were reduced, the logo shrank, and listeners of the same song share audio chunks on the server.
+- **Player**: The bar turns into the artist section bar on scroll, one button opens the side panel, and the equalizer preset is a dropdown.
 - **Artist Details**: Redesigned artist panel in the player.
 - **In-App Changelog**: Rewritten for listeners.
+
+### Removed
+
+- **Old Themes**: The dark, ocean, rose and future themes are gone. Saved choices are moved to the new appearance settings.
 
 ### Fixed
 
