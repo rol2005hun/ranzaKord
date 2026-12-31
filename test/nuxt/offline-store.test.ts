@@ -173,6 +173,32 @@ describe('useOfflineStore', () => {
     expect(savedBlob?.type).toBe('audio/mp4');
   });
 
+  it('starts a download again when the stream is replaced halfway', async () => {
+    const store = useOfflineStore();
+    const respond = (bytes: number[], range: string) =>
+      new Response(new Uint8Array(bytes), {
+        status: 206,
+        headers: { 'content-type': 'audio/mp4', 'content-range': range }
+      });
+    global.fetch = vi
+      .fn()
+      .mockResolvedValueOnce(respond([1, 1], 'bytes 0-1/4'))
+      .mockResolvedValueOnce(new Response(null, { status: 410 }))
+      .mockResolvedValueOnce(respond([2, 2], 'bytes 0-1/3'))
+      .mockResolvedValueOnce(respond([2], 'bytes 2-2/3'));
+
+    await store.downloadTrack({
+      videoId: 'replaced-1',
+      title: 'Replaced Track',
+      artist: 'Artist',
+      thumbnailUrl: '',
+      durationSeconds: 10
+    });
+
+    expect(store.getStatus('replaced-1')).toBe('done');
+    expect(mockSaveTrack.mock.calls.at(-1)?.[0]?.sizeBytes).toBe(3);
+  });
+
   it('removes a downloaded track', async () => {
     const store = useOfflineStore();
 

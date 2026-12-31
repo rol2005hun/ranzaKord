@@ -113,6 +113,7 @@ export const useOfflineStore = defineStore('offline', () => {
       let offset = 0;
       let totalBytes = 0;
       let mimeType = 'audio/webm';
+      let hasRestarted = false;
       const estimatedTotal =
         track.durationSeconds > 0 ? Math.round(track.durationSeconds * 16_000) : 0;
 
@@ -126,6 +127,14 @@ export const useOfflineStore = defineStore('offline', () => {
 
         if (response.status === 416 && offset > 0) {
           break;
+        }
+        if (response.status === 410 && offset > 0 && !hasRestarted) {
+          hasRestarted = true;
+          chunks.length = 0;
+          received = 0;
+          offset = 0;
+          totalBytes = 0;
+          continue;
         }
         if (!response.ok) throw new Error('Stream fetch failed');
 

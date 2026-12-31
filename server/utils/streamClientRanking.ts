@@ -2,6 +2,7 @@ import { StreamSpeedStat } from '../models/StreamSpeedStat';
 
 import type { ClientWins } from '../types/stream.server.types';
 
+const PRIMARY_CLIENT = 'VISIONOS';
 const REFRESH_INTERVAL_MS = 30 * 60 * 1000;
 const RANKING_WINDOW_MS = 2 * 24 * 60 * 60 * 1000;
 
@@ -25,7 +26,13 @@ export function sortByWins<T extends { client: string }>(
   specs: T[],
   wins: ReadonlyMap<string, number>
 ): T[] {
-  return [...specs].sort((a, b) => (wins.get(b.client) ?? 0) - (wins.get(a.client) ?? 0));
+  const getRank = (client: string): number =>
+    client === PRIMARY_CLIENT ? Number.POSITIVE_INFINITY : (wins.get(client) ?? 0);
+  return [...specs].sort((a, b) => {
+    const rankA = getRank(a.client);
+    const rankB = getRank(b.client);
+    return rankA === rankB ? 0 : rankB - rankA;
+  });
 }
 
 export function rankStreamClients<T extends { client: string }>(specs: T[]): T[] {
