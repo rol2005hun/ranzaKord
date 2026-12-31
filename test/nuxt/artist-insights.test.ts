@@ -1,9 +1,14 @@
-import { mountSuspended } from '@nuxt/test-utils/runtime';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { flushPromises } from '@vue/test-utils';
+import { mockNuxtImport, mountSuspended } from '@nuxt/test-utils/runtime';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { ArtistInsight } from '@/features/player/types/artistInsights.types';
+import type { SearchResult } from '@/features/search/types/search.types';
 
 import FullscreenArtistInsights from '@/features/player/components/FullscreenArtistInsights.vue';
+
+const { customFetch } = vi.hoisted(() => ({ customFetch: vi.fn() }));
+mockNuxtImport('useApi', () => () => ({ customFetch }));
 
 const first: ArtistInsight = {
   id: 'a1',
@@ -51,6 +56,8 @@ const second: ArtistInsight = {
 
 describe('FullscreenArtistInsights', () => {
   beforeEach(() => {
+    customFetch.mockReset();
+    usePlayerStore().playbackContext = null;
     usePlayerStore().currentTrack = {
       videoId: 's9',
       title: 'Current',
@@ -85,5 +92,32 @@ describe('FullscreenArtistInsights', () => {
     expect(wrapper.find('.artist-insights__empty').exists()).toBe(true);
     await wrapper.find('.artist-insights__now .artist-insights__icon-button').trigger('click');
     expect(wrapper.emitted('back')).toHaveLength(1);
+  });
+
+  it('plays an album from its cover and leaves its context for a top song', async () => {
+    const album: SearchResult = {
+      id: 'al1',
+      type: 'album',
+      title: 'Album',
+      artist: 'First Artist',
+      thumbnailUrl: ''
+    };
+    customFetch.mockResolvedValue({
+      ...album,
+      tracks: [{ ...first.topSongs[0], id: 's2' }]
+    });
+    const wrapper = await mountSuspended(FullscreenArtistInsights, {
+      props: { artists: [{ ...first, albums: [album] }] }
+    });
+
+    await wrapper.find('.artist-insights__album-play').trigger('click');
+    await flushPromises();
+    expect(customFetch).toHaveBeenCalledWith('/api/album', { query: { id: 'al1' } });
+    expect(usePlayerStore().queue.map((item) => item.videoId)).toEqual(['s2']);
+    expect(usePlayerStore().playbackContext?.sourceId).toBe('al1');
+    expect(wrapper.emitted('navigate')).toBeUndefined();
+
+    await wrapper.find('.artist-insights__song').trigger('click');
+    expect(usePlayerStore().playbackContext).toBeNull();
   });
 });

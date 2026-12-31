@@ -1,12 +1,12 @@
 <script setup lang="ts">
-import { resizeImageUrl } from '@/utils/image';
+import { IMAGE_SIZE, resizeImageUrl } from '@/utils/image';
 import { isTauriApp, openExternalUrl } from '@/utils/tauri';
 
 import type {
   ArtistInsight,
   FormattedArtistConcert
 } from '@/features/player/types/artistInsights.types';
-import type { SearchResult } from '@/features/search/types/search.types';
+import type { AlbumDetail, SearchResult } from '@/features/search/types/search.types';
 
 interface Props {
   artists: ArtistInsight[];
@@ -26,8 +26,11 @@ const COUNTRY_CODE = /^[A-Z]{2}$/;
 const player = usePlayer();
 const playerStore = usePlayerStore();
 const { locale, t } = useI18n({ useScope: 'global' });
+const { customFetch } = useApi();
+const toast = useToast();
 
 const activeArtistIndex = ref(0);
+const pendingAlbumId = ref<string | null>(null);
 const isShowingOriginal = ref(false);
 
 const activeArtist = computed(() => props.artists[activeArtistIndex.value] ?? props.artists[0]);
@@ -115,7 +118,57 @@ function playTopTrack(songs: SearchResult[], index: number): void {
     thumbnailUrl: song.thumbnailUrl,
     durationSeconds: song.durationSeconds || 0
   }));
+  playerStore.playbackContext = null;
   player.playQueue(queue, index, true);
+}
+
+function getSongIcon(song: SearchResult): string {
+  return isTrackActive(song) && player.isPlaying.value ? 'ph:pause-fill' : 'ph:play-fill';
+}
+
+function isAlbumActive(album: SearchResult): boolean {
+  const context = playerStore.playbackContext;
+  return context?.type === 'album' && context.sourceId === album.id;
+}
+
+function isAlbumPlaying(album: SearchResult): boolean {
+  return isAlbumActive(album) && player.isPlaying.value;
+}
+
+async function playAlbum(album: SearchResult): Promise<void> {
+  if (isAlbumActive(album) && !playerStore.error) {
+    player.togglePlay();
+    return;
+  }
+  if (pendingAlbumId.value) return;
+  pendingAlbumId.value = album.id;
+  try {
+    const detail = await customFetch<AlbumDetail>('/api/album', { query: { id: album.id } });
+    if (detail.tracks.length === 0) throw new Error('Empty album');
+    playerStore.playbackContext = {
+      type: 'album',
+      sourceId: album.id,
+      currentOffset: detail.tracks.length,
+      totalItems: detail.tracks.length
+    };
+    player.playQueue(
+      detail.tracks.map((song) => ({
+        videoId: song.id,
+        title: song.title,
+        artist: song.artist || detail.artist,
+        artists: song.artists,
+        artistId: song.artistId,
+        thumbnailUrl: song.thumbnailUrl || detail.thumbnailUrl,
+        durationSeconds: song.durationSeconds || 0
+      })),
+      0,
+      true
+    );
+  } catch {
+    toast.danger(t('player.errors.playback'));
+  } finally {
+    pendingAlbumId.value = null;
+  }
 }
 
 async function openExternal(url: string): Promise<void> {
@@ -140,19 +193,28 @@ watch(activeArtist, (artist, previous) => {
 
 <template>
   <section class="artist-insights" :aria-label="$t('player.artistInsights.sectionTitle')">
-    <div v-if="track" class="artist-insights__now">
-      <span class="artist-insights__now-cover">
-        <AppCoverImage :src="track.thumbnailUrl">
+    <div v-if="track" class="artist-insights__now" data-morph-target="bar">
+      <span
+        class="artist-insights__now-surface"
+        data-morph-target="surface"
+        aria-hidden="true"></span>
+      <span class="artist-insights__now-cover" data-morph-target="cover">
+        <AppCoverImage :src="resizeImageUrl(track.thumbnailUrl, IMAGE_SIZE.thumb)">
           <AppIcon name="ph:music-note-fill" />
         </AppCoverImage>
       </span>
-      <div class="artist-insights__now-info">
-        <span class="artist-insights__song-title">{{ track.title }}</span>
-        <span class="artist-insights__muted">{{ track.artist }}</span>
+      <div class="artist-insights__now-info" data-morph-target="info">
+        <span class="artist-insights__song-title" data-morph-target="title">{{ track.title }}</span>
+        <AppTrackArtists
+          :track="track"
+          class="artist-insights__muted"
+          data-morph-target="artist"
+          @click.capture="emit('navigate')" />
       </div>
       <button
         type="button"
         class="artist-insights__play"
+        data-morph-target="play"
         :aria-label="player.isPlaying.value ? $t('player.pause') : $t('player.play')"
         @click="player.togglePlay()">
         <AppSpinner v-if="player.isLoading.value" size="sm" />
@@ -161,6 +223,7 @@ watch(activeArtist, (artist, previous) => {
       <button
         type="button"
         class="artist-insights__icon-button"
+        data-morph-target="back"
         :aria-label="$t('player.artistInsights.backToPlayer')"
         @click="emit('back')">
         <AppIcon name="ph:caret-up-bold" />
@@ -306,11 +369,17 @@ watch(activeArtist, (artist, previous) => {
                 :aria-current="isTrackActive(song) || undefined"
                 @click="playTopTrack(activeArtist.topSongs, index)">
                 <span class="artist-insights__song-rank">
-                  <AppPlayingIndicator v-if="isTrackActive(song)" />
-                  <template v-else>{{ index + 1 }}</template>
+                  <AppIcon
+                    :name="getSongIcon(song)"
+                    class="artist-insights__song-icon"
+                    aria-hidden="true" />
+                  <span class="artist-insights__song-index">
+                    <AppPlayingIndicator v-if="isTrackActive(song)" />
+                    <template v-else>{{ index + 1 }}</template>
+                  </span>
                 </span>
                 <span class="artist-insights__song-cover">
-                  <AppCoverImage :src="song.thumbnailUrl">
+                  <AppCoverImage :src="resizeImageUrl(song.thumbnailUrl, IMAGE_SIZE.thumb)">
                     <AppIcon name="ph:music-note-fill" />
                   </AppCoverImage>
                 </span>
@@ -334,20 +403,40 @@ watch(activeArtist, (artist, previous) => {
                 width="100%"
                 height="auto" />
             </template>
-            <NuxtLink
+            <div
               v-for="album in activeArtist.albums.slice(0, MAX_ALBUMS)"
               v-else
               :key="album.id"
-              :to="`/album/${encodeURIComponent(album.id)}`"
-              class="artist-insights__album"
-              @click="emit('navigate')">
-              <span class="artist-insights__album-cover">
-                <AppCoverImage :src="album.thumbnailUrl">
-                  <AppIcon name="ph:vinyl-record" />
-                </AppCoverImage>
+              class="artist-insights__album">
+              <NuxtLink
+                :to="`/album/${encodeURIComponent(album.id)}`"
+                class="artist-insights__album-link"
+                @click="emit('navigate')">
+                <span class="artist-insights__album-cover">
+                  <AppCoverImage :src="resizeImageUrl(album.thumbnailUrl, IMAGE_SIZE.card)">
+                    <AppIcon name="ph:vinyl-record" />
+                  </AppCoverImage>
+                </span>
+                <span class="artist-insights__album-title">{{ album.title }}</span>
+              </NuxtLink>
+              <span class="artist-insights__album-overlay">
+                <button
+                  type="button"
+                  class="artist-insights__play artist-insights__album-play"
+                  :class="{
+                    'artist-insights__album-play--visible':
+                      isAlbumActive(album) || pendingAlbumId === album.id
+                  }"
+                  :aria-label="`${isAlbumPlaying(album) ? $t('player.pause') : $t('player.play')}: ${album.title}`"
+                  :aria-busy="pendingAlbumId === album.id"
+                  @click="playAlbum(album)">
+                  <AppSpinner v-if="pendingAlbumId === album.id" size="sm" />
+                  <AppIcon
+                    v-else
+                    :name="isAlbumPlaying(album) ? 'ph:pause-fill' : 'ph:play-fill'" />
+                </button>
               </span>
-              <span class="artist-insights__album-title">{{ album.title }}</span>
-            </NuxtLink>
+            </div>
           </div>
         </section>
       </div>
@@ -371,9 +460,17 @@ watch(activeArtist, (artist, previous) => {
     align-items: center;
     gap: 14px;
     padding: calc(14px + var(--safe-area-top, 0px) + var(--titlebar-height, 0px)) 40px 14px;
-    border-bottom: 1px solid var(--color-border);
-    background: var(--color-bg);
     font-size: var(--text-sm);
+  }
+
+  &__now-surface {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border: 1px solid transparent;
+    border-bottom-color: var(--color-border);
+    background: var(--color-bg);
+    pointer-events: none;
   }
 
   &__now-cover {
@@ -656,6 +753,30 @@ watch(activeArtist, (artist, previous) => {
     font-variant-numeric: tabular-nums;
   }
 
+  &__song-icon {
+    display: none;
+    color: var(--color-text-primary);
+    font-size: 16px;
+  }
+
+  @media (hover: hover) {
+    &__song:hover &__song-icon {
+      display: block;
+    }
+
+    &__song:hover &__song-index {
+      display: none;
+    }
+  }
+
+  &__song:focus-visible &__song-icon {
+    display: block;
+  }
+
+  &__song:focus-visible &__song-index {
+    display: none;
+  }
+
   &__song-cover {
     flex: none;
     width: 44px;
@@ -692,12 +813,58 @@ watch(activeArtist, (artist, previous) => {
   }
 
   &__album {
-    color: inherit;
-    text-decoration: none;
+    position: relative;
+    min-width: 0;
 
     &:hover .artist-insights__album-title {
       text-decoration: underline;
     }
+  }
+
+  &__album-link {
+    display: block;
+    color: inherit;
+    text-decoration: none;
+  }
+
+  &__album-overlay {
+    position: absolute;
+    inset: 0 0 auto;
+    display: grid;
+    place-items: end;
+    aspect-ratio: 1;
+    padding: 10px;
+    pointer-events: none;
+  }
+
+  &__album-play {
+    box-shadow: var(--shadow-lg);
+    opacity: 0;
+    transform: translateY(6px);
+    transition:
+      opacity var(--transition-fast),
+      transform var(--transition-fast);
+    pointer-events: auto;
+
+    &--visible,
+    &:focus-visible {
+      opacity: 1;
+      transform: none;
+    }
+
+    @media (hover: none) {
+      opacity: 1;
+      transform: none;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      transition: none;
+    }
+  }
+
+  &__album:hover &__album-play {
+    opacity: 1;
+    transform: none;
   }
 
   &__album-cover {

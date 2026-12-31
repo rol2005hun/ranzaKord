@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { useMusicVideo } from '@/features/player/composables/useMusicVideo';
 import { useSponsorBlock } from '@/features/player/composables/useSponsorBlock';
+import { createFrameLimiter, getCanvasPixelRatio } from '@/features/player/utils/canvas';
+import { IMAGE_SIZE, resizeImageUrl } from '@/utils/image';
 
 import type { LyricLine } from '../types/sidebar.types';
 
@@ -188,6 +190,17 @@ const canvasRef = ref<HTMLCanvasElement | null>(null);
 const containerRef = ref<HTMLElement | null>(null);
 const playlistBtnRef = ref<HTMLElement | null>(null);
 const mobilePlaylistBtnRef = ref<HTMLElement | null>(null);
+
+const {
+  isMorphing: isBarMorphing,
+  isDocked: isBarDocked,
+  sync: syncBarMorph,
+  refresh: refreshBarMorph
+} = usePlayerBarMorph(containerRef);
+
+watch([() => player.currentTrack.value?.videoId, artistInsights], refreshBarMorph, {
+  flush: 'post'
+});
 
 const {
   musicVideoUrl,
@@ -408,6 +421,7 @@ function onSeekInput(event: Event) {
 
 let animId: number | null = null;
 let dataArray = new Uint8Array(128);
+const shouldDrawFrame = createFrameLimiter();
 let primaryH = '250';
 let primaryS = '80%';
 let ro: ResizeObserver | null = null;
@@ -423,7 +437,7 @@ function handleResize() {
   const wrap = containerRef.value;
   if (!canvas || !wrap) return;
   const { width, height } = wrap.getBoundingClientRect();
-  const dpr = window.devicePixelRatio || 1;
+  const dpr = getCanvasPixelRatio();
   canvas.width = width * dpr;
   canvas.height = height * dpr;
   canvas.style.width = `${width}px`;
@@ -456,12 +470,17 @@ function syncMinimalistCanvas() {
   }
 }
 
-function drawFrame() {
+function drawFrame(now: number) {
   if (
     !shouldAnimateMinimalistCanvas.value ||
     (typeof document !== 'undefined' && document.hidden)
   ) {
     stopMinimalistCanvas();
+    return;
+  }
+
+  if (!shouldDrawFrame(now)) {
+    animId = requestAnimationFrame(drawFrame);
     return;
   }
 
@@ -519,6 +538,7 @@ onMounted(() => {
   handleResize();
   ro = new ResizeObserver(() => {
     handleResize();
+    refreshBarMorph();
   });
   if (containerRef.value) {
     ro.observe(containerRef.value);
@@ -697,10 +717,14 @@ function pauseScrollHintHide() {
 }
 
 function onVisualizerScroll() {
+  isControlsIdle.value = false;
+  syncBarMorph();
   if (containerRef.value && containerRef.value.scrollTop > 40) {
     isScrollHintVisible.value = false;
     pauseScrollHintHide();
+    return;
   }
+  resetControlsIdleTimer();
 }
 
 function scrollToPlayer(): void {
@@ -733,7 +757,7 @@ function scrollToInsights() {
       <div class="minimalist-view__backdrop" aria-hidden="true">
         <img
           v-if="player.currentTrack.value?.thumbnailUrl"
-          :src="player.currentTrack.value.thumbnailUrl"
+          :src="resizeImageUrl(player.currentTrack.value.thumbnailUrl, IMAGE_SIZE.thumb)"
           class="minimalist-view__bg"
           alt=""
           aria-hidden="true"
@@ -882,7 +906,7 @@ function scrollToInsights() {
           @mouseleave="onControlsMouseLeave">
           <img
             v-if="player.currentTrack.value.thumbnailUrl"
-            :src="player.currentTrack.value.thumbnailUrl"
+            :src="resizeImageUrl(player.currentTrack.value.thumbnailUrl, IMAGE_SIZE.cover)"
             class="minimalist-view__thumbnail"
             alt="Thumbnail"
             width="180"
@@ -915,24 +939,34 @@ function scrollToInsights() {
 
         <div
           class="minimalist-view__bottom-bar"
+          :class="{
+            'minimalist-view__bottom-bar--morphing': isBarMorphing,
+            'minimalist-view__bottom-bar--docked': isBarDocked
+          }"
+          data-morph-source="bar"
           @mouseenter="onControlsMouseEnter"
           @mouseleave="onControlsMouseLeave">
           <div v-if="player.currentTrack.value" class="minimalist-view__info">
             <img
               v-if="player.currentTrack.value.thumbnailUrl"
-              :src="player.currentTrack.value.thumbnailUrl"
+              :src="resizeImageUrl(player.currentTrack.value.thumbnailUrl, IMAGE_SIZE.thumb)"
               class="minimalist-view__thumbnail"
+              data-morph-source="cover"
               alt="Thumbnail"
               width="180"
               height="180"
               fetchpriority="high" />
             <div class="minimalist-view__text">
-              <div class="minimalist-view__title" :title="player.currentTrack.value.title">
+              <div
+                class="minimalist-view__title"
+                data-morph-source="title"
+                :title="player.currentTrack.value.title">
                 {{ player.currentTrack.value.title }}
               </div>
               <AppTrackArtists
                 :track="player.currentTrack.value"
                 class="minimalist-view__artist"
+                data-morph-source="artist"
                 @click.capture="closeMinimalistView" />
             </div>
             <div class="minimalist-view__track-actions">
@@ -974,6 +1008,7 @@ function scrollToInsights() {
               </button>
               <button
                 class="minimalist-view__playback-btn minimalist-view__playback-btn--play"
+                data-morph-source="play"
                 :disabled="!player.currentTrack.value"
                 :data-tooltip="player.isPlaying.value ? $t('player.pause') : $t('player.play')"
                 :aria-label="player.isPlaying.value ? $t('player.pause') : $t('player.play')"
@@ -1600,6 +1635,14 @@ function scrollToInsights() {
       backdrop-filter: none;
       -webkit-backdrop-filter: none;
     }
+  }
+
+  &__bottom-bar--morphing [data-morph-source] {
+    visibility: hidden;
+  }
+
+  &__bottom-bar--docked {
+    visibility: hidden;
   }
 
   &__mobile-info {
