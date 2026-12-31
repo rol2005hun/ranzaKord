@@ -38,19 +38,23 @@ const updatePrivacySettings = async (): Promise<void> => {
 <template>
   <div class="account-settings">
     <div v-if="isAuthenticated && currentUser" class="account-settings__card">
-      <img
-        v-if="currentUser.picture"
-        :src="currentUser.picture"
-        alt=""
-        class="account-settings__avatar" />
-      <div v-else class="account-settings__avatar account-settings__avatar--empty">
-        <AppIcon name="ph:user" />
+      <div class="account-settings__portrait">
+        <img
+          v-if="currentUser.picture"
+          :src="currentUser.picture"
+          alt=""
+          class="account-settings__avatar" />
+        <div v-else class="account-settings__avatar account-settings__avatar--empty">
+          <AppIcon name="ph:user" />
+        </div>
+        <AppRankBadge
+          :rank="authStore.rank"
+          is-overlay
+          class="account-settings__rank"
+          :data-tooltip="authStore.rank ? $t(`core.rank.${authStore.rank}`) : undefined" />
       </div>
       <div class="account-settings__info">
-        <span class="account-settings__name">
-          {{ currentUser.name }}
-          <AppRankBadge :rank="authStore.rank" />
-        </span>
+        <span class="account-settings__name">{{ currentUser.name }}</span>
         <span class="account-settings__email">{{ currentUser.email }}</span>
       </div>
       <NuxtLink :to="`/user/${currentUser.sub}`" class="account-settings__link">
@@ -113,7 +117,21 @@ const updatePrivacySettings = async (): Promise<void> => {
     gap: var(--space-4);
   }
 
+  &__portrait {
+    position: relative;
+    flex-shrink: 0;
+  }
+
+  &__portrait &__rank {
+    right: 0;
+    bottom: 0;
+    width: 28px;
+    height: 28px;
+    font-size: 18px;
+  }
+
   &__avatar {
+    display: block;
     flex-shrink: 0;
     width: 84px;
     height: 84px;
