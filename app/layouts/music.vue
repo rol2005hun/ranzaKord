@@ -5,6 +5,7 @@ const ROUTES_TO_PRELOAD = [
   '/offline',
   '/search',
   '/library',
+  '/settings',
   '/stats',
   '/stream-stats',
   '/artist/preload',
