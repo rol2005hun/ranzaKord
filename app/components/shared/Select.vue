@@ -159,7 +159,7 @@ onBeforeUnmount(() => {
   font-size: var(--select-font-size, var(--text-sm));
   line-height: var(--leading-normal);
   color: var(--color-text-primary);
-  background-color: var(--select-bg, var(--color-surface));
+  background-color: var(--select-bg, var(--card-surface, var(--color-surface)));
   border: var(--select-border-width, 1px) solid var(--color-border);
   border-radius: var(--select-radius, var(--radius-md));
   cursor: pointer;

@@ -13,6 +13,9 @@ const ROUTES_TO_PRELOAD = [
   '/user/preload'
 ];
 
+const GLASS_GAP = 12;
+const MIN_SPACE_FOR_PLAYER = 940;
+
 const route = useRoute();
 const { isAuthenticated } = useAuth();
 const { isOffline, initNetworkListener } = useNetworkStatus();
@@ -92,6 +95,26 @@ onMounted(() => {
   onNuxtReady(preloadRoutes);
 });
 
+const { sidebarWidth, rightSidebarWidth, isRightSidebarOpen } = storeToRefs(layoutStore);
+const themeStore = useThemeStore();
+const isGlass = computed(() => themeStore.layoutId === 'glass');
+const { width: windowWidth } = useWindowSize();
+const panelWidth = computed(() => (isRightSidebarOpen.value ? rightSidebarWidth.value : 0));
+const isPlayerBetween = computed(
+  () =>
+    isGlass.value &&
+    isHydrated.value &&
+    windowWidth.value - sidebarWidth.value - panelWidth.value >= MIN_SPACE_FOR_PLAYER
+);
+const glassStyle = computed(() =>
+  isPlayerBetween.value
+    ? {
+        '--glass-player-left': `${sidebarWidth.value + GLASS_GAP * 2}px`,
+        '--glass-player-right': `${panelWidth.value + GLASS_GAP * (panelWidth.value ? 2 : 1)}px`
+      }
+    : undefined
+);
+
 const mainRef = ref<HTMLElement | null>(null);
 let shownPath = route.path;
 const stopPageHook = useNuxtApp().hook('page:finish', () => {
@@ -104,7 +127,11 @@ onBeforeUnmount(stopPageHook);
 </script>
 
 <template>
-  <div class="music-layout">
+  <div
+    class="music-layout"
+    :class="{ 'music-layout--player-between': isPlayerBetween }"
+    :style="glassStyle">
+    <GlassBackdrop v-if="isGlass" />
     <AppSidebar>
       <template #default="{ isExpanded }">
         <div class="music-layout__main-nav">

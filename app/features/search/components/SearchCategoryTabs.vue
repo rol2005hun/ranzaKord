@@ -41,7 +41,7 @@ const tabs = computed(() => [
   flex-wrap: wrap;
 
   &__tab {
-    background-color: var(--color-surface);
+    background-color: var(--card-surface, var(--color-surface));
     color: var(--color-text-primary);
     border: none;
     border-radius: 20px;

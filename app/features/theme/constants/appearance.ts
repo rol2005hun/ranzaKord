@@ -16,7 +16,12 @@ export const THEME_OPTIONS: ThemeOption[] = [
   { id: 'light', dark: false, background: '#ffffff' }
 ];
 
-export const LAYOUT_OPTIONS: LayoutOption[] = [{ id: 'calm' }, { id: 'cover' }, { id: 'studio' }];
+export const LAYOUT_OPTIONS: LayoutOption[] = [
+  { id: 'calm' },
+  { id: 'cover' },
+  { id: 'studio' },
+  { id: 'glass' }
+];
 
 export const ACCENT_SHADES: Record<Exclude<AccentId, 'cover' | 'custom'>, AccentShades> = {
   neutral: { dark: '#ffffff', light: '#121212', hero: '#2a2a2a' },

@@ -24,7 +24,7 @@ const props = withDefaults(defineProps<Props>(), {
 
 <style scoped lang="scss">
 .card {
-  background-color: var(--card-bg, var(--color-surface));
+  background-color: var(--card-bg, var(--card-surface, var(--color-surface)));
   border: var(--card-border-width, 1px) solid var(--card-border-color, var(--color-border));
   border-radius: var(--card-radius, var(--radius-lg));
   box-shadow: var(--card-shadow, var(--shadow-sm));

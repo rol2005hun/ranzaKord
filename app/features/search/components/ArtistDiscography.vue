@@ -144,7 +144,7 @@ onBeforeUnmount(() => {
     height: 32px;
     border-radius: var(--radius-play);
     border: 1px solid var(--color-border);
-    background: var(--color-surface);
+    background: var(--card-surface, var(--color-surface));
     color: var(--color-text-primary);
     display: flex;
     align-items: center;

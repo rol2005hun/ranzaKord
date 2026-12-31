@@ -48,7 +48,7 @@ const playlists = computed(() => playlistsStore.playlists.slice(0, 6));
     min-width: 0;
     overflow: hidden;
     border-radius: var(--radius-lg);
-    background: var(--color-surface);
+    background: var(--card-surface, var(--color-surface));
     color: var(--color-text-primary);
     font-weight: var(--font-weight-medium);
     text-decoration: none;

@@ -100,6 +100,27 @@ const accentStyle = computed(() => {
     --preview-radius: 4px;
   }
 
+  &--glass {
+    --preview-radius: 5px;
+    --preview-block: color-mix(in srgb, var(--color-text-primary) 34%, transparent);
+
+    background:
+      linear-gradient(color-mix(in srgb, var(--color-bg) 34%, transparent) 0 0),
+      linear-gradient(120deg, #2f6fb5, #7a4bb0 50%, #b9583f);
+  }
+
+  &--glass &__sidebar,
+  &--glass &__player {
+    margin: 5px;
+    border: 1px solid color-mix(in srgb, var(--color-text-primary) 40%, transparent);
+    border-radius: 7px;
+    background: color-mix(in srgb, var(--color-surface) 40%, transparent);
+  }
+
+  &--glass &__sidebar {
+    margin-bottom: 0;
+  }
+
   &--walker {
     --preview-radius: 0;
   }

@@ -35,7 +35,7 @@ const note = computed(() => {
   padding: 0 var(--space-4);
   border: 0;
   border-radius: var(--radius-xl);
-  background: var(--color-surface);
+  background: var(--card-surface, var(--color-surface));
   color: var(--color-text-primary);
   font: inherit;
   font-weight: var(--font-weight-medium);

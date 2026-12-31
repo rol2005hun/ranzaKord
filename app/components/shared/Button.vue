@@ -102,7 +102,7 @@ const props = withDefaults(defineProps<Props>(), {
   }
 
   &--secondary {
-    background-color: var(--btn-secondary-background, var(--color-surface));
+    background-color: var(--btn-secondary-background, var(--card-surface, var(--color-surface)));
     color: var(--color-text-primary);
     border-color: var(--color-border);
 

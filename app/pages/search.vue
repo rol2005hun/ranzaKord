@@ -421,7 +421,7 @@ function onPlay(track: SearchResult) {
     padding: 0 var(--space-5);
     border: 0;
     border-radius: var(--radius-control);
-    background: var(--color-surface);
+    background: var(--card-surface, var(--color-surface));
     color: var(--color-text-primary);
     font: inherit;
     font-weight: var(--font-weight-medium);

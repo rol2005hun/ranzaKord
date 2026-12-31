@@ -173,7 +173,7 @@ watch(tabs, () => measure(), { flush: 'post' });
     height: 32px;
     border: 1px solid var(--color-border);
     border-radius: var(--radius-play);
-    background: var(--color-surface);
+    background: var(--card-surface, var(--color-surface));
     color: var(--color-text-primary);
     cursor: pointer;
 
@@ -214,7 +214,7 @@ watch(tabs, () => measure(), { flush: 'post' });
     min-height: 40px;
     padding: 0 var(--space-4);
     border-radius: var(--radius-control);
-    background: var(--color-surface);
+    background: var(--card-surface, var(--color-surface));
     color: var(--color-text-primary);
     font-size: var(--text-sm);
     font-weight: var(--font-weight-medium);

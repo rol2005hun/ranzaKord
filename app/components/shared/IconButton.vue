@@ -103,7 +103,7 @@ const props = withDefaults(defineProps<Props>(), {
   }
 
   &--surface {
-    background-color: var(--color-surface);
+    background-color: var(--card-surface, var(--color-surface));
     color: var(--color-text-primary);
     border-color: var(--color-border);
 

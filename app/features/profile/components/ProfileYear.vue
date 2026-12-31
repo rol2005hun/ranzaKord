@@ -51,7 +51,7 @@ onMounted(() => {
   margin-bottom: var(--space-8);
   padding: var(--space-5) var(--space-6);
   border-radius: var(--radius-lg);
-  background: var(--color-surface);
+  background: var(--card-surface, var(--color-surface));
   color: var(--color-text-secondary);
   font-size: var(--text-sm);
 

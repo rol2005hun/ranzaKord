@@ -14,7 +14,7 @@ describe('AppearanceSettings.vue', () => {
 
   it('offers layouts, themes and decorations separately', async () => {
     const wrapper = await mountSuspended(AppearanceSettings);
-    expect(wrapper.findAll('input[name="app-layout"]')).toHaveLength(3);
+    expect(wrapper.findAll('input[name="app-layout"]')).toHaveLength(4);
     expect(wrapper.findAll('input[name="app-theme"]')).toHaveLength(3);
     expect(wrapper.findAll('input[name="app-decor"]')).toHaveLength(5);
   });

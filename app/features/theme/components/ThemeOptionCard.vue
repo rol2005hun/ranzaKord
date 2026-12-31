@@ -34,7 +34,7 @@ const emit = defineEmits<{ select: [] }>();
   min-width: 0;
   padding: var(--space-2);
   border-radius: var(--radius-lg);
-  background: var(--color-surface);
+  background: var(--card-surface, var(--color-surface));
   box-shadow: inset 0 0 0 1px var(--color-border);
   cursor: pointer;
   transition: background var(--transition-fast);

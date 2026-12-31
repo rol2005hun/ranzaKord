@@ -164,7 +164,7 @@ function canRemove(item: RoomQueueItem): boolean {
     gap: var(--space-2);
     padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4);
     border-radius: var(--radius-lg);
-    background: var(--room-panel-surface, var(--color-surface));
+    background: var(--room-panel-surface, var(--card-surface, var(--color-surface)));
   }
 
   &__code {

@@ -74,7 +74,7 @@ function getDecor(mode: DecorMode) {
 
     <fieldset class="theme-picker__group">
       <legend class="theme-picker__legend">{{ $t('theme.picker.layout') }}</legend>
-      <div class="theme-picker__grid">
+      <div class="theme-picker__grid theme-picker__grid--layouts">
         <ThemeOptionCard
           v-for="layout in layouts"
           :key="layout.id"
@@ -270,6 +270,14 @@ function getDecor(mode: DecorMode) {
 
     &--decor {
       grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+    }
+
+    &--layouts {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+
+      @container page (max-width: 720px) {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
     }
   }
 

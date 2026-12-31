@@ -11,6 +11,8 @@ const { segments: sponsorSegments } = useSponsorBlock();
 const audioEl1 = ref<HTMLAudioElement | null>(null);
 const audioEl2 = ref<HTMLAudioElement | null>(null);
 const layoutStore = useLayoutStore();
+const themeStore = useThemeStore();
+const isGlass = computed(() => themeStore.layoutId === 'glass');
 const { lyricsData, isLoading: lyricsLoading, fetchLyrics, getActiveLine } = useLyrics();
 
 const isHydrated = ref(false);
@@ -303,6 +305,7 @@ function onVolumeInput(event: Event) {
     <audio ref="audioEl1" preload="metadata" playsinline crossorigin="anonymous" />
     <audio ref="audioEl2" preload="metadata" playsinline crossorigin="anonymous" />
     <aside class="player-bar" :aria-label="$t('player.playerBar')">
+      <GlassLens v-if="isGlass" />
       <div class="player-bar__mobile-progress" aria-hidden="true">
         <div
           class="player-bar__mobile-progress-fill"
@@ -576,6 +579,7 @@ function onVolumeInput(event: Event) {
           role="dialog"
           aria-modal="true"
           :aria-label="$t('player.playerBar')">
+          <GlassBackdrop v-if="isGlass" is-contained />
           <div class="mobile-player-sheet__content">
             <div class="mobile-player-sheet__header">
               <button
@@ -614,99 +618,101 @@ function onVolumeInput(event: Event) {
               </div>
             </div>
 
-            <div class="mobile-player-sheet__track-row">
-              <div class="mobile-player-sheet__track-info">
-                <span class="mobile-player-sheet__title">{{ displayTrack.title }}</span>
-                <AppTrackArtists :track="displayTrack" class="mobile-player-sheet__artist" />
+            <div class="mobile-player-sheet__panel">
+              <div class="mobile-player-sheet__track-row">
+                <div class="mobile-player-sheet__track-info">
+                  <span class="mobile-player-sheet__title">{{ displayTrack.title }}</span>
+                  <AppTrackArtists :track="displayTrack" class="mobile-player-sheet__artist" />
+                </div>
+                <div class="mobile-player-sheet__track-actions">
+                  <OfflineDownloadButton :track="displayTrack" />
+                  <button
+                    class="mobile-player-sheet__icon-btn"
+                    :aria-label="$t('playlists.addToPlaylist')"
+                    @click="layoutStore.toggleAddToPlaylist()">
+                    <AppIcon
+                      v-if="isInAnyPlaylist"
+                      name="ph:check-circle-fill"
+                      class="text-success" />
+                    <AppIcon v-else name="ph:plus-circle" />
+                  </button>
+                </div>
               </div>
-              <div class="mobile-player-sheet__track-actions">
-                <OfflineDownloadButton :track="displayTrack" />
+
+              <div class="mobile-player-sheet__progress">
+                <div class="player-bar__slider-wrap">
+                  <input
+                    class="player-bar__slider player-bar__slider--seek mobile-player-sheet__seek"
+                    type="range"
+                    min="0"
+                    :max="displayDuration || 1"
+                    :value="displayTime"
+                    :disabled="isSkipDisabled"
+                    step="any"
+                    :aria-label="$t('player.seek')"
+                    :style="{
+                      '--progress': (displayTime / (displayDuration || 1)) * 100 + '%',
+                      '--progress-ratio': displayTime / (displayDuration || 1)
+                    }"
+                    @input="onSeekInput"
+                    @change="onSeekChange" />
+                </div>
+                <div class="mobile-player-sheet__times">
+                  <span>{{ formatTime(displayTime) }}</span>
+                  <span>{{ formatTime(displayDuration) }}</span>
+                </div>
+              </div>
+
+              <div class="mobile-player-sheet__controls">
                 <button
-                  class="mobile-player-sheet__icon-btn"
-                  :aria-label="$t('playlists.addToPlaylist')"
-                  @click="layoutStore.toggleAddToPlaylist()">
+                  class="mobile-player-sheet__ctrl"
+                  :class="{
+                    'mobile-player-sheet__ctrl--active': player.playbackOrder.value === 'random'
+                  }"
+                  :disabled="isOrderDisabled"
+                  :aria-label="$t('player.shuffle')"
+                  @click="player.toggleShuffle()">
+                  <AppIcon name="ph:shuffle" />
+                </button>
+
+                <button
+                  class="mobile-player-sheet__ctrl mobile-player-sheet__ctrl--skip"
+                  :disabled="isSkipDisabled"
+                  :aria-label="$t('player.prev')"
+                  @click="player.playPrev()">
+                  <AppIcon name="ph:skip-back" />
+                </button>
+
+                <button
+                  class="mobile-player-sheet__play"
+                  :disabled="isPlayDisabled"
+                  :aria-label="player.isPlaying.value ? $t('player.pause') : $t('player.play')"
+                  @click="player.togglePlay()">
+                  <AppSpinner v-if="player.isLoading.value" size="md" />
+                  <AppIcon v-else-if="player.isPlaying.value" name="ph:pause-fill" />
+                  <AppIcon v-else name="ph:play-fill" />
+                </button>
+
+                <button
+                  class="mobile-player-sheet__ctrl mobile-player-sheet__ctrl--skip"
+                  :disabled="!player.hasNext.value || isSkipDisabled"
+                  :aria-label="$t('player.next')"
+                  @click="player.playNext()">
+                  <AppIcon name="ph:skip-forward" />
+                </button>
+
+                <button
+                  class="mobile-player-sheet__ctrl"
+                  :class="{
+                    'mobile-player-sheet__ctrl--active': player.repeatMode.value !== 'off'
+                  }"
+                  :disabled="isOrderDisabled"
+                  :aria-label="$t('player.repeat')"
+                  @click="player.toggleRepeat()">
                   <AppIcon
-                    v-if="isInAnyPlaylist"
-                    name="ph:check-circle-fill"
-                    class="text-success" />
-                  <AppIcon v-else name="ph:plus-circle" />
+                    :name="player.repeatMode.value === 'one' ? 'ph:repeat-once' : 'ph:repeat'" />
                 </button>
               </div>
-            </div>
-
-            <div class="mobile-player-sheet__progress">
-              <div class="player-bar__slider-wrap">
-                <input
-                  class="player-bar__slider player-bar__slider--seek mobile-player-sheet__seek"
-                  type="range"
-                  min="0"
-                  :max="displayDuration || 1"
-                  :value="displayTime"
-                  :disabled="isSkipDisabled"
-                  step="any"
-                  :aria-label="$t('player.seek')"
-                  :style="{
-                    '--progress': (displayTime / (displayDuration || 1)) * 100 + '%',
-                    '--progress-ratio': displayTime / (displayDuration || 1)
-                  }"
-                  @input="onSeekInput"
-                  @change="onSeekChange" />
-              </div>
-              <div class="mobile-player-sheet__times">
-                <span>{{ formatTime(displayTime) }}</span>
-                <span>{{ formatTime(displayDuration) }}</span>
-              </div>
-            </div>
-
-            <div class="mobile-player-sheet__controls">
-              <button
-                class="mobile-player-sheet__ctrl"
-                :class="{
-                  'mobile-player-sheet__ctrl--active': player.playbackOrder.value === 'random'
-                }"
-                :disabled="isOrderDisabled"
-                :aria-label="$t('player.shuffle')"
-                @click="player.toggleShuffle()">
-                <AppIcon name="ph:shuffle" />
-              </button>
-
-              <button
-                class="mobile-player-sheet__ctrl mobile-player-sheet__ctrl--skip"
-                :disabled="isSkipDisabled"
-                :aria-label="$t('player.prev')"
-                @click="player.playPrev()">
-                <AppIcon name="ph:skip-back" />
-              </button>
-
-              <button
-                class="mobile-player-sheet__play"
-                :disabled="isPlayDisabled"
-                :aria-label="player.isPlaying.value ? $t('player.pause') : $t('player.play')"
-                @click="player.togglePlay()">
-                <AppSpinner v-if="player.isLoading.value" size="md" />
-                <AppIcon v-else-if="player.isPlaying.value" name="ph:pause-fill" />
-                <AppIcon v-else name="ph:play-fill" />
-              </button>
-
-              <button
-                class="mobile-player-sheet__ctrl mobile-player-sheet__ctrl--skip"
-                :disabled="!player.hasNext.value || isSkipDisabled"
-                :aria-label="$t('player.next')"
-                @click="player.playNext()">
-                <AppIcon name="ph:skip-forward" />
-              </button>
-
-              <button
-                class="mobile-player-sheet__ctrl"
-                :class="{
-                  'mobile-player-sheet__ctrl--active': player.repeatMode.value !== 'off'
-                }"
-                :disabled="isOrderDisabled"
-                :aria-label="$t('player.repeat')"
-                @click="player.toggleRepeat()">
-                <AppIcon
-                  :name="player.repeatMode.value === 'one' ? 'ph:repeat-once' : 'ph:repeat'" />
-              </button>
             </div>
 
             <RoomStrip />
@@ -1734,6 +1740,10 @@ function onVolumeInput(event: Event) {
       color: var(--color-text-secondary);
       font-size: 4rem;
     }
+  }
+
+  &__panel {
+    flex-shrink: 0;
   }
 
   &__track-row {

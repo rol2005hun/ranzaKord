@@ -16,6 +16,10 @@
     "studio": {
       "name": "Stúdió",
       "description": "Sűrű listák, vékony vonalak"
+    },
+    "glass": {
+      "name": "Üveg",
+      "description": "Lebegő, áttetsző felületek"
     }
   },
   "decor": {

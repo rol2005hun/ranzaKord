@@ -1,6 +1,6 @@
 export type ThemeId = 'black' | 'graphite' | 'light';
 
-export type LayoutId = 'calm' | 'cover' | 'studio';
+export type LayoutId = 'calm' | 'cover' | 'studio' | 'glass';
 
 export type AccentId = 'neutral' | 'cover' | 'coral' | 'blue' | 'green' | 'custom';
 

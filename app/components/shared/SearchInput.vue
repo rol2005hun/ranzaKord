@@ -141,7 +141,7 @@ defineExpose({ focus, blur });
     width: 100%;
     padding: var(--space-3) var(--space-4) var(--space-3)
       calc(var(--space-4) + 1.5rem + var(--space-2));
-    background: color-mix(in srgb, var(--color-surface) 90%, transparent);
+    background: var(--card-surface, color-mix(in srgb, var(--color-surface) 90%, transparent));
     border: 1px solid var(--color-border);
     border-radius: var(--radius-full);
     color: var(--color-text-primary);

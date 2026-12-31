@@ -363,7 +363,7 @@ onBeforeUnmount(() => {
     gap: var(--space-3);
     padding: var(--space-4) var(--space-5);
     border-radius: max(var(--radius-md), 10px);
-    background: var(--color-surface);
+    background: var(--card-surface, var(--color-surface));
   }
 
   &__actions {

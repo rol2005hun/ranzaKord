@@ -16,6 +16,10 @@
     "studio": {
       "name": "Studio",
       "description": "Dense lists, thin dividers"
+    },
+    "glass": {
+      "name": "Glass",
+      "description": "Floating, see-through panels"
     }
   },
   "decor": {

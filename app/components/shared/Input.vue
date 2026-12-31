@@ -63,7 +63,7 @@ function handleInput(event: Event): void {
   font-size: var(--input-font-size, var(--text-sm));
   line-height: var(--leading-normal);
   color: var(--color-text-primary);
-  background-color: var(--input-bg, var(--color-surface));
+  background-color: var(--input-bg, var(--card-surface, var(--color-surface)));
   border: var(--input-border-width, 1px) solid var(--color-border);
   border-radius: var(--input-radius, var(--radius-md));
   transition:
