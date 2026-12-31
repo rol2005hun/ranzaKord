@@ -6,7 +6,10 @@ import {
   onInnertubeReset,
   resetAuthenticatedInnertube
 } from '../utils/innertube';
+import { raceStaggered } from '../utils/staggeredRace';
+import { rankStreamClients } from '../utils/streamClientRanking';
 
+import type { StaggerOptions } from '../types/stream.server.types';
 import type { H3Event } from 'h3';
 import type { Innertube } from 'youtubei.js';
 
@@ -97,6 +100,7 @@ const STREAM_CACHE_TTL = 2 * 60 * 60 * 1000;
 const HIT_LOG_DEDUPE_MS = 15_000;
 const CHUNK_SIZE = 1024 * 1024;
 const CLIENT_TIMEOUT_MS = 5000;
+const CLIENT_STAGGER: StaggerOptions = { initialCount: 2, batchSize: 3, delayMs: 700 };
 const STREAM_CONNECT_TIMEOUT_MS = 6000;
 const STREAM_BODY_TIMEOUT_MS = 15_000;
 
@@ -786,7 +790,7 @@ async function discoverStream(
           { client: 'ANDROID_VR', useAuth: false },
           ...(isTvOAuth ? [{ client: 'TV' as ClientType, useAuth: true }] : [])
         ];
-  const allSpecs = rawSpecs.filter((s) => !excludedClients?.has(s.client));
+  const allSpecs = rankStreamClients(rawSpecs.filter((s) => !excludedClients?.has(s.client)));
 
   const discoveryStart = Date.now();
 
@@ -829,8 +833,8 @@ async function discoverStream(
     const resolvedCandidates: DiscoveryCandidateResult[] = [];
     const raceController = new AbortController();
     try {
-      const winner = await Promise.any(
-        specs.map(async (spec) => {
+      const winner = await raceStaggered(
+        specs.map((spec) => async () => {
           const candidateResult = await trySpec(
             spec,
             poToken,
@@ -851,7 +855,8 @@ async function discoverStream(
             throw new Error(`DRC audio format from ${spec.client}`);
           }
           return candidateResult;
-        })
+        }),
+        CLIENT_STAGGER
       );
       recordStreamStat(event, {
         videoId: vid,
