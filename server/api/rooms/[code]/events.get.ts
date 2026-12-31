@@ -3,7 +3,7 @@ import { createEventStream } from 'h3';
 import { subscribeToRoom } from '../../../utils/listeningRooms';
 import { defineRoomHandler } from '../../../utils/roomRequest';
 
-import type { RoomEvent } from '../../../types/room.types';
+import type { RoomEvent } from '#shared/types/room.types';
 
 const HEARTBEAT_MS = 20_000;
 

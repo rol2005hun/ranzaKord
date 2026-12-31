@@ -1,0 +1,6 @@
+{
+  "closed": "A szoba bezárt",
+  "onlyHost": "Ebben a szobában csak a házigazda irányíthat",
+  "actionFailed": "Ez most nem sikerült. Próbáld újra",
+  "trackAdded": "{title} bekerült a közös sorba"
+}

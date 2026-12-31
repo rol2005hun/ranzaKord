@@ -19,7 +19,7 @@ import {
   parseRoomTrack
 } from '../../server/utils/roomInput';
 
-import type { RoomMode, RoomState, RoomTrack, RoomUser } from '../../server/types/room.types';
+import type { RoomMode, RoomState, RoomTrack, RoomUser } from '#shared/types/room.types';
 
 const [host, guest, third] = ['host', 'guest', 'third'].map((sub) => ({
   sub,
@@ -123,6 +123,20 @@ describe('listening rooms', () => {
     const state = controlRoomPlayback(code, 'guest', { type: 'next', itemId });
     expect(state.playback.item?.videoId).toBe('b');
     expect(state.queue.map(({ videoId }) => videoId)).toEqual(['c']);
+  });
+
+  it('plays a whole playlist after the tracks that people picked', () => {
+    const { code } = openRoom([guest]);
+    const load = (videoId: string, upcoming: string[]) =>
+      controlRoomPlayback(code, 'host', {
+        type: 'load',
+        track: toTrack(videoId),
+        upcoming: upcoming.map(toTrack)
+      }).queue.map((item) => item.videoId);
+
+    expect(load('a', ['b', 'c'])).toEqual(['b', 'c']);
+    addRoomTrack(code, 'guest', toTrack('picked'));
+    expect(load('x', ['y'])).toEqual(['picked', 'y']);
   });
 
   it('lets guests remove only their own tracks', () => {

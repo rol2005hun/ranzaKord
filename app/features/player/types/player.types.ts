@@ -100,3 +100,24 @@ export interface StoredQueue {
   queue: Track[];
   unshuffledQueue: Track[];
 }
+
+export interface PlayerRemote {
+  toggle: () => void;
+  resume: () => void;
+  pause: () => void;
+  seek: (seconds: number) => void;
+  next: () => void;
+  onTrackEnded: () => void;
+  load: (tracks: Track[], startIndex: number) => void;
+  add: (track: Track) => void;
+  leave: () => void;
+  getNextTrack: () => Track | null;
+}
+
+export interface LocalPlayerControls {
+  playTrack: (track: Track, startTime: number, isShown: boolean) => Promise<void>;
+  pause: () => void;
+  resume: () => void;
+  seek: (seconds: number) => void;
+  setRateCorrection: (rate: number) => void;
+}

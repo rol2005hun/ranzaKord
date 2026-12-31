@@ -1,18 +1,16 @@
 import { randomInt, randomUUID } from 'node:crypto';
 
+import type { RoomErrorKey, RoomListener, RoomRecord } from '../types/room.types';
 import type {
-  RoomErrorKey,
   RoomEvent,
-  RoomListener,
   RoomPlaybackAction,
   RoomPreview,
   RoomQueueItem,
-  RoomRecord,
   RoomSettings,
   RoomState,
   RoomTrack,
   RoomUser
-} from '../types/room.types';
+} from '#shared/types/room.types';
 
 const CODE_ALPHABET = '23456789ABCDEFGHJKMNPQRSTUVWXYZ';
 const CODE_LENGTH = 6;
@@ -91,8 +89,16 @@ function playItem(room: RoomRecord, item: RoomQueueItem | null): void {
   };
 }
 
-function toQueueItem(track: RoomTrack, addedBy: string): RoomQueueItem {
-  return { ...track, addedBy, itemId: randomUUID() };
+function toQueueItem(track: RoomTrack, addedBy: string, isUpcoming = false): RoomQueueItem {
+  return { ...track, addedBy, isUpcoming, itemId: randomUUID() };
+}
+
+function setQueue(room: RoomRecord, picked: RoomQueueItem[], upcoming: RoomQueueItem[]): void {
+  room.queue = [...picked, ...upcoming].slice(0, MAX_QUEUE_LENGTH);
+}
+
+function getPickedItems({ queue }: RoomRecord): RoomQueueItem[] {
+  return queue.filter(({ isUpcoming }) => !isUpcoming);
 }
 
 function toState(room: RoomRecord): RoomState {
@@ -246,10 +252,16 @@ export function controlRoomPlayback(
   switch (action.type) {
     case 'load':
       playItem(room, toQueueItem(action.track, sub));
+      setQueue(
+        room,
+        getPickedItems(room),
+        action.upcoming.map((track) => toQueueItem(track, sub, true))
+      );
       break;
     case 'next':
       if (room.playback.item?.itemId !== action.itemId) return toState(room);
-      playItem(room, room.queue.shift() ?? null);
+      playItem(room, room.queue[0] ?? null);
+      room.queue = room.queue.slice(1);
       break;
     case 'seek':
       setPlayback(room, action.positionSeconds, room.playback.isPlaying);
@@ -269,8 +281,13 @@ export function addRoomTrack(code: string, sub: string, track: RoomTrack): RoomS
   if (!room.playback.item) {
     playItem(room, item);
   } else {
-    if (room.queue.length >= MAX_QUEUE_LENGTH) throw new RoomError('queueFull');
-    room.queue = [...room.queue, item];
+    const picked = getPickedItems(room);
+    if (picked.length >= MAX_QUEUE_LENGTH) throw new RoomError('queueFull');
+    setQueue(
+      room,
+      [...picked, item],
+      room.queue.filter(({ isUpcoming }) => isUpcoming)
+    );
   }
   return publish(room);
 }

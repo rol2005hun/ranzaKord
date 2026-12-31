@@ -1,0 +1,6 @@
+{
+  "closed": "The room has closed",
+  "onlyHost": "Only the host can control the music in this room",
+  "actionFailed": "That did not work. Try again",
+  "trackAdded": "{title} is in the shared queue"
+}

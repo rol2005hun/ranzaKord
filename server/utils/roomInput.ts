@@ -1,6 +1,11 @@
 import { isAllowedImageUrl } from './imageHosts';
 
-import type { RoomMode, RoomPlaybackAction, RoomSettings, RoomTrack } from '../types/room.types';
+import type {
+  RoomMode,
+  RoomPlaybackAction,
+  RoomSettings,
+  RoomTrack
+} from '#shared/types/room.types';
 
 const TRACK_ID = /^[\w-]{1,64}$/;
 const MAX_TEXT_LENGTH = 300;
@@ -8,6 +13,7 @@ const MAX_URL_LENGTH = 2000;
 const MAX_SECONDS = 24 * 60 * 60;
 const MIN_MEMBERS = 2;
 const MAX_MEMBERS = 20;
+const MAX_UPCOMING = 100;
 const MODES: readonly RoomMode[] = ['leader', 'commune'];
 
 export const DEFAULT_ROOM_SETTINGS: RoomSettings = { mode: 'leader', maxMembers: 10 };
@@ -67,7 +73,7 @@ export function parseRoomTrack(body: unknown): RoomTrack | null {
 }
 
 export function parsePlaybackAction(body: unknown): RoomPlaybackAction | null {
-  const { type, positionSeconds, itemId, track } = toRecord(body);
+  const { type, positionSeconds, itemId, track, upcoming } = toRecord(body);
 
   switch (type) {
     case 'play':
@@ -79,7 +85,14 @@ export function parsePlaybackAction(body: unknown): RoomPlaybackAction | null {
       return typeof itemId === 'string' ? { type, itemId } : null;
     case 'load': {
       const parsedTrack = parseRoomTrack(track);
-      return parsedTrack && { type, track: parsedTrack };
+      const tracks = Array.isArray(upcoming) ? upcoming.slice(0, MAX_UPCOMING) : [];
+      return (
+        parsedTrack && {
+          type,
+          track: parsedTrack,
+          upcoming: tracks.flatMap((item) => parseRoomTrack(item) ?? [])
+        }
+      );
     }
     default:
       return null;
