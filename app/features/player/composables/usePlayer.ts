@@ -472,6 +472,7 @@ export function usePlayer() {
     setStereoWidener,
     setBassBoost,
     applyReverbPreset,
+    refreshSources,
     resumeAudioContext
   } = useAudioVisualizer();
 
@@ -535,6 +536,7 @@ export function usePlayer() {
     isCrossfading = false;
     crossfadeTriggered = false;
     preloadedTrackId = null;
+    refreshSources(el1, el2);
     applyPlaybackRate();
 
     const els = [el1, el2];

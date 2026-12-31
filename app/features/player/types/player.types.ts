@@ -126,3 +126,13 @@ export interface LocalPlayerControls {
 }
 
 export type LocalStreamKind = 'audio' | 'video';
+
+export interface AudioOutput {
+  id: string;
+  name: string;
+}
+
+export interface OutputAudioContext extends AudioContext {
+  sinkId?: string;
+  setSinkId?: (deviceId: string) => Promise<void>;
+}

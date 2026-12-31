@@ -100,7 +100,17 @@
         "custom": "Egyéni"
       }
     },
-    "effects": "Hatások"
+    "effects": "Hatások",
+    "output": {
+      "title": "Kimenet",
+      "label": "Itt szóljon a zene",
+      "description": "Csak ezen az eszközön érvényes.",
+      "permission": "Az eszközök nevéhez a rendszer mikrofon-engedélyt kér. Nem veszünk fel semmit, azonnal kikapcsoljuk.",
+      "show": "Eszközök mutatása",
+      "default": "Alapértelmezett",
+      "denied": "Engedély nélkül nem látszanak az eszközök nevei.",
+      "failed": "Erre az eszközre most nem lehet váltani."
+    }
   },
   "info": {
     "title": "Információ",

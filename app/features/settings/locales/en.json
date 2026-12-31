@@ -100,7 +100,17 @@
         "custom": "Custom"
       }
     },
-    "effects": "Effects"
+    "effects": "Effects",
+    "output": {
+      "title": "Output",
+      "label": "Play the music here",
+      "description": "This only applies to this device.",
+      "permission": "The system asks for microphone access before it shows device names. Nothing is recorded, and it is switched off right away.",
+      "show": "Show devices",
+      "default": "System default",
+      "denied": "Device names stay hidden without permission.",
+      "failed": "Could not switch to this device."
+    }
   },
   "info": {
     "title": "Information",

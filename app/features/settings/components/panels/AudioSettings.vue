@@ -4,6 +4,7 @@ import { usePlayerStore } from '@/features/player/stores/usePlayerStore';
 
 const playerStore = usePlayerStore();
 const { applyReverbPreset, setStereoWidener, setBassBoost } = useAudioVisualizer();
+const output = useAudioOutput();
 
 const presets = {
   default: [-2, -1, -1, -2, 0, 1, 2, 2, 1, 1],
@@ -102,6 +103,35 @@ function resetSpeed() {
 
 <template>
   <div class="audio-settings">
+    <AppSettingsSection v-if="output.isSupported.value" :title="$t('settings.audio.output.title')">
+      <AppSettingsItem
+        :title="$t('settings.audio.output.label')"
+        :description="
+          $t(
+            output.needsPermission.value
+              ? 'settings.audio.output.permission'
+              : 'settings.audio.output.description'
+          )
+        ">
+        <AppButton
+          v-if="output.needsPermission.value"
+          variant="secondary"
+          :loading="output.isAsking.value"
+          @click="output.askForNames()">
+          {{ $t('settings.audio.output.show') }}
+        </AppButton>
+        <AppSelect
+          v-else
+          class="audio-settings__output"
+          :model-value="output.activeId.value"
+          :options="[
+            { value: '', label: $t('settings.audio.output.default') },
+            ...output.outputs.value.map(({ id, name }) => ({ value: id, label: name }))
+          ]"
+          @update:model-value="output.select(String($event))" />
+      </AppSettingsItem>
+    </AppSettingsSection>
+
     <AppSettingsSection :title="$t('settings.audio.eq.title')">
       <template #action>
         <AppSelect
@@ -234,6 +264,10 @@ function resetSpeed() {
 
   &__preset {
     min-width: 9.5rem;
+  }
+
+  &__output {
+    width: min(18rem, 70vw);
   }
 
   &__bands {
