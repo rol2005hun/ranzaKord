@@ -6,6 +6,7 @@ import { UserModel } from '../../models/User';
 import { useAppSession } from '../../utils/session';
 
 import type { ServerSession } from '../../types/auth.server.types';
+import type { LoadedPlaylist, PlaylistPage } from '../../types/playlist.server.types';
 
 export interface PlaylistTrackArtist {
   name: string;
@@ -67,6 +68,31 @@ function parseNonNegativeInteger(value: unknown): number | undefined {
   return undefined;
 }
 
+async function loadPlaylist(id: string, page?: PlaylistPage): Promise<LoadedPlaylist | null> {
+  if (!page) {
+    const playlist = await PlaylistModel.findOne({ _id: id }).lean();
+    return (
+      playlist && {
+        ...playlist,
+        trackCount: playlist.items.length,
+        contributors: playlist.items.flatMap(({ addedBy }) => addedBy ?? [])
+      }
+    );
+  }
+
+  const [playlist] = await PlaylistModel.aggregate<LoadedPlaylist>([
+    { $match: { _id: new mongoose.Types.ObjectId(id) } },
+    {
+      $set: {
+        trackCount: { $size: '$items' },
+        contributors: '$items.addedBy',
+        items: { $slice: ['$items', page.offset, page.limit] }
+      }
+    }
+  ]);
+  return playlist ?? null;
+}
+
 function resolvePlaylistId(event: H3Event): string | undefined {
   return getRouterParam(event, 'id') ?? event.context.params?.id;
 }
@@ -87,7 +113,18 @@ export default defineEventHandler(async (event): Promise<PlaylistDetailResponse>
     throw createError({ statusCode: 404, message: t('playlists.errors.notFound') });
   }
 
-  const playlist = await PlaylistModel.findOne({ _id: id }).lean();
+  const query = getQuery(event);
+  const offsetValue = query.offset as unknown;
+  const limitValue = query.limit as unknown;
+  const offset = parseNonNegativeInteger(offsetValue) ?? 0;
+  const limit = parseNonNegativeInteger(limitValue);
+
+  const sortBy = query.sortBy as string;
+  const sortOrder = (query.sortOrder as string) || 'asc';
+  const search = query.search as string;
+
+  const page = limit && !search && !sortBy ? { offset, limit } : undefined;
+  const playlist = await loadPlaylist(id, page);
 
   if (!playlist) {
     throw createError({ statusCode: 404, message: t('playlists.errors.notFound') });
@@ -100,16 +137,6 @@ export default defineEventHandler(async (event): Promise<PlaylistDetailResponse>
   if (!isOwner && !isCollaborator && !isPublic) {
     throw createError({ statusCode: 403, message: t('core.errors.unauthorized') });
   }
-
-  const query = getQuery(event);
-  const offsetValue = query.offset as unknown;
-  const limitValue = query.limit as unknown;
-  const offset = parseNonNegativeInteger(offsetValue) ?? 0;
-  const limit = parseNonNegativeInteger(limitValue);
-
-  const sortBy = query.sortBy as string;
-  const sortOrder = (query.sortOrder as string) || 'asc';
-  const search = query.search as string;
 
   let filteredItems = playlist.items;
 
@@ -146,7 +173,9 @@ export default defineEventHandler(async (event): Promise<PlaylistDetailResponse>
   }
 
   const tracks =
-    typeof limit === 'number' ? filteredItems.slice(offset, offset + limit) : filteredItems;
+    typeof limit === 'number' && !page
+      ? filteredItems.slice(offset, offset + limit)
+      : filteredItems;
 
   const addedBySubs = Array.from(
     new Set([
@@ -167,8 +196,8 @@ export default defineEventHandler(async (event): Promise<PlaylistDetailResponse>
   );
 
   const addedCounts = new Map<string, number>();
-  for (const { addedBy } of playlist.items) {
-    if (addedBy) addedCounts.set(addedBy, (addedCounts.get(addedBy) ?? 0) + 1);
+  for (const contributor of playlist.contributors) {
+    addedCounts.set(contributor, (addedCounts.get(contributor) ?? 0) + 1);
   }
 
   return {
@@ -187,8 +216,8 @@ export default defineEventHandler(async (event): Promise<PlaylistDetailResponse>
       addedAt: item.addedAt.toISOString(),
       addedBy: item.addedBy ? userMap.get(item.addedBy) : undefined
     })),
-    trackCount: filteredItems.length,
-    trackIds: filteredItems.map((i: IPlaylistItem) => i.videoId),
+    trackCount: page ? playlist.trackCount : filteredItems.length,
+    trackIds: typeof limit === 'number' ? [] : filteredItems.map((i: IPlaylistItem) => i.videoId),
     createdAt: playlist.createdAt.toISOString(),
     updatedAt: playlist.updatedAt.toISOString(),
     isPublic: playlist.isPublic !== false,

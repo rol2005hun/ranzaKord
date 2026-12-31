@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { getRequiredAccess, hasAppAccess } from '../../server/utils/access';
 
@@ -44,14 +44,30 @@ describe('getRequiredAccess', () => {
 });
 
 describe('hasAppAccess', () => {
-  beforeEach(() => lean.mockReset());
+  beforeEach(() => {
+    lean.mockReset();
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
 
   it('accepts only an explicit grant', async () => {
-    lean.mockResolvedValueOnce({ hasAccess: true });
-    expect(await hasAppAccess('u1')).toBe(true);
     lean.mockResolvedValueOnce({ hasAccess: false });
     expect(await hasAppAccess('u1')).toBe(false);
     lean.mockResolvedValueOnce(null);
     expect(await hasAppAccess('u1')).toBe(false);
+    lean.mockResolvedValueOnce({ hasAccess: true });
+    expect(await hasAppAccess('u1')).toBe(true);
+  });
+
+  it('asks the database again a minute after a grant', async () => {
+    lean.mockResolvedValue({ hasAccess: true });
+    expect(await hasAppAccess('u2')).toBe(true);
+    lean.mockResolvedValue({ hasAccess: false });
+    expect(await hasAppAccess('u2')).toBe(true);
+    vi.advanceTimersByTime(60_000);
+    expect(await hasAppAccess('u2')).toBe(false);
+    expect(lean).toHaveBeenCalledTimes(2);
   });
 });

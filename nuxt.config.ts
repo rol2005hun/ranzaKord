@@ -139,7 +139,8 @@ export default defineNuxtConfig({
     storage: {
       cache: {
         driver: 'lruCache',
-        max: 1000
+        max: 1000,
+        maxSize: 64 * 1024 * 1024
       }
     },
     externals: {
