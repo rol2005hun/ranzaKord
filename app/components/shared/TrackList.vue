@@ -885,7 +885,7 @@ onMounted(() => {
     gap: 4px;
     font-size: var(--text-xs);
     color: var(--color-text-tertiary);
-    background: var(--color-surface);
+    background: var(--card-surface, var(--color-surface));
     padding: 2px 6px;
     border-radius: var(--radius-full);
     width: fit-content;

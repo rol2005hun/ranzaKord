@@ -117,7 +117,7 @@ const props = withDefaults(defineProps<Props>(), { disabled: false });
 - `_variables.scss` = **only** spacing, typography, radii (never colors)
 - Accent color → H/S/L is set on `<html>` by the store; custom colors go through `setCustomColor(hex)` and are adjusted for contrast
 - Adding a theme, layout or decoration: SCSS file → id union in `theme.types.ts` → entry in `constants/appearance.ts` → `main.scss` import → locale keys
-- Cards and fields that sit on the page use `var(--card-surface, var(--color-surface))`, so the glass layout can make them see-through; popups and menus stay on `--color-surface`
+- Cards and fields that sit on the page use `var(--card-surface, var(--color-surface))`, so the glass layout can make them see-through; popups and menus stay on `--color-surface` and are listed under `glass-popup` in `layouts/_glass.scss`
 - Season dates: `YEARLY_SEASONS` and `DATED_SEASONS` in the constants file
 - Components: `<style scoped lang="scss">` in this exact order, BEM naming, CSS vars only
 

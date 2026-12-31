@@ -225,7 +225,7 @@ const resolvedArtists = computed<SearchResultArtist[]>(() => {
             </template>
           </template>
         </span>
-        <span v-else-if="track.type === 'profile'">{{ $t('search.badges.profile') }}</span>
+        <span v-else-if="track.type === 'profile'">{{ $t('search.badge.profile') }}</span>
         <span v-else-if="track.type === 'playlist'">
           Playlist
           <template v-if="track.artistId || track.artist">

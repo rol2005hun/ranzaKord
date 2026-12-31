@@ -33,6 +33,20 @@
   }
 }
 
+@mixin glass-popup {
+  border-color: color-mix(in srgb, var(--glass-highlight) 50%, transparent);
+  background: var(--glass-popup);
+  box-shadow: var(--glass-shadow);
+  -webkit-backdrop-filter: blur(32px) saturate(1.5);
+  backdrop-filter: blur(32px) saturate(1.5);
+
+  @media (prefers-reduced-transparency: reduce) {
+    background: var(--color-surface);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
 html[data-layout='glass'] {
   --font-sans: 'Figtree', ui-sans-serif, system-ui, sans-serif;
   --font-heading: var(--font-sans);
@@ -73,12 +87,18 @@ html[data-layout='glass'] {
 
   --card-surface: color-mix(in srgb, var(--color-text-primary) 10%, transparent);
 
+  --field-focus-shadow:
+    0 0 0 4px color-mix(in srgb, var(--color-text-primary) 12%, transparent),
+    inset 0 0 16px color-mix(in srgb, var(--color-text-primary) 8%, transparent);
+
   --glass-gap: 12px;
   --glass-veil: 50%;
   --glass-brightness: 0.75;
   --glass-highlight: rgb(255 255 255 / 0.5);
   --glass-fill: color-mix(in srgb, var(--color-surface) 38%, transparent);
   --glass-fill-strong: color-mix(in srgb, var(--color-surface) 56%, transparent);
+  --glass-popup: color-mix(in srgb, var(--color-surface) 62%, transparent);
+  --glass-field: color-mix(in srgb, var(--color-text-primary) 12%, transparent);
   --glass-shadow: 0 14px 38px rgb(0 0 0 / 0.3), inset 0 0 20px rgb(255 255 255 / 0.09);
   --glass-edge: linear-gradient(
     135deg,
@@ -97,12 +117,23 @@ html[data-layout='glass'] {
     --tabs-height: 76px;
   }
 
+  &:not([data-theme='light']) {
+    --color-danger: #ff9189;
+    --color-danger-hover: #ffaca6;
+    --color-danger-foreground: #2a0505;
+    --color-danger-light: color-mix(in srgb, #ff9189 16%, transparent);
+    --color-overlay: rgb(0 0 0 / 0.5);
+  }
+
   &[data-theme='light'] {
+    --color-overlay: rgb(0 0 0 / 0.3);
     --glass-veil: 58%;
     --glass-brightness: 1.2;
     --glass-highlight: #ffffff;
     --glass-fill: rgb(255 255 255 / 0.5);
     --glass-fill-strong: rgb(255 255 255 / 0.66);
+    --glass-popup: rgb(255 255 255 / 0.74);
+    --glass-field: rgb(255 255 255 / 0.82);
     --glass-shadow: 0 14px 38px rgb(30 40 60 / 0.18), inset 0 0 20px rgb(255 255 255 / 0.6);
   }
 
@@ -135,6 +166,33 @@ html[data-layout='glass'] {
   .music-layout__topbar .app-search-input__field:not(:focus) {
     border-color: color-mix(in srgb, var(--glass-highlight) 55%, transparent);
     background: var(--glass-fill);
+  }
+
+  .app-search-input .app-search-input__field:focus {
+    border-color: color-mix(in srgb, var(--color-text-primary) 60%, transparent);
+    background: var(--glass-field);
+  }
+
+  .modal,
+  .select-dropdown,
+  .tooltip,
+  .add-playlist-popup,
+  .user-menu__panel,
+  .search-bar__dropdown,
+  .player-more__panel,
+  .playlist-page__dropdown,
+  .toast::before {
+    @include glass-popup;
+  }
+
+  .player-bar__volume-panel {
+    @media (min-width: 769px) and (max-width: 1100px) {
+      @include glass-popup;
+    }
+  }
+
+  .toast--info {
+    background: none;
   }
 
   .app-sidebar,

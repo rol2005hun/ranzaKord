@@ -175,7 +175,7 @@ onBeforeUnmount(() => {
   &:focus-visible {
     outline: none;
     border-color: var(--color-border-focus, var(--color-primary));
-    box-shadow: 0 0 0 3px var(--color-ring);
+    box-shadow: var(--field-focus-shadow, 0 0 0 3px var(--color-ring));
   }
 
   &--open {

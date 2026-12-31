@@ -161,7 +161,7 @@ defineExpose({ focus, blur });
 
     &:focus {
       border-color: var(--color-border-focus);
-      box-shadow: 0 0 0 3px var(--color-ring);
+      box-shadow: var(--field-focus-shadow, 0 0 0 3px var(--color-ring));
       background: var(--color-surface);
     }
 
