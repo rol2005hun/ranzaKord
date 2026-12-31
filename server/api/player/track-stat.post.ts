@@ -1,12 +1,13 @@
-import {
-  ListenEventModel,
-  type ListenDevice,
-  type ListenMode,
-  type ListenSource
-} from '../../models/ListenEvent';
+import { getAppDate } from '#shared/utils/appDate';
+
+import { ListenEventModel } from '../../models/ListenEvent';
 import { TrackModel } from '../../models/Track';
 import { TrackStatModel } from '../../models/TrackStat';
+import { limitListening, mergeTrackMetadata, parseTrackStat } from '../../utils/trackStatInput';
+
 import type { ServerSession } from '../../types/auth.server.types';
+
+const MIN_PLAY_SECONDS = 20;
 
 export default defineEventHandler(async (event) => {
   const session = await useAppSession(event);
@@ -18,76 +19,37 @@ export default defineEventHandler(async (event) => {
     throw createError({ statusCode: 401, message: t('core.errors.unauthorized') });
   }
 
-  const body = await readBody<{
-    trackId?: string;
-    title?: string;
-    artist?: string;
-    thumbnailUrl?: string;
-    durationSeconds?: number;
-    listeningSeconds?: number;
-    skipped?: boolean;
-    hour?: number;
-    dayOfWeek?: number;
-    dateKey?: string;
-    source?: ListenSource;
-    mode?: ListenMode;
-    device?: ListenDevice;
-    effects?: string[];
-  }>(event);
-
-  if (!body || typeof body.trackId !== 'string' || typeof body.listeningSeconds !== 'number') {
+  const input = parseTrackStat(await readBody<unknown>(event));
+  if (!input) {
     throw createError({ statusCode: 400, message: t('player.errors.invalidPayload') });
   }
 
-  const {
-    trackId,
-    title = '',
-    artist = '',
-    thumbnailUrl = '',
-    durationSeconds = 0,
-    listeningSeconds,
-    skipped = false,
-    hour,
-    dayOfWeek,
-    dateKey,
-    source = 'direct',
-    mode = 'normal',
-    device = 'web',
-    effects = []
-  } = body;
-
-  const now = new Date();
-  const resolvedYear = now.getFullYear();
-  const resolvedMonth = now.getMonth();
-  const resolvedHour =
-    typeof hour === 'number' && hour >= 0 && hour <= 23 ? Math.floor(hour) : now.getHours();
-  const resolvedDayOfWeek =
-    typeof dayOfWeek === 'number' && dayOfWeek >= 0 && dayOfWeek <= 6
-      ? Math.floor(dayOfWeek)
-      : now.getDay();
-  const resolvedDateKey =
-    typeof dateKey === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(dateKey)
-      ? dateKey
-      : `${resolvedYear}-${String(resolvedMonth + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
-
-  const MIN_PLAY_SECONDS = 20;
+  const userId = sessionData.user.sub;
+  const { trackId, skipped, source, mode, device, effects } = input;
+  const listeningSeconds = limitListening(userId, input.listeningSeconds);
   const counted = listeningSeconds >= MIN_PLAY_SECONDS;
+
+  const storedTrack = await TrackModel.findOne({ trackId })
+    .select('title artist thumbnailUrl durationSeconds')
+    .lean();
+  const metadata = mergeTrackMetadata(storedTrack, input);
+  const { artist, durationSeconds } = metadata;
 
   const listenPercentage =
     durationSeconds > 0 ? Math.min(100, Math.round((listeningSeconds / durationSeconds) * 100)) : 0;
 
+  const now = new Date();
+  const { year, month, dayOfWeek, hour, dateKey } = getAppDate(now);
+
   await Promise.all([
-    TrackModel.findOneAndUpdate(
+    TrackModel.updateOne(
       { trackId },
-      {
-        $inc: { globalPlayCount: counted ? 1 : 0 },
-        $set: { title, artist, thumbnailUrl, durationSeconds }
-      },
-      { upsert: true, returnDocument: 'after' }
+      { $inc: { globalPlayCount: counted ? 1 : 0 }, $set: metadata },
+      { upsert: true }
     ),
 
-    TrackStatModel.findOneAndUpdate(
-      { userId: sessionData.user.sub, trackId },
+    TrackStatModel.updateOne(
+      { userId, trackId },
       {
         $inc: {
           playCount: counted ? 1 : 0,
@@ -96,26 +58,26 @@ export default defineEventHandler(async (event) => {
         },
         $set: { lastPlayedAt: now }
       },
-      { upsert: true, returnDocument: 'after' }
+      { upsert: true }
     ),
 
     ListenEventModel.create({
-      userId: sessionData.user.sub,
+      userId,
       trackId,
       artist,
-      year: resolvedYear,
-      month: resolvedMonth,
-      dayOfWeek: resolvedDayOfWeek,
-      hour: resolvedHour,
-      dateKey: resolvedDateKey,
-      listeningSeconds: Math.max(0, Math.round(listeningSeconds)),
-      durationSeconds: Math.max(0, Math.round(durationSeconds)),
+      year,
+      month,
+      dayOfWeek,
+      hour,
+      dateKey,
+      listeningSeconds,
+      durationSeconds,
       counted,
       skipped,
       source,
       mode,
       device,
-      effects: Array.isArray(effects) ? effects.slice(0, 10) : []
+      effects
     })
   ]);
 

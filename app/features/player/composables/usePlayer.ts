@@ -1059,11 +1059,6 @@ export function usePlayer() {
     const authStore = useAuthStore();
     if (!authStore.isAuthenticated || authStore.currentUser?.isDemo) return;
 
-    const now = new Date();
-    const year = now.getFullYear();
-    const month = String(now.getMonth() + 1).padStart(2, '0');
-    const day = String(now.getDate()).padStart(2, '0');
-
     const payload: TrackStatPayload = {
       trackId: track.videoId,
       title: track.title,
@@ -1072,9 +1067,6 @@ export function usePlayer() {
       durationSeconds: track.durationSeconds,
       listeningSeconds,
       skipped,
-      hour: now.getHours(),
-      dayOfWeek: now.getDay(),
-      dateKey: `${year}-${month}-${day}`,
       source: resolveListenSource(),
       mode: resolveListenMode(),
       device: resolveListenDevice(),

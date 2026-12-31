@@ -46,9 +46,6 @@ export interface TrackStatPayload {
   durationSeconds: number;
   listeningSeconds: number;
   skipped: boolean;
-  hour?: number;
-  dayOfWeek?: number;
-  dateKey?: string;
   source?: ListenSourceType;
   mode?: ListenModeType;
   device?: ListenDeviceType;

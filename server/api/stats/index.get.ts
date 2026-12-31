@@ -1,3 +1,5 @@
+import { getAppDate, getAppYearStart } from '#shared/utils/appDate';
+
 import { ListenEventModel, type IListenEvent } from '../../models/ListenEvent';
 import { TrackModel } from '../../models/Track';
 import { UserModel } from '../../models/User';
@@ -215,8 +217,8 @@ export default defineEventHandler(async (event) => {
     throw createError({ statusCode: 401, message: t('core.errors.unauthorized') });
   }
 
-  const now = new Date();
-  const isJanuary = now.getMonth() === 0;
+  const today = getAppDate();
+  const isJanuary = today.month === 0;
   const rawRoles = sessionData.user.roles;
   const roles = Array.isArray(rawRoles)
     ? rawRoles.map((r: string) => r.toLowerCase())
@@ -232,8 +234,8 @@ export default defineEventHandler(async (event) => {
   }
 
   const userId = sessionData.user.sub;
-  const targetYear = isJanuary ? now.getFullYear() - 1 : now.getFullYear();
-  const yearEnd = new Date(targetYear, 11, 31, 23, 59, 59, 999);
+  const targetYear = isJanuary ? today.year - 1 : today.year;
+  const nextYearStart = getAppYearStart(targetYear + 1);
 
   const [allStats, cachedCommunity, userListenEvents] = await Promise.all([
     getYearTrackStats(targetYear, userId),
@@ -282,8 +284,8 @@ export default defineEventHandler(async (event) => {
   );
 
   for (const stat of allStats) {
-    if (userListenEvents.length === 0 && stat.lastPlayedAt && stat.lastPlayedAt <= yearEnd) {
-      const monthIdx = new Date(stat.lastPlayedAt).getMonth();
+    if (userListenEvents.length === 0 && stat.lastPlayedAt && stat.lastPlayedAt < nextYearStart) {
+      const monthIdx = getAppDate(stat.lastPlayedAt).month;
       if (monthIdx >= 0 && monthIdx < 12) {
         monthCounts[monthIdx] = (monthCounts[monthIdx] ?? 0) + (stat.playCount || 1);
         const season = getSeasonForMonth(monthIdx);

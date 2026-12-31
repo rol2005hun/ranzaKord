@@ -1,16 +1,4 @@
-const ALLOWED_HOSTS = new Set([
-  'yt3.googleusercontent.com',
-  'yt4.googleusercontent.com',
-  'i.ytimg.com',
-  'lh3.googleusercontent.com',
-  'lh4.googleusercontent.com',
-  'lh5.googleusercontent.com',
-  'lh6.googleusercontent.com',
-  'image-cdn-ak.spotifycdn.com',
-  'i.scdn.co',
-  'i.imgur.com',
-  'mosaic.scdn.co'
-]);
+import { ALLOWED_IMAGE_HOSTS } from '../utils/imageHosts';
 
 const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
 const IMAGE_PROXY_TIMEOUT_MS = 8000;
@@ -30,7 +18,7 @@ export default defineEventHandler(async (event) => {
     throw createError({ statusCode: 400, statusMessage: 'Invalid URL' });
   }
 
-  if (!ALLOWED_HOSTS.has(parsedUrl.hostname)) {
+  if (!ALLOWED_IMAGE_HOSTS.has(parsedUrl.hostname)) {
     throw createError({ statusCode: 403, statusMessage: 'Host not allowed' });
   }
 

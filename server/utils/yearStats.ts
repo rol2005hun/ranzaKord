@@ -1,3 +1,5 @@
+import { getAppYearStart } from '#shared/utils/appDate';
+
 import { ListenEventModel } from '../models/ListenEvent';
 import { TrackStatModel } from '../models/TrackStat';
 import { excludeLaterListening } from './listenHistory';
@@ -5,8 +7,8 @@ import { excludeLaterListening } from './listenHistory';
 import type { ListenTotals, YearTrackStat } from '../types/listenHistory.types';
 
 export async function getYearTrackStats(year: number, userId?: string): Promise<YearTrackStat[]> {
-  const yearStart = new Date(year, 0, 1);
-  const nextYearStart = new Date(year + 1, 0, 1);
+  const yearStart = getAppYearStart(year);
+  const nextYearStart = getAppYearStart(year + 1);
   const userFilter = userId ? { userId } : {};
 
   const [stats, laterTotals] = await Promise.all([
