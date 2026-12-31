@@ -1,4 +1,4 @@
-export type RoomMode = 'leader' | 'commune';
+export type RoomMode = 'host' | 'everyone';
 
 export interface RoomUser {
   sub: string;

@@ -7,7 +7,7 @@ const roomStore = useRoomStore();
 const layoutStore = useLayoutStore();
 const { openRoom, joinRoom, getErrorText } = useRoom();
 
-const settings = ref<RoomSettings>({ mode: 'leader', maxMembers: 10 });
+const settings = ref<RoomSettings>({ mode: 'host', maxMembers: 10 });
 const code = ref('');
 const errorText = ref('');
 const isBusy = ref(false);

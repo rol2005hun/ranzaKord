@@ -66,7 +66,7 @@ function getJoinedRoom(code: string, sub: string): RoomRecord {
 }
 
 function canControl(room: RoomRecord, sub: string): boolean {
-  return room.mode === 'commune' || room.hostSub === sub;
+  return room.mode === 'everyone' || room.hostSub === sub;
 }
 
 function getPosition({ playback }: RoomRecord): number {

@@ -35,7 +35,7 @@ const toTrack = (videoId: string): RoomTrack => ({
   durationSeconds: 200
 });
 
-function openRoom(guests: RoomUser[] = [], mode: RoomMode = 'leader', maxMembers = 10): RoomState {
+function openRoom(guests: RoomUser[] = [], mode: RoomMode = 'host', maxMembers = 10): RoomState {
   const { code } = createRoom(host, { mode, maxMembers });
   let state = joinRoom(code, host);
   for (const user of guests) state = joinRoom(code, user);
@@ -53,7 +53,7 @@ describe('listening rooms', () => {
   });
 
   it('lets people join with the code until the room is full', () => {
-    const { code } = openRoom([guest], 'leader', 2);
+    const { code } = openRoom([guest], 'host', 2);
     expect(code).toMatch(/^[2-9A-Z]{6}$/);
     expect(previewRoom(code)).toMatchObject({ hostName: 'host', isFull: true });
     expect(() => joinRoom(code, third)).toThrow('full');
@@ -87,17 +87,17 @@ describe('listening rooms', () => {
 
   it('moves a person who opens another room', () => {
     const { code } = openRoom([guest, third]);
-    createRoom(guest, { mode: 'leader', maxMembers: 5 });
+    createRoom(guest, { mode: 'host', maxMembers: 5 });
     expect(previewRoom(code).memberNames).toEqual(['host', 'third']);
   });
 
-  it('lets only the host control in leader mode and everyone in commune mode', () => {
+  it('lets only the host control in host mode and everyone in shared mode', () => {
     const { code } = openRoom([guest]);
     addRoomTrack(code, 'guest', toTrack('a'));
     expect(() => controlRoomPlayback(code, 'guest', { type: 'pause' })).toThrow('notAllowed');
-    expect(() => updateRoomSettings(code, 'guest', { mode: 'commune' })).toThrow('notAllowed');
+    expect(() => updateRoomSettings(code, 'guest', { mode: 'everyone' })).toThrow('notAllowed');
 
-    updateRoomSettings(code, 'host', { mode: 'commune' });
+    updateRoomSettings(code, 'host', { mode: 'everyone' });
     expect(controlRoomPlayback(code, 'guest', { type: 'pause' }).playback.isPlaying).toBe(false);
     expect(() => controlRoomPlayback(code, 'third', { type: 'play' })).toThrow('notMember');
   });
@@ -114,7 +114,7 @@ describe('listening rooms', () => {
   });
 
   it('goes to the next track once even when several people ask for it', () => {
-    const { code } = openRoom([guest], 'commune');
+    const { code } = openRoom([guest], 'everyone');
     const itemId = addRoomTrack(code, 'host', toTrack('a')).playback.item?.itemId ?? '';
     addRoomTrack(code, 'guest', toTrack('b'));
     addRoomTrack(code, 'guest', toTrack('c'));
@@ -167,8 +167,8 @@ describe('listening rooms', () => {
 
 describe('room input', () => {
   it('accepts only known modes and room sizes', () => {
-    expect(parseRoomSettings({ mode: 'commune', maxMembers: 4 })).toEqual({
-      mode: 'commune',
+    expect(parseRoomSettings({ mode: 'everyone', maxMembers: 4 })).toEqual({
+      mode: 'everyone',
       maxMembers: 4
     });
     expect(parseRoomSettings(undefined)).toEqual({});

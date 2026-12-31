@@ -26,7 +26,7 @@ const toItem = (itemId: string, addedBy: string) => ({
 
 const state: RoomState = {
   code: 'KQ7M2P',
-  mode: 'leader',
+  mode: 'host',
   maxMembers: 10,
   hostSub: 'host',
   members: [
@@ -78,12 +78,12 @@ describe('RoomPanel', () => {
 describe('RoomSettingsFields', () => {
   it('changes the mode and stops at the smallest size', async () => {
     const wrapper = await mountSuspended(RoomSettingsFields, {
-      props: { mode: 'leader', maxMembers: 3, minMembers: 3 }
+      props: { mode: 'host', maxMembers: 3, minMembers: 3 }
     });
     await wrapper.findAll('.room-settings__mode')[1]?.trigger('click');
     const [fewer, more] = wrapper.findAll('.room-settings__step');
     expect(fewer?.attributes('disabled')).toBeDefined();
     await more?.trigger('click');
-    expect(wrapper.emitted('change')).toEqual([[{ mode: 'commune' }], [{ maxMembers: 4 }]]);
+    expect(wrapper.emitted('change')).toEqual([[{ mode: 'everyone' }], [{ maxMembers: 4 }]]);
   });
 });

@@ -3,12 +3,12 @@
   "intro": "Hear the same song at the same moment.",
   "whoControls": "Who is in charge?",
   "modes": {
-    "leader": "Leader",
-    "commune": "Communist"
+    "host": "Host",
+    "everyone": "Everyone"
   },
   "modeNotes": {
-    "leader": "Only the host controls the music. The others can add songs to the queue.",
-    "commune": "Everyone can start, seek and skip songs."
+    "host": "Only the host controls the music. The others can add songs to the queue.",
+    "everyone": "Everyone can start, seek and skip songs."
   },
   "seats": "Seats",
   "fewerSeats": "Fewer seats",

@@ -17,7 +17,7 @@ export const useRoomStore = defineStore('room', () => {
   const host = computed(() =>
     room.value?.members.find((member) => member.sub === room.value?.hostSub)
   );
-  const canControl = computed(() => isHost.value || room.value?.mode === 'commune');
+  const canControl = computed(() => isHost.value || room.value?.mode === 'everyone');
 
   function applyState(state: RoomState): boolean {
     const current = room.value;

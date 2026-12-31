@@ -14,9 +14,9 @@ const MAX_SECONDS = 24 * 60 * 60;
 const MIN_MEMBERS = 2;
 const MAX_MEMBERS = 20;
 const MAX_UPCOMING = 100;
-const MODES: readonly RoomMode[] = ['leader', 'commune'];
+const MODES: readonly RoomMode[] = ['host', 'everyone'];
 
-export const DEFAULT_ROOM_SETTINGS: RoomSettings = { mode: 'leader', maxMembers: 10 };
+export const DEFAULT_ROOM_SETTINGS: RoomSettings = { mode: 'host', maxMembers: 10 };
 
 function toRecord(value: unknown): Record<string, unknown> {
   return typeof value === 'object' && value !== null ? (value as Record<string, unknown>) : {};

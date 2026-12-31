@@ -3,12 +3,12 @@
   "intro": "Hallgassátok ugyanazt, ugyanabban a pillanatban.",
   "whoControls": "Ki irányít?",
   "modes": {
-    "leader": "Vezér",
-    "commune": "Kommunista"
+    "host": "Házigazda",
+    "everyone": "Mindenki"
   },
   "modeNotes": {
-    "leader": "Csak a házigazda irányít, a többiek számot adhatnak a sorhoz.",
-    "commune": "Mindenki indíthat, tekerhet és válthat számot."
+    "host": "Csak a házigazda irányít, a többiek számot adhatnak a sorhoz.",
+    "everyone": "Mindenki indíthat, tekerhet és válthat számot."
   },
   "seats": "Férőhely",
   "fewerSeats": "Kevesebb férőhely",

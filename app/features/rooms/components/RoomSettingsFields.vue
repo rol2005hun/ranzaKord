@@ -13,7 +13,7 @@ const emit = defineEmits<{
   change: [settings: Partial<RoomSettings>];
 }>();
 
-const MODES: RoomMode[] = ['leader', 'commune'];
+const MODES: RoomMode[] = ['host', 'everyone'];
 const MAX_SEATS = 20;
 </script>
 

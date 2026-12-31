@@ -3,7 +3,7 @@ const roomStore = useRoomStore();
 const { t } = useI18n();
 
 const note = computed(() => {
-  if (roomStore.room?.mode === 'commune') return t('rooms.everyoneControls');
+  if (roomStore.room?.mode === 'everyone') return t('rooms.everyoneControls');
   return roomStore.isHost
     ? t('rooms.youControl')
     : t('rooms.nameControls', { name: roomStore.host?.name ?? '' });
