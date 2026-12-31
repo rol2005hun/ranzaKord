@@ -28,6 +28,10 @@ onMounted(() => {
   initNetworkListener();
 });
 
+onNuxtReady(() => {
+  import('@/features/player/components/MinimalistView.vue').catch(() => {});
+});
+
 const isTauriDesktop = ref(false);
 
 watch(
@@ -80,16 +84,16 @@ onMounted(async () => {
     <AppToast />
     <ClientOnly>
       <AppGlobalTooltip />
-      <AppUpdateModal v-model="showUpdateModal" />
+      <LazyAppUpdateModal v-model="showUpdateModal" />
       <AppWebUpdateToast />
-      <AppDownloadModal v-model="isAppOfferOpen" is-offer />
-      <AppSnowEffect v-if="activeDecor === 'christmas'" />
+      <LazyAppDownloadModal v-model="isAppOfferOpen" is-offer />
+      <LazyAppSnowEffect v-if="activeDecor === 'christmas'" />
     </ClientOnly>
 
     <Teleport to="body">
-      <MinimalistView v-if="layoutStore.isMinimalistView" />
+      <LazyMinimalistView v-if="layoutStore.isMinimalistView" />
       <ClientOnly>
-        <MiniPlayer />
+        <LazyMiniPlayer />
       </ClientOnly>
     </Teleport>
 
