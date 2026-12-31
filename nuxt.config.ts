@@ -105,7 +105,7 @@ export default defineNuxtConfig({
 
   runtimeConfig: {
     mongodbUri: '',
-    sessionSecret: process.env.NUXT_SESSION_SECRET,
+    sessionSecret: '',
     ranzakonnectDomain: '',
     ranzakonnectClientId: '',
     ranzakonnectClientSecret: '',

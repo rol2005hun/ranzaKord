@@ -1,5 +1,5 @@
 import { getRequiredAccess, hasAppAccess } from '../utils/access';
-import { getSessionSecret } from '../utils/session';
+import { getSessionSecret } from '../utils/sessionSecret';
 import { readStreamTicket } from '../utils/streamTicket';
 
 import type { ServerSession } from '../types/auth.server.types';

@@ -1,4 +1,5 @@
-import { getSessionSecret, useAppSession } from '../../utils/session';
+import { useAppSession } from '../../utils/session';
+import { getSessionSecret } from '../../utils/sessionSecret';
 import { createStreamTicket, STREAM_TICKET_LIFETIME_MS } from '../../utils/streamTicket';
 
 import type { ServerSession } from '../../types/auth.server.types';

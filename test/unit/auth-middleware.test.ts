@@ -27,7 +27,9 @@ vi.mock('../../server/models/User', () => ({
   }
 }));
 
-vi.mock('../../server/utils/session', () => ({ getSessionSecret: () => config.sessionSecret }));
+vi.mock('../../server/utils/sessionSecret', () => ({
+  getSessionSecret: () => config.sessionSecret
+}));
 
 async function openPath(path: string): Promise<number> {
   const { default: handler } = await import('../../server/middleware/auth');
