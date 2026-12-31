@@ -8,6 +8,8 @@ import playerEn from '../locales/player/en.json';
 import playerHu from '../locales/player/hu.json';
 import playlistsEn from '../locales/playlists/en.json';
 import playlistsHu from '../locales/playlists/hu.json';
+import roomsEn from '../locales/rooms/en.json';
+import roomsHu from '../locales/rooms/hu.json';
 import searchEn from '../locales/search/en.json';
 import searchHu from '../locales/search/hu.json';
 import uploadEn from '../locales/upload/en.json';
@@ -19,6 +21,7 @@ const translations: Record<string, Record<string, unknown>> = {
     core: coreEn,
     player: playerEn,
     playlists: playlistsEn,
+    rooms: roomsEn,
     search: searchEn,
     upload: uploadEn
   },
@@ -27,6 +30,7 @@ const translations: Record<string, Record<string, unknown>> = {
     core: coreHu,
     player: playerHu,
     playlists: playlistsHu,
+    rooms: roomsHu,
     search: searchHu,
     upload: uploadHu
   }
