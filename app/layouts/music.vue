@@ -277,7 +277,7 @@ onMounted(() => {
     </AppSidebar>
 
     <div class="music-layout__content">
-      <header class="music-layout__topbar" data-tauri-drag-region>
+      <header class="music-layout__topbar">
         <SearchBar class="music-layout__search" :disabled="isOffline" />
         <AppUserMenu />
       </header>
