@@ -1,3 +1,9 @@
+import type { RoomReaction } from '#shared/types/room.types';
+
+export interface ShownReaction extends RoomReaction {
+  offset: number;
+}
+
 export type RoomConnection = 'idle' | 'connecting' | 'connected' | 'reconnecting';
 
 export type SyncAction = { type: 'rate'; rate: number } | { type: 'seek' };

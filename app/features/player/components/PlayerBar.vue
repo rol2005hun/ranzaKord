@@ -716,6 +716,7 @@ function onVolumeInput(event: Event) {
             </div>
 
             <RoomStrip />
+            <RoomReactionBar class="mobile-player-sheet__reactions" />
 
             <div class="mobile-player-sheet__extras">
               <button
@@ -1871,6 +1872,14 @@ function onVolumeInput(event: Event) {
       opacity: 0.4;
       cursor: not-allowed;
     }
+  }
+
+  &__reactions {
+    margin-top: var(--space-2);
+  }
+
+  &__content:has(&__reactions) &__artwork-wrap {
+    margin-block: var(--space-4);
   }
 
   &__extras {

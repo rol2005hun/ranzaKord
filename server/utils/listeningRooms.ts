@@ -2,6 +2,7 @@ import { randomInt, randomUUID } from 'node:crypto';
 
 import type { RoomErrorKey, RoomListener, RoomRecord } from '../types/room.types';
 import type {
+  RoomEmoji,
   RoomEvent,
   RoomPlaybackAction,
   RoomPreview,
@@ -17,6 +18,7 @@ const CODE_LENGTH = 6;
 const MAX_ROOMS = 500;
 const MAX_QUEUE_LENGTH = 100;
 const MIN_MEMBERS_WITHOUT_HOST = 2;
+const REACTION_COOLDOWN_MS = 150;
 
 export const RECONNECT_GRACE_MS = 60_000;
 
@@ -168,6 +170,7 @@ export function leaveCurrentRoom(sub: string): void {
   const ownListeners = room.listeners.get(sub);
   room.members.delete(sub);
   room.listeners.delete(sub);
+  room.reactedAt.delete(sub);
   ownListeners?.forEach((listener) => listener({ type: 'closed' }));
 
   if (room.hostSub === sub) {
@@ -191,6 +194,7 @@ export function createRoom(host: RoomUser, settings: RoomSettings): RoomState {
     hostSub: host.sub,
     members: new Map(),
     listeners: new Map(),
+    reactedAt: new Map(),
     queue: [],
     playback: { item: null, isPlaying: false, positionSeconds: 0, updatedAt: Date.now() },
     revision: 0
@@ -301,6 +305,14 @@ export function removeRoomTrack(code: string, sub: string, itemId: string): Room
   if (item.addedBy !== sub && !canControl(room, sub)) throw new RoomError('notAllowed');
   room.queue = room.queue.filter((queued) => queued !== item);
   return publish(room);
+}
+
+export function reactInRoom(code: string, sub: string, emoji: RoomEmoji): void {
+  const room = getJoinedRoom(code, sub);
+  const now = Date.now();
+  if (now - (room.reactedAt.get(sub) ?? 0) < REACTION_COOLDOWN_MS) return;
+  room.reactedAt.set(sub, now);
+  emit(room, { type: 'reaction', reaction: { id: randomUUID(), sub, emoji } });
 }
 
 export function subscribeToRoom(code: string, sub: string, listener: RoomListener): () => void {

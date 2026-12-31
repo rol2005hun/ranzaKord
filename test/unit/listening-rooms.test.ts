@@ -8,6 +8,7 @@ import {
   leaveCurrentRoom,
   leaveRoom,
   previewRoom,
+  reactInRoom,
   RECONNECT_GRACE_MS,
   removeRoomTrack,
   subscribeToRoom,
@@ -15,6 +16,7 @@ import {
 } from '../../server/utils/listeningRooms';
 import {
   parsePlaybackAction,
+  parseReaction,
   parseRoomSettings,
   parseRoomTrack
 } from '../../server/utils/roomInput';
@@ -168,6 +170,27 @@ describe('listening rooms', () => {
     expect(removeRoomTrack(code, 'guest', own?.itemId ?? '').queue).toHaveLength(1);
   });
 
+  it('shows a reaction to everyone, but not a flood of them', () => {
+    const { code, revision } = openRoom([guest]);
+    const listener = vi.fn();
+    subscribeToRoom(code, 'host', listener);
+    listener.mockClear();
+
+    reactInRoom(code, 'guest', '🔥');
+    reactInRoom(code, 'guest', '🔥');
+    expect(listener).toHaveBeenCalledTimes(1);
+    expect(listener.mock.calls[0]?.[0]).toMatchObject({
+      type: 'reaction',
+      reaction: { sub: 'guest', emoji: '🔥' }
+    });
+
+    vi.advanceTimersByTime(200);
+    reactInRoom(code, 'guest', '❤️');
+    expect(listener).toHaveBeenCalledTimes(2);
+    expect(joinRoom(code, guest).revision).toBe(revision + 2);
+    expect(() => reactInRoom(code, 'third', '🔥')).toThrow('notMember');
+  });
+
   it('waits for a lost connection before removing the member', () => {
     const { code } = openRoom([guest]);
     const disconnectHost = subscribeToRoom(code, 'host', vi.fn());
@@ -202,6 +225,12 @@ describe('room input', () => {
     expect(parseRoomTrack(track)).toMatchObject({ videoId: 'abc', thumbnailUrl: '' });
     expect(parseRoomTrack({ ...track, videoId: '../x' })).toBeNull();
     expect(parseRoomTrack({ ...track, title: ' ' })).toBeNull();
+  });
+
+  it('accepts only the offered reactions', () => {
+    expect(parseReaction({ emoji: '🎉' })).toBe('🎉');
+    expect(parseReaction({ emoji: '<b>' })).toBeNull();
+    expect(parseReaction(null)).toBeNull();
   });
 
   it('checks every playback action', () => {

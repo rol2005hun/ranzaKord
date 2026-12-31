@@ -1,10 +1,13 @@
-import type { RoomConnection } from '../types/rooms.types';
-import type { RoomState } from '#shared/types/room.types';
+import type { RoomConnection, ShownReaction } from '../types/rooms.types';
+import type { RoomReaction, RoomState } from '#shared/types/room.types';
+
+const MAX_REACTIONS = 40;
 
 export const useRoomStore = defineStore('room', () => {
   const authStore = useAuthStore();
   const room = shallowRef<RoomState | null>(null);
   const connection = ref<RoomConnection>('idle');
+  const reactions = ref<ShownReaction[]>([]);
   const clockOffsetMs = ref(0);
   const isHeld = ref(false);
   const isStartOpen = ref(false);
@@ -31,6 +34,16 @@ export const useRoomStore = defineStore('room', () => {
     return Date.now() + clockOffsetMs.value;
   }
 
+  function addReaction(reaction: RoomReaction): void {
+    if (document.hidden) return;
+    const shown = { ...reaction, offset: Math.random() };
+    reactions.value = [...reactions.value, shown].slice(-MAX_REACTIONS);
+  }
+
+  function removeReaction(id: string): void {
+    reactions.value = reactions.value.filter((reaction) => reaction.id !== id);
+  }
+
   function openEntry(): void {
     if (isInRoom.value) isSheetOpen.value = true;
     else isStartOpen.value = true;
@@ -38,6 +51,7 @@ export const useRoomStore = defineStore('room', () => {
 
   function clear(): void {
     room.value = null;
+    reactions.value = [];
     connection.value = 'idle';
     isHeld.value = false;
     isSheetOpen.value = false;
@@ -47,6 +61,7 @@ export const useRoomStore = defineStore('room', () => {
   return {
     room,
     connection,
+    reactions,
     clockOffsetMs,
     isHeld,
     isStartOpen,
@@ -58,6 +73,8 @@ export const useRoomStore = defineStore('room', () => {
     canControl,
     applyState,
     getServerNow,
+    addReaction,
+    removeReaction,
     openEntry,
     clear
   };

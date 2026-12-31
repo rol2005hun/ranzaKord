@@ -9,6 +9,7 @@ import type { RoomState } from '#shared/types/room.types';
 const room = vi.hoisted(() => ({
   updateSettings: vi.fn(),
   removeTrack: vi.fn(),
+  react: vi.fn(),
   getInviteLink: vi.fn(() => 'https://example.com/room/KQ7M2P')
 }));
 mockNuxtImport('useRoom', () => () => room);
@@ -72,6 +73,24 @@ describe('RoomPanel', () => {
     expect(buttons).toHaveLength(1);
     await buttons[0]?.trigger('click');
     expect(room.removeTrack).toHaveBeenCalledWith('b');
+  });
+});
+
+describe('room reactions', () => {
+  it('sends the chosen emoji', async () => {
+    enterAs('guest');
+    const wrapper = await mountSuspended(RoomPanel);
+    await wrapper.findAll('.room-reactions__button')[1]?.trigger('click');
+    expect(room.react).toHaveBeenCalledWith('🔥');
+  });
+
+  it('shows a reaction until its animation ends', () => {
+    const store = useRoomStore();
+    store.clear();
+    store.addReaction({ id: 'r1', sub: 'host', emoji: '🔥' });
+    expect(store.reactions).toHaveLength(1);
+    store.removeReaction('r1');
+    expect(store.reactions).toHaveLength(0);
   });
 });
 

@@ -1,4 +1,14 @@
+import type { ROOM_REACTIONS } from '../utils/roomReactions';
+
 export type RoomMode = 'host' | 'everyone';
+
+export type RoomEmoji = (typeof ROOM_REACTIONS)[number];
+
+export interface RoomReaction {
+  id: string;
+  sub: string;
+  emoji: RoomEmoji;
+}
 
 export interface RoomUser {
   sub: string;
@@ -69,4 +79,7 @@ export type RoomPlaybackAction =
       isPlaying: boolean;
     };
 
-export type RoomEvent = { type: 'state'; room: RoomState } | { type: 'closed' };
+export type RoomEvent =
+  | { type: 'state'; room: RoomState }
+  | { type: 'reaction'; reaction: RoomReaction }
+  | { type: 'closed' };

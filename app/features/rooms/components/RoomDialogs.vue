@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import RoomReactionLayer from './RoomReactionLayer.vue';
 import RoomStartModal from './RoomStartModal.vue';
 
 const MIN_MEMBERS_WITHOUT_HOST = 2;
@@ -24,6 +25,7 @@ onMounted(() => {
 <template>
   <div>
     <RoomStartModal />
+    <RoomReactionLayer />
     <AppModal
       v-model="roomStore.isSheetOpen"
       :title="$t('rooms.title')"

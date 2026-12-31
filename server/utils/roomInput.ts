@@ -1,6 +1,9 @@
+import { ROOM_REACTIONS } from '../../shared/utils/roomReactions';
+
 import { isAllowedImageUrl } from './imageHosts';
 
 import type {
+  RoomEmoji,
   RoomMode,
   RoomPlaybackAction,
   RoomSettings,
@@ -70,6 +73,11 @@ export function parseRoomTrack(body: unknown): RoomTrack | null {
     thumbnailUrl: hasImage ? thumbnailUrl : '',
     durationSeconds: isSeconds(durationSeconds) ? durationSeconds : 0
   };
+}
+
+export function parseReaction(body: unknown): RoomEmoji | null {
+  const { emoji } = toRecord(body);
+  return ROOM_REACTIONS.find((option) => option === emoji) ?? null;
 }
 
 export function parsePlaybackAction(body: unknown): RoomPlaybackAction | null {

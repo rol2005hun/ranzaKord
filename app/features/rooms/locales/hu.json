@@ -18,6 +18,8 @@
   "code": "Szobakód",
   "enter": "Belépés",
   "effectsNote": "A szobában a crossfade, a sebesség, a Nightcore és a SponsorBlock szünetel. Kilépéskor visszaállnak.",
+  "reactions": "Reakciók",
+  "react": "Reagálás: {emoji}",
   "copyLink": "Link másolása",
   "copied": "Másolva",
   "listening": "Most hallgatják",

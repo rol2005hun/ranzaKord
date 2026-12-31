@@ -18,6 +18,7 @@ export interface RoomRecord extends RoomSettings {
   hostSub: string;
   members: Map<string, RoomUser>;
   listeners: Map<string, Set<RoomListener>>;
+  reactedAt: Map<string, number>;
   queue: RoomQueueItem[];
   playback: RoomPlayback;
   revision: number;

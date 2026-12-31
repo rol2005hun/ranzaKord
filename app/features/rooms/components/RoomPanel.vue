@@ -56,6 +56,8 @@ function canRemove(item: RoomQueueItem): boolean {
         {{ $t('rooms.lostConnection') }}
       </p>
 
+      <RoomReactionBar class="room-panel__reactions" />
+
       <div class="room-panel__heading">
         <h3>{{ $t('rooms.listening') }}</h3>
         <span>{{ room.members.length }} / {{ room.maxMembers }}</span>
@@ -132,6 +134,10 @@ function canRemove(item: RoomQueueItem): boolean {
   &__title {
     margin: 0 0 var(--space-3);
     font-size: 1.0625rem;
+  }
+
+  &__reactions {
+    margin-top: var(--space-3);
   }
 
   &__empty {

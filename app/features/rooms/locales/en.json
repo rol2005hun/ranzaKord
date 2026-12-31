@@ -18,6 +18,8 @@
   "code": "Room code",
   "enter": "Join",
   "effectsNote": "Crossfade, playback speed, Nightcore and SponsorBlock are paused in a room. They come back when you leave.",
+  "reactions": "Reactions",
+  "react": "React with {emoji}",
   "copyLink": "Copy link",
   "copied": "Copied",
   "listening": "Listening now",

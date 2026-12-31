@@ -13,6 +13,7 @@ import type {
   StreamResult
 } from '@/features/rooms/types/rooms.types';
 import type {
+  RoomEmoji,
   RoomEvent,
   RoomPlaybackAction,
   RoomPreview,
@@ -119,6 +120,10 @@ export function useRoom() {
       receive(event.room);
       return;
     }
+    if (event.type === 'reaction') {
+      roomStore.addReaction(event.reaction);
+      return;
+    }
     if (isSwitchingRoom) return;
     detach();
     toast.info(t('rooms.closed'));
@@ -215,6 +220,10 @@ export function useRoom() {
     } catch {
       toast.danger(t('rooms.actionFailed'));
     }
+  }
+
+  async function react(emoji: RoomEmoji): Promise<void> {
+    await $fetch(getRoomUrl('/reactions'), { method: 'POST', body: { emoji } }).catch(() => {});
   }
 
   function playNext(): void {
@@ -389,6 +398,7 @@ export function useRoom() {
     updateSettings,
     addTrack,
     removeTrack,
+    react,
     leave,
     getInviteLink,
     getErrorText
