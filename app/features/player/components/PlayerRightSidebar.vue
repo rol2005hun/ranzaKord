@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import { useMusicVideo } from '@/features/player/composables/useMusicVideo';
+import { createFrameLimiter, getCanvasPixelRatio } from '@/features/player/utils/canvas';
+import { IMAGE_SIZE, resizeImageUrl } from '@/utils/image';
 
 import type { LyricLine } from '@/features/player/types/sidebar.types';
 
@@ -78,13 +80,14 @@ const isHydrated = ref(false);
 
 let animId: number | null = null;
 let dataArray = new Uint8Array(128);
+const shouldDrawFrame = createFrameLimiter();
 
 function resizeCanvas() {
   const canvas = canvasRef.value;
   const wrap = vizWrapRef.value;
   if (!canvas || !wrap) return;
   const { width, height } = wrap.getBoundingClientRect();
-  const dpr = window.devicePixelRatio || 1;
+  const dpr = getCanvasPixelRatio();
   canvas.width = width * dpr;
   canvas.height = height * dpr;
   canvas.style.width = `${width}px`;
@@ -109,12 +112,17 @@ function stopSidebarVisualizer() {
   }
 }
 
-function drawFrame() {
+function drawFrame(now: number) {
   if (
     !shouldAnimateSidebarVisualizer.value ||
     (typeof document !== 'undefined' && document.hidden)
   ) {
     stopSidebarVisualizer();
+    return;
+  }
+
+  if (!shouldDrawFrame(now)) {
+    animId = requestAnimationFrame(drawFrame);
     return;
   }
 
@@ -582,7 +590,7 @@ const sidebarStyle = computed(() => ({
               @error="onVideoError" />
             <img
               v-if="currentTrack.thumbnailUrl"
-              :src="currentTrack.thumbnailUrl"
+              :src="resizeImageUrl(currentTrack.thumbnailUrl, IMAGE_SIZE.thumb)"
               :alt="currentTrack.title"
               class="right-sidebar__artwork-bg" />
             <div v-else class="right-sidebar__artwork-placeholder">
@@ -609,7 +617,7 @@ const sidebarStyle = computed(() => ({
               :class="{ 'right-sidebar__artwork-center--spinning': isPlaying }">
               <img
                 v-if="currentTrack.thumbnailUrl"
-                :src="currentTrack.thumbnailUrl"
+                :src="resizeImageUrl(currentTrack.thumbnailUrl, IMAGE_SIZE.card)"
                 :alt="currentTrack.title"
                 class="right-sidebar__artwork-thumb" />
               <div v-else class="right-sidebar__artwork-placeholder-sm">
@@ -740,7 +748,7 @@ const sidebarStyle = computed(() => ({
         <div v-if="currentTrack" class="right-sidebar__now">
           <img
             v-if="currentTrack.thumbnailUrl"
-            :src="currentTrack.thumbnailUrl"
+            :src="resizeImageUrl(currentTrack.thumbnailUrl, IMAGE_SIZE.thumb)"
             :alt="currentTrack.title"
             class="right-sidebar__now-cover" />
           <p class="right-sidebar__now-title">{{ currentTrack.title }}</p>

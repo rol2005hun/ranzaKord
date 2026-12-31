@@ -1,3 +1,5 @@
+import { getCanvasPixelRatio } from '@/features/player/utils/canvas';
+
 import type { VisualizerStyle } from '@/features/core/types/layout.types';
 
 interface DrawContext {
@@ -11,7 +13,11 @@ interface DrawContext {
   time: number;
 }
 
+const BASE_FRAME_MS = 1000 / 60;
+const MAX_FRAME_STEP = 3;
+
 export function useCanvasVisualizer() {
+  let lastDrawnAt = 0;
   const particles: Array<{
     x: number;
     y: number;
@@ -36,7 +42,9 @@ export function useCanvasVisualizer() {
     primaryS,
     time
   }: DrawContext) {
-    const dpr = window.devicePixelRatio || 1;
+    const dpr = getCanvasPixelRatio();
+    const frameStep = Math.min((time - lastDrawnAt) / BASE_FRAME_MS, MAX_FRAME_STEP);
+    lastDrawnAt = time;
     ctx.clearRect(0, 0, W, H);
 
     if (style !== 'particles' && particles.length > 0) {
@@ -99,7 +107,7 @@ export function useCanvasVisualizer() {
     } else if (style === 'wave') {
       drawWave(ctx, W, H, smoothedAmplitudes, BARS, primaryH, primaryS, time, dpr);
     } else if (style === 'particles') {
-      drawParticles(ctx, W, H, bassEnergy, primaryH, primaryS, dpr);
+      drawParticles(ctx, W, H, bassEnergy, primaryH, primaryS, dpr, frameStep);
     }
 
     return bassScale;
@@ -230,10 +238,11 @@ export function useCanvasVisualizer() {
     bassEnergy: number,
     primaryH: string,
     primaryS: string,
-    dpr: number
+    dpr: number,
+    frameStep: number
   ) {
     // Emit particles on beat
-    if (bassEnergy > 0.6 && Math.random() > 0.5) {
+    if (bassEnergy > 0.6 && Math.random() < 0.5 * frameStep) {
       const numToEmit = Math.floor(bassEnergy * 5);
       for (let i = 0; i < numToEmit; i++) {
         particles.push({
@@ -253,10 +262,10 @@ export function useCanvasVisualizer() {
       const p = particles[i];
       if (!p) continue;
 
-      p.x += p.vx;
-      p.y += p.vy;
-      p.vy += 0.2 * dpr; // Gravity
-      p.life -= 0.015;
+      p.x += p.vx * frameStep;
+      p.y += p.vy * frameStep;
+      p.vy += 0.2 * dpr * frameStep; // Gravity
+      p.life -= 0.015 * frameStep;
 
       if (p.life <= 0) {
         particles.splice(i, 1);

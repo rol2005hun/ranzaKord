@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { IMAGE_SIZE, resizeImageUrl } from '@/utils/image';
+
 import type { TitlebarPage } from '@/types';
 
 const nuxtApp = useNuxtApp();
@@ -205,7 +207,7 @@ watch(
       <span v-if="pageTitle || currentPage?.title" class="titlebar-page-title">
         <img
           v-if="resolvedImage"
-          :src="resolvedImage"
+          :src="resizeImageUrl(resolvedImage, IMAGE_SIZE.thumb)"
           alt=""
           referrerpolicy="no-referrer"
           class="titlebar-page-avatar"

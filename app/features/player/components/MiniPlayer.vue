@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { IMAGE_SIZE, resizeImageUrl } from '@/utils/image';
+
 const player = usePlayer();
 const layoutStore = useLayoutStore();
 const themeStore = useThemeStore();
@@ -115,7 +117,7 @@ async function closeApp(): Promise<void> {
           v-if="coverUrl"
           :key="coverUrl"
           v-skeleton
-          :src="coverUrl"
+          :src="resizeImageUrl(coverUrl, IMAGE_SIZE.card)"
           alt=""
           referrerpolicy="no-referrer"
           draggable="false"

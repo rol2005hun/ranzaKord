@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { IMAGE_SIZE, resizeImageUrl } from '@/utils/image';
+
 import type { SearchResult } from '../types/search.types';
 
 interface Props {
@@ -32,7 +34,7 @@ const isInAnyPlaylist = computed(() => playlistsStore.isTrackInAnyPlaylist(props
       <img
         v-if="track.thumbnailUrl"
         v-skeleton
-        :src="track.thumbnailUrl"
+        :src="resizeImageUrl(track.thumbnailUrl, IMAGE_SIZE.card)"
         :alt="track.title"
         class="track-card__img"
         loading="lazy"

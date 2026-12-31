@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { IMAGE_SIZE, resizeImageUrl } from '@/utils/image';
+
 import type { DailyMix } from '../types/home.types';
 
 interface Props {
@@ -43,7 +45,7 @@ function onCardClick() {
         <img
           v-if="mix.thumbnailUrl"
           v-skeleton
-          :src="mix.thumbnailUrl"
+          :src="resizeImageUrl(mix.thumbnailUrl, IMAGE_SIZE.card)"
           :alt="mix.title"
           class="home-mix-card__img"
           loading="lazy"

@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { IMAGE_SIZE, resizeImageUrl } from '@/utils/image';
+
 import type {
   ImportDuplicateDetail,
   ImportList,
@@ -214,7 +216,10 @@ function closeSkippedDetail(): void {
             <span class="import-modal__label">{{ track.label }}</span>
             <div class="import-modal__compare-track">
               <span class="import-modal__thumb import-modal__thumb--large">
-                <img v-if="track.thumbnailUrl" :src="track.thumbnailUrl" alt="" />
+                <img
+                  v-if="track.thumbnailUrl"
+                  :src="resizeImageUrl(track.thumbnailUrl, IMAGE_SIZE.thumb)"
+                  alt="" />
                 <AppIcon v-else name="ph:music-notes-simple" />
               </span>
               <span class="import-modal__track-text">
@@ -287,7 +292,7 @@ function closeSkippedDetail(): void {
                   <span class="import-modal__thumb">
                     <img
                       v-if="item.thumbnailUrl"
-                      :src="item.thumbnailUrl"
+                      :src="resizeImageUrl(item.thumbnailUrl, IMAGE_SIZE.thumb)"
                       class="import-modal__failed-thumb"
                       loading="lazy"
                       alt="" />

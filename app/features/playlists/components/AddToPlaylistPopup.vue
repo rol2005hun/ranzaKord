@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { IMAGE_SIZE, resizeImageUrl } from '@/utils/image';
+
 import type { CSSProperties } from 'vue';
 import type { PlaylistSummary, PlaylistTrack } from '../types/playlists.types';
 
@@ -200,7 +202,7 @@ onMounted(async () => {
               <img
                 v-if="p.imageUrl"
                 v-skeleton
-                :src="p.imageUrl"
+                :src="resizeImageUrl(p.imageUrl, IMAGE_SIZE.thumb)"
                 alt=""
                 class="add-playlist-popup__image"
                 loading="lazy" />

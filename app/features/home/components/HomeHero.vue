@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { IMAGE_SIZE, resizeImageUrl } from '@/utils/image';
+
 import type { Ref } from 'vue';
 
 import type {
@@ -325,7 +327,7 @@ function onPlayRadio(radio: RecommendedRadio) {
         </div>
         <img
           v-skeleton
-          :src="recommendedTrack.thumbnailUrl"
+          :src="resizeImageUrl(recommendedTrack.thumbnailUrl, IMAGE_SIZE.card)"
           alt=""
           class="home-dashboard__banner-image" />
       </section>

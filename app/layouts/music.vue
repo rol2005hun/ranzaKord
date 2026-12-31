@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { IMAGE_SIZE, resizeImageUrl } from '@/utils/image';
+
 const route = useRoute();
 const { isAuthenticated } = useAuth();
 const { isOffline, initNetworkListener } = useNetworkStatus();
@@ -191,7 +193,7 @@ onMounted(() => {
                   <img
                     v-if="playlist.imageUrl"
                     v-skeleton
-                    :src="playlist.imageUrl"
+                    :src="resizeImageUrl(playlist.imageUrl, IMAGE_SIZE.thumb)"
                     :alt="playlist.name" />
                   <AppIcon v-else name="ph:music-notes-fill" />
                 </div>
@@ -245,7 +247,7 @@ onMounted(() => {
                   <img
                     v-if="playlist.imageUrl"
                     v-skeleton
-                    :src="playlist.imageUrl"
+                    :src="resizeImageUrl(playlist.imageUrl, IMAGE_SIZE.thumb)"
                     :alt="playlist.name" />
                   <AppIcon v-else name="ph:users-fill" />
                 </div>

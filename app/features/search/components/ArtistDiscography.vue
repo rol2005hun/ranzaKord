@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { IMAGE_SIZE, resizeImageUrl } from '@/utils/image';
+
 import type { SearchResult } from '../types/search.types';
 
 interface Props {
@@ -86,7 +88,7 @@ onBeforeUnmount(() => {
           <img
             v-if="album.thumbnailUrl"
             v-skeleton
-            :src="album.thumbnailUrl"
+            :src="resizeImageUrl(album.thumbnailUrl, IMAGE_SIZE.card)"
             :alt="album.title"
             referrerpolicy="no-referrer"
             loading="lazy"

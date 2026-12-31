@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { IMAGE_SIZE, resizeImageUrl } from '@/utils/image';
+
 const playlistsStore = usePlaylistsStore();
 const playlists = computed(() => playlistsStore.playlists.slice(0, 6));
 </script>
@@ -14,7 +16,7 @@ const playlists = computed(() => playlistsStore.playlists.slice(0, 6));
         <img
           v-if="playlist.imageUrl"
           v-skeleton
-          :src="playlist.imageUrl"
+          :src="resizeImageUrl(playlist.imageUrl, IMAGE_SIZE.thumb)"
           alt=""
           class="home-quick__cover" />
         <span v-else class="home-quick__cover"><AppIcon name="ph:music-notes" /></span>

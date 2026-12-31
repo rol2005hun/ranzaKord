@@ -65,6 +65,7 @@ const MAX_NETWORK_RECOVERIES = 3;
 const NETWORK_RECOVERY_RESET_MS = 45_000;
 const NETWORK_RECOVERY_DELAYS_MS = [0, 1500, 4000];
 const PROBE_THROTTLE_MS = 10_000;
+const PRELOAD_LEAD_SECONDS = 20;
 
 const initializedPlayerStores = new WeakSet<object>();
 const cachedStoreRefs = new WeakMap<object, CachedPlayerRefs>();
@@ -552,13 +553,13 @@ export function usePlayer() {
                   ? Math.min(store.crossfadeDuration, actualDuration / 2)
                   : 0;
               const timeLeft = getEffectiveTimeLeft(el.currentTime, actualDuration);
-              const preloadLeadTime = safeCrossfade + 3;
+              const preloadLeadTime = safeCrossfade + PRELOAD_LEAD_SECONDS;
 
               if (timeLeft > preloadLeadTime + 2 && preloadedTrackId) {
                 preloadedTrackId = null;
               }
 
-              if (timeLeft <= preloadLeadTime && !preloadedTrackId) {
+              if (timeLeft <= preloadLeadTime && !isPreloading) {
                 const next = store.nextTrack();
                 if (next && next.videoId !== preloadedTrackId) {
                   preloadedTrackId = next.videoId;

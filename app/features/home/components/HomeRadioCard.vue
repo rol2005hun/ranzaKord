@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { IMAGE_SIZE, resizeImageUrl } from '@/utils/image';
+
 import type { RecommendedRadio } from '../types/home.types';
 
 interface Props {
@@ -43,7 +45,7 @@ function onCardClick() {
         <img
           v-if="radio.thumbnailUrl"
           v-skeleton
-          :src="radio.thumbnailUrl"
+          :src="resizeImageUrl(radio.thumbnailUrl, IMAGE_SIZE.card)"
           :alt="radio.title"
           class="home-radio-card__img"
           loading="lazy"

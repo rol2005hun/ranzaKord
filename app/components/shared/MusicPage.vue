@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { IMAGE_SIZE, resizeImageUrl } from '@/utils/image';
 import { retryImageOnError } from '@/utils/imageRetry';
 
 interface Props {
@@ -159,7 +160,7 @@ onMounted(() => {
               <NuxtImg
                 v-if="imageUrl && !hasImageError"
                 v-skeleton
-                :src="imageUrl"
+                :src="resizeImageUrl(imageUrl, IMAGE_SIZE.card)"
                 :alt="props.title || 'Cover'"
                 width="240"
                 height="240"

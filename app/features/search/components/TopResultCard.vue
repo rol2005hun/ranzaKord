@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { IMAGE_SIZE, resizeImageUrl } from '@/utils/image';
+
 import type { SearchResult, SearchResultArtist } from '@/features/search/types/search.types';
 
 interface Props {
@@ -79,7 +81,7 @@ function primeNavigation(): void {
         <NuxtImg
           v-if="props.result.thumbnailUrl"
           v-skeleton
-          :src="props.result.thumbnailUrl"
+          :src="resizeImageUrl(props.result.thumbnailUrl, IMAGE_SIZE.card)"
           :alt="props.result.title"
           width="226"
           height="226"
@@ -168,7 +170,7 @@ function primeNavigation(): void {
         <NuxtImg
           v-if="props.result.thumbnailUrl"
           v-skeleton
-          :src="props.result.thumbnailUrl"
+          :src="resizeImageUrl(props.result.thumbnailUrl, IMAGE_SIZE.card)"
           :alt="props.result.title"
           width="226"
           height="226"

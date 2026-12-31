@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { IMAGE_SIZE, resizeImageUrl } from '@/utils/image';
+
 import type { SearchResult, SearchResultArtist } from '@/features/search/types/search.types';
 
 interface Props {
@@ -127,7 +129,7 @@ const resolvedArtists = computed<SearchResultArtist[]>(() => {
       <img
         v-if="track.thumbnailUrl"
         v-skeleton
-        :src="track.thumbnailUrl"
+        :src="resizeImageUrl(track.thumbnailUrl, IMAGE_SIZE.thumb)"
         :alt="track.title"
         referrerpolicy="no-referrer"
         loading="lazy"

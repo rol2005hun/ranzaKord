@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { IMAGE_SIZE, resizeImageUrl } from '@/utils/image';
+
 import type { PlaylistSummary } from '@/features/playlists/types/playlists.types';
 
 interface Props {
@@ -13,7 +15,7 @@ defineProps<Props>();
     <img
       v-if="playlist.imageUrl"
       v-skeleton
-      :src="playlist.imageUrl"
+      :src="resizeImageUrl(playlist.imageUrl, IMAGE_SIZE.card)"
       alt=""
       loading="lazy"
       class="library-card__cover" />

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { IMAGE_SIZE, resizeImageUrl } from '@/utils/image';
 import { useSponsorBlock } from '@/features/player/composables/useSponsorBlock';
 
 import OfflineDownloadButton from '@/features/offline/components/DownloadButton.vue';
@@ -324,7 +325,7 @@ function onVolumeInput(event: Event) {
                 <img
                   v-if="displayTrack?.thumbnailUrl || displayTrack?.videoId"
                   :src="
-                    displayTrack.thumbnailUrl ||
+                    resizeImageUrl(displayTrack.thumbnailUrl, IMAGE_SIZE.thumb) ||
                     `https://i.ytimg.com/vi/${displayTrack.videoId}/hqdefault.jpg`
                   "
                   :alt="displayTrack?.title"
@@ -615,7 +616,7 @@ function onVolumeInput(event: Event) {
               <img
                 v-if="displayTrack.thumbnailUrl || displayTrack.videoId"
                 :src="
-                  displayTrack.thumbnailUrl ||
+                  resizeImageUrl(displayTrack.thumbnailUrl, IMAGE_SIZE.cover) ||
                   `https://i.ytimg.com/vi/${displayTrack.videoId}/hqdefault.jpg`
                 "
                 :alt="displayTrack.title"
@@ -763,7 +764,7 @@ function onVolumeInput(event: Event) {
               <div class="mobile-lyrics-overlay__artwork">
                 <img
                   v-if="displayTrack?.thumbnailUrl"
-                  :src="displayTrack.thumbnailUrl"
+                  :src="resizeImageUrl(displayTrack.thumbnailUrl, IMAGE_SIZE.thumb)"
                   :alt="displayTrack?.title" />
                 <AppIcon v-else name="ph:music-notes-simple" />
               </div>

@@ -20,7 +20,13 @@ export const usePlayerStore = defineStore(
     const playHistory = shallowRef<Track[]>([]);
     const isPlaying = ref(false);
     const volume = ref(0.8);
-    const currentTimeSeconds = ref(0);
+    const playbackPosition = ref(0);
+    const currentTimeSeconds = computed<number>({
+      get: () => playbackPosition.value,
+      set: (seconds) => {
+        playbackPosition.value = seconds;
+      }
+    });
     const authStore = useAuthStore();
 
     function shuffleArray<T>(array: T[]): T[] {

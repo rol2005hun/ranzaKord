@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { IMAGE_SIZE, resizeImageUrl } from '@/utils/image';
+
 import { computed, ref, onMounted } from 'vue';
 import OfflineDownloadButton from '@/features/offline/components/DownloadButton.vue';
 
@@ -321,7 +323,7 @@ onMounted(() => {
                   class="app-track-list__track-thumb">
                   <NuxtImg
                     v-skeleton
-                    :src="track.thumbnailUrl"
+                    :src="resizeImageUrl(track.thumbnailUrl, IMAGE_SIZE.thumb)"
                     :alt="track.title"
                     width="40"
                     height="40"
@@ -486,7 +488,7 @@ onMounted(() => {
           <div v-if="showThumbnails && track.thumbnailUrl" class="app-track-list__track-thumb">
             <NuxtImg
               v-skeleton
-              :src="track.thumbnailUrl"
+              :src="resizeImageUrl(track.thumbnailUrl, IMAGE_SIZE.thumb)"
               :alt="track.title"
               width="40"
               height="40"

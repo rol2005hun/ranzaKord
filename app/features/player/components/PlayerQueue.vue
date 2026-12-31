@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { IMAGE_SIZE, resizeImageUrl } from '@/utils/image';
+
 import type { QueueOrderOption } from '../types/queue.types';
 
 const playerStore = usePlayerStore();
@@ -171,7 +173,10 @@ onMounted(() => {
             <div class="player-queue__track-thumb">
               <img
                 v-if="track.thumbnailUrl || track.videoId"
-                :src="track.thumbnailUrl || `https://i.ytimg.com/vi/${track.videoId}/hqdefault.jpg`"
+                :src="
+                  resizeImageUrl(track.thumbnailUrl, IMAGE_SIZE.thumb) ||
+                  `https://i.ytimg.com/vi/${track.videoId}/hqdefault.jpg`
+                "
                 :alt="track.title"
                 :loading="index < 6 ? 'eager' : 'lazy'"
                 decoding="async" />

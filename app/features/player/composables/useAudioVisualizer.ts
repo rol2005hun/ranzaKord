@@ -9,7 +9,11 @@ let crossfadeGain2: GainNode | null = null;
 let masterGainNode: GainNode | null = null;
 let dryGainNode: GainNode | null = null;
 let wetGainNode: GainNode | null = null;
+let spatialInputNode: GainNode | null = null;
 let spatialPannerNode: PannerNode | null = null;
+let isSpatialEnabled = false;
+let isSpatialConnected = false;
+let spatialDisconnectTimer: ReturnType<typeof setTimeout> | null = null;
 let spatialDryGain: GainNode | null = null;
 let spatialWetGain: GainNode | null = null;
 let widenerDryGain: GainNode | null = null;
@@ -43,6 +47,7 @@ function tryResumeAudioContext(): void {
   }
 }
 
+const SPATIAL_FADE_MS = 400;
 const EQ_FREQUENCIES = [32, 64, 125, 250, 500, 1000, 2000, 4000, 8000, 16000];
 
 export function useAudioVisualizer() {
@@ -115,9 +120,9 @@ export function useAudioVisualizer() {
           audioCtx.listener.setPosition(0, 0, 0);
         }
 
-        const spatialInput = audioCtx.createGain();
-        dryGainNode.connect(spatialInput);
-        wetGainNode.connect(spatialInput);
+        spatialInputNode = audioCtx.createGain();
+        dryGainNode.connect(spatialInputNode);
+        wetGainNode.connect(spatialInputNode);
 
         spatialDryGain = audioCtx.createGain();
         spatialWetGain = audioCtx.createGain();
@@ -125,10 +130,9 @@ export function useAudioVisualizer() {
         spatialWetGain.gain.value = 0;
 
         const widenerInput = audioCtx.createGain();
-        spatialInput.connect(spatialDryGain);
+        spatialInputNode.connect(spatialDryGain);
         spatialDryGain.connect(widenerInput);
 
-        spatialInput.connect(spatialPannerNode);
         spatialPannerNode.connect(spatialWetGain);
         spatialWetGain.connect(widenerInput);
 
@@ -483,8 +487,33 @@ export function useAudioVisualizer() {
   let cachedPlayerStore: ReturnType<typeof usePlayerStore> | null = null;
   let cachedLayoutStore: ReturnType<typeof useLayoutStore> | null = null;
 
+  function connectSpatialPanner(): void {
+    if (spatialDisconnectTimer) {
+      clearTimeout(spatialDisconnectTimer);
+      spatialDisconnectTimer = null;
+    }
+    if (isSpatialConnected || !spatialInputNode || !spatialPannerNode) return;
+    spatialInputNode.connect(spatialPannerNode);
+    isSpatialConnected = true;
+  }
+
+  function disconnectSpatialPannerAfterFade(): void {
+    spatialDisconnectTimer = setTimeout(() => {
+      spatialDisconnectTimer = null;
+      if (!isSpatialConnected || !spatialInputNode || !spatialPannerNode) return;
+      spatialInputNode.disconnect(spatialPannerNode);
+      isSpatialConnected = false;
+    }, SPATIAL_FADE_MS);
+  }
+
   function setSpatialBypass(enabled: boolean) {
-    if (!spatialDryGain || !spatialWetGain) return;
+    if (!spatialDryGain || !spatialWetGain || enabled === isSpatialEnabled) return;
+    isSpatialEnabled = enabled;
+    if (enabled) {
+      connectSpatialPanner();
+    } else {
+      disconnectSpatialPannerAfterFade();
+    }
     const now = audioCtx?.currentTime ?? 0;
     spatialDryGain.gain.cancelScheduledValues(now);
     spatialWetGain.gain.cancelScheduledValues(now);
