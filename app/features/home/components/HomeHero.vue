@@ -16,6 +16,7 @@ import HomeNewReleases from './HomeNewReleases.vue';
 import HomeRadioCard from './HomeRadioCard.vue';
 import HomeQuickList from './HomeQuickList.vue';
 import HomeSectionSlider from './HomeSectionSlider.vue';
+import HomeWeeklyRecap from './HomeWeeklyRecap.vue';
 
 const { t } = useI18n({ useScope: 'global' });
 const { currentUser } = useAuth();
@@ -293,6 +294,10 @@ function onPlayRadio(radio: RecommendedRadio) {
     <header class="home-dashboard__top" :class="{ 'home-dashboard__top--mobile': hasBanner }">
       <h1 class="home-dashboard__greeting">{{ greeting }}</h1>
     </header>
+
+    <ClientOnly>
+      <HomeWeeklyRecap class="home-dashboard__section" />
+    </ClientOnly>
 
     <section v-if="season" class="home-dashboard__hero" :class="`home-dashboard__hero--${season}`">
       <div class="home-dashboard__hero-content">

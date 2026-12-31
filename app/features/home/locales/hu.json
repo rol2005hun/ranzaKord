@@ -28,6 +28,18 @@
   "walkerTitle": "Walker válogatás",
   "walkerSubtitle": "A legtöbbet játszott dalok egy helyen.",
   "walkerFeatured": "Legtöbbet játszott",
+  "weekly": {
+    "title": "A múlt heted",
+    "minutes": "{count} perc",
+    "hours": "{count} óra",
+    "listened": "ennyit hallgattál",
+    "more": "{time} plusz az előző héthez képest",
+    "less": "{time} mínusz az előző héthez képest",
+    "same": "ugyanannyi, mint előtte",
+    "topArtist": "A heti kedvenced, {count} lejátszás",
+    "discovery": "Új felfedezésed",
+    "topTrack": "A heti dalod, {count} lejátszás"
+  },
   "newForYou": "Új neked",
   "releaseFailed": "Ezt az albumot most nem sikerült betölteni",
   "playSeason": "Lejátszás",

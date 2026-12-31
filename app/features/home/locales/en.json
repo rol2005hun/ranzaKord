@@ -28,6 +28,18 @@
   "walkerTitle": "Walker Selection",
   "walkerSubtitle": "The most played tracks in one place.",
   "walkerFeatured": "Most played",
+  "weekly": {
+    "title": "Your last week",
+    "minutes": "{count} min",
+    "hours": "{count} hours",
+    "listened": "of listening",
+    "more": "{time} more than the week before",
+    "less": "{time} less than the week before",
+    "same": "same as the week before",
+    "topArtist": "Your artist of the week, {count} plays",
+    "discovery": "New discovery",
+    "topTrack": "Your song of the week, {count} plays"
+  },
   "newForYou": "New for you",
   "releaseFailed": "This album could not be loaded",
   "playSeason": "Play",
