@@ -18,3 +18,12 @@ export interface ProbeRange {
   start: number;
   end: number;
 }
+
+export interface CachedChunk {
+  buffer?: Uint8Array;
+}
+
+export interface ChunkBlock {
+  start: number;
+  end: number;
+}

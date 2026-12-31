@@ -2,6 +2,7 @@ import { Constants } from 'youtubei.js';
 
 import { StreamSpeedStat } from '../models/StreamSpeedStat';
 import { mintPoTokenForVideo } from '../utils/botguard';
+import { createChunkCache, getChunkBlock } from '../utils/chunkCache';
 import {
   createInnertube,
   createPoInnertube,
@@ -114,6 +115,8 @@ const SMALL_CHUNK_SIZE = 512 * 1024;
 const SMALL_CHUNK_CLIENTS = new Set<string>(['IOS', 'ANDROID_VR']);
 const CLIENT_TIMEOUT_MS = 5000;
 const CLIENT_STAGGER: StaggerOptions = { initialCount: 1, batchSize: 2, delayMs: 1500 };
+const MAX_CHUNK_CACHE_BYTES = 64 * 1024 * 1024;
+const audioChunks = createChunkCache<StreamFetchResult>(MAX_CHUNK_CACHE_BYTES);
 const MAX_VISITOR_ATTEMPTS = 3;
 const MAX_PROBE_FAILURES = 2;
 const STREAM_CONNECT_TIMEOUT_MS = 6000;
@@ -404,6 +407,30 @@ async function fetchYouTubeStream(
   }
 
   return { res: null, statusText: 'Upstream fetch failed after retries' };
+}
+
+async function fetchStreamChunk(
+  cacheKey: string,
+  stream: CachedStream,
+  range: ByteRange,
+  signal: AbortSignal
+): Promise<StreamFetchResult> {
+  if (stream.hasVideo || !stream.contentLength) {
+    return fetchYouTubeStream(stream.url, stream.client, range, signal, true);
+  }
+
+  const block = getChunkBlock(range.start, getChunkSize(stream.client), stream.contentLength);
+  const key = [cacheKey, stream.itag, stream.contentLength, block.start, block.end].join('|');
+  const result = await audioChunks.get(key, () =>
+    fetchYouTubeStream(stream.url, stream.client, block, undefined, true)
+  );
+  if (signal.aborted) return { res: null, statusText: 'Aborted' };
+  if (!result.buffer) return result;
+  return {
+    ...result,
+    contentRange: undefined,
+    buffer: result.buffer.subarray(range.start - block.start, range.end - block.start + 1)
+  };
 }
 
 function sendBufferedChunk(
@@ -1021,12 +1048,11 @@ export default defineEventHandler(async (event) => {
       });
     }
 
-    const cachedFetch = await fetchYouTubeStream(
-      cached.url,
-      cached.client,
+    const cachedFetch = await fetchStreamChunk(
+      cacheKey,
+      cached,
       validRange,
-      clientAbortController.signal,
-      true
+      clientAbortController.signal
     );
 
     if (cachedFetch.buffer) {
@@ -1112,12 +1138,11 @@ export default defineEventHandler(async (event) => {
       return sendRedirect(event, discovered.url, 302);
     }
 
-    const streamFetch = await fetchYouTubeStream(
-      discovered.url,
-      discovered.client,
+    const streamFetch = await fetchStreamChunk(
+      cacheKey,
+      discovered,
       validRange,
-      clientAbortController.signal,
-      true
+      clientAbortController.signal
     );
 
     if (streamFetch.buffer) {
