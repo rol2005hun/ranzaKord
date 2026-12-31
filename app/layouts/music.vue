@@ -91,6 +91,16 @@ onMounted(() => {
   initNetworkListener();
   onNuxtReady(preloadRoutes);
 });
+
+const mainRef = ref<HTMLElement | null>(null);
+let shownPath = route.path;
+const stopPageHook = useNuxtApp().hook('page:finish', () => {
+  const { path } = useRouter().currentRoute.value;
+  if (path === shownPath) return;
+  shownPath = path;
+  if (mainRef.value) mainRef.value.scrollTop = 0;
+});
+onBeforeUnmount(stopPageHook);
 </script>
 
 <template>
@@ -285,7 +295,11 @@ onMounted(() => {
         <AppIcon name="ph:wifi-slash-bold" />
         <span>{{ $t('core.offline.banner') }}</span>
       </div>
-      <main id="main-content" class="music-layout__main" :aria-label="$t('core.mainContent')">
+      <main
+        id="main-content"
+        ref="mainRef"
+        class="music-layout__main"
+        :aria-label="$t('core.mainContent')">
         <slot />
       </main>
     </div>

@@ -1085,7 +1085,7 @@ export function usePlayer() {
     if (store.isNightcore) effects.push('nightcore');
     if (store.bassBoostEnabled) effects.push('bassBoost');
     if (store.isSpatialAudio) effects.push('spatialAudio');
-    if (store.eqEnabled) effects.push('eq');
+    if (store.eqEnabled && store.eqPreset !== 'flat') effects.push('eq');
     return effects;
   }
 

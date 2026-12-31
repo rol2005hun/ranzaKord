@@ -18,24 +18,11 @@ const presets = {
 
 const bands = ['32', '64', '125', '250', '500', '1k', '2k', '4k', '8k', '16k'];
 
-function setPreset(preset: keyof typeof presets) {
-  if (presets[preset]) {
-    playerStore.eqBands = [...presets[preset]];
-  }
-}
-
-watch(
-  () => playerStore.eqPreset,
-  (newVal) => {
-    if (newVal !== 'custom') {
-      setPreset(newVal as keyof typeof presets);
-    }
-  }
-);
+const activePreset = computed(() => (playerStore.eqEnabled ? playerStore.eqPreset : 'flat'));
 
 const presetIds = computed(() => {
   const ids = Object.keys(presets);
-  return playerStore.eqPreset === 'custom' ? [...ids, 'custom'] : ids;
+  return activePreset.value === 'custom' ? [...ids, 'custom'] : ids;
 });
 
 const { locale } = useI18n({ useScope: 'global' });
@@ -46,12 +33,15 @@ const speedLabel = computed(
 
 const reverbPresets = ['none', 'room', 'hall', 'cathedral', 'shower', 'muffled'];
 
-function selectPreset(id: string): void {
+function selectPreset(value: string | number): void {
+  const id = String(value);
+  if (id in presets) playerStore.eqBands = [...presets[id as keyof typeof presets]];
   playerStore.eqPreset = id;
+  playerStore.eqEnabled = true;
 }
 
 function getBandLevel(index: number): number {
-  return playerStore.eqBands[index] ?? 0;
+  return playerStore.eqEnabled ? (playerStore.eqBands[index] ?? 0) : 0;
 }
 
 function formatBandLevel(index: number): string {
@@ -60,6 +50,7 @@ function formatBandLevel(index: number): string {
 }
 
 function setBand(index: number, event: Event): void {
+  if (!playerStore.eqEnabled) selectPreset('flat');
   playerStore.eqBands[index] = Number((event.target as HTMLInputElement).value);
   playerStore.eqPreset = 'custom';
 }
@@ -113,50 +104,41 @@ function resetSpeed() {
   <div class="audio-settings">
     <AppSettingsSection :title="$t('settings.audio.eq.title')">
       <template #action>
-        <AppToggle v-model="playerStore.eqEnabled" />
+        <AppSelect
+          class="audio-settings__preset"
+          :model-value="activePreset"
+          :options="
+            presetIds.map((value) => ({
+              value,
+              label: $t(`settings.audio.eq.presets.${value}`)
+            }))
+          "
+          @update:model-value="selectPreset" />
       </template>
 
-      <template v-if="playerStore.eqEnabled">
-        <div
-          class="audio-settings__presets"
-          role="group"
-          :aria-label="$t('settings.audio.eq.preset')">
-          <button
-            v-for="id in presetIds"
-            :key="id"
-            type="button"
-            class="audio-settings__preset"
-            :class="{ 'audio-settings__preset--active': playerStore.eqPreset === id }"
-            :aria-pressed="playerStore.eqPreset === id"
-            @click="selectPreset(id)">
-            {{ $t(`settings.audio.eq.presets.${id}`) }}
-          </button>
-        </div>
-
-        <div class="audio-settings__bands">
-          <div v-for="(band, index) in bands" :key="band" class="audio-settings__band">
-            <span class="audio-settings__level" aria-hidden="true">
-              {{ formatBandLevel(index) }}
-            </span>
-            <div class="audio-settings__column">
-              <div
-                class="audio-settings__fill"
-                :style="{ height: `${((getBandLevel(index) + 12) / 24) * 100}%` }" />
-              <input
-                type="range"
-                min="-12"
-                max="12"
-                step="0.5"
-                :value="getBandLevel(index)"
-                class="audio-settings__input"
-                :aria-label="`${band} Hz`"
-                :aria-valuetext="`${formatBandLevel(index)} dB`"
-                @input="setBand(index, $event)" />
-            </div>
-            <span class="audio-settings__label" aria-hidden="true">{{ band }}</span>
+      <div class="audio-settings__bands">
+        <div v-for="(band, index) in bands" :key="band" class="audio-settings__band">
+          <span class="audio-settings__level" aria-hidden="true">
+            {{ formatBandLevel(index) }}
+          </span>
+          <div class="audio-settings__column">
+            <div
+              class="audio-settings__fill"
+              :style="{ height: `${((getBandLevel(index) + 12) / 24) * 100}%` }" />
+            <input
+              type="range"
+              min="-12"
+              max="12"
+              step="0.5"
+              :value="getBandLevel(index)"
+              class="audio-settings__input"
+              :aria-label="`${band} Hz`"
+              :aria-valuetext="`${formatBandLevel(index)} dB`"
+              @input="setBand(index, $event)" />
           </div>
+          <span class="audio-settings__label" aria-hidden="true">{{ band }}</span>
         </div>
-      </template>
+      </div>
     </AppSettingsSection>
 
     <AppSettingsSection :title="$t('settings.audio.effects')">
@@ -250,39 +232,8 @@ function resetSpeed() {
   flex-direction: column;
   gap: var(--space-10);
 
-  &__presets {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-2);
-    margin-top: var(--space-3);
-  }
-
   &__preset {
-    min-height: 44px;
-    padding: 0 var(--space-4);
-    border: 0;
-    border-radius: var(--radius-control);
-    background: var(--color-surface);
-    color: var(--color-text-primary);
-    font: inherit;
-    font-size: var(--text-sm);
-    font-weight: var(--font-weight-medium);
-    cursor: pointer;
-
-    &:hover {
-      background: var(--color-surface-hover);
-    }
-
-    &--active,
-    &--active:hover {
-      background: var(--color-text-primary);
-      color: var(--color-bg);
-    }
-
-    &:focus-visible {
-      outline: 2px solid var(--color-text-primary);
-      outline-offset: 2px;
-    }
+    min-width: 9.5rem;
   }
 
   &__bands {
