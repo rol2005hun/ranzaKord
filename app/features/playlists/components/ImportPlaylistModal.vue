@@ -1,27 +1,53 @@
 <script setup lang="ts">
-import type { SkippedTrackEntry } from '../types/playlists.types';
+import { IMAGE_SIZE, resizeImageUrl } from '@/utils/image';
 
-defineProps<{
+import type {
+  ImportDuplicateDetail,
+  ImportList,
+  ImportListId,
+  ImportListItem,
+  ImportResult,
+  SkippedTrackEntry
+} from '../types/playlists.types';
+
+interface Props {
   open: boolean;
-}>();
+}
+
+defineProps<Props>();
 
 const emit = defineEmits<{
   (e: 'close'): void;
   (e: 'imported', id: string): void;
 }>();
 
+const RESULT_COUNT_KEYS = {
+  success: 'success',
+  already: 'alreadyExists',
+  skipped: 'skipped',
+  failed: 'failed'
+} as const satisfies Record<ImportListId, keyof ImportResult>;
+
 const store = usePlaylistsStore();
 const { t } = useI18n({ useScope: 'global' });
 
 const url = ref('');
-const openList = ref<'success' | 'already' | 'skipped' | 'failed' | null>(null);
-const skippedDetailTrack = ref<{
-  entry: SkippedTrackEntry;
-  type: 'skipped' | 'alreadyExists';
-} | null>(null);
+const openList = ref<ImportListId | null>(null);
+const skippedDetailTrack = ref<ImportDuplicateDetail | null>(null);
 const lastImportedId = ref<string | null>(null);
 
 const isImporting = computed(() => store.importProgress !== null);
+
+const hasTrackProgress = computed(() => (store.importProgress?.total ?? 0) > 0);
+
+const progressPercent = computed(() => {
+  const { current, total } = store.importProgress ?? { current: 0, total: 0 };
+  return total > 0 ? Math.round((current / total) * 100) : 0;
+});
+
+const progressLabel = computed(() =>
+  hasTrackProgress.value ? t('playlists.importingTracks') : t('playlists.importFetching')
+);
 
 const modalView = computed<'idle' | 'importing' | 'result' | 'skipped-detail'>(() => {
   if (skippedDetailTrack.value) return 'skipped-detail';
@@ -34,7 +60,7 @@ const modalTitle = computed(() => {
   if (modalView.value === 'result') return t('playlists.importComplete');
   if (modalView.value === 'importing') return t('playlists.importing');
   if (modalView.value === 'skipped-detail') {
-    return skippedDetailTrack.value?.type === 'alreadyExists'
+    return skippedDetailTrack.value?.kind === 'alreadyExists'
       ? t('playlists.importAlreadyExistsDetail')
       : t('playlists.importSkippedDetail');
   }
@@ -64,7 +90,15 @@ const platform = computed<'spotify' | 'youtube' | null>(() => {
   return null;
 });
 
-async function handleImport() {
+const isInvalid = computed(() => url.value.length > 0 && !isValidUrl.value);
+
+const platformIcon = computed(() => {
+  if (platform.value === 'spotify') return 'ph:spotify-logo-fill';
+  if (platform.value === 'youtube') return 'ph:youtube-logo-fill';
+  return 'ph:link-simple';
+});
+
+async function handleImport(): Promise<void> {
   if (!isValidUrl.value || !platform.value) return;
   lastImportedId.value = null;
   const created = await store.importPlaylist(url.value, platform.value);
@@ -101,12 +135,68 @@ function handleNewImport(): void {
   url.value = '';
 }
 
-function toggleList(list: 'success' | 'already' | 'skipped' | 'failed') {
+function toDuplicateItem(entry: SkippedTrackEntry): ImportListItem {
+  return {
+    title: entry.incoming.title,
+    artist: entry.incoming.artist,
+    thumbnailUrl: entry.incoming.thumbnailUrl || entry.existing.thumbnailUrl,
+    duplicate: entry
+  };
+}
+
+const resultLists = computed<ImportList[]>(() => {
+  const result = store.importResult;
+  if (!result) return [];
+
+  const lists: ImportList[] = [
+    {
+      id: 'success',
+      icon: 'ph:check-circle-fill',
+      label: t('playlists.importSuccessCount', { count: result.success }),
+      items: result.successTracks
+    },
+    {
+      id: 'already',
+      icon: 'ph:copy-fill',
+      label: t('playlists.importAlreadyExistsCount', { count: result.alreadyExists }),
+      items: result.alreadyExistsTracks.map(toDuplicateItem)
+    },
+    {
+      id: 'skipped',
+      icon: 'ph:skip-forward-fill',
+      label: t('playlists.importSkippedCount', { count: result.skipped }),
+      items: result.skippedTracks.map(toDuplicateItem)
+    },
+    {
+      id: 'failed',
+      icon: 'ph:x-circle-fill',
+      label: t('playlists.importFailedCount', { count: result.failed }),
+      items: result.failedTracks
+    }
+  ];
+
+  return lists.filter((list) => result[RESULT_COUNT_KEYS[list.id]] > 0);
+});
+
+const comparedTracks = computed(() => {
+  const entry = skippedDetailTrack.value?.entry;
+  if (!entry) return [];
+  return [
+    { ...entry.existing, label: t('playlists.importExisting') },
+    { ...entry.incoming, label: t('playlists.importIncoming') }
+  ];
+});
+
+function toggleList(list: ImportListId): void {
   openList.value = openList.value === list ? null : list;
 }
 
-function openSkippedDetail(entry: SkippedTrackEntry, type: 'skipped' | 'alreadyExists'): void {
-  skippedDetailTrack.value = { entry, type };
+function openDuplicate(item: ImportListItem, list: ImportListId): void {
+  if (!item.duplicate) return;
+  skippedDetailTrack.value = {
+    entry: item.duplicate,
+    kind: list === 'already' ? 'alreadyExists' : 'skipped'
+  };
 }
 
 function closeSkippedDetail(): void {
@@ -116,80 +206,42 @@ function closeSkippedDetail(): void {
 
 <template>
   <AppModal :model-value="open" :title="modalTitle" @update:model-value="handleClose">
-    <div class="import-modal__content">
-      <template v-if="modalView === 'skipped-detail' && skippedDetailTrack">
+    <div class="import-modal">
+      <template v-if="modalView === 'skipped-detail'">
         <div class="import-modal__compare">
-          <div class="import-modal__compare-side">
-            <span class="import-modal__compare-label import-modal__compare-label--existing">
-              {{ $t('playlists.importExisting') }}
-            </span>
+          <div
+            v-for="track in comparedTracks"
+            :key="track.label"
+            class="import-modal__compare-side">
+            <span class="import-modal__label">{{ track.label }}</span>
             <div class="import-modal__compare-track">
-              <img
-                v-if="skippedDetailTrack.entry.existing.thumbnailUrl"
-                :src="skippedDetailTrack.entry.existing.thumbnailUrl"
-                class="import-modal__compare-thumb"
-                alt="" />
-              <AppIcon
-                v-else
-                name="ph:music-notes-simple"
-                class="import-modal__compare-thumb-placeholder" />
-              <div class="import-modal__compare-meta">
-                <span class="import-modal__compare-title">
-                  {{ skippedDetailTrack.entry.existing.title }}
-                </span>
-                <span class="import-modal__compare-artist">
-                  {{ skippedDetailTrack.entry.existing.artist }}
-                </span>
-                <a
-                  v-if="skippedDetailTrack.entry.existing.videoId"
-                  :href="'https://youtube.com/watch?v=' + skippedDetailTrack.entry.existing.videoId"
-                  target="_blank"
-                  class="import-modal__compare-id">
-                  ID: {{ skippedDetailTrack.entry.existing.videoId }}
-                </a>
-              </div>
-            </div>
-          </div>
-
-          <div class="import-modal__compare-divider">
-            <AppIcon name="ph:equals" />
-          </div>
-
-          <div class="import-modal__compare-side">
-            <span class="import-modal__compare-label import-modal__compare-label--incoming">
-              {{ $t('playlists.importIncoming') }}
-            </span>
-            <div class="import-modal__compare-track">
-              <img
-                v-if="skippedDetailTrack.entry.incoming.thumbnailUrl"
-                :src="skippedDetailTrack.entry.incoming.thumbnailUrl"
-                class="import-modal__compare-thumb"
-                alt="" />
-              <AppIcon
-                v-else
-                name="ph:music-notes-simple"
-                class="import-modal__compare-thumb-placeholder" />
-              <div class="import-modal__compare-meta">
-                <span class="import-modal__compare-title">
-                  {{ skippedDetailTrack.entry.incoming.title }}
-                </span>
-                <span class="import-modal__compare-artist">
-                  {{ skippedDetailTrack.entry.incoming.artist }}
-                </span>
-                <a
-                  v-if="skippedDetailTrack.entry.incoming.videoId"
-                  :href="'https://youtube.com/watch?v=' + skippedDetailTrack.entry.incoming.videoId"
-                  target="_blank"
-                  class="import-modal__compare-id">
-                  ID: {{ skippedDetailTrack.entry.incoming.videoId }}
-                </a>
-              </div>
+              <span class="import-modal__thumb import-modal__thumb--large">
+                <img
+                  v-if="track.thumbnailUrl"
+                  :src="resizeImageUrl(track.thumbnailUrl, IMAGE_SIZE.thumb)"
+                  alt="" />
+                <AppIcon v-else name="ph:music-notes-simple" />
+              </span>
+              <span class="import-modal__track-text">
+                <span class="import-modal__track-title">{{ track.title }}</span>
+                <span class="import-modal__track-artist">{{ track.artist }}</span>
+              </span>
+              <a
+                v-if="track.videoId"
+                :href="`https://youtube.com/watch?v=${track.videoId}`"
+                target="_blank"
+                rel="noopener"
+                class="import-modal__compare-link"
+                :aria-label="`${track.title} – YouTube`">
+                <AppIcon name="ph:youtube-logo" />
+              </a>
             </div>
           </div>
         </div>
 
         <div class="import-modal__actions">
           <button
+            type="button"
             class="import-modal__button import-modal__button--secondary"
             @click="closeSkippedDetail">
             {{ $t('core.actions.back') }}
@@ -198,161 +250,79 @@ function closeSkippedDetail(): void {
       </template>
 
       <template v-else-if="modalView === 'result' && store.importResult">
+        <div v-if="store.importSource" class="import-modal__source">
+          <span class="import-modal__thumb import-modal__thumb--large">
+            <img v-if="store.importSource.imageUrl" :src="store.importSource.imageUrl" alt="" />
+            <AppIcon v-else name="ph:music-notes-simple" />
+          </span>
+          <span class="import-modal__source-name">{{ store.importSource.name }}</span>
+        </div>
+
+        <p
+          v-if="store.importResult.isTruncated"
+          class="import-modal__notice import-modal__result-row--truncated">
+          <AppIcon name="ph:warning-fill" class="import-modal__notice-icon" />
+          {{ $t('playlists.importTruncated') }}
+        </p>
+
         <div class="import-modal__results">
-          <!-- SUCCESS -->
-          <div
-            v-if="store.importResult.success > 0"
-            class="import-modal__result-row import-modal__result-row--success import-modal__result-row--clickable"
-            @click="toggleList('success')">
-            <AppIcon name="ph:check-circle-fill" />
-            <span>
-              {{ $t('playlists.importSuccessCount', { count: store.importResult.success }) }}
-            </span>
-            <AppIcon
-              class="import-modal__caret"
-              :name="openList === 'success' ? 'ph:caret-up' : 'ph:caret-down'" />
-          </div>
-          <Transition name="failed-list">
-            <div
-              v-if="openList === 'success' && store.importResult.successTracks.length > 0"
-              class="import-modal__failed-list">
-              <div
-                v-for="(track, idx) in store.importResult.successTracks"
-                :key="'succ-' + idx"
-                class="import-modal__failed-item">
-                <img
-                  v-if="track.thumbnailUrl"
-                  :src="track.thumbnailUrl"
-                  class="import-modal__failed-thumb"
-                  alt="" />
-                <AppIcon
-                  v-else
-                  name="ph:music-notes-simple"
-                  class="import-modal__failed-thumb-placeholder" />
-                <span class="import-modal__failed-title">{{ track.title }}</span>
-                <span class="import-modal__failed-artist">{{ track.artist }}</span>
-              </div>
-            </div>
-          </Transition>
+          <div v-for="list in resultLists" :key="list.id" class="import-modal__group">
+            <button
+              type="button"
+              class="import-modal__result-row"
+              :class="`import-modal__result-row--${list.id}`"
+              :aria-expanded="openList === list.id"
+              :disabled="list.items.length === 0"
+              @click="toggleList(list.id)">
+              <AppIcon :name="list.icon" class="import-modal__result-icon" />
+              <span class="import-modal__result-label">{{ list.label }}</span>
+              <AppIcon
+                v-if="list.items.length > 0"
+                class="import-modal__caret"
+                :name="openList === list.id ? 'ph:caret-up' : 'ph:caret-down'" />
+            </button>
 
-          <!-- ALREADY EXISTS -->
-          <div
-            v-if="store.importResult.alreadyExists > 0"
-            class="import-modal__result-row import-modal__result-row--already import-modal__result-row--clickable"
-            @click="toggleList('already')">
-            <AppIcon name="ph:copy-fill" />
-            <span>
-              {{
-                $t('playlists.importAlreadyExistsCount', {
-                  count: store.importResult.alreadyExists
-                })
-              }}
-            </span>
-            <AppIcon
-              class="import-modal__caret"
-              :name="openList === 'already' ? 'ph:caret-up' : 'ph:caret-down'" />
+            <ul v-if="openList === list.id" class="import-modal__tracks" tabindex="0">
+              <li v-for="(item, index) in list.items" :key="`${list.id}-${index}`">
+                <component
+                  :is="item.duplicate ? 'button' : 'div'"
+                  :type="item.duplicate ? 'button' : undefined"
+                  class="import-modal__track"
+                  @click="openDuplicate(item, list.id)">
+                  <span class="import-modal__thumb">
+                    <img
+                      v-if="item.thumbnailUrl"
+                      :src="resizeImageUrl(item.thumbnailUrl, IMAGE_SIZE.thumb)"
+                      class="import-modal__failed-thumb"
+                      loading="lazy"
+                      alt="" />
+                    <AppIcon v-else name="ph:music-notes-simple" />
+                  </span>
+                  <span class="import-modal__track-text">
+                    <span class="import-modal__track-title">{{ item.title }}</span>
+                    <span class="import-modal__track-artist">{{ item.artist }}</span>
+                  </span>
+                  <AppIcon
+                    v-if="item.duplicate"
+                    name="ph:caret-right"
+                    class="import-modal__caret" />
+                </component>
+              </li>
+            </ul>
           </div>
-          <Transition name="failed-list">
-            <div
-              v-if="openList === 'already' && store.importResult.alreadyExistsTracks.length > 0"
-              class="import-modal__failed-list">
-              <div
-                v-for="(entry, idx) in store.importResult.alreadyExistsTracks"
-                :key="'alr-' + idx"
-                class="import-modal__failed-item import-modal__failed-item--clickable"
-                @click="openSkippedDetail(entry, 'alreadyExists')">
-                <img
-                  v-if="entry.incoming.thumbnailUrl"
-                  :src="entry.incoming.thumbnailUrl"
-                  class="import-modal__failed-thumb"
-                  alt="" />
-                <AppIcon
-                  v-else
-                  name="ph:music-notes-simple"
-                  class="import-modal__failed-thumb-placeholder" />
-                <span class="import-modal__failed-title">{{ entry.incoming.title }}</span>
-                <span class="import-modal__failed-artist">{{ entry.incoming.artist }}</span>
-                <AppIcon name="ph:caret-right" class="import-modal__failed-chevron" />
-              </div>
-            </div>
-          </Transition>
-
-          <!-- SKIPPED (DUPLICATED) -->
-          <div
-            v-if="store.importResult.skipped > 0"
-            class="import-modal__result-row import-modal__result-row--skipped import-modal__result-row--clickable"
-            @click="toggleList('skipped')">
-            <AppIcon name="ph:skip-forward-fill" />
-            <span>
-              {{ $t('playlists.importSkippedCount', { count: store.importResult.skipped }) }}
-            </span>
-            <AppIcon
-              class="import-modal__caret"
-              :name="openList === 'skipped' ? 'ph:caret-up' : 'ph:caret-down'" />
-          </div>
-          <Transition name="failed-list">
-            <div
-              v-if="openList === 'skipped' && store.importResult.skippedTracks.length > 0"
-              class="import-modal__failed-list">
-              <div
-                v-for="(entry, idx) in store.importResult.skippedTracks"
-                :key="'skip-' + idx"
-                class="import-modal__failed-item import-modal__failed-item--clickable"
-                @click="openSkippedDetail(entry, 'skipped')">
-                <img
-                  v-if="entry.incoming.thumbnailUrl"
-                  :src="entry.incoming.thumbnailUrl"
-                  class="import-modal__failed-thumb"
-                  alt="" />
-                <AppIcon
-                  v-else
-                  name="ph:music-notes-simple"
-                  class="import-modal__failed-thumb-placeholder" />
-                <span class="import-modal__failed-title">{{ entry.incoming.title }}</span>
-                <span class="import-modal__failed-artist">{{ entry.incoming.artist }}</span>
-                <AppIcon name="ph:caret-right" class="import-modal__failed-chevron" />
-              </div>
-            </div>
-          </Transition>
-
-          <!-- FAILED -->
-          <div
-            v-if="store.importResult.failed > 0"
-            class="import-modal__result-row import-modal__result-row--failed import-modal__result-row--clickable"
-            @click="toggleList('failed')">
-            <AppIcon name="ph:x-circle-fill" />
-            <span>
-              {{ $t('playlists.importFailedCount', { count: store.importResult.failed }) }}
-            </span>
-            <AppIcon
-              class="import-modal__caret"
-              :name="openList === 'failed' ? 'ph:caret-up' : 'ph:caret-down'" />
-          </div>
-          <Transition name="failed-list">
-            <div
-              v-if="openList === 'failed' && store.importResult.failedTracks.length > 0"
-              class="import-modal__failed-list">
-              <div
-                v-for="(track, idx) in store.importResult.failedTracks"
-                :key="'fail-' + idx"
-                class="import-modal__failed-item">
-                <AppIcon
-                  name="ph:music-notes-simple"
-                  class="import-modal__failed-thumb-placeholder" />
-                <span class="import-modal__failed-title">{{ track.title }}</span>
-                <span class="import-modal__failed-artist">{{ track.artist }}</span>
-              </div>
-            </div>
-          </Transition>
         </div>
 
         <div class="import-modal__actions">
           <button
+            type="button"
             class="import-modal__button import-modal__button--secondary"
             @click="handleNewImport">
             {{ $t('playlists.importNewImport') }}
           </button>
-          <button class="import-modal__button import-modal__button--primary" @click="handleClose">
+          <button
+            type="button"
+            class="import-modal__button import-modal__button--primary"
+            @click="handleClose">
             {{ $t('core.actions.close') }}
           </button>
         </div>
@@ -360,22 +330,41 @@ function closeSkippedDetail(): void {
 
       <template v-else-if="modalView === 'importing'">
         <div class="import-modal__progress-view">
-          <AppSpinner size="md" />
-          <div class="import-modal__progress-text">
-            <template v-if="store.importProgress && store.importProgress.total > 0">
-              {{ $t('playlists.importing') }} {{ store.importProgress.current }}/{{
-                store.importProgress.total
-              }}
-            </template>
-            <template v-else>{{ $t('playlists.importing') }}...</template>
+          <div class="import-modal__progress-cover">
+            <img v-if="store.importSource?.imageUrl" :src="store.importSource.imageUrl" alt="" />
+            <AppSpinner v-else size="md" />
           </div>
-          <div v-if="store.importingUrl" class="import-modal__progress-url">
-            {{ store.importingUrl }}
+          <div class="import-modal__progress-body">
+            <span v-if="store.importSource" class="import-modal__progress-name">
+              {{ store.importSource.name }}
+            </span>
+            <div class="import-modal__progress-status">
+              <span role="status">{{ progressLabel }}</span>
+              <span v-if="hasTrackProgress" class="import-modal__progress-count">
+                {{ store.importProgress?.current }}/{{ store.importProgress?.total }}
+              </span>
+            </div>
+            <div
+              class="import-modal__progress-bar"
+              :class="{ 'import-modal__progress-bar--indeterminate': !hasTrackProgress }"
+              role="progressbar"
+              :aria-label="progressLabel"
+              :aria-valuenow="hasTrackProgress ? progressPercent : undefined"
+              aria-valuemin="0"
+              aria-valuemax="100">
+              <div
+                class="import-modal__progress-fill"
+                :style="hasTrackProgress ? { width: `${progressPercent}%` } : undefined" />
+            </div>
+            <span v-if="!hasTrackProgress" class="import-modal__progress-hint">
+              {{ $t('playlists.importFetchingHint') }}
+            </span>
           </div>
         </div>
 
         <div class="import-modal__actions">
           <button
+            type="button"
             class="import-modal__button import-modal__button--secondary"
             @click="handleCancel">
             {{ $t('core.actions.stop') }}
@@ -384,34 +373,44 @@ function closeSkippedDetail(): void {
       </template>
 
       <template v-else>
-        <div class="import-modal__fields">
-          <div class="import-modal__field">
-            <label class="import-modal__label" for="import-url">
-              {{ $t('playlists.importUrlLabel') }}
-            </label>
+        <p class="import-modal__intro">{{ $t('playlists.importIntro') }}</p>
+
+        <div class="import-modal__field">
+          <label class="import-modal__label" for="import-url">
+            {{ $t('playlists.importUrlLabel') }}
+          </label>
+          <div class="import-modal__input-wrap">
+            <AppIcon :name="platformIcon" class="import-modal__input-icon" />
             <input
               id="import-url"
-              v-model="url"
+              v-model.trim="url"
               type="url"
+              inputmode="url"
+              autocomplete="off"
               class="import-modal__input"
               :placeholder="$t('playlists.importUrlPlaceholder')"
+              :aria-invalid="isInvalid"
+              :aria-describedby="isInvalid ? 'import-url-hint' : undefined"
               @keyup.enter="handleImport" />
           </div>
-
-          <div v-if="url && !isValidUrl" class="import-modal__hint">
+          <p v-if="isInvalid" id="import-url-hint" class="import-modal__hint">
             {{ $t('playlists.importInvalidUrl') }}
-          </div>
+          </p>
         </div>
 
         <div class="import-modal__actions">
-          <button class="import-modal__button import-modal__button--secondary" @click="handleClose">
+          <button
+            type="button"
+            class="import-modal__button import-modal__button--secondary"
+            @click="handleClose">
             {{ $t('core.actions.cancel') }}
           </button>
           <button
+            type="button"
             class="import-modal__button import-modal__button--primary"
             :disabled="!isValidUrl"
             @click="handleImport">
-            {{ $t('playlists.importPlaylist') }}
+            {{ $t('playlists.importAction') }}
           </button>
         </div>
       </template>
@@ -421,16 +420,15 @@ function closeSkippedDetail(): void {
 
 <style scoped lang="scss">
 .import-modal {
-  &__content {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-6);
-  }
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
 
-  &__fields {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-4);
+  &__intro {
+    margin: 0;
+    color: var(--color-text-secondary);
+    font-size: var(--text-sm);
+    line-height: 1.5;
   }
 
   &__field {
@@ -440,178 +438,302 @@ function closeSkippedDetail(): void {
   }
 
   &__label {
-    font-size: var(--text-sm);
-    font-weight: 500;
     color: var(--color-text-secondary);
+    font-size: var(--text-sm);
+    font-weight: var(--font-weight-medium);
+  }
+
+  &__input-wrap {
+    position: relative;
+  }
+
+  &__input-icon {
+    position: absolute;
+    top: 50%;
+    left: var(--space-3);
+    font-size: 1.375rem;
+    transform: translateY(-50%);
+    pointer-events: none;
   }
 
   &__input {
+    box-sizing: border-box;
     width: 100%;
-    padding: var(--space-3);
-    border-radius: var(--radius-md);
+    height: 48px;
+    padding: 0 var(--space-3) 0 calc(var(--space-3) + 1.375rem + var(--space-3));
     border: 1px solid var(--color-border);
-    background: rgba(0, 0, 0, 0.2);
+    border-radius: var(--radius-md);
+    background: var(--color-bg);
     color: var(--color-text-primary);
-    font-size: var(--text-base);
-    transition: all var(--transition-fast);
+    font: inherit;
+    font-size: 1rem;
+    text-overflow: ellipsis;
+    transition: border-color var(--transition-fast);
+
+    &::placeholder {
+      color: var(--color-text-secondary);
+    }
 
     &:focus {
+      border-color: var(--color-text-primary);
       outline: none;
-      border-color: var(--color-primary);
-      box-shadow: 0 0 0 2px rgba(var(--color-primary-rgb), 0.2);
+    }
+
+    &[aria-invalid='true'] {
+      border-color: var(--color-danger);
     }
   }
 
   &__hint {
-    font-size: var(--text-xs);
-    color: hsl(0, 70%, 60%);
+    margin: 0;
+    color: var(--color-text-primary);
+    font-size: var(--text-sm);
   }
 
   &__progress-view {
     display: flex;
-    flex-direction: column;
     align-items: center;
     gap: var(--space-4);
-    padding: var(--space-6) 0;
+    padding: var(--space-2) 0;
   }
 
-  &__progress-text {
-    font-size: var(--text-sm);
+  &__progress-cover {
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    width: 88px;
+    height: 88px;
+    overflow: hidden;
+    border-radius: var(--radius-md);
+    background: var(--color-surface-hover);
+
+    img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+  }
+
+  &__progress-body {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: var(--space-2);
+    min-width: 0;
+  }
+
+  &__progress-name {
+    overflow: hidden;
+    font-size: var(--text-base);
+    font-weight: 600;
     color: var(--color-text-primary);
-    font-weight: var(--font-weight-medium);
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
-  &__progress-url {
+  &__progress-status {
+    display: flex;
+    justify-content: space-between;
+    gap: var(--space-3);
+    font-size: var(--text-sm);
+    color: var(--color-text-secondary);
+  }
+
+  &__progress-count {
+    font-variant-numeric: tabular-nums;
+    color: var(--color-text-primary);
+  }
+
+  &__progress-bar {
+    height: 6px;
+    overflow: hidden;
+    border-radius: 999px;
+    background: var(--color-surface-hover);
+
+    &--indeterminate .import-modal__progress-fill {
+      width: 35%;
+      animation: import-progress-slide 1.4s ease-in-out infinite;
+    }
+  }
+
+  &__progress-fill {
+    height: 100%;
+    border-radius: inherit;
+    background: var(--color-primary);
+    transition: width 0.3s ease;
+  }
+
+  &__progress-hint {
     font-size: var(--text-xs);
     color: var(--color-text-secondary);
-    word-break: break-all;
-    text-align: center;
-    max-width: 100%;
   }
 
-  &__results {
+  &__source,
+  &__compare-track {
     display: flex;
-    flex-direction: column;
+    align-items: center;
     gap: var(--space-3);
   }
 
-  &__result-row {
+  &__source-name {
+    overflow: hidden;
+    font-size: var(--text-base);
+    font-weight: var(--font-weight-semibold);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  &__thumb {
+    display: grid;
+    flex-shrink: 0;
+    place-items: center;
+    width: 40px;
+    height: 40px;
+    overflow: hidden;
+    border-radius: var(--radius-sm);
+    background: var(--color-surface-hover);
+    color: var(--color-text-secondary);
+    font-size: 1.125rem;
+
+    img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+
+    &--large {
+      width: 56px;
+      height: 56px;
+      border-radius: var(--radius-md);
+      font-size: 1.5rem;
+    }
+  }
+
+  &__notice {
+    display: flex;
+    gap: var(--space-3);
+    margin: 0;
+    padding: var(--space-3) var(--space-4);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-lg);
+    font-size: var(--text-sm);
+    line-height: 1.5;
+  }
+
+  &__notice-icon {
+    flex-shrink: 0;
+    color: var(--color-warning);
+    font-size: 1.25rem;
+  }
+
+  &__results {
+    overflow: hidden;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-lg);
+  }
+
+  &__group + &__group {
+    border-top: 1px solid var(--color-border);
+  }
+
+  &__result-row,
+  &__track {
     display: flex;
     align-items: center;
-    gap: var(--space-2);
+    gap: var(--space-3);
+    box-sizing: border-box;
+    width: 100%;
+    border: 0;
+    background: none;
+    color: var(--color-text-primary);
+    font: inherit;
     font-size: var(--text-sm);
-    padding: var(--space-2) var(--space-3);
-    border-radius: var(--radius-md);
-    background: rgba(255, 255, 255, 0.04);
+    text-align: left;
+  }
 
-    &--success {
-      color: hsl(140, 60%, 55%);
-    }
-    &--skipped {
-      color: hsl(45, 80%, 60%);
-    }
-    &--failed {
-      color: hsl(0, 70%, 60%);
-    }
+  &__result-row {
+    min-height: 52px;
+    padding: var(--space-2) var(--space-4);
+    font-weight: var(--font-weight-medium);
+  }
 
-    &--clickable {
-      cursor: pointer;
-      transition: background var(--transition-fast);
+  &__result-row:not(:disabled),
+  button.import-modal__track {
+    cursor: pointer;
 
-      &:hover {
-        background: rgba(255, 255, 255, 0.08);
-      }
+    &:hover {
+      background: var(--color-surface-hover);
     }
+  }
+
+  &__result-icon {
+    flex-shrink: 0;
+    color: var(--color-text-secondary);
+    font-size: 1.375rem;
+  }
+
+  &__result-row--success &__result-icon {
+    color: var(--color-success);
+  }
+
+  &__result-row--failed &__result-icon {
+    color: var(--color-danger);
+  }
+
+  &__result-label {
+    flex: 1;
+    min-width: 0;
   }
 
   &__caret {
-    margin-left: auto;
-    opacity: 0.7;
+    flex-shrink: 0;
+    color: var(--color-text-secondary);
   }
 
-  &__failed-list {
+  &__tracks {
+    max-height: 240px;
+    margin: 0;
+    padding: 0 0 var(--space-2);
+    overflow-y: auto;
+    list-style: none;
+    scrollbar-width: thin;
+    scrollbar-color: var(--color-border) transparent;
+  }
+
+  &__track {
+    padding: var(--space-2) var(--space-4);
+  }
+
+  &__track-text {
     display: flex;
+    flex: 1;
     flex-direction: column;
     gap: 2px;
-    max-height: 220px;
-    overflow-y: auto;
-    padding: var(--space-2);
-    border-radius: var(--radius-md);
-    background: rgba(0, 0, 0, 0.2);
-    border: 1px solid var(--color-border);
-  }
-
-  &__failed-item {
-    display: flex;
-    align-items: center;
-    gap: var(--space-2);
-    padding: var(--space-2);
-    border-radius: var(--radius-sm);
-    font-size: var(--text-xs);
-
-    &--clickable {
-      cursor: pointer;
-      transition: background var(--transition-fast);
-
-      &:hover {
-        background: rgba(255, 255, 255, 0.06);
-      }
-    }
-  }
-
-  &__failed-thumb {
-    width: 32px;
-    height: 32px;
-    border-radius: var(--radius-sm);
-    object-fit: cover;
-    flex-shrink: 0;
-  }
-
-  &__failed-thumb-placeholder {
-    width: 32px;
-    height: 32px;
-    flex-shrink: 0;
-    color: var(--color-text-secondary);
-  }
-
-  &__failed-title {
-    color: var(--color-text-primary);
-    font-weight: var(--font-weight-medium);
-    flex: 1;
     min-width: 0;
+  }
+
+  &__track-title,
+  &__track-artist {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
 
-  &__failed-artist {
-    color: var(--color-text-secondary);
-    flex-shrink: 0;
-    max-width: 100px;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  &__failed-chevron {
-    color: var(--color-text-secondary);
-    flex-shrink: 0;
+  &__track-title {
     font-size: var(--text-sm);
+    font-weight: var(--font-weight-medium);
+  }
+
+  &__track-artist {
+    color: var(--color-text-secondary);
+    font-size: var(--text-xs);
   }
 
   &__compare {
-    display: grid;
-    grid-template-columns: 1fr auto 1fr;
-    gap: var(--space-4);
-    align-items: center;
-  }
-
-  &__compare-divider {
     display: flex;
-    align-items: center;
-    justify-content: center;
-    font-size: var(--text-xl);
-    color: var(--color-text-secondary);
+    flex-direction: column;
+    gap: var(--space-4);
   }
 
   &__compare-side {
@@ -620,82 +742,24 @@ function closeSkippedDetail(): void {
     gap: var(--space-2);
   }
 
-  &__compare-label {
-    font-size: var(--text-xs);
-    font-weight: var(--font-weight-semibold);
-    text-transform: uppercase;
-    letter-spacing: 0.08em;
-
-    &--existing {
-      color: hsl(140, 60%, 55%);
-    }
-    &--incoming {
-      color: hsl(210, 80%, 65%);
-    }
-  }
-
   &__compare-track {
-    display: flex;
-    gap: var(--space-3);
-    align-items: center;
     padding: var(--space-3);
-    background: rgba(255, 255, 255, 0.04);
-    border-radius: var(--radius-md);
     border: 1px solid var(--color-border);
-    min-height: 72px;
+    border-radius: var(--radius-lg);
   }
 
-  &__compare-thumb {
-    width: 48px;
-    height: 48px;
-    border-radius: var(--radius-sm);
-    object-fit: cover;
+  &__compare-link {
+    display: grid;
     flex-shrink: 0;
-  }
-
-  &__compare-thumb-placeholder {
-    width: 48px;
-    height: 48px;
-    flex-shrink: 0;
-    color: var(--color-text-secondary);
-    font-size: var(--text-2xl);
-  }
-
-  &__compare-meta {
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-    min-width: 0;
-  }
-
-  &__compare-title {
-    font-size: var(--text-sm);
-    font-weight: var(--font-weight-semibold);
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    border-radius: var(--radius-md);
     color: var(--color-text-primary);
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  &__compare-artist {
-    font-size: var(--text-xs);
-    color: var(--color-text-secondary);
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  &__compare-id {
-    font-size: 0.65rem;
-    color: var(--color-primary);
-    text-decoration: none;
-    font-family: monospace;
-    opacity: 0.8;
-    margin-top: 2px;
+    font-size: 1.375rem;
 
     &:hover {
-      opacity: 1;
-      text-decoration: underline;
+      background: var(--color-surface-hover);
     }
   }
 
@@ -703,62 +767,68 @@ function closeSkippedDetail(): void {
     display: flex;
     justify-content: flex-end;
     gap: var(--space-3);
-    margin-top: var(--space-2);
   }
 
   &__button {
-    padding: var(--space-2) var(--space-6);
-    border-radius: var(--radius-full);
-    font-weight: var(--font-weight-semibold);
-    font-size: var(--text-sm);
-    cursor: pointer;
-    border: none;
-    transition: all var(--transition-fast);
-    display: flex;
+    display: inline-flex;
     align-items: center;
-    gap: var(--space-2);
+    justify-content: center;
+    height: 44px;
+    padding: 0 var(--space-6);
+    border: 0;
+    border-radius: var(--radius-control);
+    font: inherit;
+    font-size: var(--text-sm);
+    font-weight: var(--font-weight-semibold);
+    cursor: pointer;
 
     &--secondary {
-      background: transparent;
-      color: var(--color-text-secondary);
+      background: none;
+      color: var(--color-text-primary);
 
-      &:hover:not(:disabled) {
-        color: var(--color-text-primary);
+      &:hover {
+        background: var(--color-surface-hover);
       }
     }
 
     &--primary {
-      background: var(--color-text-primary);
-      color: var(--color-bg);
+      background: var(--color-primary);
+      color: var(--color-primary-foreground);
 
       &:hover:not(:disabled) {
-        transform: scale(1.03);
-        opacity: 0.9;
+        background: var(--color-primary-hover);
       }
+
       &:disabled {
-        opacity: 0.4;
-        cursor: not-allowed;
+        background: var(--color-surface-hover);
+        color: var(--color-text-secondary);
+        cursor: default;
       }
+    }
+  }
+
+  @media (max-width: 576px) {
+    &__button {
+      flex: 1;
+      padding: 0 var(--space-3);
     }
   }
 }
 
-.failed-list-enter-active,
-.failed-list-leave-active {
-  transition: all 0.25s ease;
-  overflow: hidden;
+@keyframes import-progress-slide {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(290%);
+  }
 }
 
-.failed-list-enter-from,
-.failed-list-leave-to {
-  max-height: 0;
-  opacity: 0;
-  padding: 0;
-}
-
-.failed-list-enter-to,
-.failed-list-leave-from {
-  max-height: 220px;
-  opacity: 1;
+@media (prefers-reduced-motion: reduce) {
+  .import-modal__progress-bar--indeterminate .import-modal__progress-fill {
+    width: 100%;
+    opacity: 0.5;
+    animation: none;
+  }
 }
 </style>

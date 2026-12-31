@@ -5,6 +5,7 @@ import { usePlayerStore } from '../../app/features/player/stores/usePlayerStore'
 import { useOfflineStore } from '../../app/features/offline/stores/useOfflineStore';
 import { mockNuxtImport } from '@nuxt/test-utils/runtime';
 import { nextTick } from 'vue';
+import type { Pinia } from 'pinia';
 import type { Track } from '@/features/player/types/player.types';
 
 mockNuxtImport('useI18n', () => {
@@ -260,5 +261,104 @@ describe('usePlayer', () => {
     await new Promise((r) => setTimeout(r, 0)); // let promises resolve
 
     expect(fetchSpy).toHaveBeenCalled();
+  });
+
+  describe('track changes', () => {
+    const secondTrack = { ...mockTrack, videoId: 'v2' };
+
+    function getStatReports() {
+      return fetchSpy.mock.calls
+        .filter(([url]) => String(url).includes('/api/player/track-stat'))
+        .map(([, options]) => (options as { body: { trackId: string } }).body);
+    }
+
+    async function startQueue(tracks: Track[]) {
+      setActivePinia(useNuxtApp().$pinia as Pinia);
+      fetchSpy.mockResolvedValue([]);
+      const store = usePlayerStore();
+      store.crossfadeEnabled = false;
+      store.autoplayEnabled = false;
+      store.repeatMode = 'off';
+      useAuthStore().setUser({
+        sub: 'u1',
+        name: 'User',
+        email: 'user@example.com',
+        picture: '',
+        hasAccess: true
+      });
+      const player = usePlayer();
+      const audio = new MockAudioElement();
+      const nextAudio = new MockAudioElement();
+      player.bindAudio(
+        audio as unknown as HTMLAudioElement,
+        nextAudio as unknown as HTMLAudioElement
+      );
+      player.setQueue(tracks);
+      await player.playTrack(mockTrack, false, true);
+      fetchSpy.mockClear();
+      return { player, audio, store };
+    }
+
+    it('reports a finished track only once', async () => {
+      const { audio } = await startQueue([mockTrack, secondTrack]);
+      audio.currentTime = 95;
+      audio.dispatchEvent('timeupdate');
+      audio.currentTime = 100;
+      audio.dispatchEvent('ended');
+      await nextTick();
+
+      expect(getStatReports()).toEqual([
+        expect.objectContaining({ trackId: 'v1', listeningSeconds: 100, skipped: false })
+      ]);
+    });
+
+    it('reports the outgoing track when crossfading', async () => {
+      const { audio, store } = await startQueue([mockTrack, secondTrack]);
+      store.crossfadeEnabled = true;
+      store.crossfadeDuration = 5;
+      audio.currentTime = 96;
+      audio.dispatchEvent('timeupdate');
+
+      expect(store.currentTrack?.videoId).toBe('v2');
+      expect(getStatReports()).toEqual([
+        expect.objectContaining({ trackId: 'v1', listeningSeconds: 96, skipped: false })
+      ]);
+    });
+
+    it('loads more tracks when crossfading near the end of the queue', async () => {
+      const { audio, store } = await startQueue([mockTrack, secondTrack]);
+      store.autoplayEnabled = true;
+      await vi.waitFor(() => expect(fetchSpy).toHaveBeenCalled());
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      fetchSpy.mockClear();
+      store.crossfadeEnabled = true;
+      store.crossfadeDuration = 5;
+      audio.currentTime = 96;
+      audio.dispatchEvent('timeupdate');
+
+      expect(fetchSpy).toHaveBeenCalledWith(
+        expect.stringContaining('/api/player/radio'),
+        expect.objectContaining({ method: 'POST' })
+      );
+    });
+
+    it('does not crossfade away from a repeated track', async () => {
+      const { audio, store } = await startQueue([mockTrack, secondTrack]);
+      store.crossfadeEnabled = true;
+      store.crossfadeDuration = 5;
+      store.repeatMode = 'one';
+      audio.currentTime = 96;
+      audio.dispatchEvent('timeupdate');
+
+      expect(store.currentTrack?.videoId).toBe('v1');
+    });
+
+    it('stops loading when there is no next track', async () => {
+      const { player, store } = await startQueue([mockTrack]);
+      store.autoplayEnabled = true;
+      await player.playNext();
+
+      expect(store.isLoading).toBe(false);
+    });
   });
 });

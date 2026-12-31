@@ -32,7 +32,7 @@ vi.mock('#app', async (importOriginal) => {
 describe('Titlebar.vue', () => {
   it('renders correctly and handles window controls', async () => {
     // Override import.meta.client and Tauri internals specifically for this test
-    vi.stubGlobal('window', { __TAURI_INTERNALS__: {} });
+    vi.stubGlobal('window', { __TAURI_INTERNALS__: {}, history: { state: null } });
 
     const pinia = createTestingPinia({ stubActions: false, createSpy: vi.fn });
     const wrapper = mount(Titlebar, {

@@ -38,15 +38,10 @@ const tabs = computed(() => [
   display: flex;
   gap: var(--space-2);
   margin-bottom: var(--space-4);
-  overflow-x: auto;
-  padding-bottom: var(--space-2);
-
-  &::-webkit-scrollbar {
-    display: none;
-  }
+  flex-wrap: wrap;
 
   &__tab {
-    background-color: var(--color-surface);
+    background-color: var(--card-surface, var(--color-surface));
     color: var(--color-text-primary);
     border: none;
     border-radius: 20px;

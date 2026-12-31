@@ -1,3 +1,17 @@
+import type { useStreamStatsStore } from '../stores/useStreamStatsStore';
+
+export type StreamStatus = 'hit' | 'resolved' | 'failed';
+
+export type StreamStatusFilter = StreamStatus | 'all';
+
+export interface UseStreamStats {
+  store: ReturnType<typeof useStreamStatsStore>;
+  formatNumber: (value: number) => string;
+  formatBytes: (bytes?: number) => string;
+  formatDuration: (ms: number) => string;
+  formatDate: (iso: string) => string;
+}
+
 export interface ClientSpeedSummary {
   _id: string;
   count: number;
@@ -7,7 +21,7 @@ export interface ClientSpeedSummary {
 }
 
 export interface StatusCountSummary {
-  _id: 'hit' | 'resolved' | 'failed';
+  _id: StreamStatus;
   count: number;
 }
 
@@ -16,7 +30,7 @@ export interface StreamLogItem {
   videoId: string;
   client: string;
   durationMs: number;
-  status: 'hit' | 'resolved' | 'failed';
+  status: StreamStatus;
   isDeciphered: boolean;
   formatsCount: number;
   contentLength?: number;

@@ -5,13 +5,15 @@ interface Props {
   size?: 'sm' | 'md' | 'lg' | 'full';
   persistent?: boolean;
   modalClass?: string;
+  isOnTop?: boolean;
 }
 
 const props = withDefaults(defineProps<Props>(), {
   title: undefined,
   size: 'md',
   persistent: false,
-  modalClass: undefined
+  modalClass: undefined,
+  isOnTop: false
 });
 
 const emit = defineEmits<{
@@ -19,6 +21,7 @@ const emit = defineEmits<{
 }>();
 
 const isMounted = ref(false);
+const teleportTarget = shallowRef<HTMLElement | string>('body');
 let isScrollLocked = false;
 
 onMounted(() => {
@@ -52,6 +55,7 @@ watch(
   (isOpen: boolean) => {
     if (!import.meta.client) return;
     if (isOpen) {
+      teleportTarget.value = (document.fullscreenElement as HTMLElement | null) ?? 'body';
       isScrollLocked = true;
       document.addEventListener('keydown', handleKeydown);
       document.body.style.overflow = 'hidden';
@@ -74,9 +78,13 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <Teleport v-if="isMounted" to="body">
+  <Teleport v-if="isMounted" :to="teleportTarget">
     <Transition name="modal" @after-leave="releaseScrollLock">
-      <div v-if="props.modelValue" class="modal-overlay" @click.self="handleOverlayClick">
+      <div
+        v-if="props.modelValue"
+        class="modal-overlay"
+        :class="{ 'modal-overlay--on-top': props.isOnTop }"
+        @click.self="handleOverlayClick">
         <div
           class="modal"
           :class="[`modal--${props.size}`, props.modalClass]"
@@ -129,6 +137,10 @@ onUnmounted(() => {
   padding: calc(var(--space-4) + var(--titlebar-height, 0px)) var(--space-4) var(--space-4);
   background-color: var(--color-overlay);
   z-index: var(--z-modal);
+
+  &--on-top {
+    z-index: 10000;
+  }
 }
 
 .modal {
@@ -136,8 +148,10 @@ onUnmounted(() => {
   flex-direction: column;
   width: 100%;
   max-height: calc(100vh - var(--space-8));
+  box-sizing: border-box;
+  border: 1px solid var(--color-border);
   background-color: var(--modal-bg, var(--color-surface));
-  border-radius: var(--modal-radius, var(--radius-lg));
+  border-radius: var(--modal-radius, var(--radius-xl));
   box-shadow: var(--modal-shadow, var(--shadow-xl));
   overflow: hidden;
 
@@ -162,13 +176,15 @@ onUnmounted(() => {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding: var(--modal-header-padding, var(--space-5) var(--space-6));
-    border-bottom: 1px solid var(--color-border);
+    padding: var(
+      --modal-header-padding,
+      var(--space-4) var(--space-4) var(--space-2) var(--space-6)
+    );
     gap: var(--space-4);
   }
 
   &__title {
-    font-size: var(--text-lg);
+    font-size: 1.25rem;
     font-weight: var(--font-weight-semibold);
     color: var(--color-text-primary);
     margin: 0;
@@ -179,8 +195,8 @@ onUnmounted(() => {
     display: flex;
     align-items: center;
     justify-content: center;
-    width: 2rem;
-    height: 2rem;
+    width: 44px;
+    height: 44px;
     border: none;
     background: none;
     color: var(--color-text-secondary);
@@ -198,18 +214,21 @@ onUnmounted(() => {
   }
 
   &__body {
-    padding: var(--modal-body-padding, var(--space-6));
+    padding: var(--modal-body-padding, var(--space-3) var(--space-6) var(--space-6));
     overflow-y: auto;
     flex: 1;
   }
 
   &__footer {
+    --btn-radius: var(--radius-control);
+    --btn-border-width: 0;
+    --btn-padding-y-md: 0.75rem;
+
     display: flex;
     align-items: center;
     justify-content: flex-end;
     gap: var(--space-3);
-    padding: var(--modal-footer-padding, var(--space-4) var(--space-6));
-    border-top: 1px solid var(--color-border);
+    padding: var(--modal-footer-padding, 0 var(--space-6) var(--space-6));
   }
 }
 
@@ -245,5 +264,48 @@ onUnmounted(() => {
 
 .modal-leave-to .modal {
   transform: translate3d(0, 8px, 0) scale(0.96);
+}
+
+@media (max-width: 576px) {
+  .modal-overlay {
+    align-items: flex-end;
+    padding: calc(var(--space-8) + var(--titlebar-height, 0px)) 0 0;
+  }
+
+  .modal {
+    max-width: none;
+    max-height: 100%;
+    padding-bottom: var(--safe-area-bottom, 0px);
+    border-width: 1px 0 0;
+    border-radius: var(--radius-xl) var(--radius-xl) 0 0;
+
+    &__header {
+      padding: var(--space-3) var(--space-3) var(--space-1) var(--space-5);
+    }
+
+    &__body {
+      padding: var(--space-3) var(--space-5) var(--space-5);
+    }
+
+    &__footer {
+      padding: 0 var(--space-5) var(--space-5);
+
+      :deep(.btn) {
+        flex: 1;
+      }
+    }
+  }
+
+  .modal-enter-from .modal,
+  .modal-leave-to .modal {
+    transform: translate3d(0, 100%, 0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .modal-enter-active .modal,
+  .modal-leave-active .modal {
+    transition: none;
+  }
 }
 </style>

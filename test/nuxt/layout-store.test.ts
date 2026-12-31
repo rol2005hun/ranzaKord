@@ -1,6 +1,9 @@
 import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest';
+import { getCurrentWindow } from '@tauri-apps/api/window';
 import { setActivePinia, createPinia } from 'pinia';
 import { useLayoutStore } from '../../app/features/core/stores/useLayoutStore';
+
+import type { Window as TauriWindow } from '@tauri-apps/api/window';
 
 vi.mock('@tauri-apps/api/window', () => {
   return {
@@ -33,7 +36,6 @@ describe('useLayoutStore', () => {
     const store = useLayoutStore();
     expect(store.isRightSidebarOpen).toBe(true);
     expect(store.rightSidebarMode).toBe('info');
-    expect(store.isSettingsOpen).toBe(false);
     expect(store.visualizerStyle).toBe('circle');
     expect(store.isMinimalistView).toBe(false);
     expect(store.minimalistBackgroundMode).toBe('visualizer');
@@ -73,27 +75,17 @@ describe('useLayoutStore', () => {
     const store = useLayoutStore();
 
     // Max width should be 1000 * 0.3 = 300
-    // Min width is 220
+    // Min width is 240
     store.setRightSidebarWidth(250);
     expect(store.rightSidebarWidth).toBe(250);
 
     // Test min bound
     store.setRightSidebarWidth(100);
-    expect(store.rightSidebarWidth).toBe(220);
+    expect(store.rightSidebarWidth).toBe(240);
 
     // Test max bound
     store.setRightSidebarWidth(500);
     expect(store.rightSidebarWidth).toBe(300);
-  });
-
-  it('toggles, opens, and closes settings', () => {
-    const store = useLayoutStore();
-    store.toggleSettings();
-    expect(store.isSettingsOpen).toBe(true);
-    store.closeSettings();
-    expect(store.isSettingsOpen).toBe(false);
-    store.openSettings();
-    expect(store.isSettingsOpen).toBe(true);
   });
 
   it('sets visualizer style and toggles fullscreen', () => {
@@ -135,5 +127,23 @@ describe('useLayoutStore', () => {
 
     await store.toggleMiniPlayer();
     expect(store.isMiniPlayer).toBe(false);
+  });
+
+  it.each([
+    [false, 1],
+    [true, 0]
+  ])('frees a stuck mini window when resizable is %s', async (isResizable, calls) => {
+    const win = {
+      isResizable: vi.fn().mockResolvedValue(isResizable),
+      setResizable: vi.fn(),
+      setAlwaysOnTop: vi.fn(),
+      setSize: vi.fn()
+    };
+    vi.mocked(getCurrentWindow).mockReturnValue(win as unknown as TauriWindow);
+
+    await useLayoutStore().releaseMiniWindow();
+
+    expect(win.setResizable).toHaveBeenCalledTimes(calls);
+    expect(win.setSize).toHaveBeenCalledTimes(calls);
   });
 });

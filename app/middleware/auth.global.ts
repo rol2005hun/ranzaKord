@@ -1,6 +1,7 @@
 export default defineNuxtRouteMiddleware((to) => {
   const authStore = useAuthStore();
 
+  const roomInvite = useCookie<string | null>('room_invite', { maxAge: 900 });
   const publicRoutes = ['/login', '/auth/save-token', '/unauthorized'];
 
   if (to.path.startsWith('/__nuxt')) return;
@@ -24,6 +25,7 @@ export default defineNuxtRouteMiddleware((to) => {
   }
 
   if (!authStore.isAuthenticated && !publicRoutes.includes(to.path)) {
+    if (to.path.startsWith('/room/')) roomInvite.value = to.path;
     return navigateTo('/login');
   }
 
@@ -36,6 +38,10 @@ export default defineNuxtRouteMiddleware((to) => {
 
     if (hasAccess && (to.path === '/login' || to.path === '/unauthorized')) {
       return navigateTo('/');
+    }
+
+    if (hasAccess && to.path === '/' && roomInvite.value?.startsWith('/room/')) {
+      return navigateTo(roomInvite.value);
     }
   }
 });

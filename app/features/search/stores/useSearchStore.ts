@@ -1,3 +1,5 @@
+import { MAX_RECENT_SEARCHES } from '../constants/moods';
+
 import type {
   SearchResult,
   CategorizedSearchResults,
@@ -5,6 +7,7 @@ import type {
 } from '../types/search.types';
 
 export const useSearchStore = defineStore('search', () => {
+  const recentSearches = useLocalStorage<string[]>('recent-searches', []);
   const route = useRoute();
   const query = ref((route.query.q as string) || '');
   const searchType = ref<'all' | SearchResultType>('all');
@@ -15,6 +18,21 @@ export const useSearchStore = defineStore('search', () => {
 
   function setQuery(q: string) {
     query.value = q;
+  }
+
+  function rememberSearch(text: string): void {
+    const value = text.trim();
+    if (!value) return;
+    const normalized = value.toLowerCase();
+    const others = recentSearches.value.filter((item, index) => {
+      const isUnfinished = index === 0 && normalized.startsWith(item.toLowerCase());
+      return !isUnfinished && item.toLowerCase() !== normalized;
+    });
+    recentSearches.value = [value, ...others].slice(0, MAX_RECENT_SEARCHES);
+  }
+
+  function clearRecentSearches(): void {
+    recentSearches.value = [];
   }
 
   function setSearchType(type: 'all' | SearchResultType) {
@@ -46,6 +64,9 @@ export const useSearchStore = defineStore('search', () => {
   }
 
   return {
+    recentSearches,
+    rememberSearch,
+    clearRecentSearches,
     query,
     searchType,
     results,

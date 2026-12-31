@@ -3,8 +3,22 @@ import { effectScope } from 'vue';
 
 import { useMusicVideo } from '@/features/player/composables/useMusicVideo';
 import { useSponsorBlock } from '@/features/player/composables/useSponsorBlock';
+import {
+  getLocalStreamUrl,
+  isLocalStreamUrl,
+  pauseLocalStream
+} from '@/features/player/utils/localStream';
+import { getPlayerRemote } from '@/features/player/utils/playerRemote';
+import {
+  getRadioFeedback,
+  isTiredOf,
+  recordRadioFeedback,
+  resetRadioFeedback
+} from '../utils/radioFeedback';
+import { signStreamUrl } from '@/features/player/utils/streamUrl';
 
 import type {
+  LocalPlayerControls,
   PlaybackContext,
   Track,
   TrackStatPayload
@@ -23,6 +37,10 @@ interface CachedPlayerRefs {
   repeatMode: ComputedRef<'off' | 'all' | 'one'>;
   hasNext: ComputedRef<boolean>;
   hasPrev: ComputedRef<boolean>;
+  isRemote: ComputedRef<boolean>;
+  isLocked: ComputedRef<boolean>;
+  isPlayLocked: ComputedRef<boolean>;
+  nextTrack: ComputedRef<Track | null>;
   playbackContext: ComputedRef<PlaybackContext | null>;
   isKaraoke: ComputedRef<boolean>;
 }
@@ -53,6 +71,7 @@ let preloadedTrackId: string | null = null;
 let isPreloading = false;
 let isRestoring = false;
 let isFetchingMore = false;
+let rateCorrection = 1;
 let lastErrorToastTime = 0;
 let lastPrevClickTime = 0;
 let networkRecoveryTrackId: string | null = null;
@@ -64,11 +83,19 @@ const MAX_NETWORK_RECOVERIES = 3;
 const NETWORK_RECOVERY_RESET_MS = 45_000;
 const NETWORK_RECOVERY_DELAYS_MS = [0, 1500, 4000];
 const PROBE_THROTTLE_MS = 10_000;
+const PRELOAD_LEAD_SECONDS = 20;
 
 const initializedPlayerStores = new WeakSet<object>();
 const cachedStoreRefs = new WeakMap<object, CachedPlayerRefs>();
 const audioElement1Computed = computed(() => audio1Ref.value);
 const audioElement2Computed = computed(() => audio2Ref.value);
+
+const pausedByApp = new WeakSet<HTMLAudioElement>();
+
+function pauseElement(el: HTMLAudioElement): void {
+  if (!el.paused) pausedByApp.add(el);
+  el.pause();
+}
 
 function stopCrossfadeTimers() {
   if (crossfadeRafId !== null) {
@@ -96,6 +123,23 @@ export function usePlayer() {
     getIntroSkip
   } = useSponsorBlock();
   const { preloadMusicVideo } = useMusicVideo();
+
+  function isSponsorBlockOn(): boolean {
+    return store.sponsorBlockEnabled && !getPlayerRemote();
+  }
+
+  function isCrossfadeOn(): boolean {
+    return store.crossfadeEnabled && !getPlayerRemote();
+  }
+
+  function getNextTrack(): Track | null {
+    const remote = getPlayerRemote();
+    return remote ? remote.getNextTrack() : store.nextTrack();
+  }
+
+  function hasNextTrack(): boolean {
+    return getPlayerRemote() ? getNextTrack() !== null : store.hasNext;
+  }
 
   function formatMediaErrorCode(code?: number): string {
     switch (code) {
@@ -210,7 +254,7 @@ export function usePlayer() {
       title: store.currentTrack?.title ?? null,
       activeAudioIndex: activeAudioIndex.value,
       isCrossfading,
-      crossfadeEnabled: store.crossfadeEnabled,
+      crossfadeEnabled: isCrossfadeOn(),
       isRestoring,
       playbackSpeed: store.playbackSpeed ?? 1,
       online: typeof navigator !== 'undefined' ? navigator.onLine : null,
@@ -257,8 +301,9 @@ export function usePlayer() {
   }
 
   function applyPlaybackRate() {
-    const rate = store.playbackSpeed ?? 1.0;
-    const preservesPitch = store.preservesPitch ?? true;
+    const isRemote = getPlayerRemote() !== null;
+    const rate = isRemote ? rateCorrection : (store.playbackSpeed ?? 1.0);
+    const preservesPitch = isRemote || (store.preservesPitch ?? true);
     if (audio1Ref.value) {
       audio1Ref.value.playbackRate = rate;
       (
@@ -308,12 +353,16 @@ export function usePlayer() {
       const objectUrl = await offlineStore.getObjectUrl(finalVideoId);
       if (objectUrl) return objectUrl;
     }
+    if (!cacheBust) {
+      const localUrl = await getLocalStreamUrl(finalVideoId);
+      if (localUrl) return localUrl;
+    }
     const suffix = cacheBust ? `&_cb=${Date.now()}` : '';
-    return getApiUrl(`/api/stream?v=${finalVideoId}${suffix}`);
+    return signStreamUrl(getApiUrl(`/api/stream?v=${finalVideoId}${suffix}`));
   }
 
   function getEffectiveTrackStart(): number {
-    if (!store.sponsorBlockEnabled) return 0;
+    if (!isSponsorBlockOn()) return 0;
     const segs =
       sponsorSegments.value.length > 0
         ? sponsorSegments.value
@@ -329,7 +378,7 @@ export function usePlayer() {
   }
 
   function getEffectiveTrackEnd(actualDuration: number): number {
-    if (!store.sponsorBlockEnabled || sponsorSegments.value.length === 0 || actualDuration <= 0) {
+    if (!isSponsorBlockOn() || sponsorSegments.value.length === 0 || actualDuration <= 0) {
       return actualDuration;
     }
     let earliestOutroStart = actualDuration;
@@ -347,7 +396,7 @@ export function usePlayer() {
   }
 
   function getEffectiveTimeLeft(currentTime: number, actualDuration: number): number {
-    if (!store.sponsorBlockEnabled || sponsorSegments.value.length === 0) {
+    if (!isSponsorBlockOn() || sponsorSegments.value.length === 0) {
       return Math.max(0, actualDuration - currentTime);
     }
     const effectiveEnd = getEffectiveTrackEnd(actualDuration);
@@ -369,12 +418,6 @@ export function usePlayer() {
     return Math.max(0, effectiveEnd - currentTime - skippedAhead);
   }
 
-  function withCacheBust(url: string): string {
-    if (!url.includes('/api/stream')) return url;
-    const base = url.replace(/&_cb=\d+/, '');
-    return `${base}&_cb=${Date.now()}`;
-  }
-
   async function preloadNextTrack(track: Track): Promise<void> {
     if (isPreloading) return;
     isPreloading = true;
@@ -385,12 +428,12 @@ export function usePlayer() {
       ) {
         preloadMusicVideo(track).catch(() => {});
       }
-      if (store.sponsorBlockEnabled) {
+      if (isSponsorBlockOn()) {
         await fetchSegments(track.videoId, false);
       }
       const url = await getStreamUrl(track.videoId);
       const inactiveAudio = activeAudioIndex.value === 0 ? audio2Ref.value : audio1Ref.value;
-      if (inactiveAudio && !isCrossfading && store.crossfadeEnabled) {
+      if (inactiveAudio && !isCrossfading && isCrossfadeOn()) {
         if (inactiveAudio.src !== url) {
           inactiveAudio.src = url;
           inactiveAudio.preload = 'auto';
@@ -435,6 +478,7 @@ export function usePlayer() {
     setStereoWidener,
     setBassBoost,
     applyReverbPreset,
+    refreshSources,
     resumeAudioContext
   } = useAudioVisualizer();
 
@@ -460,24 +504,24 @@ export function usePlayer() {
           position: Math.min(store.currentTimeSeconds, track.durationSeconds)
         });
       }
-      navigator.mediaSession.setActionHandler('play', resume);
-      navigator.mediaSession.setActionHandler('pause', pause);
-      navigator.mediaSession.setActionHandler('previoustrack', playPrev);
-      navigator.mediaSession.setActionHandler('nexttrack', playNext);
+      navigator.mediaSession.setActionHandler('play', controls.resume);
+      navigator.mediaSession.setActionHandler('pause', controls.pause);
+      navigator.mediaSession.setActionHandler('previoustrack', controls.playPrev);
+      navigator.mediaSession.setActionHandler('nexttrack', controls.playNext);
       navigator.mediaSession.setActionHandler('seekto', (details) => {
         if (typeof details.seekTime === 'number') {
-          seek(details.seekTime);
+          controls.seek(details.seekTime);
         }
       });
       navigator.mediaSession.setActionHandler('seekbackward', (details) => {
-        seek(Math.max(0, store.currentTimeSeconds - (details.seekOffset || 10)));
+        controls.seek(Math.max(0, store.currentTimeSeconds - (details.seekOffset || 10)));
       });
       navigator.mediaSession.setActionHandler('seekforward', (details) => {
-        seek(
+        controls.seek(
           Math.min(store.durationSeconds, store.currentTimeSeconds + (details.seekOffset || 10))
         );
       });
-      navigator.mediaSession.setActionHandler('stop', pause);
+      navigator.mediaSession.setActionHandler('stop', controls.pause);
     } catch {
       void 0;
     }
@@ -498,6 +542,7 @@ export function usePlayer() {
     isCrossfading = false;
     crossfadeTriggered = false;
     preloadedTrackId = null;
+    refreshSources(el1, el2);
     applyPlaybackRate();
 
     const els = [el1, el2];
@@ -522,7 +567,7 @@ export function usePlayer() {
             const actualDuration = store.currentTrack?.durationSeconds || el.duration || 0;
             const effectiveEnd = getEffectiveTrackEnd(actualDuration);
 
-            if (store.sponsorBlockEnabled && sponsorSegments.value.length > 0 && !isCrossfading) {
+            if (isSponsorBlockOn() && sponsorSegments.value.length > 0 && !isCrossfading) {
               const skipTo = shouldSkip(el.currentTime);
               if (skipTo !== null) {
                 if (
@@ -545,20 +590,20 @@ export function usePlayer() {
               }
             }
 
-            if (actualDuration > 0 && store.hasNext && !isCrossfading) {
+            if (actualDuration > 0 && hasNextTrack() && !isCrossfading) {
               const safeCrossfade =
-                store.crossfadeEnabled && store.crossfadeDuration > 0
+                isCrossfadeOn() && store.crossfadeDuration > 0
                   ? Math.min(store.crossfadeDuration, actualDuration / 2)
                   : 0;
               const timeLeft = getEffectiveTimeLeft(el.currentTime, actualDuration);
-              const preloadLeadTime = safeCrossfade + 3;
+              const preloadLeadTime = safeCrossfade + PRELOAD_LEAD_SECONDS;
 
               if (timeLeft > preloadLeadTime + 2 && preloadedTrackId) {
                 preloadedTrackId = null;
               }
 
-              if (timeLeft <= preloadLeadTime && !preloadedTrackId) {
-                const next = store.nextTrack();
+              if (timeLeft <= preloadLeadTime && !isPreloading) {
+                const next = getNextTrack();
                 if (next && next.videoId !== preloadedTrackId) {
                   preloadedTrackId = next.videoId;
                   preloadNextTrack(next);
@@ -567,7 +612,8 @@ export function usePlayer() {
 
               if (
                 sleepTimerMode.value !== 'end-of-track' &&
-                store.crossfadeEnabled &&
+                store.repeatMode !== 'one' &&
+                isCrossfadeOn() &&
                 store.crossfadeDuration > 0 &&
                 !crossfadeTriggered &&
                 timeLeft <= safeCrossfade
@@ -625,6 +671,8 @@ export function usePlayer() {
       el.addEventListener(
         'pause',
         () => {
+          const isExpected = pausedByApp.delete(el);
+          if (!isExpected && !el.ended) getPlayerRemote()?.onInterrupted();
           if (index === activeAudioIndex.value && !isCrossfading) {
             store.isPlaying = false;
             if ('mediaSession' in navigator) navigator.mediaSession.playbackState = 'paused';
@@ -651,10 +699,16 @@ export function usePlayer() {
           store.isPlaying = false;
           if (store.currentTrack) {
             recordTrackStat(store.currentTrack, Math.floor(el.currentTime), false);
+            store.currentTimeSeconds = 0;
           }
           const handledBySleepTimer = sleepTimerOnTrackEnded();
           if (handledBySleepTimer) {
             pause();
+            return;
+          }
+          const remote = getPlayerRemote();
+          if (remote) {
+            remote.onTrackEnded();
             return;
           }
           if (store.repeatMode === 'one') {
@@ -700,8 +754,10 @@ export function usePlayer() {
           if (index === activeAudioIndex.value) {
             const current = store.currentTrack;
             const mediaErrCode = el.error?.code;
+            const isLocal = isLocalStreamUrl(el.src);
+            pauseLocalStream(el.src);
             const isRecoverableNetwork =
-              mediaErrCode === 2 &&
+              (mediaErrCode === 2 || isLocal) &&
               current?.videoId &&
               (typeof navigator === 'undefined' || navigator.onLine);
 
@@ -755,19 +811,20 @@ export function usePlayer() {
       updateMediaSession(store.currentTrack);
     }
 
-    if (store.currentTrack) {
+    if (store.currentTrack && !getPlayerRemote()) {
+      const bindRequestId = currentPlayRequestId;
       const restoredVideoId = store.currentTrack.videoId;
       const savedTime = store.currentTimeSeconds;
       const wasPlaying = store.isPlaying;
       let restoreTimer: ReturnType<typeof setTimeout> | null = null;
 
-      if (wasPlaying) store.isLoading = true;
+      store.isLoading = wasPlaying;
       if (savedTime > 0) isRestoring = true;
 
       const el = el1;
       getStreamUrl(restoredVideoId)
         .then((url) => {
-          if (store.currentTrack?.videoId !== restoredVideoId || currentPlayRequestId > 0) return;
+          if (!isStillRestoredTrack()) return;
           el.src = url;
           el.load();
         })
@@ -780,7 +837,7 @@ export function usePlayer() {
         });
 
       const isStillRestoredTrack = () =>
-        store.currentTrack?.videoId === restoredVideoId && currentPlayRequestId === 0;
+        store.currentTrack?.videoId === restoredVideoId && currentPlayRequestId === bindRequestId;
 
       const applySavedTime = () => {
         if (!isStillRestoredTrack()) return;
@@ -879,9 +936,9 @@ export function usePlayer() {
 
     isCrossfading = true;
 
-    const introStartTime = store.sponsorBlockEnabled ? getIntroSkip(nextTrack.videoId) : 0;
+    const introStartTime = isSponsorBlockOn() ? getIntroSkip(nextTrack.videoId) : 0;
 
-    if (store.sponsorBlockEnabled) {
+    if (isSponsorBlockOn()) {
       fetchSegments(nextTrack.videoId, true)
         .then((segs) => {
           const intro = segs.find(([start]) => start <= 1.5);
@@ -897,13 +954,13 @@ export function usePlayer() {
         .catch(() => {});
     }
 
-    getStreamUrl(nextTrack.videoId)
+    const hadBrokenPreload = Boolean(inAudio.error);
+    if (hadBrokenPreload) pauseLocalStream(inAudio.src);
+    getStreamUrl(nextTrack.videoId, hadBrokenPreload)
       .then((url) => {
-        const hadBrokenPreload = Boolean(inAudio.error);
-        const effectiveUrl = hadBrokenPreload ? withCacheBust(url) : url;
         const isNewSrc = hadBrokenPreload || inAudio.src !== url;
         if (isNewSrc) {
-          inAudio.src = effectiveUrl;
+          inAudio.src = url;
           inAudio.load();
         }
 
@@ -935,10 +992,13 @@ export function usePlayer() {
             return;
           }
           logPlaybackError('startCrossfade play failed', err, inAudio);
-          setTimeout(() => {
+          setTimeout(async () => {
             if (store.currentTrack?.videoId !== nextTrack.videoId) return;
             if (inAudio.currentTime > 0 && !inAudio.error) return;
-            inAudio.src = withCacheBust(url);
+            pauseLocalStream(url);
+            const freshUrl = await getStreamUrl(nextTrack.videoId, true);
+            if (store.currentTrack?.videoId !== nextTrack.videoId) return;
+            inAudio.src = freshUrl;
             inAudio.load();
             inAudio.play().catch(() => {});
           }, 1500);
@@ -948,7 +1008,14 @@ export function usePlayer() {
         logPlaybackError('startCrossfade getStreamUrl failed', err, inAudio);
       });
 
+    if (store.currentTrack) {
+      recordTrackStat(store.currentTrack, Math.floor(store.currentTimeSeconds), false);
+      if (store.currentTrack.isRadio) {
+        recordRadioFeedback(store.currentTrack, store.currentTimeSeconds);
+      }
+    }
     store.setTrack(nextTrack);
+    checkAndFetchMore(nextTrack);
     if (isFinite(inAudio.duration) && inAudio.duration > 0) {
       store.durationSeconds = inAudio.duration;
       if (store.currentTrack && !store.currentTrack.durationSeconds) {
@@ -992,8 +1059,10 @@ export function usePlayer() {
       if (progress >= 1) {
         isCrossfading = false;
         crossfadeTriggered = false;
-        outAudio?.pause();
-        if (outAudio) outAudio.currentTime = 0;
+        if (outAudio) {
+          pauseElement(outAudio);
+          outAudio.currentTime = 0;
+        }
         stopCrossfadeTimers();
       }
     }
@@ -1049,18 +1118,13 @@ export function usePlayer() {
     if (store.isNightcore) effects.push('nightcore');
     if (store.bassBoostEnabled) effects.push('bassBoost');
     if (store.isSpatialAudio) effects.push('spatialAudio');
-    if (store.eqEnabled) effects.push('eq');
+    if (store.eqEnabled && store.eqPreset !== 'flat') effects.push('eq');
     return effects;
   }
 
   function recordTrackStat(track: Track, listeningSeconds: number, skipped: boolean) {
     const authStore = useAuthStore();
     if (!authStore.isAuthenticated || authStore.currentUser?.isDemo) return;
-
-    const now = new Date();
-    const year = now.getFullYear();
-    const month = String(now.getMonth() + 1).padStart(2, '0');
-    const day = String(now.getDate()).padStart(2, '0');
 
     const payload: TrackStatPayload = {
       trackId: track.videoId,
@@ -1070,9 +1134,6 @@ export function usePlayer() {
       durationSeconds: track.durationSeconds,
       listeningSeconds,
       skipped,
-      hour: now.getHours(),
-      dayOfWeek: now.getDay(),
-      dateKey: `${year}-${month}-${day}`,
       source: resolveListenSource(),
       mode: resolveListenMode(),
       device: resolveListenDevice(),
@@ -1085,7 +1146,7 @@ export function usePlayer() {
   }
 
   async function checkAndFetchMore(track: Track) {
-    if (isFetchingMore) return;
+    if (isFetchingMore || getPlayerRemote()) return;
     const ctx = store.playbackContext;
     if (!ctx || ctx.type === 'none') {
       if (!store.autoplayEnabled) return;
@@ -1176,9 +1237,15 @@ export function usePlayer() {
       }
     }
 
-    const requestTracks = async (url: string): Promise<Track[]> => {
+    const requestTracks = async (
+      url: string,
+      body?: Record<string, string[]>
+    ): Promise<Track[]> => {
       try {
-        const res = await $fetch<Array<Track | SearchResult>>(useApiUrl(url));
+        const res = await $fetch<Array<Track | SearchResult>>(
+          useApiUrl(url),
+          body ? { method: 'POST', body } : undefined
+        );
         if (!Array.isArray(res)) return [];
         const result: Track[] = [];
         for (const item of res) {
@@ -1207,11 +1274,19 @@ export function usePlayer() {
       }
     };
 
-    let res = await requestTracks(`/api/search/related?videoId=${videoId}`);
+    const { finishedIds, skippedArtists } = getRadioFeedback();
+    let candidates = await requestTracks('/api/player/radio', {
+      seedIds: [...finishedIds.filter((id) => id !== videoId), videoId],
+      excludeIds: [...store.playHistory, ...store.queue.slice(-100)].map((item) => item.videoId),
+      skippedArtists
+    });
 
-    let candidates = (res || []).filter(
-      (rt) => !store.queue.slice(-20).some((qt) => qt.videoId === rt.videoId)
-    );
+    if (candidates.length === 0) {
+      const related = await requestTracks(`/api/search/related?videoId=${videoId}`);
+      candidates = related.filter(
+        (rt) => !store.queue.slice(-20).some((qt) => qt.videoId === rt.videoId)
+      );
+    }
 
     if (candidates.length === 0 && store.queue.length > 0) {
       const lastTrack = store.queue[store.queue.length - 1];
@@ -1221,8 +1296,8 @@ export function usePlayer() {
         lastTrack.videoId !== 'undefined' &&
         lastTrack.videoId !== videoId
       ) {
-        res = await requestTracks(`/api/search/related?videoId=${lastTrack.videoId}`);
-        candidates = (res || []).filter(
+        const related = await requestTracks(`/api/search/related?videoId=${lastTrack.videoId}`);
+        candidates = related.filter(
           (rt) => !store.queue.slice(-20).some((qt) => qt.videoId === rt.videoId)
         );
       }
@@ -1285,11 +1360,11 @@ export function usePlayer() {
     const requestId = ++currentPlayRequestId;
 
     if (audio1Ref.value) {
-      audio1Ref.value.pause();
+      pauseElement(audio1Ref.value);
       audio1Ref.value.currentTime = 0;
     }
     if (audio2Ref.value) {
-      audio2Ref.value.pause();
+      pauseElement(audio2Ref.value);
       audio2Ref.value.currentTime = 0;
     }
 
@@ -1298,13 +1373,17 @@ export function usePlayer() {
     preloadedTrackId = null;
     stopCrossfadeTimers();
 
-    if (store.currentTrack && store.currentTimeSeconds > 0 && startTime === undefined) {
+    const isNewPlay = startTime === undefined || store.currentTrack?.videoId !== track.videoId;
+    if (store.currentTrack && store.currentTimeSeconds > 0 && isNewPlay) {
       const skipped = store.currentTimeSeconds < store.durationSeconds * 0.9;
       recordTrackStat(store.currentTrack, Math.floor(store.currentTimeSeconds), skipped);
+      if (store.currentTrack.isRadio) {
+        recordRadioFeedback(store.currentTrack, store.currentTimeSeconds);
+        if (isTiredOf(store.currentTrack.artist)) store.dropUpcomingRadio(track, isTiredOf);
+      }
     }
 
-    const introStartTime =
-      startTime ?? (store.sponsorBlockEnabled ? getIntroSkip(track.videoId) : 0);
+    const introStartTime = startTime ?? (isSponsorBlockOn() ? getIntroSkip(track.videoId) : 0);
     const effectiveStartTime = introStartTime > 0 ? introStartTime : (startTime ?? 0);
 
     store.setTrack(track, fromHistory);
@@ -1314,7 +1393,7 @@ export function usePlayer() {
     store.error = null;
 
     clearSegments();
-    if (store.sponsorBlockEnabled) {
+    if (isSponsorBlockOn()) {
       fetchSegments(track.videoId);
     }
 
@@ -1337,7 +1416,7 @@ export function usePlayer() {
 
       const otherEl = activeAudioIndex.value === 0 ? audio2Ref.value : audio1Ref.value;
       if (otherEl && otherEl !== el) {
-        otherEl.pause();
+        pauseElement(otherEl);
         otherEl.currentTime = 0;
         if (typeof otherEl.removeAttribute === 'function') {
           otherEl.removeAttribute('src');
@@ -1369,7 +1448,7 @@ export function usePlayer() {
       applyPlaybackRate();
       await el.play();
       if (requestId !== currentPlayRequestId) {
-        el.pause();
+        pauseElement(el);
         el.currentTime = 0;
         return;
       }
@@ -1397,10 +1476,13 @@ export function usePlayer() {
         });
         return;
       }
+      const failedUrl = activeAudio.value?.src ?? '';
+      const isBlocked = err instanceof DOMException && err.name === 'NotAllowedError';
+      if (isLocalStreamUrl(failedUrl) && !isBlocked) return;
       if (requestId === currentPlayRequestId) {
         logPlaybackError('playTrack failed', err, activeAudio.value);
         if (!store.error) {
-          setPlaybackError(t('player.errors.stream'));
+          setPlaybackError(t(isBlocked ? 'player.errors.tapToPlay' : 'player.errors.stream'));
         }
       }
     } finally {
@@ -1410,22 +1492,23 @@ export function usePlayer() {
     }
   }
 
-  function prefetchNextTrack() {
-    if (!import.meta.client) return;
-    const next = store.nextTrack();
-    if (next?.videoId) {
-      fetch(getApiUrl(`/api/stream?v=${next.videoId}`), {
-        headers: { Range: 'bytes=0-0' }
-      }).catch(() => {});
-    }
+  async function prefetchNextTrack(): Promise<void> {
+    if (!import.meta.client || useAuthStore().currentUser?.isDemo) return;
+    const next = getNextTrack();
+    if (!next?.videoId) return;
+    const url = await getStreamUrl(next.videoId);
+    if (url.startsWith('blob:') || isLocalStreamUrl(url)) return;
+    fetch(url, {
+      headers: { Range: 'bytes=0-0' }
+    }).catch(() => {});
   }
 
   function pause() {
     if (audio1Ref.value) {
-      audio1Ref.value.pause();
+      pauseElement(audio1Ref.value);
     }
     if (audio2Ref.value) {
-      audio2Ref.value.pause();
+      pauseElement(audio2Ref.value);
     }
     if (activeAudio.value) {
       store.isPlaying = false;
@@ -1445,7 +1528,7 @@ export function usePlayer() {
     resumeAudioContext();
     const otherEl = activeAudioIndex.value === 0 ? audio2Ref.value : audio1Ref.value;
     if (otherEl && otherEl !== activeAudio.value) {
-      otherEl.pause();
+      pauseElement(otherEl);
     }
     if (activeAudio.value && store.currentTrack) {
       if (
@@ -1525,10 +1608,14 @@ export function usePlayer() {
     if (next) {
       playTrack(next);
     } else if (store.autoplayEnabled && store.currentTrack) {
+      const requestId = currentPlayRequestId;
       store.isLoading = true;
       const radioTrack = await fetchRadioNext(store.currentTrack.videoId);
+      if (requestId !== currentPlayRequestId) return;
       if (radioTrack) {
         playTrack(radioTrack);
+      } else {
+        store.isLoading = false;
       }
     }
   }
@@ -1583,37 +1670,38 @@ export function usePlayer() {
     }
   }
 
+  function toTrack(source: Track | SearchResult): Track {
+    return {
+      videoId: 'videoId' in source ? source.videoId : source.id,
+      title: source.title,
+      artist: source.artist,
+      thumbnailUrl: source.thumbnailUrl,
+      durationSeconds: source.durationSeconds || 0
+    };
+  }
+
   function startRadio(seed: Track | SearchResult, radioTitle?: string) {
     store.autoplayEnabled = true;
-    const seedVideoId = 'videoId' in seed ? seed.videoId : seed.id;
-    const mappedTrack: Track = {
-      videoId: seedVideoId,
-      title: seed.title,
-      artist: seed.artist,
-      thumbnailUrl: seed.thumbnailUrl,
-      durationSeconds: seed.durationSeconds || 0,
-      isRadio: true
-    };
+    const mappedTrack: Track = { ...toTrack(seed), isRadio: true };
     store.playbackContext = {
       type: 'radio',
-      sourceId: seedVideoId,
+      sourceId: mappedTrack.videoId,
       name: radioTitle || `${seed.artist} Rádió`,
       currentOffset: 0
     };
+    resetRadioFeedback();
     store.setQueue([mappedTrack]);
-    playTrack(mappedTrack, false, true);
-    fetchRadioNext(mappedTrack.videoId);
+    if (store.currentTrack?.videoId !== mappedTrack.videoId) {
+      playTrack(mappedTrack, false, true);
+    } else {
+      if (!store.isPlaying) resume();
+      checkAndFetchMore(mappedTrack);
+    }
   }
 
   function startDailyMix(mixTitle: string, tracks: Array<Track | SearchResult>) {
     store.autoplayEnabled = true;
-    const mappedTracks: Track[] = tracks.map((t) => ({
-      videoId: 'videoId' in t ? t.videoId : t.id,
-      title: t.title,
-      artist: t.artist,
-      thumbnailUrl: t.thumbnailUrl,
-      durationSeconds: t.durationSeconds || 0
-    }));
+    const mappedTracks = tracks.map(toTrack);
     store.playbackContext = {
       type: 'playlist',
       sourceId: mixTitle,
@@ -1623,6 +1711,88 @@ export function usePlayer() {
     playQueue(mappedTracks, 0, true);
   }
 
+  const controls = {
+    playTrack(
+      track: Track,
+      fromHistory = false,
+      force = false,
+      startTime?: number,
+      cacheBust = false
+    ): Promise<void> {
+      const remote = getPlayerRemote();
+      if (!remote) return playTrack(track, fromHistory, force, startTime, cacheBust);
+      if (!force && store.currentTrack?.videoId === track.videoId) {
+        remote.toggle();
+      } else {
+        remote.load([track], 0);
+      }
+      return Promise.resolve();
+    },
+    playQueue(tracks: Track[], startIndex = 0, force = true): void {
+      const remote = getPlayerRemote();
+      if (remote) remote.load(tracks, startIndex);
+      else playQueue(tracks, startIndex, force);
+    },
+    addToQueue(track: Track): void {
+      const remote = getPlayerRemote();
+      if (remote) remote.add(track);
+      else addToQueue(track);
+    },
+    togglePlay(): void {
+      const remote = getPlayerRemote();
+      if (remote) remote.toggle();
+      else togglePlay();
+    },
+    pause(): void {
+      const remote = getPlayerRemote();
+      if (remote) remote.pause();
+      else pause();
+    },
+    resume(): void {
+      const remote = getPlayerRemote();
+      if (remote) remote.resume();
+      else resume();
+    },
+    seek(seconds: number): void {
+      const remote = getPlayerRemote();
+      if (remote) remote.seek(seconds);
+      else seek(seconds);
+    },
+    playNext(): Promise<void> {
+      const remote = getPlayerRemote();
+      if (!remote) return playNext();
+      remote.next();
+      return Promise.resolve();
+    },
+    playPrev(): void {
+      const remote = getPlayerRemote();
+      if (remote) remote.seek(0);
+      else playPrev();
+    },
+    startRadio(seed: Track | SearchResult, radioTitle?: string): void {
+      const remote = getPlayerRemote();
+      if (remote) remote.load([toTrack(seed)], 0);
+      else startRadio(seed, radioTitle);
+    },
+    startDailyMix(mixTitle: string, tracks: Array<Track | SearchResult>): void {
+      const remote = getPlayerRemote();
+      if (remote) remote.load(tracks.map(toTrack), 0);
+      else startDailyMix(mixTitle, tracks);
+    }
+  };
+
+  const local: LocalPlayerControls = {
+    playTrack: (track, startTime, isShown) => playTrack(track, isShown, true, startTime),
+    pause,
+    resume,
+    seek,
+    setRateCorrection(rate) {
+      if (rate === rateCorrection) return;
+      rateCorrection = rate;
+      applyPlaybackRate();
+    }
+  };
+
   function toggleKaraoke() {
     store.isKaraoke = !store.isKaraoke;
     const { setKaraoke } = useAudioVisualizer();
@@ -1631,11 +1801,14 @@ export function usePlayer() {
 
   if (!initializedPlayerStores.has(store)) {
     initializedPlayerStores.add(store);
-    registerPauseCallback(pause);
+    registerPauseCallback(() => {
+      getPlayerRemote()?.leave();
+      pause();
+    });
     const scope = effectScope(true);
     scope.run(() => {
       watch(
-        () => [store.playbackSpeed, store.preservesPitch],
+        () => [store.playbackSpeed, store.preservesPitch, getPlayerRemote()],
         () => {
           applyPlaybackRate();
         }
@@ -1676,16 +1849,13 @@ export function usePlayer() {
         }
       );
 
-      watch(
-        () => store.sponsorBlockEnabled,
-        (enabled) => {
-          if (enabled && store.currentTrack?.videoId) {
-            fetchSegments(store.currentTrack.videoId);
-          } else if (!enabled) {
-            clearSegments();
-          }
+      watch(isSponsorBlockOn, (enabled) => {
+        if (enabled && store.currentTrack?.videoId) {
+          fetchSegments(store.currentTrack.videoId);
+        } else if (!enabled) {
+          clearSegments();
         }
-      );
+      });
     });
   }
 
@@ -1702,8 +1872,15 @@ export function usePlayer() {
       error: computed(() => store.error),
       playbackOrder: computed(() => store.playbackOrder),
       repeatMode: computed(() => store.repeatMode),
-      hasNext: computed(() => store.hasNext),
-      hasPrev: computed(() => store.hasPrev),
+      hasNext: computed(hasNextTrack),
+      hasPrev: computed(() => (getPlayerRemote() ? store.currentTrack !== null : store.hasPrev)),
+      isRemote: computed(() => getPlayerRemote() !== null),
+      isLocked: computed(() => getPlayerRemote()?.canControl() === false),
+      isPlayLocked: computed(() => {
+        const remote = getPlayerRemote();
+        return remote !== null && !remote.canControl() && !remote.needsUser();
+      }),
+      nextTrack: computed(() => (hasNextTrack() ? getNextTrack() : null)),
       playbackContext: computed(() => store.playbackContext),
       isKaraoke: computed(() => store.isKaraoke)
     };
@@ -1723,25 +1900,20 @@ export function usePlayer() {
     repeatMode: refs.repeatMode,
     hasNext: refs.hasNext,
     hasPrev: refs.hasPrev,
+    isRemote: refs.isRemote,
+    isLocked: refs.isLocked,
+    isPlayLocked: refs.isPlayLocked,
+    nextTrack: refs.nextTrack,
     audioElement: activeAudio,
     audioElement1: audioElement1Computed,
     audioElement2: audioElement2Computed,
     bindAudio,
-    playTrack,
-    addToQueue,
-    pause,
-    resume,
-    togglePlay,
-    seek,
+    ...controls,
+    local,
     setVolume,
-    playNext,
-    playPrev,
     toggleShuffle,
     toggleRepeat,
     setQueue,
-    playQueue,
-    startRadio,
-    startDailyMix,
     playbackContext: refs.playbackContext,
     isKaraoke: refs.isKaraoke,
     toggleKaraoke

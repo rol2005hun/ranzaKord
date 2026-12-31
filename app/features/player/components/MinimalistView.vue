@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { useMusicVideo } from '@/features/player/composables/useMusicVideo';
 import { useSponsorBlock } from '@/features/player/composables/useSponsorBlock';
+import { createFrameLimiter, getCanvasPixelRatio } from '@/utils/canvas';
+import { IMAGE_SIZE, resizeImageUrl } from '@/utils/image';
 
 import type { LyricLine } from '../types/sidebar.types';
 
@@ -188,6 +190,17 @@ const canvasRef = ref<HTMLCanvasElement | null>(null);
 const containerRef = ref<HTMLElement | null>(null);
 const playlistBtnRef = ref<HTMLElement | null>(null);
 const mobilePlaylistBtnRef = ref<HTMLElement | null>(null);
+
+const {
+  isMorphing: isBarMorphing,
+  isDocked: isBarDocked,
+  sync: syncBarMorph,
+  refresh: refreshBarMorph
+} = usePlayerBarMorph(containerRef);
+
+watch([() => player.currentTrack.value?.videoId, artistInsights], refreshBarMorph, {
+  flush: 'post'
+});
 
 const {
   musicVideoUrl,
@@ -408,6 +421,7 @@ function onSeekInput(event: Event) {
 
 let animId: number | null = null;
 let dataArray = new Uint8Array(128);
+const shouldDrawFrame = createFrameLimiter();
 let primaryH = '250';
 let primaryS = '80%';
 let ro: ResizeObserver | null = null;
@@ -423,7 +437,7 @@ function handleResize() {
   const wrap = containerRef.value;
   if (!canvas || !wrap) return;
   const { width, height } = wrap.getBoundingClientRect();
-  const dpr = window.devicePixelRatio || 1;
+  const dpr = getCanvasPixelRatio();
   canvas.width = width * dpr;
   canvas.height = height * dpr;
   canvas.style.width = `${width}px`;
@@ -456,12 +470,17 @@ function syncMinimalistCanvas() {
   }
 }
 
-function drawFrame() {
+function drawFrame(now: number) {
   if (
     !shouldAnimateMinimalistCanvas.value ||
     (typeof document !== 'undefined' && document.hidden)
   ) {
     stopMinimalistCanvas();
+    return;
+  }
+
+  if (!shouldDrawFrame(now)) {
+    animId = requestAnimationFrame(drawFrame);
     return;
   }
 
@@ -519,6 +538,7 @@ onMounted(() => {
   handleResize();
   ro = new ResizeObserver(() => {
     handleResize();
+    refreshBarMorph();
   });
   if (containerRef.value) {
     ro.observe(containerRef.value);
@@ -697,10 +717,18 @@ function pauseScrollHintHide() {
 }
 
 function onVisualizerScroll() {
+  isControlsIdle.value = false;
+  syncBarMorph();
   if (containerRef.value && containerRef.value.scrollTop > 40) {
     isScrollHintVisible.value = false;
     pauseScrollHintHide();
+    return;
   }
+  resetControlsIdleTimer();
+}
+
+function scrollToPlayer(): void {
+  containerRef.value?.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
 function scrollToInsights() {
@@ -718,6 +746,8 @@ function scrollToInsights() {
       v-if="layoutStore.isMinimalistView"
       ref="containerRef"
       class="minimalist-view"
+      data-theme="black"
+      :style="themeStore.darkSurfaceVariables"
       :class="{ 'minimalist-view--controls-hidden': shouldHideControls }"
       role="region"
       :aria-label="$t('player.minimalistView')"
@@ -727,7 +757,7 @@ function scrollToInsights() {
       <div class="minimalist-view__backdrop" aria-hidden="true">
         <img
           v-if="player.currentTrack.value?.thumbnailUrl"
-          :src="player.currentTrack.value.thumbnailUrl"
+          :src="resizeImageUrl(player.currentTrack.value.thumbnailUrl, IMAGE_SIZE.thumb)"
           class="minimalist-view__bg"
           alt=""
           aria-hidden="true"
@@ -869,7 +899,6 @@ function scrollToInsights() {
           </div>
         </div>
 
-        <!-- Mobile Track Info (Centered on screen) -->
         <div
           v-if="player.currentTrack.value && !(isLyricsActive || isMobileLyricsActive)"
           class="minimalist-view__mobile-info"
@@ -877,7 +906,7 @@ function scrollToInsights() {
           @mouseleave="onControlsMouseLeave">
           <img
             v-if="player.currentTrack.value.thumbnailUrl"
-            :src="player.currentTrack.value.thumbnailUrl"
+            :src="resizeImageUrl(player.currentTrack.value.thumbnailUrl, IMAGE_SIZE.cover)"
             class="minimalist-view__thumbnail"
             alt="Thumbnail"
             width="180"
@@ -887,53 +916,57 @@ function scrollToInsights() {
             <div class="minimalist-view__title" :title="player.currentTrack.value.title">
               {{ player.currentTrack.value.title }}
             </div>
-            <div class="minimalist-view__artist-row">
-              <AppTrackArtists
-                :track="player.currentTrack.value"
-                class="minimalist-view__artist"
-                @click.capture="closeMinimalistView" />
-              <div class="minimalist-view__track-actions">
-                <button
-                  ref="mobilePlaylistBtnRef"
-                  class="minimalist-view__action-btn"
-                  :data-tooltip="
-                    isInAnyPlaylist ? $t('playlists.inPlaylist') : $t('playlists.addToPlaylist')
-                  "
-                  :aria-label="$t('playlists.addToPlaylist')"
-                  @click.stop="layoutStore.toggleAddToPlaylist()">
-                  <AppIcon
-                    v-if="isInAnyPlaylist"
-                    name="ph:check-circle-fill"
-                    class="text-success" />
-                  <AppIcon v-else name="ph:plus-circle" />
-                </button>
-                <OfflineDownloadButton :track="player.currentTrack.value" size="sm" />
-              </div>
-            </div>
+            <AppTrackArtists
+              :track="player.currentTrack.value"
+              class="minimalist-view__artist"
+              @click.capture="closeMinimalistView" />
+          </div>
+          <div class="minimalist-view__track-actions">
+            <button
+              ref="mobilePlaylistBtnRef"
+              class="minimalist-view__action-btn"
+              :data-tooltip="
+                isInAnyPlaylist ? $t('playlists.inPlaylist') : $t('playlists.addToPlaylist')
+              "
+              :aria-label="$t('playlists.addToPlaylist')"
+              @click.stop="layoutStore.toggleAddToPlaylist()">
+              <AppIcon v-if="isInAnyPlaylist" name="ph:check-circle-fill" class="text-success" />
+              <AppIcon v-else name="ph:plus-circle" />
+            </button>
+            <OfflineDownloadButton :track="player.currentTrack.value" size="sm" />
           </div>
         </div>
 
         <div
           class="minimalist-view__bottom-bar"
+          :class="{
+            'minimalist-view__bottom-bar--morphing': isBarMorphing,
+            'minimalist-view__bottom-bar--docked': isBarDocked
+          }"
+          data-morph-source="bar"
           @mouseenter="onControlsMouseEnter"
           @mouseleave="onControlsMouseLeave">
-          <!-- Track Info -->
           <div v-if="player.currentTrack.value" class="minimalist-view__info">
             <img
               v-if="player.currentTrack.value.thumbnailUrl"
-              :src="player.currentTrack.value.thumbnailUrl"
+              :src="resizeImageUrl(player.currentTrack.value.thumbnailUrl, IMAGE_SIZE.thumb)"
               class="minimalist-view__thumbnail"
+              data-morph-source="cover"
               alt="Thumbnail"
               width="180"
               height="180"
               fetchpriority="high" />
             <div class="minimalist-view__text">
-              <div class="minimalist-view__title" :title="player.currentTrack.value.title">
+              <div
+                class="minimalist-view__title"
+                data-morph-source="title"
+                :title="player.currentTrack.value.title">
                 {{ player.currentTrack.value.title }}
               </div>
               <AppTrackArtists
                 :track="player.currentTrack.value"
                 class="minimalist-view__artist"
+                data-morph-source="artist"
                 @click.capture="closeMinimalistView" />
             </div>
             <div class="minimalist-view__track-actions">
@@ -953,7 +986,6 @@ function scrollToInsights() {
           </div>
           <div v-else class="minimalist-view__info"></div>
 
-          <!-- Playback Controls -->
           <div class="minimalist-view__playback">
             <div class="minimalist-view__playback-buttons">
               <button
@@ -963,12 +995,13 @@ function scrollToInsights() {
                 }"
                 :data-tooltip="$t('player.shuffle')"
                 :aria-label="$t('player.shuffle')"
+                :disabled="player.isRemote.value"
                 @click.stop="player.toggleShuffle()">
                 <AppIcon name="ph:shuffle" />
               </button>
               <button
                 class="minimalist-view__playback-btn"
-                :disabled="!player.currentTrack.value"
+                :disabled="!player.currentTrack.value || player.isLocked.value"
                 :data-tooltip="$t('player.prev')"
                 :aria-label="$t('player.prev')"
                 @click.stop="player.playPrev()">
@@ -976,7 +1009,8 @@ function scrollToInsights() {
               </button>
               <button
                 class="minimalist-view__playback-btn minimalist-view__playback-btn--play"
-                :disabled="!player.currentTrack.value"
+                data-morph-source="play"
+                :disabled="!player.currentTrack.value || player.isPlayLocked.value"
                 :data-tooltip="player.isPlaying.value ? $t('player.pause') : $t('player.play')"
                 :aria-label="player.isPlaying.value ? $t('player.pause') : $t('player.play')"
                 @click.stop="player.togglePlay()">
@@ -985,7 +1019,7 @@ function scrollToInsights() {
               </button>
               <button
                 class="minimalist-view__playback-btn"
-                :disabled="!player.currentTrack.value"
+                :disabled="!player.currentTrack.value || player.isLocked.value"
                 :data-tooltip="$t('player.next')"
                 :aria-label="$t('player.next')"
                 @click.stop="player.playNext()">
@@ -998,6 +1032,7 @@ function scrollToInsights() {
                 }"
                 :data-tooltip="$t('player.repeat')"
                 :aria-label="$t('player.repeat')"
+                :disabled="player.isRemote.value"
                 @click.stop="player.toggleRepeat()">
                 <AppIcon
                   :name="player.repeatMode.value === 'one' ? 'ph:repeat-once' : 'ph:repeat'" />
@@ -1124,9 +1159,9 @@ function scrollToInsights() {
       </div>
 
       <FullscreenArtistInsights
-        v-if="player.currentTrack.value"
+        v-if="player.currentTrack.value && artistInsights.length > 0"
         :artists="artistInsights"
-        :loading="isArtistInsightsLoading"
+        @back="scrollToPlayer"
         @navigate="closeMinimalistView" />
     </div>
   </Transition>
@@ -1151,6 +1186,7 @@ function scrollToInsights() {
   inset: 0;
   z-index: 9999;
   background-color: var(--color-bg);
+  color: var(--color-text-primary);
   display: block;
   overflow-y: auto;
   overflow-x: hidden;
@@ -1407,7 +1443,7 @@ function scrollToInsights() {
 
     .minimalist-view__mobile-info {
       opacity: 0;
-      transform: translate(-50%, calc(-50% + 10px));
+      transform: translateY(10px);
       pointer-events: none;
     }
   }
@@ -1490,7 +1526,7 @@ function scrollToInsights() {
     color: white;
     width: 48px;
     height: 48px;
-    border-radius: 50%;
+    border-radius: var(--radius-play);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -1536,7 +1572,7 @@ function scrollToInsights() {
     color: white;
     width: 48px;
     height: 48px;
-    border-radius: 50%;
+    border-radius: var(--radius-play);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -1591,43 +1627,54 @@ function scrollToInsights() {
     @media (max-width: 768px) {
       display: flex;
       flex-direction: column;
-      gap: 1rem;
-      align-items: center;
-      text-align: center;
-      margin: 0 1rem;
-      width: auto;
-      border-radius: 2rem;
-      padding: 1.25rem;
+      gap: var(--space-5);
+      width: 100%;
+      margin: 0;
+      padding: 0 var(--space-2);
+      background: none;
+      border: none;
+      border-radius: 0;
+      backdrop-filter: none;
+      -webkit-backdrop-filter: none;
     }
+  }
+
+  &__bottom-bar--morphing [data-morph-source] {
+    visibility: hidden;
+  }
+
+  &__bottom-bar--docked {
+    visibility: hidden;
   }
 
   &__mobile-info {
     display: none;
 
     @media (max-width: 768px) {
-      display: flex;
-      flex-direction: column;
-      gap: 1rem;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      align-content: center;
       align-items: center;
-      text-align: center;
-      position: absolute;
-      top: calc(50% - 3.25rem);
-      left: 50%;
-      transform: translate(-50%, -50%);
+      gap: var(--space-6) var(--space-3);
+      flex: 1;
+      min-height: 0;
+      padding: var(--space-4) var(--space-2);
+      position: relative;
       z-index: 10;
-      width: auto;
-      max-width: calc(100% - 2rem);
       pointer-events: auto;
-
-      background: rgba(0, 0, 0, 0.35);
-      backdrop-filter: blur(16px);
-      -webkit-backdrop-filter: blur(16px);
-      border: 1px solid rgba(255, 255, 255, 0.08);
-      border-radius: 2rem;
-      padding: 1.5rem;
       transition:
         opacity 0.45s cubic-bezier(0.22, 1, 0.36, 1),
         transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+
+      .minimalist-view__thumbnail {
+        grid-column: 1 / -1;
+        justify-self: center;
+      }
+
+      .minimalist-view__track-actions {
+        gap: var(--space-3);
+        font-size: 1.5rem;
+      }
     }
   }
 
@@ -1665,6 +1712,8 @@ function scrollToInsights() {
     }
 
     @media (max-width: 768px) {
+      flex-direction: column-reverse;
+      gap: var(--space-5);
       max-width: none;
     }
   }
@@ -1676,7 +1725,27 @@ function scrollToInsights() {
     gap: 1.25rem;
 
     @media (max-width: 768px) {
-      gap: 1rem;
+      justify-content: space-between;
+      width: 100%;
+      max-width: 420px;
+
+      .minimalist-view__playback-btn {
+        width: 48px;
+        height: 48px;
+        font-size: 28px;
+      }
+
+      .minimalist-view__playback-btn--play {
+        width: 68px;
+        height: 68px;
+        font-size: 30px;
+      }
+
+      .minimalist-view__action-btn {
+        width: 44px;
+        height: 44px;
+        font-size: 24px;
+      }
     }
   }
 
@@ -1747,10 +1816,10 @@ function scrollToInsights() {
       font-size: 22px;
       width: 40px;
       height: 40px;
-      background: white;
-      color: black;
-      --spinner-color: black;
-      border-radius: 50%;
+      background: var(--color-primary);
+      color: var(--color-primary-foreground);
+      --spinner-color: var(--color-primary-foreground);
+      border-radius: var(--radius-play);
 
       :deep(.spinner) {
         color: currentColor;
@@ -1758,10 +1827,7 @@ function scrollToInsights() {
 
       &:hover:not(:disabled) {
         transform: scale(1.05);
-        background: var(--color-primary);
-        color: white;
-        --spinner-color: white;
-        box-shadow: 0 4px 15px var(--color-primary-glow);
+        color: var(--color-primary-foreground);
       }
     }
   }
@@ -1775,10 +1841,11 @@ function scrollToInsights() {
     flex-shrink: 0;
 
     @media (max-width: 768px) {
-      width: 180px;
-      height: 180px;
+      width: min(100%, 46dvh);
+      height: auto;
+      aspect-ratio: 1;
       border-radius: var(--radius-lg);
-      margin-bottom: 0;
+      box-shadow: none;
     }
   }
 
@@ -1789,19 +1856,7 @@ function scrollToInsights() {
     min-width: 0;
 
     @media (max-width: 768px) {
-      align-items: center;
-      text-align: center;
-      padding: 0 2rem;
-    }
-  }
-
-  &__artist-row {
-    display: flex;
-    align-items: center;
-    gap: 0.45rem;
-
-    @media (max-width: 768px) {
-      justify-content: center;
+      gap: var(--space-1);
     }
   }
 
@@ -1867,11 +1922,10 @@ function scrollToInsights() {
     }
 
     @media (max-width: 768px) {
-      justify-content: center;
+      justify-content: space-between;
       width: 100%;
+      max-width: 420px;
       flex: none;
-      flex-wrap: wrap;
-      gap: 0.375rem;
     }
   }
 
@@ -1965,7 +2019,8 @@ function scrollToInsights() {
     text-overflow: ellipsis;
 
     @media (max-width: 768px) {
-      font-size: 1.75rem;
+      font-size: 1.5rem;
+      text-shadow: none;
       white-space: normal;
       display: -webkit-box;
       -webkit-line-clamp: 2;

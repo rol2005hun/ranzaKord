@@ -5,6 +5,46 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.0] - 2026-12-31
+
+### Added
+
+- **New Design**: Every page, dialog and the splash screen was rebuilt around independent layout, theme, accent and decoration settings with live previews, including the new Glass layout with a cover-colored backdrop.
+- **Listen Together**: Shared rooms with a common queue, synchronized playback, host or everyone control, invite links and emoji reactions.
+- **Friends**: People who follow each other see the current song in the side panel and on profiles, and can join or invite each other to a room. Can be turned off in the account settings.
+- **New for You**: Albums and singles from the last 90 days by the most played artists, with a marker for unseen releases.
+- **Smart Radio**: Similar songs are ranked by listening history, never repeat, and artists skipped twice drop out. A radio can be started from the current song.
+- **Weekly Recap**: Listening time, favorite artist, song of the week and new discovery on the home page.
+- **Lyrics Images**: Up to six lines can be saved or shared as a story-sized picture.
+- **Wrapped Story**: Wrapped was rebuilt as an interactive full-screen story.
+- **Imports & Downloads**: Full Spotify playlist imports with verified matches, whole album downloads and downloading popular songs.
+- **Audio Output Picker**: Choose the playback device where the platform supports it.
+- **Seasonal Decorations**: Christmas, football and Walker ornaments that work with every theme and layout.
+- **Local Streaming**: The Windows app streams directly from YouTube when possible.
+
+### Changed
+
+- **Performance**: Overlays load on demand, the queue moved to IndexedDB, database reads and caches were reduced, the logo shrank, and listeners of the same song share audio chunks on the server.
+- **Player**: The bar turns into the artist section bar on scroll, one button opens the side panel, and the equalizer preset is a dropdown.
+- **Artist Details**: Redesigned artist panel in the player.
+- **In-App Changelog**: Rewritten for listeners.
+
+### Removed
+
+- **Old Themes**: The dark, ocean, rose and future themes are gone. Saved choices are moved to the new appearance settings.
+
+### Fixed
+
+- **Playback**: Crossfaded tracks are counted, repeat one works with crossfade, refused visitor IDs are replaced, and whole stream links are verified.
+- **Statistics**: Listening reports are validated, days follow Budapest time, and yearly stats stay correct after replays.
+- **Interface**: Loading skeletons follow the phone layout, the search bar no longer moves the window, and settings use a single scrollbar.
+- **Android**: Fixed the in-app update flow in release builds.
+
+### Security
+
+- Member endpoints require app access, audio streams require a signed ticket, the server refuses to start without a private session secret, and `netlify.app` origins are no longer trusted.
+- Updated vulnerable packages.
+
 ## [0.2.2-alpha.6] - 2026-12-28
 
 ### Added

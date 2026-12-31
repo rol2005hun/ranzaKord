@@ -1,9 +1,12 @@
 <script setup lang="ts">
 import { getAuthHeaders } from '@/utils/auth';
 
-import type { UserProfileResponse } from '@/features/profile/types/profile.types';
+import type { ConnectionType, UserProfileResponse } from '@/features/profile/types/profile.types';
 
+import LibraryPlaylistCard from '@/features/library/components/LibraryPlaylistCard.vue';
 import ConnectionsModal from '@/features/profile/components/ConnectionsModal.vue';
+import ProfileConnections from '@/features/profile/components/ProfileConnections.vue';
+import ProfileYear from '@/features/profile/components/ProfileYear.vue';
 
 definePageMeta({
   layout: 'music'
@@ -29,6 +32,31 @@ const profile = computed(() => data.value?.profile);
 const playlists = computed(() => data.value?.playlists || []);
 const isSelf = computed(() => authStore.currentUser?.sub === userId.value);
 
+const friendsStore = useFriendsStore();
+const { watchFriends } = useFriends();
+const friend = computed(() => friendsStore.getFriend(userId.value));
+
+watchFriends();
+
+const themeStore = useThemeStore();
+const heroImage = computed(() =>
+  themeStore.layoutId === 'cover' && themeStore.accentId === 'neutral'
+    ? profile.value?.picture || undefined
+    : undefined
+);
+const heroColor = useImageColor(heroImage);
+const heroStyle = computed(() =>
+  heroColor.value
+    ? {
+        '--hero-background': heroColor.value,
+        '--hero-foreground': '#ffffff',
+        '--hero-muted': '#ffffff',
+        '--hero-button': '#ffffff',
+        '--hero-button-foreground': heroColor.value
+      }
+    : undefined
+);
+
 const { setTitlebarMeta, getPrimedTitlebarMeta } = useTitlebarMeta();
 const primedUserMeta = computed(() => getPrimedTitlebarMeta(route.path));
 
@@ -48,6 +76,11 @@ useHead(() => ({
     (isSelf.value ? authStore.currentUser?.name : undefined) ||
     t('profile.badge')
 }));
+
+const connectionType = computed<ConnectionType>(() => (isSelf.value ? 'following' : 'followers'));
+const connectionCount = computed(() =>
+  isSelf.value ? profile.value?.followingCount || 0 : profile.value?.followersCount || 0
+);
 
 const isFollowLoading = ref(false);
 
@@ -75,10 +108,15 @@ const toggleFollow = async () => {
   }
 };
 
-const isConnectionsModalOpen = ref(false);
-const connectionsModalType = ref<'followers' | 'following'>('followers');
+function updateFollowingCount(isFollowed: boolean): void {
+  if (!isSelf.value || !data.value?.profile) return;
+  data.value.profile.followingCount += isFollowed ? 1 : -1;
+}
 
-const openConnections = (type: 'followers' | 'following') => {
+const isConnectionsModalOpen = ref(false);
+const connectionsModalType = ref<ConnectionType>('followers');
+
+const openConnections = (type: ConnectionType): void => {
   const count =
     type === 'followers' ? profile.value?.followersCount : profile.value?.followingCount;
 
@@ -90,7 +128,7 @@ const openConnections = (type: 'followers' | 'following') => {
 </script>
 
 <template>
-  <div class="user-page">
+  <div class="user-page" :style="heroStyle">
     <AppMusicPage
       :is-loading="status === 'pending'"
       :is-error="!!error || (status === 'success' && !profile)"
@@ -104,108 +142,101 @@ const openConnections = (type: 'followers' | 'following') => {
         <AppIcon name="ph:user-fill" />
       </template>
 
+      <template #skeleton-actions>
+        <AppSkeleton width="150px" height="46px" border-radius="var(--radius-control)" />
+        <AppSkeleton width="44px" height="44px" border-radius="var(--radius-lg)" />
+      </template>
+
       <template #skeleton-tracks>
         <div class="user-page__content">
-          <h2 class="user-page__section-title">{{ $t('profile.publicPlaylistsTitle') }}</h2>
           <div class="user-page__grid">
-            <div
-              v-for="i in 6"
-              :key="`sk-pl-${i}`"
-              class="user-page__playlist-card"
-              style="pointer-events: none">
-              <div class="user-page__playlist-cover">
-                <AppSkeleton width="100%" height="100%" />
-              </div>
-              <AppSkeleton width="80%" height="16px" style="margin-bottom: 8px" />
-              <AppSkeleton width="40%" height="12px" />
-            </div>
+            <AppSkeleton
+              v-for="item in 6"
+              :key="item"
+              width="100%"
+              height="170px"
+              border-radius="var(--radius-md)" />
           </div>
         </div>
       </template>
 
+      <template #cover-badge>
+        <AppRankBadge
+          :rank="profile?.rank"
+          is-overlay
+          class="user-page__rank"
+          :data-tooltip="profile?.rank ? $t(`core.rank.${profile.rank}`) : undefined" />
+      </template>
+
       <template #meta>
-        <span
+        <button
+          type="button"
           class="user-page__stat"
-          :class="{ 'user-page__stat--clickable': profile?.followersCount }"
+          :disabled="!profile?.followersCount"
           @click="openConnections('followers')">
-          {{ profile?.followersCount || 0 }} {{ $t('profile.followers') }}
-        </span>
-        <span class="user-page__stat-dot">•</span>
-        <span
+          <strong class="user-page__stat-value">{{ profile?.followersCount || 0 }}</strong>
+          {{ $t('profile.followersLabel', profile?.followersCount || 0) }}
+        </button>
+        <button
+          type="button"
           class="user-page__stat"
-          :class="{ 'user-page__stat--clickable': profile?.followingCount }"
+          :disabled="!profile?.followingCount"
           @click="openConnections('following')">
-          {{ profile?.followingCount || 0 }} {{ $t('profile.following') }}
+          <strong class="user-page__stat-value">{{ profile?.followingCount || 0 }}</strong>
+          {{ $t('profile.followingLabel') }}
+        </button>
+        <span class="user-page__stat">
+          <strong class="user-page__stat-value">{{ playlists.length }}</strong>
+          {{ $t('profile.playlistsLabel', playlists.length) }}
         </span>
-        <span class="user-page__stat-dot">•</span>
-        <span class="user-page__stat">{{ playlists.length }} {{ $t('profile.playlists') }}</span>
       </template>
 
       <template #actions>
         <button
           v-if="!isSelf && profile"
-          class="user-page__follow-btn"
-          :class="{
-            'user-page__follow-btn--following': profile.isFollowing,
-            'is-loading': isFollowLoading
-          }"
+          type="button"
+          class="user-page__main-btn"
+          :class="{ 'user-page__main-btn--following': profile.isFollowing }"
+          :aria-pressed="profile.isFollowing"
           :disabled="isFollowLoading"
           @click="toggleFollow">
-          <div class="user-page__follow-content">
-            <AppSpinner v-if="isFollowLoading" size="sm" />
-            <template v-else>
-              <AppIcon
-                v-if="profile.isFollowing"
-                name="ph:check-bold"
-                class="user-page__follow-icon" />
-              <span>
-                {{ profile.isFollowing ? $t('profile.following') : $t('profile.follow') }}
-              </span>
-            </template>
-          </div>
+          <AppSpinner v-if="isFollowLoading" size="sm" />
+          <AppIcon v-else :name="profile.isFollowing ? 'ph:check' : 'ph:user-plus'" />
+          {{ $t(profile.isFollowing ? 'profile.following' : 'profile.follow') }}
         </button>
-        <AppButton
-          variant="ghost"
-          size="sm"
-          class="user-page__refresh-btn"
+        <NuxtLink v-if="isSelf" to="/settings?tab=account" class="user-page__main-btn">
+          <AppIcon name="ph:gear" />
+          {{ $t('profile.settings') }}
+        </NuxtLink>
+        <button
+          type="button"
+          class="user-page__action-btn"
           :aria-label="$t('profile.refresh')"
-          @click="refresh">
-          <AppIcon name="ph:arrows-clockwise" class="text-xl" />
-        </AppButton>
+          :data-tooltip="$t('profile.refresh')"
+          @click="refresh()">
+          <AppIcon name="ph:arrows-clockwise" />
+        </button>
       </template>
 
       <template #tracks>
         <div class="user-page__content">
-          <h2 class="user-page__section-title">{{ $t('profile.publicPlaylistsTitle') }}</h2>
-
-          <div v-if="playlists.length === 0 && status === 'success'" class="user-page__empty">
-            <AppIcon name="ph:books" class="user-page__empty-icon" />
-            <p>{{ $t('profile.noPlaylists') }}</p>
-          </div>
-
+          <ProfileYear v-if="isSelf" />
+          <FriendActivityCard v-if="friend" :friend="friend" class="user-page__activity" />
+          <h2 class="user-page__section-title">{{ $t('profile.playlistsTitle') }}</h2>
+          <p v-if="playlists.length === 0" class="user-page__empty">
+            {{ $t(isSelf ? 'profile.noOwnPlaylists' : 'profile.noPlaylists') }}
+          </p>
           <div v-else class="user-page__grid">
-            <NuxtLink
+            <LibraryPlaylistCard
               v-for="playlist in playlists"
               :key="playlist.id"
-              :to="`/playlist/${playlist.id}`"
-              class="user-page__playlist-card">
-              <div class="user-page__playlist-cover">
-                <img v-if="playlist.imageUrl" :src="playlist.imageUrl" :alt="playlist.name" />
-                <div v-else class="user-page__playlist-fallback">
-                  <AppIcon name="ph:music-notes-fill" />
-                </div>
-                <div class="user-page__playlist-overlay">
-                  <div class="user-page__playlist-play">
-                    <AppIcon name="ph:play-fill" />
-                  </div>
-                </div>
-              </div>
-              <h3 class="user-page__playlist-name">{{ playlist.name }}</h3>
-              <p class="user-page__playlist-count">
-                {{ $t('profile.trackCount', { count: playlist.trackCount }) }}
-              </p>
-            </NuxtLink>
+              :playlist="playlist" />
           </div>
+          <ProfileConnections
+            :user-id="userId"
+            :type="connectionType"
+            :count="connectionCount"
+            @show-all="openConnections(connectionType)" />
         </div>
       </template>
     </AppMusicPage>
@@ -213,310 +244,167 @@ const openConnections = (type: 'followers' | 'following') => {
     <ConnectionsModal
       v-model="isConnectionsModalOpen"
       :user-id="userId"
-      :type="connectionsModalType" />
+      :type="connectionsModalType"
+      @follow-changed="updateFollowingCount" />
   </div>
 </template>
 
 <style scoped lang="scss">
+:global([data-layout='cover'] .user-page) {
+  --cover-size: 9.5rem;
+  --text-display: clamp(2.125rem, 3.4vw, 3.25rem);
+  --hero-padding: var(--space-6);
+}
+
 .user-page {
   height: 100%;
 
-  &__stat {
-    font-weight: var(--font-weight-medium);
+  .user-page__rank {
+    right: 3%;
+    bottom: 3%;
+    width: 1.4em;
+    height: 1.4em;
+    font-size: 2rem;
+    box-shadow: none;
+  }
 
-    &--clickable {
+  &__stat {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    margin-right: var(--space-4);
+
+    &:is(button):not(:disabled) {
       cursor: pointer;
-      transition: color var(--transition-fast);
 
       &:hover {
-        color: var(--color-primary);
         text-decoration: underline;
       }
     }
   }
 
-  &__stat-dot {
-    color: var(--color-text-muted);
-    font-size: 0.8em;
+  &__stat-value {
+    margin-right: var(--space-1);
+    color: var(--hero-foreground);
+    font-size: var(--text-lg);
+    font-weight: var(--font-weight-semibold);
   }
 
-  &__follow-btn {
-    font-weight: var(--font-weight-semibold);
-    font-size: var(--text-sm);
-    padding: 0 var(--space-5);
-    min-width: 120px;
-    height: 36px;
-    border-radius: var(--radius-full);
+  &__main-btn {
+    --spinner-color: currentColor;
+
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-3);
+    box-sizing: border-box;
+    height: 46px;
+    padding: 0 var(--space-6);
     border: 1px solid transparent;
-    background: var(--color-primary);
-    color: var(--color-primary-foreground);
-    transition: all 0.2s ease;
-    overflow: hidden;
+    border-radius: var(--radius-control);
+    background: var(--hero-button);
+    color: var(--hero-button-foreground);
+    font: inherit;
+    font-weight: var(--font-weight-semibold);
+    text-decoration: none;
     cursor: pointer;
 
-    &:hover {
-      transform: scale(1.04);
+    &:hover:not(:disabled) {
+      box-shadow: 0 0 0 3px color-mix(in srgb, var(--hero-foreground) 30%, transparent);
     }
 
     &--following {
-      background-color: transparent;
-      border-color: rgba(255, 255, 255, 0.4);
-      color: var(--color-text-primary);
-
-      &:hover {
-        border-color: var(--color-text-danger);
-        color: var(--color-text-danger);
-
-        .user-page__follow-content span {
-          display: none;
-        }
-        .user-page__follow-content::after {
-          content: 'Kikövetés';
-          display: block;
-        }
-        .user-page__follow-icon {
-          display: none;
-        }
-      }
+      border-color: currentColor;
+      background: transparent;
+      color: var(--hero-foreground);
     }
   }
 
-  &__follow-content {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 6px;
-  }
-
-  &__follow-icon {
-    font-size: 1.1em;
-    animation: popIn 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
-  }
-
-  @keyframes popIn {
-    0% {
-      transform: scale(0) rotate(-45deg);
-      opacity: 0;
-    }
-    100% {
-      transform: scale(1) rotate(0);
-      opacity: 1;
-    }
-  }
-
-  &__refresh-btn {
-    border-radius: 50%;
+  &__action-btn {
+    display: grid;
+    place-items: center;
     width: 44px;
     height: 44px;
-    padding: 0;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    color: var(--color-text-secondary);
+    border: 0;
+    border-radius: var(--radius-lg);
+    background: transparent;
+    color: var(--color-text-primary);
+    font-size: 1.5rem;
+    cursor: pointer;
 
     &:hover {
-      color: var(--color-text-primary);
-      background-color: var(--color-surface-hover);
+      background: var(--color-surface-hover);
     }
   }
 
   &__content {
-    padding: var(--space-6);
+    padding: 0 var(--page-gutter) var(--space-8);
+  }
+
+  &__activity {
+    max-width: 420px;
+    margin-bottom: var(--space-8);
   }
 
   &__section-title {
-    font-size: var(--text-2xl);
-    font-weight: var(--font-weight-bold);
-    color: var(--color-text-primary);
-    margin-bottom: var(--space-6);
+    margin-bottom: var(--space-4);
+    font-size: var(--text-section);
   }
 
   &__empty {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    padding: var(--space-12) 0;
     color: var(--color-text-secondary);
-    background: var(--color-surface);
-    border-radius: var(--radius-xl);
-    border: 1px dashed var(--color-border);
-    gap: var(--space-3);
-  }
-
-  &__empty-icon {
-    font-size: 4rem;
-    opacity: 0.5;
   }
 
   &__grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
-    gap: var(--space-6);
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    gap: var(--space-6) var(--card-gap);
   }
+}
 
-  &__playlist-card {
-    background: var(--color-surface);
-    padding: var(--space-4);
-    border-radius: var(--radius-xl);
-    transition: all var(--transition-normal);
-    text-decoration: none;
-    border: 1px solid transparent;
-
-    &:hover {
-      background: var(--color-surface-hover);
-      border-color: var(--color-border);
-      transform: translateY(-4px);
-      box-shadow: var(--shadow-lg);
-
-      .user-page__playlist-overlay {
-        opacity: 1;
-      }
-
-      .user-page__playlist-play {
-        transform: translateY(0);
-        opacity: 1;
-      }
-    }
-  }
-
-  &__playlist-cover {
-    width: 100%;
-    aspect-ratio: 1;
-    border-radius: var(--radius-lg);
-    overflow: hidden;
-    margin-bottom: var(--space-4);
-    position: relative;
-    background: var(--color-surface-raised);
-    box-shadow: var(--shadow-md);
-
-    img {
-      width: 100%;
-      height: 100%;
-      object-fit: cover;
-    }
-  }
-
-  &__playlist-fallback {
-    width: 100%;
-    height: 100%;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    color: var(--color-text-muted);
-    font-size: 4rem;
-  }
-
-  &__playlist-overlay {
-    position: absolute;
-    inset: 0;
-    background: rgba(0, 0, 0, 0.4);
-    opacity: 0;
-    transition: opacity var(--transition-fast);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-  }
-
-  &__playlist-play {
-    width: 48px;
-    height: 48px;
-    border-radius: 50%;
-    background: var(--color-primary);
-    color: var(--color-primary-foreground);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-size: 1.5rem;
-    transform: translateY(10px);
-    opacity: 0;
-    transition: all var(--transition-fast) cubic-bezier(0.175, 0.885, 0.32, 1.275);
-    box-shadow: 0 8px 16px rgba(0, 0, 0, 0.3);
-
-    svg {
-      margin-left: 2px;
-    }
-  }
-
-  &__playlist-name {
-    font-size: var(--text-base);
-    font-weight: var(--font-weight-bold);
-    color: var(--color-text-primary);
-    margin: 0 0 var(--space-1) 0;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-
-  &__playlist-count {
-    font-size: var(--text-sm);
-    color: var(--color-text-secondary);
-    margin: 0;
-  }
-
-  @media (max-width: 768px) {
+@container page (max-width: 480px) {
+  .user-page {
     :deep(.music-page__header-content) {
-      flex-wrap: nowrap;
-      align-items: center;
+      grid-template-areas:
+        'cover'
+        'info'
+        'actions';
+      grid-template-columns: minmax(0, 1fr);
+      justify-items: center;
+      text-align: center;
     }
 
-    :deep(.music-page__info) {
-      flex: 1 1 0;
-      max-width: none;
-      min-width: 0;
+    :deep(.music-page__cover) {
+      width: 148px;
+      height: 148px;
     }
 
+    :deep(.music-page__title) {
+      font-size: 2.25rem;
+    }
+
+    .user-page__rank {
+      font-size: 1.5rem;
+    }
+
+    :deep(.music-page__meta),
     :deep(.music-page__actions) {
-      flex: 0 0 auto;
-      width: auto;
-      margin-left: auto;
-      gap: var(--space-1);
+      justify-content: center;
     }
 
-    &__refresh-btn {
-      width: 36px;
-      height: 36px;
+    :deep(.music-page__info > .skeleton-line) {
+      margin-inline: auto;
     }
 
-    &__follow-btn {
-      min-width: 0;
-      padding: 0 var(--space-3);
-      height: 32px;
-      font-size: var(--text-xs);
-    }
-  }
-
-  @media (max-width: 600px) {
-    &__content {
-      padding: var(--space-4);
-    }
-
-    &__section-title {
-      font-size: var(--text-xl);
-      margin-bottom: var(--space-4);
+    &__stat {
+      margin: 0 var(--space-2);
     }
 
     &__grid {
       grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: var(--space-3);
-    }
-
-    &__playlist-card {
-      padding: var(--space-3);
-      border-radius: var(--radius-lg);
-    }
-
-    &__playlist-cover {
-      margin-bottom: var(--space-2);
-      border-radius: var(--radius-md);
-    }
-
-    &__playlist-name {
-      font-size: var(--text-sm);
-    }
-
-    &__playlist-count {
-      font-size: var(--text-xs);
+      gap: var(--space-5) var(--space-4);
     }
   }
 }

@@ -9,7 +9,6 @@
   "page": {
     "titleWithQuery": "Keresés: \"{query}\"",
     "title": "Keresés",
-    "emptyPrompt": "Írj be valamit a fenti keresőbe.",
     "topResult": "Legjobb találat",
     "songs": "Zenék",
     "artists": "Előadók",
@@ -17,16 +16,19 @@
     "noResultsQuery": "Nincs találat: \"{query}\"",
     "noResultsCategory": "Nincs találat: \"{query}\" ebben a kategóriában.",
     "all": "Összes",
-    "profiles": "Profilok"
+    "profiles": "Profilok",
+    "placeholder": "Dal, előadó, album",
+    "moodsTitle": "Hangulat szerint",
+    "clearRecent": "Törlés"
   },
   "album": {
-    "badge": "ALBUM",
+    "badge": "Album",
     "loadError": "Album betöltése sikertelen.",
     "trackCount": "• {count} zene",
     "titleColumn": "Cím"
   },
   "artist": {
-    "badge": "ELŐADÓ",
+    "badge": "Előadó",
     "loadError": "Előadó betöltése sikertelen.",
     "topSongs": "Legnépszerűbb zenék",
     "albums": "Albumok",
@@ -52,5 +54,39 @@
     "album": "Album",
     "profile": "Profil",
     "playlist": "Lejátszási lista"
+  },
+  "moods": {
+    "morning": {
+      "name": "Reggel",
+      "query": "reggeli zene"
+    },
+    "focus": {
+      "name": "Fókusz",
+      "query": "focus zene"
+    },
+    "workout": {
+      "name": "Edzés",
+      "query": "edzős zene"
+    },
+    "travel": {
+      "name": "Utazás",
+      "query": "road trip zene"
+    },
+    "evening": {
+      "name": "Este",
+      "query": "esti chill zene"
+    },
+    "rainy": {
+      "name": "Esős idő",
+      "query": "esős napi zene"
+    },
+    "party": {
+      "name": "Buli",
+      "query": "buli zene"
+    },
+    "acoustic": {
+      "name": "Akusztikus",
+      "query": "akusztikus dalok"
+    }
   }
 }

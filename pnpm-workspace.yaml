@@ -3,11 +3,20 @@ packages:
 
 overrides:
   vite-plugin-checker: 0.14.5
-  '@intlify/shared': 11.4.19
-  '@intlify/core-base': 11.4.19
-  '@intlify/core': 11.4.19
-  '@intlify/message-compiler': 11.4.19
-  '@intlify/devtools-types': 11.4.19
+  '@intlify/shared': 11.7.3
+  '@intlify/core-base': 11.7.3
+  '@intlify/core': 11.7.3
+  '@intlify/message-compiler': 11.7.3
+  '@intlify/devtools-types': 11.7.3
+  '@mapbox/node-pre-gyp>tar': ^8.2.3
+  '@vercel/nft>glob': ^15.0.20
+  'readdir-glob>minimatch': ^11.0.31
+  'js-yaml@4': ^4.3.3
+  'fast-uri@3': ^3.1.9
+  'immutable@5': ^5.1.8
+  'undici@6': ^6.29.1
+  'es-toolkit@1': ^1.53.1
+  'postcss-selector-parser@7': ^7.1.8
 
 peerDependencyRules:
   ignoreMissing:
@@ -25,7 +34,7 @@ minimumReleaseAgeExclude:
   - '@intlify/message-compiler@11.4.19'
   - '@intlify/shared@11.4.19'
   - prettier@3.10.1
-  - vue-i18n@11.4.19 || 11.4.25
+  - vue-i18n@11.4.19 || 11.4.25 || 11.7.2
   - '@intlify/core@11.4.19'
   - '@playwright/test@1.65.2'
   - playwright-core@1.65.2
@@ -34,6 +43,28 @@ minimumReleaseAgeExclude:
   - '@vue/language-core@3.4.0'
   - vue-tsc@3.4.0
   - '@pinia/colada-nuxt@1.2.2'
+  - '@iconify-json/flag@1.2.19'
+  - '@oxlint/binding-android-arm-eabi@1.100.0'
+  - '@oxlint/binding-android-arm64@1.100.0'
+  - '@oxlint/binding-darwin-arm64@1.100.0'
+  - '@oxlint/binding-darwin-x64@1.100.0'
+  - '@oxlint/binding-freebsd-x64@1.100.0'
+  - '@oxlint/binding-linux-arm-gnueabihf@1.100.0'
+  - '@oxlint/binding-linux-arm-musleabihf@1.100.0'
+  - '@oxlint/binding-linux-arm64-gnu@1.100.0'
+  - '@oxlint/binding-linux-arm64-musl@1.100.0'
+  - '@oxlint/binding-linux-ppc64-gnu@1.100.0'
+  - '@oxlint/binding-linux-riscv64-gnu@1.100.0'
+  - '@oxlint/binding-linux-riscv64-musl@1.100.0'
+  - '@oxlint/binding-linux-s390x-gnu@1.100.0'
+  - '@oxlint/binding-linux-x64-gnu@1.100.0'
+  - '@oxlint/binding-linux-x64-musl@1.100.0'
+  - '@oxlint/binding-openharmony-arm64@1.100.0'
+  - '@oxlint/binding-win32-arm64-msvc@1.100.0'
+  - '@oxlint/binding-win32-ia32-msvc@1.100.0'
+  - '@oxlint/binding-win32-x64-msvc@1.100.0'
+  - eslint-plugin-oxlint@1.100.0
+  - oxlint@1.100.0
 
 allowBuilds:
   '@parcel/watcher': true

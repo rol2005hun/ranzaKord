@@ -4,17 +4,21 @@
   "mainContent": "Fő tartalom",
   "error": {
     "generic": "Valami hiba történt.",
-    "notFound": "Az oldal nem található.",
-    "fatalTitle": "VÉGZETES HIBA (Hiba történt!)",
-    "fatalDescription": "A Nuxt/Vue összeomlott. Kérlek másold ki ezt a hibaüzenetet:",
-    "fatalHomeBtn": "Kezdőlap",
-    "notFoundDesc": "Úgy tűnik, ez az oldal elvándorolt, vagy sosem létezett. Ellenőrizd az URL-t!",
-    "notFoundHeader": "404 - Nem található",
-    "systemErrorHeader": "{statusCode} - Rendszerhiba"
+    "notFound": "Ez az oldal leugrott a lemezről",
+    "notFoundDesc": "Lehet, hogy elköltözött, vagy el van írva a cím. A zenéid megvannak.",
+    "fatalTitle": "Elakadt a szalag",
+    "fatalDescription": "Hiba történt, és ez most a mi oldalunkon van. Töltsd újra, és ha megint előjön, küldd el nekünk a részleteket.",
+    "home": "Vissza a kezdőlapra",
+    "homeShort": "Kezdőlap",
+    "search": "Keresés",
+    "reload": "Újratöltés",
+    "copy": "Részletek másolása",
+    "copied": "Másolva",
+    "details": "Hiba részletei"
   },
   "nav": {
     "signIn": "Bejelentkezés",
-    "home": "Főoldal",
+    "home": "Kezdőlap",
     "menu": "Menü",
     "search": "Keresés",
     "library": "Könyvtár",
@@ -24,23 +28,29 @@
     "language": "Nyelv",
     "downloadApp": "Alkalmazás letöltése",
     "signOut": "Kijelentkezés",
-    "new": "Új"
+    "new": "Új",
+    "collapseMenu": "Menü összecsukása",
+    "expandMenu": "Menü kinyitása",
+    "wrapped": "Wrapped"
   },
   "downloadModal": {
-    "title": "Alkalmazás letöltése & telepítése",
-    "subtitle": "Válaszd ki a számodra legmegfelelőbb telepítési módot",
-    "webBadge": "Azonnali & Frissülő",
-    "webTitle": "Webes alkalmazás",
-    "webDesc": "Közvetlenül a kezdőképernyőre vagy az asztalra telepíthető a böngészőből. Nem igényel külön letöltést, azonnal frissül és offline is működik.",
-    "webInstallBtn": "Telepítés most",
+    "title": "A ranzaKord appként",
+    "subtitle": "Két út van, a fiókod és a listáid mindkettőben ugyanazok.",
+    "offerTitle": "Kényelmesebb appként",
+    "offerIntro": "Most böngészőből hallgatod. Két másik út is van, a fiókod és a listáid mindenhol ugyanazok.",
+    "nativeTitle": "Letölthető app",
+    "nativeDesc": "Mini lejátszó, globális gyorsbillentyűk és Discord-kijelzés.",
+    "nativeDescMobile": "Teljes app a telefonodra, a böngészőtől függetlenül.",
+    "nativeDownloadBtn": "Letöltések megnyitása",
+    "nativeDownloadFor": "Letöltés: {platform}",
+    "webTitle": "Telepítés a böngészőből",
+    "webDesc": "Pár másodperc, saját ikonnal, és magától frissül.",
+    "webInstallBtn": "Telepítés",
     "webInstalledBtn": "Már telepítve",
-    "webHowToInstall": "Hogyan telepíthető kézzel?",
-    "webIosHint": "iOS Safari: Érintsd meg a Megosztás gombot, majd válaszd a „Főképernyőhöz adás” lehetőséget.",
-    "webDesktopHint": "Böngészőben (Chrome / Edge): Kattints a címsor jobb szélén lévő telepítés ikonra.",
-    "nativeBadge": "Windows & Android",
-    "nativeTitle": "Natív alkalmazás",
-    "nativeDesc": "Teljes értékű önálló telepítő Discord Rich Presence integrációval, globális gyorsbillentyűkkel és dedikált ablakkezeléssel.",
-    "nativeDownloadBtn": "Letöltések megnyitása"
+    "webIosHint": "Safariban koppints a Megosztás gombra, majd válaszd a „Főképernyőhöz adás” lehetőséget.",
+    "webAndroidHint": "Nyisd meg a böngésző menüjét, és válaszd az „Alkalmazás telepítése” vagy a „Hozzáadás a kezdőképernyőhöz” lehetőséget.",
+    "webDesktopHint": "Chrome-ban és Edge-ben kattints a címsor jobb szélén a telepítés ikonra.",
+    "stay": "Maradok a böngészőben"
   },
   "miniPlayer": "Mini lejátszó",
   "exitMiniPlayer": "Kilépés a mini lejátszóból",
@@ -66,26 +76,27 @@
   "musicDetail": {
     "titleColumn": "Cím",
     "empty": "Nincsenek zenék",
-    "error": "Valami hiba történt."
+    "error": "Valami hiba történt.",
+    "durationColumn": "Hossz"
   },
   "settings": {
     "crossfade": {
-      "title": "Átmenet (Crossfade)",
-      "description": "Finom átmenet a zeneszámok között",
-      "duration": "Időtartam",
-      "type": "Átmenet Típusa",
+      "title": "Átmenet a dalok között",
+      "description": "A végük és az elejük egymásba úszik.",
+      "duration": "Átmenet hossza",
+      "type": "Átmenet típusa",
       "types": {
-        "linear": "Lineáris",
-        "dj": "DJ (Exponenciális)"
+        "linear": "Egyenletes",
+        "dj": "DJ"
       }
     },
     "audioReactiveLyrics": {
-      "title": "Zene-Reaktív Dalszöveg",
-      "description": "Az aktív dalszöveg sor ugrál és pulzál a zene ritmusára."
+      "title": "Ritmusra mozgó sorok",
+      "description": "Az éppen szóló sor a zenével együtt mozdul."
     },
     "globalShortcuts": {
-      "title": "Globális Gyorsbillentyűk",
-      "description": "Zenevezérlés (Ctrl+Alt+Space/Balra/Jobbra) akkor is, ha épp egy játékkal játszol vagy más programot használsz."
+      "title": "Akkor is, ha más ablak van elöl",
+      "description": "Játék vagy munka közben is vezérelheted a zenét."
     }
   },
   "demoModeToast": "Demo módban a módosítások nem kerülnek mentésre.",
@@ -93,5 +104,9 @@
   "offline": {
     "banner": "Offline mód: Nincs internet- vagy szerverkapcsolat. Csak a letöltött zenék érhetők el.",
     "disabled": "Offline módban nem elérhető"
+  },
+  "rank": {
+    "creator": "ranzaKreator",
+    "developer": "Fejlesztő"
   }
 }

@@ -31,6 +31,7 @@ const mockRoute = {
   meta: {}
 };
 const mockRouter = {
+  currentRoute: { value: { path: '/login' } },
   replace: vi.fn(),
   afterEach: vi.fn(),
   beforeResolve: vi.fn(),
@@ -87,7 +88,18 @@ describe('search.vue', () => {
 
   it('renders empty state initially', () => {
     const wrapper = mountSearch();
-    expect(wrapper.text()).toContain('search.page.emptyPrompt');
+    expect(wrapper.text()).toContain('search.page.moodsTitle');
+  });
+
+  it('offers recent searches and runs the chosen one', async () => {
+    localStorage.clear();
+    useSearchStore().rememberSearch('daft punk');
+    const wrapper = mountSearch();
+
+    await wrapper.find('.search-page__chip').trigger('click');
+
+    expect(wrapper.find('.search-page__chip').text()).toBe('daft punk');
+    expect(mockSearch).toHaveBeenCalledWith('daft punk', 'all', true);
   });
 
   it('calls search on mount if query exists', () => {

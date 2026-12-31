@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { IMAGE_SIZE, resizeImageUrl } from '@/utils/image';
 import { retryImageOnError } from '@/utils/imageRetry';
 
 interface Props {
@@ -44,7 +45,6 @@ function onContentScroll(event: Event): void {
   emit('scroll', event);
 }
 
-const img = useImage();
 const hasImageError = ref(false);
 
 watch(
@@ -66,11 +66,6 @@ function handleImageError(payload?: string | Event): void {
   });
 }
 
-const optimizedBgUrl = computed(() => {
-  if (!props.imageUrl || hasImageError.value) return '';
-  return img(props.imageUrl, { format: 'webp', width: 800, quality: 50 });
-});
-
 const isMounted = ref(false);
 onMounted(() => {
   isMounted.value = true;
@@ -81,22 +76,32 @@ onMounted(() => {
   <div class="music-page">
     <h1 v-if="isLoading" class="music-page__sr-title">{{ props.title || 'Music' }}</h1>
     <div v-if="isLoading" class="music-page__skeleton" aria-hidden="true">
-      <div class="music-page__skeleton-header">
-        <div
-          class="music-page__skeleton-cover skeleton-box"
-          :class="{ 'music-page__skeleton-cover--rounded': roundedImage }"></div>
-        <div class="music-page__skeleton-info">
-          <div class="skeleton-line skeleton-line--badge"></div>
-          <div class="skeleton-line skeleton-line--title"></div>
-          <div class="skeleton-line skeleton-line--meta"></div>
-        </div>
-        <div v-if="$slots['skeleton-center-header']" class="music-page__skeleton-center-header">
-          <slot name="skeleton-center-header" />
-        </div>
-        <div v-if="showPlayButton" class="music-page__skeleton-actions">
-          <div class="skeleton-btn skeleton-btn--play"></div>
-          <div class="skeleton-btn" style="width: 48px; height: 48px; opacity: 0.5"></div>
-          <div class="skeleton-btn" style="width: 48px; height: 48px; opacity: 0.5"></div>
+      <div class="music-page__header">
+        <div class="music-page__header-content">
+          <div class="music-page__portrait">
+            <div
+              class="music-page__cover app-skeleton"
+              :class="{ 'music-page__cover--rounded': roundedImage }"></div>
+          </div>
+          <div class="music-page__info">
+            <div class="skeleton-line skeleton-line--badge app-skeleton"></div>
+            <div class="music-page__title skeleton-line skeleton-line--title app-skeleton"></div>
+            <div class="music-page__meta">
+              <div class="skeleton-line skeleton-line--meta app-skeleton"></div>
+            </div>
+          </div>
+          <div v-if="$slots['skeleton-center-header']" class="music-page__center-header">
+            <slot name="skeleton-center-header" />
+          </div>
+          <div class="music-page__actions">
+            <slot name="skeleton-actions">
+              <template v-if="showPlayButton">
+                <div class="skeleton-btn skeleton-btn--play app-skeleton"></div>
+                <div class="skeleton-btn skeleton-btn--secondary app-skeleton"></div>
+                <div class="skeleton-btn skeleton-btn--secondary app-skeleton"></div>
+              </template>
+            </slot>
+          </div>
         </div>
       </div>
       <div class="music-page__skeleton-tracks">
@@ -160,34 +165,36 @@ onMounted(() => {
 
       <div class="music-page__scroll-area" tabindex="0" @scroll="onContentScroll">
         <div ref="headerRef" class="music-page__header">
-          <div class="music-page__header-backgrounds">
-            <div
-              class="music-page__header-bg"
-              :style="optimizedBgUrl ? `background-image: url('${optimizedBgUrl}')` : ''"></div>
-            <div class="music-page__header-overlay"></div>
-          </div>
           <div class="music-page__header-content">
-            <div class="music-page__cover" :class="{ 'music-page__cover--rounded': roundedImage }">
-              <NuxtImg
-                v-if="imageUrl && !hasImageError"
-                :src="imageUrl"
-                :alt="props.title || 'Cover'"
-                width="120"
-                height="120"
-                format="webp"
-                loading="eager"
-                fetchpriority="high"
-                referrerpolicy="no-referrer"
-                data-managed-retry="true"
-                preload
-                @error="handleImageError" />
-              <slot v-else name="fallback-icon">
-                <AppIcon name="ph:music-notes" />
-              </slot>
+            <div class="music-page__portrait">
+              <div
+                class="music-page__cover"
+                :class="{ 'music-page__cover--rounded': roundedImage }">
+                <NuxtImg
+                  v-if="imageUrl && !hasImageError"
+                  v-skeleton
+                  :src="resizeImageUrl(imageUrl, IMAGE_SIZE.card)"
+                  :alt="props.title || 'Cover'"
+                  width="240"
+                  height="240"
+                  format="webp"
+                  loading="eager"
+                  fetchpriority="high"
+                  referrerpolicy="no-referrer"
+                  data-managed-retry="true"
+                  preload
+                  @error="handleImageError" />
+                <slot v-else name="fallback-icon">
+                  <AppIcon name="ph:music-notes" />
+                </slot>
+              </div>
+              <slot name="cover-badge" />
             </div>
             <div class="music-page__info">
               <div v-if="badge" class="music-page__badge">{{ badge }}</div>
-              <h1 class="music-page__title" data-allow-mismatch>{{ props.title }}</h1>
+              <h1 class="music-page__title" data-allow-mismatch>
+                {{ props.title }}
+              </h1>
               <div v-if="$slots.meta" class="music-page__meta">
                 <slot name="meta" />
               </div>
@@ -207,9 +214,10 @@ onMounted(() => {
                 :disabled="disablePlayButton"
                 :aria-label="$t('player.play')"
                 @click="emit('play-all')">
-                <AppSpinner v-if="isListLoading" size="md" />
+                <AppSpinner v-if="isListLoading" size="sm" />
                 <AppIcon v-else-if="isMounted && isListPlaying" name="ph:pause-fill" />
                 <AppIcon v-else name="ph:play-fill" />
+                {{ $t(isMounted && isListPlaying ? 'player.pause' : 'player.play') }}
               </button>
               <slot name="actions" />
             </div>
@@ -253,80 +261,18 @@ onMounted(() => {
   &__skeleton {
     display: flex;
     flex-direction: column;
-  }
+    padding-top: var(--space-3);
 
-  &__skeleton-header {
-    display: flex;
-    align-items: center;
-    gap: var(--space-5);
-    padding: var(--space-4) var(--space-6);
-    min-height: 160px;
-
-    @container (max-width: 768px) {
-      flex-direction: column;
-      text-align: center;
-      gap: var(--space-4);
-      padding-top: var(--space-4);
-    }
-  }
-
-  &__skeleton-cover {
-    width: 120px;
-    height: 120px;
-    border-radius: var(--radius-xl);
-    flex-shrink: 0;
-
-    &--rounded {
-      border-radius: 50%;
+    .music-page__header-content {
+      background: none;
     }
 
-    @container (max-width: 768px) {
-      width: 160px;
-      height: 160px;
-      margin: 0 auto;
-    }
-  }
-
-  &__skeleton-info {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-3);
-    flex: 1;
-
-    @container (max-width: 768px) {
-      align-items: center;
-      flex: none;
+    .music-page__info {
       width: 100%;
     }
-  }
 
-  &__skeleton-center-header {
-    flex: 1;
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    min-width: 0;
-
-    @container (max-width: 768px) {
-      flex: 1 1 0;
-      min-width: 0;
-      justify-content: flex-start;
-    }
-  }
-
-  &__skeleton-actions {
-    display: flex;
-    align-items: center;
-    gap: var(--space-4);
-    padding: var(--space-2) 0;
-
-    @container (max-width: 768px) {
-      flex: 0 0 auto;
-      width: auto;
-      gap: var(--space-2);
-      margin-left: auto;
-      justify-content: flex-end;
-      flex-wrap: nowrap;
+    .music-page__meta {
+      min-height: 1.5rem;
     }
   }
 
@@ -359,56 +305,55 @@ onMounted(() => {
 
   &__header {
     position: relative;
-    min-height: 160px;
-    display: flex;
-    align-items: center;
-    padding: var(--space-4) var(--space-6);
+    padding: var(--page-padding);
+    padding-bottom: var(--space-6);
     flex-shrink: 0;
 
     @container (max-width: 768px) {
-      min-height: 0;
-      padding: var(--space-3) var(--space-4);
-    }
-
-    &-backgrounds {
-      position: absolute;
-      inset: 0;
-      overflow: hidden;
-      z-index: 1;
-    }
-
-    &-bg {
-      position: absolute;
-      inset: -20px;
-      background-size: cover;
-      background-position: center;
-      filter: blur(40px);
-    }
-
-    &-overlay {
-      position: absolute;
-      inset: 0;
-      background: linear-gradient(
-        to bottom,
-        color-mix(in srgb, var(--color-bg) 50%, transparent) 0%,
-        var(--color-bg) 100%
-      );
+      padding: var(--page-padding);
+      padding-bottom: var(--space-4);
     }
 
     &-content {
-      position: relative;
-      z-index: 3;
-      display: flex;
-      align-items: center;
-      gap: var(--space-5);
-      width: 100%;
+      display: grid;
+      grid-template-areas:
+        'cover info info'
+        'cover actions search';
+      grid-template-columns: auto auto minmax(0, 1fr);
+      grid-template-rows: 1fr auto;
+      column-gap: var(--space-8);
+      row-gap: var(--space-5);
+      align-items: end;
+      padding: var(--hero-padding);
+      border-radius: var(--radius-xl);
+      background: var(--hero-background);
+      color: var(--hero-foreground);
+
+      @container (max-width: 1000px) {
+        grid-template-areas:
+          'cover info'
+          'cover actions'
+          'search search';
+        grid-template-columns: auto minmax(0, 1fr);
+        grid-template-rows: 1fr auto auto;
+        row-gap: var(--space-4);
+      }
 
       @container (max-width: 768px) {
-        flex-wrap: wrap;
+        grid-template-areas:
+          'cover info'
+          'actions actions'
+          'search search';
+        grid-template-columns: auto minmax(0, 1fr);
+        grid-template-rows: auto;
+        column-gap: var(--space-5);
+        row-gap: var(--space-4);
         align-items: center;
-        text-align: left;
-        gap: var(--space-2) var(--space-3);
-        padding-top: 0;
+        padding: min(var(--hero-padding), var(--space-5));
+      }
+
+      @container (max-width: 480px) {
+        column-gap: var(--space-4);
       }
     }
   }
@@ -423,6 +368,13 @@ onMounted(() => {
     position: relative;
     padding-bottom: var(--space-3);
     --tracklist-sticky-top: 64px;
+
+    &::before {
+      content: '';
+      display: block;
+      flex-shrink: 0;
+      height: var(--space-3);
+    }
 
     @container (max-width: 768px) {
       padding: 0 0 var(--space-3);
@@ -503,29 +455,38 @@ onMounted(() => {
     }
   }
 
+  &__portrait {
+    grid-area: cover;
+    align-self: center;
+    position: relative;
+  }
+
   &__cover {
-    width: 120px;
-    height: 120px;
-    border-radius: var(--radius-xl);
+    width: var(--cover-size);
+    height: var(--cover-size);
+    border-radius: var(--radius-lg);
+    flex-shrink: 0;
     overflow: hidden;
     background-color: var(--color-surface-raised);
     display: flex;
     align-items: center;
     justify-content: center;
-    font-size: 3rem;
+    font-size: 4.5rem;
     color: var(--color-text-secondary);
-    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.6);
-    flex-shrink: 0;
 
     &--rounded {
       border-radius: 50%;
     }
 
     @container (max-width: 768px) {
-      width: 72px;
-      height: 72px;
-      border-radius: var(--radius-md);
-      font-size: 1.75rem;
+      width: 148px;
+      height: 148px;
+      font-size: 2.5rem;
+    }
+
+    @container (max-width: 480px) {
+      width: 116px;
+      height: 116px;
     }
 
     img {
@@ -533,36 +494,39 @@ onMounted(() => {
       height: 100%;
       object-fit: cover;
     }
+
+    :deep(.app-icon) {
+      font-size: 1em !important;
+    }
   }
 
   &__info {
+    --color-text-primary: var(--hero-foreground);
+    --color-text-secondary: var(--hero-muted);
+
+    grid-area: info;
     display: flex;
     flex-direction: column;
-    gap: var(--space-2);
-    flex: 1;
+    gap: var(--space-3);
     min-width: 0;
 
     @container (max-width: 768px) {
-      align-items: flex-start;
-      text-align: left;
-      flex: 1 1 calc(100% - 88px);
-      max-width: calc(100% - 84px);
-      gap: 2px;
+      gap: var(--space-1);
     }
   }
 
   &__badge {
-    font-size: var(--text-xs);
-    font-weight: var(--font-weight-bold);
-    color: var(--color-text-primary);
-    text-transform: uppercase;
-    letter-spacing: 0.1em;
+    font-size: var(--text-sm);
+    font-weight: var(--font-weight-medium);
+    color: var(--hero-muted);
   }
 
   &__title {
-    font-size: clamp(1.4rem, 3vw, 2.2rem);
-    font-weight: var(--font-weight-black);
-    color: var(--color-text-primary);
+    font-size: min(var(--text-display), 7cqi);
+    font-family: var(--font-heading);
+    font-weight: var(--font-weight-heading);
+    letter-spacing: var(--heading-spacing);
+    color: inherit;
     line-height: 1.1;
     margin: 0;
     display: -webkit-box;
@@ -570,7 +534,16 @@ onMounted(() => {
     -webkit-line-clamp: 2;
     -webkit-box-orient: vertical;
     overflow: hidden;
-    word-break: break-word;
+    overflow-wrap: anywhere;
+    padding-bottom: 0.06em;
+
+    @container (max-width: 768px) {
+      font-size: 2.25rem;
+    }
+
+    @container (max-width: 480px) {
+      font-size: 1.75rem;
+    }
   }
 
   &__meta {
@@ -578,21 +551,13 @@ onMounted(() => {
     align-items: center;
     gap: var(--space-2);
     font-size: var(--text-sm);
-    color: var(--color-text-primary);
-    font-weight: var(--font-weight-medium);
-    opacity: 0.9;
+    color: var(--hero-muted);
     flex-wrap: wrap;
-
-    @container (max-width: 768px) {
-      justify-content: flex-start;
-      font-size: var(--text-xs);
-    }
   }
 
   &__description {
     font-size: var(--text-sm);
-    color: var(--color-text-secondary);
-    margin-top: var(--space-2);
+    color: var(--hero-muted);
     display: -webkit-box;
     -webkit-line-clamp: 3;
     line-clamp: 3;
@@ -603,79 +568,72 @@ onMounted(() => {
   }
 
   &__center-header {
-    flex: 1;
+    grid-area: search;
     display: flex;
-    justify-content: center;
+    justify-content: flex-end;
     align-items: center;
+    align-self: center;
     min-width: 0;
 
-    @container (max-width: 768px) {
-      flex: 1 1 0;
-      min-width: 0;
+    @container (max-width: 1000px) {
       justify-content: flex-start;
     }
   }
 
   &__actions {
+    grid-area: actions;
     display: flex;
     align-items: center;
-    gap: var(--space-4);
-    flex-shrink: 0;
+    gap: var(--space-2);
+    flex-wrap: wrap;
 
-    @container (max-width: 768px) {
-      flex: 0 0 auto;
-      width: auto;
-      gap: var(--space-2);
-      margin-left: auto;
-      justify-content: flex-end;
-      flex-wrap: nowrap;
+    :deep([class*='__action-btn']),
+    :deep([class*='download-btn']) {
+      --color-text-primary: var(--hero-foreground);
+      --color-text-secondary: var(--hero-foreground);
+      --color-surface-hover: color-mix(in srgb, var(--hero-foreground) 14%, transparent);
     }
   }
 
   &__play-btn {
-    width: 64px;
-    height: 64px;
-    border-radius: 50%;
-    background-color: var(--color-primary);
-    color: var(--color-primary-foreground);
-    --spinner-color: var(--color-primary-foreground);
+    gap: var(--space-3);
+    height: 46px;
+    padding: 0 var(--space-6);
+    border-radius: var(--radius-control);
+    background-color: var(--hero-button);
+    color: var(--hero-button-foreground);
+    --spinner-color: currentColor;
     border: none;
     display: flex;
     align-items: center;
     justify-content: center;
-    font-size: 2rem;
+    font: inherit;
+    font-weight: var(--font-weight-semibold);
     cursor: pointer;
-    box-shadow: 0 8px 16px rgba(0, 0, 0, 0.3);
     transition: all var(--transition-fast);
     flex-shrink: 0;
 
     :deep(.spinner) {
-      color: var(--color-primary-foreground);
+      color: currentColor;
     }
 
     &--small {
       width: 44px;
       height: 44px;
-      font-size: 1.5rem;
-      box-shadow: none;
+      padding: 0;
+      border-radius: var(--radius-play);
+      font-size: 1.375rem;
+      background-color: var(--color-primary);
+      color: var(--color-primary-foreground);
     }
 
     &:hover:not(:disabled) {
-      transform: scale(1.05);
-      background-color: var(--color-primary-hover);
-      color: var(--color-primary-foreground);
-      --spinner-color: var(--color-primary-foreground);
+      opacity: 0.88;
     }
 
     &:disabled {
       opacity: 0.4;
       cursor: not-allowed;
-    }
-
-    @container (max-width: 768px) {
-      width: 44px;
-      height: 44px;
-      font-size: 1.4rem;
     }
   }
 
@@ -733,65 +691,72 @@ onMounted(() => {
   }
 
   .skeleton-box {
-    background: var(--color-surface-raised);
-    animation: pulse 1.5s infinite ease-in-out;
+    background: linear-gradient(
+      90deg,
+      var(--skeleton-base) 25%,
+      var(--skeleton-highlight) 50%,
+      var(--skeleton-base) 75%
+    );
+    background-size: 200% 100%;
+    animation: app-skeleton-loading var(--skeleton-duration) infinite linear;
   }
 
   .skeleton-line {
-    background: var(--color-surface-raised);
+    background: linear-gradient(
+      90deg,
+      var(--skeleton-base) 25%,
+      var(--skeleton-highlight) 50%,
+      var(--skeleton-base) 75%
+    );
+    background-size: 200% 100%;
     height: 12px;
     border-radius: var(--radius-sm);
-    animation: pulse 1.5s infinite ease-in-out;
+    animation: app-skeleton-loading var(--skeleton-duration) infinite linear;
     margin-bottom: var(--space-2);
 
     &--badge {
       width: 60px;
-      height: 14px;
-      margin-bottom: var(--space-3);
+      height: 12px;
+      margin-block: 5px;
     }
 
     &--title {
-      width: min(400px, 70vw);
-      height: 48px;
-      margin-bottom: var(--space-3);
+      width: min(360px, 82%);
+      height: 1.1em;
+      margin-bottom: 0;
     }
 
     &--meta {
-      width: 250px;
-      height: 14px;
+      width: min(240px, 58%);
+      height: 12px;
+      margin-bottom: 0;
     }
 
     &--track-title {
-      width: 140px;
+      width: min(140px, 100%);
       margin-bottom: 4px;
     }
 
     &--artist {
-      width: 90px;
+      width: min(90px, 70%);
       height: 10px;
     }
   }
 
   .skeleton-btn {
-    background: var(--color-surface-raised);
-    animation: pulse 1.5s infinite ease-in-out;
-    border-radius: 50%;
+    flex-shrink: 0;
 
     &--play {
-      width: 64px;
-      height: 64px;
+      width: 132px;
+      height: 46px;
+      border-radius: var(--radius-control);
     }
-  }
 
-  @keyframes pulse {
-    0% {
-      opacity: 0.5;
-    }
-    50% {
-      opacity: 0.8;
-    }
-    100% {
-      opacity: 0.5;
+    &--secondary {
+      width: 44px;
+      height: 44px;
+      border-radius: var(--radius-lg);
+      opacity: 0.65;
     }
   }
 }

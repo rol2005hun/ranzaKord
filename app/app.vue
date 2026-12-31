@@ -1,82 +1,22 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue';
 
-import { getContrastColor } from '@/utils/color';
-import { isTauriApp } from '@/utils/tauri';
+import { finishSplash, isTauriDesktopApp } from '@/utils/tauri';
 
-const { themeId, currentCustomPalette } = useTheme();
-const themeStore = useThemeStore();
+const { htmlAttributes, cssVariables, activeDecor, initialize } = useTheme();
 
-const customColorStyle = computed(() => {
-  if (!currentCustomPalette.value) return '';
-  const cc = currentCustomPalette.value.primary;
-  const sec = currentCustomPalette.value.secondary;
-  const h = cc.h;
-
-  let style = `html[data-theme] { 
-    --color-primary-h: ${cc.h}; 
-    --color-primary-s: ${cc.s}%; 
-    --color-primary-l: ${cc.l}%; 
-    --color-primary-foreground: ${getContrastColor(cc.hex)};
-  }`;
-
-  if (themeStore.isAdaptiveThemeEnabled) {
-    style += `
-      html[data-theme] {
-        --color-bg: hsl(${h} 20% 4%);
-        --color-surface: hsl(${h} 20% 8%);
-        --color-surface-hover: hsl(${h} 20% 12%);
-        --color-surface-raised: hsl(${h} 20% 16%);
-        --color-surface-glass: hsl(${h} 20% 8% / 0.78);
-        --color-border: hsl(${h} 20% 16%);
-        --color-border-hover: hsl(${h} 20% 24%);
-        --color-text-primary: hsl(${h} 10% 95%);
-        --color-text-secondary: hsl(${h} 15% 75%);
-        --color-text-tertiary: hsl(${h} 15% 55%);
-        --gradient-hero: linear-gradient(135deg, hsl(${sec.h} 30% 12%) 0%, hsl(${h} 20% 4%) 100%);
-      }
-    `;
-  }
-
-  return style;
-});
-
-const htmlInlineStyle = computed(() => {
-  if (!currentCustomPalette.value) return undefined;
-  const cc = currentCustomPalette.value.primary;
-  const sec = currentCustomPalette.value.secondary;
-  const h = cc.h;
-
-  const styles = [
-    `--color-primary-h: ${cc.h}`,
-    `--color-primary-s: ${cc.s}%`,
-    `--color-primary-l: ${cc.l}%`,
-    `--color-primary-foreground: ${getContrastColor(cc.hex)}`
-  ];
-
-  if (themeStore.isAdaptiveThemeEnabled) {
-    styles.push(
-      `--color-bg: hsl(${h} 20% 4%)`,
-      `--color-surface: hsl(${h} 20% 8%)`,
-      `--color-surface-hover: hsl(${h} 20% 12%)`,
-      `--color-surface-raised: hsl(${h} 20% 16%)`,
-      `--color-surface-glass: hsl(${h} 20% 8% / 0.78)`,
-      `--color-border: hsl(${h} 20% 16%)`,
-      `--color-border-hover: hsl(${h} 20% 24%)`,
-      `--color-text-primary: hsl(${h} 10% 95%)`,
-      `--color-text-secondary: hsl(${h} 15% 75%)`,
-      `--color-text-tertiary: hsl(${h} 15% 55%)`,
-      `--gradient-hero: linear-gradient(135deg, hsl(${sec.h} 30% 12%) 0%, hsl(${h} 20% 4%) 100%)`
-    );
-  }
-
-  return styles.join('; ');
-});
+const htmlInlineStyle = computed(() =>
+  Object.entries(cssVariables.value)
+    .map(([name, value]) => `${name}: ${value}`)
+    .join('; ')
+);
 
 const { locale } = useI18n({ useScope: 'global' });
 const { showUpdateModal } = useAppUpdate();
+const { isOpen: isAppOfferOpen } = useAppOffer();
 const layoutStore = useLayoutStore();
 const playerStore = usePlayerStore();
+const authStore = useAuthStore();
 
 useGlobalShortcuts();
 useAdaptiveTheme();
@@ -84,10 +24,22 @@ useAdaptiveTheme();
 const { initNetworkListener } = useNetworkStatus();
 
 onMounted(() => {
+  initialize();
   initNetworkListener();
 });
 
+onNuxtReady(() => {
+  import('@/features/player/components/MinimalistView.vue').catch(() => {});
+});
+
 const isTauriDesktop = ref(false);
+
+watch(
+  () => authStore.isAuthenticated,
+  (isSignedIn) => {
+    if (!isSignedIn) layoutStore.isMinimalistView = false;
+  }
+);
 
 watch(
   () => playerStore.isAudioReactiveLyrics,
@@ -101,41 +53,28 @@ watch(
 
 useHead(() => ({
   htmlAttrs: {
-    'data-theme': themeId.value,
+    ...htmlAttributes.value,
+    'data-player': layoutStore.isPlayerFloating ? 'floating' : undefined,
     style: htmlInlineStyle.value,
     lang: locale.value,
     class: isTauriDesktop.value ? 'is-tauri' : undefined
   },
   bodyAttrs: {
     class: playerStore.isAudioReactiveLyrics ? 'audio-reactive-lyrics' : ''
-  },
-  style: [
-    {
-      textContent: customColorStyle.value,
-      innerHTML: customColorStyle.value,
-      id: 'theme-custom-color'
-    }
-  ]
+  }
 }));
 
 onMounted(async () => {
-  if (isTauriApp() && !/android|ios|iphone|ipad/i.test(navigator.userAgent)) {
-    isTauriDesktop.value = true;
-    try {
-      const { getCurrentWindow } = await import('@tauri-apps/api/window');
-      await getCurrentWindow().show();
-    } catch (err) {
-      console.error('Failed to initialize Tauri window:', err);
-    }
-  }
+  if (!isTauriDesktopApp()) return;
+  isTauriDesktop.value = true;
+  await finishSplash();
+  await layoutStore.releaseMiniWindow();
 });
 </script>
 
 <template>
   <div :class="{ 'is-tauri': isTauriDesktop }">
-    <ClientOnly>
-      <AppTitlebar v-if="isTauriDesktop && !layoutStore.isMiniPlayer" />
-    </ClientOnly>
+    <AppTitlebar v-if="!layoutStore.isMiniPlayer" />
     <NuxtRouteAnnouncer />
     <div v-show="!layoutStore.isMiniPlayer">
       <NuxtLayout>
@@ -145,16 +84,16 @@ onMounted(async () => {
     <AppToast />
     <ClientOnly>
       <AppGlobalTooltip />
-      <AppUpdateModal v-model="showUpdateModal" />
+      <LazyAppUpdateModal v-model="showUpdateModal" />
       <AppWebUpdateToast />
-      <SettingsModal />
-      <AppSnowEffect v-if="themeId === 'christmas'" />
+      <LazyAppDownloadModal v-model="isAppOfferOpen" is-offer />
+      <LazyAppSnowEffect v-if="activeDecor === 'christmas'" />
     </ClientOnly>
 
     <Teleport to="body">
-      <MinimalistView v-if="layoutStore.isMinimalistView" />
+      <LazyMinimalistView v-if="layoutStore.isMinimalistView" />
       <ClientOnly>
-        <MiniPlayer />
+        <LazyMiniPlayer />
       </ClientOnly>
     </Teleport>
 
@@ -174,5 +113,11 @@ onMounted(async () => {
   color: var(--color-text-secondary);
   pointer-events: none;
   font-family: monospace;
+}
+
+@media (max-width: 768px) {
+  .app-version-overlay {
+    display: none;
+  }
 }
 </style>

@@ -4,13 +4,17 @@
   "mainContent": "Main Content",
   "error": {
     "generic": "Something went wrong.",
-    "notFound": "Page not found.",
-    "fatalTitle": "FATAL ERROR (An error occurred!)",
-    "fatalDescription": "Nuxt/Vue has crashed. Please copy this error message:",
-    "fatalHomeBtn": "Home",
-    "notFoundDesc": "Looks like this page migrated or never existed. Check the URL!",
-    "notFoundHeader": "404 - Not Found",
-    "systemErrorHeader": "{statusCode} - System Error"
+    "notFound": "This page skipped off the record",
+    "notFoundDesc": "It may have moved, or the address is mistyped. Your music is safe.",
+    "fatalTitle": "The tape got stuck",
+    "fatalDescription": "Something went wrong on our side. Reload the page, and if it happens again, send us the details.",
+    "home": "Back to home",
+    "homeShort": "Home",
+    "search": "Search",
+    "reload": "Reload",
+    "copy": "Copy details",
+    "copied": "Copied",
+    "details": "Error details"
   },
   "nav": {
     "signIn": "Sign in",
@@ -24,23 +28,29 @@
     "language": "Language",
     "downloadApp": "Download App",
     "signOut": "Sign out",
-    "new": "New"
+    "new": "New",
+    "collapseMenu": "Collapse menu",
+    "expandMenu": "Expand menu",
+    "wrapped": "Wrapped"
   },
   "downloadModal": {
-    "title": "Download & Install App",
-    "subtitle": "Choose the best installation method for your device",
-    "webBadge": "Instant & Light",
-    "webTitle": "Web Application",
-    "webDesc": "Install directly to your desktop or home screen from your browser. Instant updates, zero file downloads, and offline support.",
-    "webInstallBtn": "Install Now",
-    "webInstalledBtn": "Already Installed",
-    "webHowToInstall": "How to install manually?",
-    "webIosHint": "iOS Safari: Tap the Share button, then select 'Add to Home Screen'.",
-    "webDesktopHint": "In desktop browser (Chrome / Edge): Click the install icon in the address bar.",
-    "nativeBadge": "Windows & Android",
-    "nativeTitle": "Native Application",
-    "nativeDesc": "Full standalone desktop (.msi / .exe) and Android (.apk) app with Discord Rich Presence, global media hotkeys, and window management.",
-    "nativeDownloadBtn": "Open Downloads"
+    "title": "ranzaKord as an app",
+    "subtitle": "There are two ways, with the same account and playlists in both.",
+    "offerTitle": "Better as an app",
+    "offerIntro": "You are listening in the browser. There are two other ways, with the same account and playlists everywhere.",
+    "nativeTitle": "Downloadable app",
+    "nativeDesc": "Mini player, global shortcuts and Discord status.",
+    "nativeDescMobile": "A full app on your phone, separate from the browser.",
+    "nativeDownloadBtn": "Open downloads",
+    "nativeDownloadFor": "Download for {platform}",
+    "webTitle": "Install from the browser",
+    "webDesc": "Takes a few seconds, has its own icon and updates itself.",
+    "webInstallBtn": "Install",
+    "webInstalledBtn": "Already installed",
+    "webIosHint": "In Safari, tap the Share button, then choose “Add to Home Screen”.",
+    "webAndroidHint": "Open the browser menu and choose “Install app” or “Add to Home screen”.",
+    "webDesktopHint": "In Chrome or Edge, click the install icon at the right end of the address bar.",
+    "stay": "Stay in the browser"
   },
   "miniPlayer": "Mini Player",
   "exitMiniPlayer": "Exit Mini Player",
@@ -66,7 +76,8 @@
   "musicDetail": {
     "titleColumn": "Title",
     "empty": "No tracks available",
-    "error": "Something went wrong."
+    "error": "Something went wrong.",
+    "durationColumn": "Length"
   },
   "updater": {
     "updateAvailable": "Update Available",
@@ -82,21 +93,21 @@
   "settings": {
     "crossfade": {
       "title": "Crossfade",
-      "description": "Smooth transition between tracks",
-      "duration": "Duration",
-      "type": "Fade Type",
+      "description": "The end of a song blends into the next one.",
+      "duration": "Crossfade length",
+      "type": "Crossfade type",
       "types": {
-        "linear": "Linear",
-        "dj": "DJ (Exponential)"
+        "linear": "Even",
+        "dj": "DJ"
       }
     },
     "audioReactiveLyrics": {
-      "title": "Audio-Reactive Lyrics",
-      "description": "Make the active lyric line bounce and glow to the beat of the music."
+      "title": "Lines that move to the beat",
+      "description": "The current line moves with the music."
     },
     "globalShortcuts": {
-      "title": "Global Shortcuts",
-      "description": "Control playback (Ctrl+Alt+Space/Left/Right) even while gaming or using other apps."
+      "title": "Also when another window is in front",
+      "description": "Control the music while you play or work."
     }
   },
   "demoModeToast": "Changes are not saved in Demo mode.",
@@ -104,5 +115,9 @@
   "offline": {
     "banner": "Offline mode: No connection. Only downloaded tracks are accessible.",
     "disabled": "Not available offline"
+  },
+  "rank": {
+    "creator": "ranzaKreator",
+    "developer": "Developer"
   }
 }

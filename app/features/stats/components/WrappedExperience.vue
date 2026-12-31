@@ -1,26 +1,37 @@
 <script setup lang="ts">
+import { resizeImageUrl } from '@/utils/image';
+
+import {
+  WRAPPED_CARD_IMAGE_COUNT,
+  WRAPPED_CARD_LIST_SIZE,
+  WRAPPED_LIST_SIZE,
+  WRAPPED_MIN_COMMUNITY_SIZE,
+  WRAPPED_SLIDE_COLORS
+} from '../constants/wrapped';
+
 import type {
   StatsCommunity,
   StatsOverview,
   TopArtistAggregated,
   TopTrackAggregated,
+  WrappedCardContent,
   WrappedSlideId
 } from '../types/stats.types';
-import type { SearchResult } from '../../search/types/search.types';
 
-import WrappedSlideIntro from './wrapped/WrappedSlideIntro.vue';
-import WrappedSlideTotalTime from './wrapped/WrappedSlideTotalTime.vue';
-import WrappedSlideRhythm from './wrapped/WrappedSlideRhythm.vue';
-import WrappedSlideOverview from './wrapped/WrappedSlideOverview.vue';
 import WrappedSlideCommunity from './wrapped/WrappedSlideCommunity.vue';
-import WrappedSlideTwin from './wrapped/WrappedSlideTwin.vue';
+import WrappedSlideIntro from './wrapped/WrappedSlideIntro.vue';
+import WrappedSlideOutro from './wrapped/WrappedSlideOutro.vue';
+import WrappedSlideOverview from './wrapped/WrappedSlideOverview.vue';
+import WrappedSlideRhythm from './wrapped/WrappedSlideRhythm.vue';
 import WrappedSlideTopArtist from './wrapped/WrappedSlideTopArtist.vue';
 import WrappedSlideTopArtists from './wrapped/WrappedSlideTopArtists.vue';
 import WrappedSlideTopTrack from './wrapped/WrappedSlideTopTrack.vue';
 import WrappedSlideTopTracks from './wrapped/WrappedSlideTopTracks.vue';
-import WrappedSlideOutro from './wrapped/WrappedSlideOutro.vue';
+import WrappedSlideTotalTime from './wrapped/WrappedSlideTotalTime.vue';
+import WrappedSlideTwin from './wrapped/WrappedSlideTwin.vue';
 
 interface Props {
+  year: number;
   topTracks: TopTrackAggregated[];
   topArtists: TopArtistAggregated[];
   totalListeningSeconds: number;
@@ -31,241 +42,295 @@ interface Props {
 const props = defineProps<Props>();
 const emit = defineEmits<{ close: [] }>();
 
-const { playQueue } = usePlayer();
+const COVER_SIZE = 480;
+const ARTIST_IMAGE_SIZE = 720;
+const SWIPE_DISTANCE = 50;
+const SWIPE_DRIFT = 80;
 
-const slideIds: WrappedSlideId[] = [
-  'intro',
-  'total-time',
-  'rhythm',
-  'overview',
-  'community',
-  'twin',
-  'top-artist',
-  'top-artists',
-  'top-track',
-  'top-tracks',
-  'outro'
-];
+const { t } = useI18n({ useScope: 'global' });
+const { currentTrack, isPlaying, playQueue, togglePlay } = usePlayer();
+const { formatListenTime } = useWrappedFormat();
+const { images: artistImages, load: loadArtistImages } = useArtistImages();
 
+const rootRef = ref<HTMLElement | null>(null);
 const currentIndex = ref(0);
 const direction = ref<'next' | 'prev'>('next');
-const isAnimating = ref(false);
-const KEY_DURATION = 400;
+const touchStart = { x: 0, y: 0 };
+let previouslyFocused: Element | null = null;
 
-const artistImages = ref<Record<string, string>>({});
-const imagesFetched = ref(false);
+const topArtist = computed(() => props.topArtists[0]);
+const topTrack = computed(() => props.topTracks[0]);
+const topArtistImage = computed(() =>
+  topArtist.value
+    ? resizeImageUrl(artistImages.value[topArtist.value.name], ARTIST_IMAGE_SIZE)
+    : undefined
+);
+const rhythm = computed(() =>
+  typeof props.overview.rhythm?.peakHour === 'number' ? props.overview.rhythm : undefined
+);
+
+const playingTrackId = computed<string | null>(() =>
+  isPlaying.value ? (currentTrack.value?.videoId ?? null) : null
+);
+
+const slideIds = computed<WrappedSlideId[]>(() => {
+  const availability: [WrappedSlideId, boolean][] = [
+    ['intro', true],
+    ['total-time', true],
+    ['rhythm', rhythm.value !== undefined],
+    ['overview', true],
+    ['community', props.community.totalUsers >= WRAPPED_MIN_COMMUNITY_SIZE],
+    ['twin', props.community.totalUsers >= WRAPPED_MIN_COMMUNITY_SIZE],
+    ['top-artist', topArtist.value !== undefined],
+    ['top-artists', props.topArtists.length > 1],
+    ['top-track', topTrack.value !== undefined],
+    ['top-tracks', props.topTracks.length > 1],
+    ['outro', true]
+  ];
+  return availability.filter(([, isAvailable]) => isAvailable).map(([id]) => id);
+});
+
+const currentSlide = computed<WrappedSlideId>(() => slideIds.value[currentIndex.value] ?? 'intro');
+const isFirst = computed(() => currentIndex.value === 0);
+const isLast = computed(() => currentIndex.value === slideIds.value.length - 1);
+
+const coverUrls = computed<string[]>(() => {
+  const urls = props.topTracks.map((track) => resizeImageUrl(track.thumbnailUrl, COVER_SIZE));
+  return [...new Set(urls.filter((url): url is string => Boolean(url)))];
+});
+
+const card = computed<WrappedCardContent>(() => ({
+  title: t('stats.wrapped.outro.cardTitle', { year: props.year }),
+  total: formatListenTime(props.totalListeningSeconds),
+  imageUrls: coverUrls.value.slice(0, WRAPPED_CARD_IMAGE_COUNT),
+  columns: [
+    {
+      heading: t('stats.wrapped.outro.artists'),
+      items: props.topArtists.slice(0, WRAPPED_CARD_LIST_SIZE).map((artist) => artist.name)
+    },
+    {
+      heading: t('stats.wrapped.outro.tracks'),
+      items: props.topTracks.slice(0, WRAPPED_CARD_LIST_SIZE).map((track) => track.title)
+    }
+  ]
+}));
 
 watch(
-  () => props.topArtists,
-  async (artists) => {
-    if (!artists || artists.length === 0 || imagesFetched.value) return;
-    imagesFetched.value = true;
-    for (const artist of artists.slice(0, 5)) {
-      if (artistImages.value[artist.name]) continue;
-      try {
-        const data = await $fetch<SearchResult[]>(
-          `/api/search?q=${encodeURIComponent(artist.name)}&type=artist`
-        );
-        if (Array.isArray(data) && data.length > 0 && data[0]) {
-          artistImages.value[artist.name] = data[0].thumbnailUrl;
-        }
-        await new Promise((resolve) => setTimeout(resolve, 300));
-      } catch {
-        // Ignore
-      }
-    }
-  },
+  () => [props.topArtists, props.community.musicTwin] as const,
+  ([artists, twin]) =>
+    loadArtistImages([
+      ...new Set([
+        ...artists.slice(0, WRAPPED_LIST_SIZE).map((artist) => artist.name),
+        ...(twin?.sharedArtists ?? [])
+      ])
+    ]),
   { immediate: true }
 );
 
-function goTo(index: number, dir: 'next' | 'prev') {
-  if (isAnimating.value) return;
-  if (index < 0 || index >= slideIds.length) return;
-  direction.value = dir;
-  isAnimating.value = true;
+function goTo(index: number): void {
+  if (index < 0 || index >= slideIds.value.length || index === currentIndex.value) return;
+  direction.value = index > currentIndex.value ? 'next' : 'prev';
   currentIndex.value = index;
-  setTimeout(() => {
-    isAnimating.value = false;
-  }, KEY_DURATION + 200); // Wait for the new 600ms animation
 }
 
-function next() {
-  if (currentIndex.value < slideIds.length - 1) {
-    goTo(currentIndex.value + 1, 'next');
-  }
+function next(): void {
+  goTo(currentIndex.value + 1);
 }
 
-function prev() {
-  if (currentIndex.value > 0) {
-    goTo(currentIndex.value - 1, 'prev');
-  }
+function prev(): void {
+  goTo(currentIndex.value - 1);
 }
 
-function close() {
+function close(): void {
   emit('close');
 }
 
-function playAll() {
-  const tracks = props.topTracks.map((t) => ({
-    videoId: t.trackId,
-    title: t.title,
-    artist: t.artist,
-    thumbnailUrl: t.thumbnailUrl || '',
-    durationSeconds: t.durationSeconds
-  }));
-  playQueue(tracks, 0);
+function playFrom(index: number): void {
+  if (currentTrack.value?.videoId === props.topTracks[index]?.trackId) {
+    togglePlay();
+    return;
+  }
+  playQueue(
+    props.topTracks.map((track) => ({
+      videoId: track.trackId,
+      title: track.title,
+      artist: track.artist,
+      thumbnailUrl: track.thumbnailUrl || '',
+      durationSeconds: track.durationSeconds
+    })),
+    index
+  );
+}
+
+function playAll(): void {
+  playFrom(0);
   close();
 }
 
-function onKeyDown(e: KeyboardEvent) {
-  if (e.key === 'ArrowRight' || e.key === ' ') {
-    e.preventDefault();
+function keepFocusInside(event: KeyboardEvent): void {
+  const buttons = [
+    ...(rootRef.value?.querySelectorAll<HTMLElement>(
+      'a[href]:not([tabindex="-1"]), button:not(:disabled):not([tabindex="-1"])'
+    ) ?? [])
+  ];
+  const first = buttons[0];
+  const last = buttons[buttons.length - 1];
+  const active = document.activeElement;
+  if (event.shiftKey && (active === first || active === rootRef.value)) {
+    event.preventDefault();
+    last?.focus();
+  } else if (!event.shiftKey && active === last) {
+    event.preventDefault();
+    first?.focus();
+  }
+}
+
+function onKeyDown(event: KeyboardEvent): void {
+  const isOnButton = event.target instanceof HTMLButtonElement;
+  if (event.key === 'ArrowRight' || (event.key === ' ' && !isOnButton)) {
+    event.preventDefault();
     next();
-  } else if (e.key === 'ArrowLeft') {
-    e.preventDefault();
+  } else if (event.key === 'ArrowLeft') {
+    event.preventDefault();
     prev();
-  } else if (e.key === 'Escape') {
+  } else if (event.key === 'Escape') {
     close();
+  } else if (event.key === 'Tab') {
+    keepFocusInside(event);
   }
 }
 
-let touchStartX = 0;
-let touchStartY = 0;
-
-function onTouchStart(e: TouchEvent) {
-  touchStartX = e.touches[0]?.clientX ?? 0;
-  touchStartY = e.touches[0]?.clientY ?? 0;
+function onTouchStart(event: TouchEvent): void {
+  touchStart.x = event.touches[0]?.clientX ?? 0;
+  touchStart.y = event.touches[0]?.clientY ?? 0;
 }
 
-function onTouchEnd(e: TouchEvent) {
-  const dx = (e.changedTouches[0]?.clientX ?? 0) - touchStartX;
-  const dy = Math.abs((e.changedTouches[0]?.clientY ?? 0) - touchStartY);
-  if (Math.abs(dx) > 50 && dy < 80) {
-    if (dx < 0) next();
-    else prev();
-  }
+function onTouchEnd(event: TouchEvent): void {
+  const deltaX = (event.changedTouches[0]?.clientX ?? 0) - touchStart.x;
+  const deltaY = (event.changedTouches[0]?.clientY ?? 0) - touchStart.y;
+  if (Math.abs(deltaX) <= SWIPE_DISTANCE || Math.abs(deltaY) >= SWIPE_DRIFT) return;
+  if (deltaX < 0) next();
+  else prev();
 }
 
 onMounted(() => {
+  previouslyFocused = document.activeElement;
   document.addEventListener('keydown', onKeyDown);
   document.body.style.overflow = 'hidden';
+  rootRef.value?.focus();
 });
 
 onUnmounted(() => {
   document.removeEventListener('keydown', onKeyDown);
   document.body.style.overflow = '';
+  if (previouslyFocused instanceof HTMLElement) previouslyFocused.focus();
 });
-
-const currentSlide = computed(() => slideIds[currentIndex.value]);
-const topArtist = computed(() => props.topArtists[0]);
-const topArtistImage = computed(() =>
-  topArtist.value ? (artistImages.value[topArtist.value.name] ?? '') : ''
-);
-const topTrack = computed(() => props.topTracks[0]);
-
-const slideTransitionName = computed(() =>
-  direction.value === 'next' ? 'slide-next' : 'slide-prev'
-);
 </script>
 
 <template>
   <Teleport to="body">
     <div
       id="wrapped-experience"
+      ref="rootRef"
       class="wrapped-experience"
+      data-theme="black"
+      :style="{ '--slide-bg': WRAPPED_SLIDE_COLORS[currentSlide] }"
       role="dialog"
       aria-modal="true"
+      tabindex="-1"
+      :aria-label="$t('stats.wrapped.dialogLabel')"
       @touchstart.passive="onTouchStart"
       @touchend.passive="onTouchEnd">
-      <div class="wrapped-experience__progress" aria-hidden="true">
+      <div class="wrapped-experience__top">
         <button
-          v-for="(slide, idx) in slideIds"
+          v-for="(slide, index) in slideIds"
           :key="slide"
           type="button"
           class="wrapped-experience__segment"
-          :class="{
-            'wrapped-experience__segment--done': idx < currentIndex,
-            'wrapped-experience__segment--active': idx === currentIndex
-          }"
-          @click="goTo(idx, idx > currentIndex ? 'next' : 'prev')" />
+          :class="{ 'wrapped-experience__segment--done': index <= currentIndex }"
+          :aria-label="$t('stats.wrapped.goTo', { index: index + 1 })"
+          :aria-current="index === currentIndex ? 'step' : undefined"
+          @click="goTo(index)" />
+        <button
+          id="wrapped-close-x"
+          type="button"
+          class="wrapped-experience__close"
+          :aria-label="$t('stats.wrapped.close')"
+          @click="close">
+          <AppIcon name="ph:x-bold" />
+        </button>
       </div>
 
-      <Transition :name="slideTransitionName">
-        <div :key="currentSlide" class="wrapped-experience__slide">
-          <WrappedSlideIntro v-if="currentSlide === 'intro'" />
-          <WrappedSlideTotalTime
-            v-else-if="currentSlide === 'total-time'"
-            :total-seconds="totalListeningSeconds" />
-          <WrappedSlideRhythm
-            v-else-if="currentSlide === 'rhythm'"
-            :rhythm="props.overview.rhythm"
-            :seasons="props.overview.seasons" />
-          <WrappedSlideOverview
-            v-else-if="currentSlide === 'overview'"
-            :overview="props.overview" />
-          <WrappedSlideCommunity
-            v-else-if="currentSlide === 'community'"
-            :community="props.community"
-            :user-listen-seconds="totalListeningSeconds" />
-          <WrappedSlideTwin v-else-if="currentSlide === 'twin'" :twin="props.community.musicTwin" />
-          <WrappedSlideTopArtist
-            v-else-if="currentSlide === 'top-artist' && topArtist"
-            :artist="topArtist"
-            :artist-image-url="topArtistImage"
-            :community-percent="props.community.topArtistPercentile" />
-          <WrappedSlideTopArtists
-            v-else-if="currentSlide === 'top-artists'"
-            :artists="topArtists"
-            :artist-images="artistImages" />
-          <WrappedSlideTopTrack
-            v-else-if="currentSlide === 'top-track' && topTrack"
-            :track="topTrack"
-            :binge-record="props.overview.bingeRecord" />
-          <WrappedSlideTopTracks v-else-if="currentSlide === 'top-tracks'" :tracks="topTracks" />
-          <WrappedSlideOutro
-            v-else-if="currentSlide === 'outro'"
-            :on-play-all="playAll"
-            :on-close="close" />
-        </div>
-      </Transition>
+      <div class="wrapped-experience__stage" aria-live="polite">
+        <Transition :name="`wrapped-${direction}`">
+          <div
+            :key="currentSlide"
+            class="wrapped-experience__slide"
+            :style="{ '--slide-bg': WRAPPED_SLIDE_COLORS[currentSlide] }">
+            <WrappedSlideIntro
+              v-if="currentSlide === 'intro'"
+              :year="year"
+              :total-seconds="totalListeningSeconds"
+              :overview="overview"
+              :image-urls="coverUrls"
+              @start="next" />
+            <WrappedSlideTotalTime
+              v-else-if="currentSlide === 'total-time'"
+              :year="year"
+              :total-seconds="totalListeningSeconds"
+              :monthly-seconds="overview.rhythm?.monthlyListenSeconds"
+              :tracked-since="overview.rhythm?.trackedSince" />
+            <WrappedSlideRhythm v-else-if="currentSlide === 'rhythm' && rhythm" :rhythm="rhythm" />
+            <WrappedSlideOverview v-else-if="currentSlide === 'overview'" :overview="overview" />
+            <WrappedSlideCommunity
+              v-else-if="currentSlide === 'community'"
+              :community="community"
+              :user-listen-seconds="totalListeningSeconds" />
+            <WrappedSlideTwin
+              v-else-if="currentSlide === 'twin'"
+              :twin="community.musicTwin"
+              :artist-images="artistImages" />
+            <WrappedSlideTopArtist
+              v-else-if="currentSlide === 'top-artist' && topArtist"
+              :artist="topArtist"
+              :artist-image-url="topArtistImage"
+              :small-image-url="artistImages[topArtist.name]"
+              :community-percent="community.topArtistPercentile" />
+            <WrappedSlideTopArtists
+              v-else-if="currentSlide === 'top-artists'"
+              :artists="topArtists"
+              :artist-images="artistImages" />
+            <WrappedSlideTopTrack
+              v-else-if="currentSlide === 'top-track' && topTrack"
+              :track="topTrack"
+              :binge-record="overview.bingeRecord"
+              :is-playing="topTrack.trackId === playingTrackId"
+              @play="playFrom(0)" />
+            <WrappedSlideTopTracks
+              v-else-if="currentSlide === 'top-tracks'"
+              :tracks="topTracks"
+              :playing-track-id="playingTrackId"
+              @play="playFrom" />
+            <WrappedSlideOutro v-else-if="currentSlide === 'outro'" :card="card" @play="playAll" />
+          </div>
+        </Transition>
+      </div>
 
-      <button
-        id="wrapped-close-x"
-        class="wrapped-experience__close"
-        :aria-label="$t('stats.wrapped.close')"
-        :data-tooltip="$t('stats.wrapped.close')"
-        data-tooltip-position="bottom"
-        @click="close">
-        <AppIcon name="ph:x-bold" />
-      </button>
-
-      <nav class="wrapped-experience__nav">
+      <nav v-if="!isFirst" class="wrapped-experience__nav">
         <button
           id="wrapped-prev-btn"
-          class="wrapped-experience__nav-btn"
-          :disabled="currentIndex === 0"
+          type="button"
+          class="wrapped-experience__nav-btn wrapped-experience__nav-btn--prev"
           :aria-label="$t('stats.wrapped.prev')"
-          :data-tooltip="$t('stats.wrapped.prev')"
           @click="prev">
           <AppIcon name="ph:caret-left-bold" />
         </button>
-
-        <div class="wrapped-experience__dots">
-          <button
-            v-for="(_, i) in slideIds"
-            :id="`wrapped-dot-${i}`"
-            :key="i"
-            class="wrapped-experience__dot"
-            :class="{ 'wrapped-experience__dot--active': i === currentIndex }"
-            @click="goTo(i, i > currentIndex ? 'next' : 'prev')" />
-        </div>
-
         <button
+          v-if="!isLast"
           id="wrapped-next-btn"
+          type="button"
           class="wrapped-experience__nav-btn"
-          :disabled="currentIndex === slideIds.length - 1"
           :aria-label="$t('stats.wrapped.next')"
-          :data-tooltip="$t('stats.wrapped.next')"
           @click="next">
           <AppIcon name="ph:caret-right-bold" />
         </button>
@@ -276,172 +341,175 @@ const slideTransitionName = computed(() =>
 
 <style scoped lang="scss">
 .wrapped-experience {
+  --slide-fg: var(--color-text-primary);
+  --slide-control: color-mix(in srgb, var(--color-bg) 28%, transparent);
+  --slide-card: var(--color-text-primary);
+  --slide-card-text: var(--color-bg);
+  --cover-fallback-bg: color-mix(in srgb, var(--slide-fg) 18%, transparent);
+  --cover-fallback-color: var(--slide-fg);
+  --skeleton-base: color-mix(in srgb, var(--slide-fg) 12%, transparent);
+  --skeleton-highlight: color-mix(in srgb, var(--slide-fg) 22%, transparent);
+
   position: fixed;
-  top: var(--titlebar-height, 0px);
-  right: 0;
-  bottom: 0;
-  left: 0;
+  inset: var(--titlebar-height, 0px) 0 0;
   z-index: 1000;
   display: flex;
   flex-direction: column;
-  background: #000;
+  overflow: hidden;
+  container: wrapped / size;
+  background: var(--slide-bg);
+  color: var(--slide-fg);
+  outline: none;
+  transition: background-color 0.45s ease;
 
-  &__progress {
-    position: absolute;
-    top: calc(var(--space-3) + var(--safe-area-top, 0px));
-    left: var(--space-4);
-    right: calc(var(--space-4) + 52px);
+  &__top {
+    position: relative;
+    z-index: 3;
     display: flex;
+    align-items: center;
     gap: 6px;
-    z-index: 20;
+    padding: calc(20px + var(--safe-area-top, 0px)) 28px 20px;
+    background: linear-gradient(var(--slide-control), transparent);
   }
 
   &__segment {
-    flex: 1;
-    height: 4px;
-    padding: 0;
-    border: none;
-    border-radius: var(--radius-full);
-    background: rgba(255, 255, 255, 0.2);
-    cursor: pointer;
-    overflow: hidden;
     position: relative;
-    transition: background-color 0.25s ease;
-
-    &--done {
-      background: rgba(255, 255, 255, 0.85);
-    }
-
-    &--active {
-      background: var(--color-primary);
-      box-shadow: 0 0 10px hsla(var(--color-primary-h), 85%, 60%, 0.7);
-    }
-  }
-
-  &__slide {
     flex: 1;
-    overflow: hidden;
+    height: 24px;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    cursor: pointer;
+
+    &::before {
+      content: '';
+      position: absolute;
+      inset: 10px 0;
+      border-radius: 2px;
+      background: currentColor;
+      opacity: 0.3;
+      transition: opacity 0.25s ease;
+    }
+
+    &:hover::before {
+      opacity: 0.6;
+    }
+
+    &--done::before,
+    &--done:hover::before {
+      opacity: 1;
+    }
   }
 
   &__close {
-    position: absolute;
-    top: var(--space-4);
-    right: var(--space-4);
-    z-index: 10;
+    display: grid;
+    place-items: center;
     width: 44px;
     height: 44px;
-    border-radius: var(--radius-full);
-    border: none;
-    background: rgba(0, 0, 0, 0.4);
-    backdrop-filter: blur(10px);
-    color: rgba(255, 255, 255, 0.85);
-    font-size: 1.1rem;
-    display: flex;
-    align-items: center;
-    justify-content: center;
+    padding: 0;
+    border: 0;
+    border-radius: var(--radius-control);
+    background: none;
+    color: inherit;
+    font-size: 20px;
     cursor: pointer;
-    transition: all 0.2s;
-    border: 1px solid rgba(255, 255, 255, 0.15);
 
     &:hover {
-      background: rgba(255, 255, 255, 0.2);
-      color: #fff;
-      transform: scale(1.05);
+      background: var(--slide-control);
     }
+  }
+
+  &__stage {
+    position: relative;
+    flex: 1;
+    min-height: 0;
+  }
+
+  &__slide {
+    position: absolute;
+    inset: 0;
   }
 
   &__nav {
     position: absolute;
-    bottom: var(--space-6);
-    left: 0;
-    right: 0;
+    right: 28px;
+    bottom: calc(28px + var(--safe-area-bottom, 0px));
+    z-index: 3;
     display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: var(--space-4);
-    z-index: 10;
-    padding: 0 var(--space-4);
+    gap: 8px;
   }
 
   &__nav-btn {
-    width: 40px;
-    height: 40px;
-    border-radius: var(--radius-full);
-    border: 1px solid rgba(255, 255, 255, 0.2);
-    background: rgba(0, 0, 0, 0.3);
-    backdrop-filter: blur(10px);
-    color: rgba(255, 255, 255, 0.7);
-    font-size: 1rem;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    cursor: pointer;
-    transition: all 0.2s;
-
-    &:hover:not(:disabled) {
-      background: rgba(255, 255, 255, 0.2);
-      color: #fff;
-    }
-
-    &:disabled {
-      opacity: 0.25;
-      cursor: not-allowed;
-    }
-  }
-
-  &__dots {
-    display: flex;
-    gap: var(--space-2);
-    align-items: center;
-  }
-
-  &__dot {
-    width: 8px;
-    height: 8px;
-    border-radius: var(--radius-full);
-    border: none;
-    background: rgba(255, 255, 255, 0.3);
-    cursor: pointer;
-    transition: all 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+    display: grid;
+    place-items: center;
+    width: 56px;
+    height: 56px;
     padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: var(--slide-card);
+    color: var(--slide-card-text);
+    font-size: 20px;
+    cursor: pointer;
 
-    &--active {
-      width: 24px;
-      background: #fff;
+    &--prev {
+      background: var(--slide-control);
+      color: var(--slide-fg);
+    }
+  }
+
+  :deep(a:focus-visible),
+  :deep(button:focus-visible) {
+    outline: 2px solid var(--slide-fg);
+    outline-offset: 3px;
+  }
+}
+
+@container wrapped (max-width: 700px) {
+  .wrapped-experience {
+    &__top {
+      gap: 4px;
+      padding: calc(14px + var(--safe-area-top, 0px)) 14px 14px 18px;
     }
 
-    &:hover:not(&--active) {
-      background: rgba(255, 255, 255, 0.6);
+    &__nav {
+      right: 24px;
+      bottom: calc(24px + var(--safe-area-bottom, 0px));
+      left: 24px;
+      justify-content: space-between;
     }
   }
 }
 
-.slide-next-enter-active,
-.slide-next-leave-active,
-.slide-prev-enter-active,
-.slide-prev-leave-active {
-  transition: all 0.6s cubic-bezier(0.34, 1.56, 0.64, 1);
-  position: absolute;
-  inset: 0;
+.wrapped-next-enter-active,
+.wrapped-next-leave-active,
+.wrapped-prev-enter-active,
+.wrapped-prev-leave-active {
+  transition:
+    opacity 0.35s ease,
+    transform 0.45s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
-.slide-next-enter-from {
-  transform: translateX(15%) scale(0.95);
+.wrapped-next-enter-from,
+.wrapped-prev-leave-to {
   opacity: 0;
+  transform: translateX(6%);
 }
 
-.slide-next-leave-to {
-  transform: translateX(-15%) scale(0.95);
+.wrapped-next-leave-to,
+.wrapped-prev-enter-from {
   opacity: 0;
+  transform: translateX(-6%);
 }
 
-.slide-prev-enter-from {
-  transform: translateX(-15%) scale(0.95);
-  opacity: 0;
-}
-
-.slide-prev-leave-to {
-  transform: translateX(15%) scale(0.95);
-  opacity: 0;
+@media (prefers-reduced-motion: reduce) {
+  .wrapped-experience,
+  .wrapped-next-enter-active,
+  .wrapped-next-leave-active,
+  .wrapped-prev-enter-active,
+  .wrapped-prev-leave-active {
+    transition: none;
+  }
 }
 </style>

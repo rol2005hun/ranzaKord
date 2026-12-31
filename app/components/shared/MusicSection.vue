@@ -109,7 +109,7 @@ withDefaults(defineProps<Props>(), {
   }
 
   &__grid-skeleton {
-    background-color: var(--color-surface);
+    background-color: var(--card-surface, var(--color-surface));
     border-radius: var(--radius-md);
     padding: var(--space-4);
     display: flex;

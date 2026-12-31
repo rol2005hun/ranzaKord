@@ -631,7 +631,7 @@ const showStickyMobileMenu = ref(false);
               :data-tooltip="$t('core.actions.more')"
               :aria-label="$t('core.actions.more')"
               @click="showStickyMobileMenu = !showStickyMobileMenu">
-              <AppIcon name="ph:dots-three-vertical-bold" />
+              <AppIcon name="ph:dots-three-bold" />
             </button>
             <div
               v-if="showStickyMobileMenu"
@@ -706,7 +706,7 @@ const showStickyMobileMenu = ref(false);
                 </svg>
                 <AppIcon name="ph:arrow-down" class="playlist-page__download-icon" />
               </span>
-              <AppIcon v-else name="ph:arrow-circle-down-duotone" />
+              <AppIcon v-else name="ph:download-simple" />
             </button>
             <span v-if="isDownloadingPlaylist" class="playlist-page__download-count">
               {{
@@ -745,7 +745,7 @@ const showStickyMobileMenu = ref(false);
               :data-tooltip="$t('core.actions.more')"
               :aria-label="$t('core.actions.more')"
               @click="showMobileMenu = !showMobileMenu">
-              <AppIcon name="ph:dots-three-vertical-bold" />
+              <AppIcon name="ph:dots-three-bold" />
             </button>
             <div
               v-if="showMobileMenu"
@@ -761,7 +761,7 @@ const showStickyMobileMenu = ref(false);
                     downloadPlaylist();
                   ">
                   <AppSpinner v-if="isDownloadingPlaylist" size="sm" />
-                  <AppIcon v-else name="ph:arrow-circle-down-duotone" />
+                  <AppIcon v-else name="ph:download-simple" />
                   {{
                     isDownloadingPlaylist
                       ? $t('offline.downloadProgress', {
@@ -898,37 +898,20 @@ const showStickyMobileMenu = ref(false);
       v-if="playlist && isOwner"
       v-model="showCollaboratorModal"
       :playlist-id="id"
+      :playlist-name="playlist.name"
+      :owner="playlist.owner"
       :collaborators="playlist.collaborators || []"
       @saved="refresh()" />
 
-    <Teleport v-if="isMounted" to="body">
-      <Transition name="modal">
-        <div
-          v-if="showDeleteConfirm"
-          class="playlist-page__confirm-overlay"
-          @click.self="!isDeleting && (showDeleteConfirm = false)">
-          <div class="playlist-page__confirm-dialog">
-            <h3>{{ $t('playlists.deletePlaylist') }}</h3>
-            <p>{{ $t('playlists.confirmDelete') }}</p>
-            <div class="playlist-page__confirm-actions">
-              <button
-                class="playlist-page__confirm-btn playlist-page__confirm-btn--ghost"
-                :disabled="isDeleting"
-                @click="showDeleteConfirm = false">
-                {{ $t('core.actions.cancel') }}
-              </button>
-              <button
-                class="playlist-page__confirm-btn playlist-page__confirm-btn--danger"
-                :disabled="isDeleting"
-                @click="onDelete">
-                <AppSpinner v-if="isDeleting" size="sm" />
-                <span>{{ isDeleting ? $t('playlists.deleting') : $t('playlists.delete') }}</span>
-              </button>
-            </div>
-          </div>
-        </div>
-      </Transition>
-    </Teleport>
+    <AppConfirmModal
+      v-if="playlist"
+      v-model="showDeleteConfirm"
+      :title="$t('playlists.deleteTitle')"
+      :text="$t('playlists.deleteText', { name: playlist.name, count: playlist.trackCount })"
+      :image-url="playlist.imageUrl || undefined"
+      :confirm-label="$t('playlists.deleteAction')"
+      :loading="isDeleting"
+      @confirm="onDelete" />
   </div>
 </template>
 
@@ -944,9 +927,9 @@ const showStickyMobileMenu = ref(false);
   }
 
   &__action-btn {
-    width: 48px;
-    height: 48px;
-    border-radius: 50%;
+    width: 44px;
+    height: 44px;
+    border-radius: var(--radius-lg);
     background: transparent;
     color: var(--color-text-secondary);
     border: none;
@@ -1056,81 +1039,6 @@ const showStickyMobileMenu = ref(false);
 
     svg {
       font-size: 1.25rem;
-    }
-  }
-
-  &__confirm-overlay {
-    position: fixed;
-    inset: 0;
-    z-index: var(--z-modal, 1000);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    background: rgba(0, 0, 0, 0.7);
-  }
-
-  &__confirm-dialog {
-    background: var(--color-surface);
-    border-radius: var(--radius-xl);
-    padding: var(--space-8);
-    max-width: 400px;
-    width: 100%;
-    margin: var(--space-4);
-
-    h3 {
-      font-size: var(--text-xl);
-      font-weight: var(--font-weight-bold);
-      margin-bottom: var(--space-3);
-    }
-
-    p {
-      color: var(--color-text-secondary);
-      font-size: var(--text-sm);
-      margin-bottom: var(--space-6);
-    }
-  }
-
-  &__confirm-actions {
-    display: flex;
-    justify-content: flex-end;
-    gap: var(--space-3);
-  }
-
-  &__confirm-btn {
-    padding: var(--space-2) var(--space-6);
-    border-radius: var(--radius-full);
-    font-size: var(--text-sm);
-    font-weight: var(--font-weight-semibold);
-    border: none;
-    cursor: pointer;
-    transition: all var(--transition-fast);
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: var(--space-2);
-
-    &:disabled {
-      opacity: 0.5;
-      cursor: not-allowed;
-    }
-
-    &--ghost {
-      background: transparent;
-      color: var(--color-text-secondary);
-
-      &:hover {
-        color: var(--color-text-primary);
-      }
-    }
-
-    &--danger {
-      background: hsl(0, 65%, 50%);
-      color: #fff;
-      --spinner-color: currentColor;
-
-      &:hover {
-        background: hsl(0, 65%, 60%);
-      }
     }
   }
 

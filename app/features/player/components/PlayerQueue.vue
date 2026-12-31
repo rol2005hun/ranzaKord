@@ -1,13 +1,32 @@
 <script setup lang="ts">
+import { IMAGE_SIZE, resizeImageUrl } from '@/utils/image';
+
+import type { QueueOrderOption } from '../types/queue.types';
+
 const playerStore = usePlayerStore();
 const player = usePlayer();
 const { t } = useI18n({ useScope: 'global' });
 
-const orderOptions = computed(() => [
+const orderOptions = computed<QueueOrderOption[]>(() => [
   { label: t('player.orderSequential'), value: 'sequential', icon: 'ph:arrow-right' },
   { label: t('player.orderRandom'), value: 'random', icon: 'ph:shuffle' },
   { label: t('player.orderReverse'), value: 'reverse', icon: 'ph:arrow-u-up-left' }
 ]);
+
+const orderIndex = computed(() =>
+  orderOptions.value.findIndex(({ value }) => value === playerStore.playbackOrder)
+);
+const currentOrder = computed(() => orderOptions.value[orderIndex.value]);
+
+function selectNextOrder(): void {
+  const next = orderOptions.value[(orderIndex.value + 1) % orderOptions.value.length];
+  if (next) playerStore.playbackOrder = next.value;
+}
+
+function formatDuration(seconds: number): string {
+  if (!seconds) return '';
+  return `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`;
+}
 
 const dragIndex = ref<number | null>(null);
 const dragOverIndex = ref<number | null>(null);
@@ -67,38 +86,41 @@ onMounted(() => {
 <template>
   <div class="player-queue">
     <div class="player-queue__header">
-      <div class="player-queue__header-top">
-        <h2 class="player-queue__title">{{ $t('player.queue') }}</h2>
+      <h2 class="player-queue__title">{{ $t('player.queue') }}</h2>
+      <div v-if="isHydrated" class="player-queue__tools">
         <button
-          v-if="isHydrated && playerStore.queue.length > 0"
-          class="player-queue__clear-btn"
-          @click="playerStore.clearQueue()">
-          {{ $t('player.clearQueue') }}
+          type="button"
+          class="player-queue__tool"
+          :class="{ 'player-queue__tool--active': playerStore.autoplayEnabled }"
+          :aria-pressed="playerStore.autoplayEnabled"
+          :aria-label="$t('player.autoplay')"
+          :data-tooltip="$t('player.autoplay')"
+          @click="playerStore.autoplayEnabled = !playerStore.autoplayEnabled">
+          <AppIcon name="ph:infinity" />
         </button>
-      </div>
-      <div class="player-queue__order-select">
-        <ClientOnly>
-          <button
-            class="player-queue__autoplay-btn"
-            :class="{ 'player-queue__autoplay-btn--active': playerStore.autoplayEnabled }"
-            :aria-label="$t('player.autoplay')"
-            :data-tooltip="$t('player.autoplay')"
-            @click="playerStore.autoplayEnabled = !playerStore.autoplayEnabled">
-            <AppIcon name="ph:infinity" />
-          </button>
-          <AppSelect v-model="playerStore.playbackOrder" :options="orderOptions" />
-          <template #fallback>
-            <div class="skeleton-box" style="height: 32px; border-radius: var(--radius-sm)"></div>
-          </template>
-        </ClientOnly>
+        <button
+          v-if="currentOrder"
+          type="button"
+          class="player-queue__tool"
+          :aria-label="$t('player.playbackOrder', { order: currentOrder.label })"
+          :data-tooltip="currentOrder.label"
+          @click="selectNextOrder">
+          <AppIcon :name="currentOrder.icon" />
+        </button>
+        <button
+          v-if="playerStore.queue.length > 0"
+          type="button"
+          class="player-queue__tool player-queue__clear-btn"
+          :aria-label="$t('player.clearQueue')"
+          :data-tooltip="$t('player.clearQueue')"
+          @click="playerStore.clearQueue()">
+          <AppIcon name="ph:trash" />
+        </button>
       </div>
     </div>
 
     <div v-if="!isHydrated" class="player-queue__list player-queue__list--skeleton">
       <div v-for="i in 20" :key="i" class="player-queue__item">
-        <div class="player-queue__num-wrapper">
-          <div class="skeleton-box" style="width: 12px; height: 16px; border-radius: 4px"></div>
-        </div>
         <div class="player-queue__track-info">
           <div class="player-queue__track-thumb skeleton-box"></div>
           <div class="player-queue__track-text" style="gap: 4px">
@@ -145,38 +167,32 @@ onMounted(() => {
           @dragenter="handleDragEnter($event, playerStore.visibleQueueStartIndex + index)"
           @dragover="handleDragOver($event, playerStore.visibleQueueStartIndex + index)"
           @drop="handleDrop($event, playerStore.visibleQueueStartIndex + index)">
-          <div class="player-queue__num-wrapper">
-            <span
-              v-if="
-                playerStore.currentTrack?.queueId
-                  ? playerStore.currentTrack.queueId === track.queueId
-                  : playerStore.currentTrack?.videoId === track.videoId
-              "
-              class="player-queue__playing-icon">
-              <AppSpinner v-if="playerStore.isLoading" size="sm" />
-              <AppPlayingIndicator v-else class="player-queue__playing-indicator" />
-            </span>
-            <span v-else class="player-queue__num">
-              {{ playerStore.visibleQueueStartIndex + index + 1 }}
-            </span>
-            <div class="player-queue__drag-handle">
-              <AppIcon name="ph:dots-six-vertical" />
-            </div>
-          </div>
-
           <div
             class="player-queue__track-info"
             @click="playQueueTrack(playerStore.visibleQueueStartIndex + index)">
             <div class="player-queue__track-thumb">
               <img
                 v-if="track.thumbnailUrl || track.videoId"
-                :src="track.thumbnailUrl || `https://i.ytimg.com/vi/${track.videoId}/hqdefault.jpg`"
+                :src="
+                  resizeImageUrl(track.thumbnailUrl, IMAGE_SIZE.thumb) ||
+                  `https://i.ytimg.com/vi/${track.videoId}/hqdefault.jpg`
+                "
                 :alt="track.title"
                 :loading="index < 6 ? 'eager' : 'lazy'"
                 decoding="async" />
               <div v-else class="player-queue__track-thumb-placeholder">
                 <AppIcon name="ph:music-notes" />
               </div>
+              <span
+                v-if="
+                  playerStore.currentTrack?.queueId
+                    ? playerStore.currentTrack.queueId === track.queueId
+                    : playerStore.currentTrack?.videoId === track.videoId
+                "
+                class="player-queue__playing-icon">
+                <AppSpinner v-if="playerStore.isLoading" size="sm" />
+                <AppPlayingIndicator v-else />
+              </span>
             </div>
 
             <div class="player-queue__track-text">
@@ -193,6 +209,7 @@ onMounted(() => {
             </div>
           </div>
 
+          <span class="player-queue__duration">{{ formatDuration(track.durationSeconds) }}</span>
           <button
             class="player-queue__remove-btn"
             :aria-label="$t('player.removeFromQueue')"
@@ -206,7 +223,7 @@ onMounted(() => {
   </div>
 </template>
 
-<style lang="scss" scoped>
+<style scoped lang="scss">
 .player-queue {
   display: flex;
   flex-direction: column;
@@ -216,44 +233,47 @@ onMounted(() => {
 
 .player-queue__header {
   display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-  padding: var(--space-4);
-  border-bottom: 1px solid var(--color-border);
   flex-shrink: 0;
-}
-
-.player-queue__header-top {
-  display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-2) var(--space-1) var(--space-4);
 }
 
-.player-queue__order-select {
-  width: 100%;
+.player-queue__tools {
+  display: flex;
+}
+
+.player-queue__tool {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border: 0;
+  border-radius: var(--radius-full);
+  background: transparent;
+  color: var(--color-text-secondary);
+  cursor: pointer;
+
+  &:hover {
+    background: var(--color-surface-hover);
+    color: var(--color-text-primary);
+  }
+
+  &--active {
+    color: var(--color-primary);
+  }
 }
 
 .player-queue__title {
-  font-size: var(--text-sm);
-  font-weight: var(--font-weight-semibold);
+  font-size: 0.9375rem;
   color: var(--color-text-primary);
   margin: 0;
 }
 
-.player-queue__clear-btn {
-  background: transparent;
-  border: none;
-  font-size: var(--text-xs);
-  color: var(--color-text-secondary);
-  cursor: pointer;
-  padding: var(--space-1) var(--space-2);
-  border-radius: var(--radius-sm);
-  transition: all var(--transition-fast);
-
-  &:hover {
-    color: var(--color-danger);
-    background: color-mix(in srgb, var(--color-danger) 10%, transparent);
-  }
+.player-queue__clear-btn:hover {
+  color: var(--color-danger);
 }
 
 .player-queue__empty {
@@ -282,7 +302,7 @@ onMounted(() => {
   flex: 1;
   overflow-y: auto;
   list-style: none;
-  padding: var(--space-2);
+  padding: 0 var(--space-2) var(--space-4);
   margin: 0;
   display: flex;
   flex-direction: column;
@@ -315,8 +335,16 @@ onMounted(() => {
     background: var(--color-surface-hover);
 
     .player-queue__remove-btn {
-      opacity: 1;
+      display: flex;
     }
+
+    .player-queue__duration {
+      display: none;
+    }
+  }
+
+  &:focus-within .player-queue__remove-btn {
+    display: flex;
   }
 
   &--dragging {
@@ -336,56 +364,21 @@ onMounted(() => {
   }
 }
 
-.player-queue__num-wrapper {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 24px;
-  flex-shrink: 0;
-  position: relative;
-}
-
-.player-queue__num,
 .player-queue__playing-icon {
-  font-size: var(--text-xs);
-  color: var(--color-text-secondary);
-  font-variant-numeric: tabular-nums;
-  transition: opacity var(--transition-fast);
-}
-
-.player-queue__playing-indicator {
-  color: color-mix(in srgb, var(--color-primary) 65%, var(--color-text-primary));
-}
-
-.player-queue__drag-handle {
   position: absolute;
-  top: 50%;
-  left: 50%;
-  transform: translate(-50%, -50%);
+  inset: 0;
   display: flex;
   align-items: center;
   justify-content: center;
-  color: var(--color-text-secondary);
-  font-size: 1.25rem;
-  opacity: 0;
-  cursor: grab;
-  padding: var(--space-1);
-  transition: opacity var(--transition-fast);
-
-  &:active {
-    cursor: grabbing;
-  }
+  background: rgb(0 0 0 / 0.55);
+  color: #ffffff;
 }
 
-.player-queue__item:hover {
-  .player-queue__num,
-  .player-queue__playing-icon {
-    opacity: 0;
-  }
-
-  .player-queue__drag-handle {
-    opacity: 0.7;
-  }
+.player-queue__duration {
+  flex-shrink: 0;
+  color: var(--color-text-secondary);
+  font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
 }
 
 .player-queue__track-info {
@@ -398,8 +391,9 @@ onMounted(() => {
 }
 
 .player-queue__track-thumb {
-  width: 36px;
-  height: 36px;
+  position: relative;
+  width: 38px;
+  height: 38px;
   border-radius: var(--radius-sm);
   overflow: hidden;
   flex-shrink: 0;
@@ -453,22 +447,28 @@ onMounted(() => {
 }
 
 .player-queue__remove-btn {
-  display: flex;
+  display: none;
   align-items: center;
   justify-content: center;
   width: 32px;
   height: 32px;
+  margin: 0 calc(var(--space-2) * -1) 0 0;
   border-radius: var(--radius-full);
   background: transparent;
   color: var(--color-text-secondary);
   border: none;
   cursor: pointer;
-  opacity: 0;
   transition: all var(--transition-fast);
 
   &:hover {
     background: color-mix(in srgb, var(--color-danger) 10%, transparent);
     color: var(--color-danger);
+  }
+}
+
+@media (hover: none) {
+  .player-queue__remove-btn {
+    display: flex;
   }
 }
 
@@ -488,47 +488,6 @@ onMounted(() => {
   100% {
     opacity: 1;
   }
-}
-
-.player-queue__order-select {
-  padding: 0 var(--space-4) var(--space-2) var(--space-4);
-  display: flex;
-  gap: 0;
-}
-
-.player-queue__autoplay-btn {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 44px;
-  align-self: stretch;
-  border-radius: var(--radius-md) 0 0 var(--radius-md);
-  border: 1px solid var(--color-border);
-  border-right: none;
-  background: var(--color-surface);
-  color: var(--color-text-secondary);
-  cursor: pointer;
-  transition: all var(--transition-fast);
-
-  &:hover {
-    border-color: var(--color-border-hover);
-    color: var(--color-text-primary);
-  }
-
-  &--active {
-    background: color-mix(in srgb, var(--color-primary) 15%, transparent);
-    color: var(--color-primary);
-    border-color: color-mix(in srgb, var(--color-primary) 30%, transparent);
-    border-right: none;
-  }
-}
-
-.player-queue__order-select :deep(.app-select) {
-  flex: 1;
-}
-
-.player-queue__order-select :deep(.select-container) {
-  border-radius: 0 var(--radius-md) var(--radius-md) 0;
 }
 
 .player-queue__radio-divider {

@@ -10,7 +10,7 @@
   "clearHistory": "Előzmények törlése",
   "clearConfirm": "Biztosan törölni szeretnéd a hallgatási előzményeidet? Ez a művelet nem vonható vissza.",
   "empty": "Még nincsenek hallgatási előzményeid. Hallgass egy kis zenét, hogy lásd a statisztikáidat!",
-  "openWrapped": "✨ Wrapped megnyitása",
+  "openWrapped": "Wrapped megnyitása",
   "leaderboardTitle": "Közösségi Ranglista",
   "rankBadge": "#{rank} / {total}",
   "topPercentBadge": "Top {percent}%",
@@ -60,88 +60,127 @@
     "December"
   ],
   "wrapped": {
+    "listenedHours": "{count} óra",
+    "listenedMinutes": "{count} perc",
+    "hiddenListener": "{rank}. hallgató",
     "intro": {
-      "eyebrow": "A Te Zenei Éved",
-      "title": "ranzaKord Wrapped",
-      "subtitle": "Íme, amit hallgattál"
+      "title": "{year}, ahogy te hallottad",
+      "text": "{time} zene, {tracks} dal, {artists} előadó. Nézzük meg, mi maradt meg belőle.",
+      "start": "Kezdjük"
     },
     "totalTime": {
-      "eyebrow": "Idén összesen hallgattál",
-      "hours": "{n} órát",
-      "minutes": "{n} percet",
-      "suffix": "tiszta zenét"
-    },
-    "overview": {
-      "eyebrow": "A Hallgatási DNS-ed",
-      "title": "Az Éved Számokban",
-      "personaLabel": "A Hallgatói Típusod"
-    },
-    "community": {
-      "eyebrow": "A Felhasználók Között",
-      "title": "Hol Állsz a Közösségben",
-      "rankSummary": "#{rank}. helyezés {total} hallgatóból",
-      "youVsAvg": "Te vs. Közösségi Átlag",
-      "you": "Te",
-      "average": "Átlag",
-      "leaderboard": "Top Hallgatók"
-    },
-    "topArtist": {
-      "eyebrow": "A #1 Leggyakrabban Hallgatott Előadód",
-      "label": "lejátszás",
-      "communityPercent": "A ranzaKord top {percent}%-os hallgatója"
-    },
-    "topArtists": {
-      "eyebrow": "Kedvenc Előadóid",
-      "title": "Ezeket az előadókat szeretted"
-    },
-    "topTrack": {
-      "eyebrow": "A Te Idei Himnuszod",
-      "label": "lejátszás",
-      "bingeBadge": "Egyetlen napon {count}× pörgött!"
-    },
-    "topTracks": {
-      "eyebrow": "Legtöbbet Hallgatott Dalaid",
-      "title": "Egész évben ismételgettük"
+      "hoursEyebrow": "Ennyi órát hallgattál {year} során",
+      "minutesEyebrow": "Ennyi percet hallgattál {year} során",
+      "peak": "{month} volt a csúcs: {time}.",
+      "peakMonths": [
+        "Januárban",
+        "Februárban",
+        "Márciusban",
+        "Áprilisban",
+        "Májusban",
+        "Júniusban",
+        "Júliusban",
+        "Augusztusban",
+        "Szeptemberben",
+        "Októberben",
+        "Novemberben",
+        "Decemberben"
+      ],
+      "partial": "A havi bontás {date} óta készül, a korábbi hallgatásaid csak az összesítésben látszanak."
     },
     "rhythm": {
-      "eyebrow": "A Hallgatási Ritmusod",
-      "title": "Így Telt az Éved",
-      "streakLabel": "Leghosszabb széria",
-      "streakDays": "{count} nap",
-      "activeDays": "{count} aktív nap",
-      "peakHourLabel": "Csúcsidőszakod",
+      "title": "{hour} a te órád",
+      "text": "{persona} vagy: a zenéid {percent}%-a {from} és {to} óra között szólt.",
+      "streak": "A leghosszabb sorozatod {streak} nap volt, összesen {days} napon hallgattál zenét.",
+      "firstHour": "0 óra",
+      "hours": [
+        "Éjfél",
+        "Hajnali egy",
+        "Hajnali kettő",
+        "Hajnali három",
+        "Hajnali négy",
+        "Hajnali öt",
+        "Reggel hat",
+        "Reggel hét",
+        "Reggel nyolc",
+        "Délelőtt kilenc",
+        "Délelőtt tíz",
+        "Délelőtt tizenegy",
+        "Dél",
+        "Délután egy",
+        "Délután kettő",
+        "Délután három",
+        "Délután négy",
+        "Délután öt",
+        "Este hat",
+        "Este hét",
+        "Este nyolc",
+        "Este kilenc",
+        "Este tíz",
+        "Este tizenegy"
+      ],
       "timePersonas": {
         "nightOwl": "Éjjeli bagoly",
         "morningBird": "Reggeli indító",
         "afternoonGroover": "Délutáni pörgős",
         "eveningChiller": "Esti kikapcsolódó"
       },
-      "seasonsTitle": "Az Évszakok Előadói",
-      "seasons": {
-        "winter": "Tél",
-        "spring": "Tavasz",
-        "summer": "Nyár",
-        "autumn": "Ősz"
-      },
-      "noArtistYet": "Még alakul"
+      "partialStreak": "A leghosszabb sorozatod {streak} nap volt {date} óta, és {days} napon hallgattál zenét."
+    },
+    "overview": {
+      "plays": "lejátszás",
+      "tracks": "különböző dal",
+      "artists": "előadó",
+      "loyalty": "végighallgatva"
+    },
+    "community": {
+      "title": "{rank}. hely {total} hallgatóból",
+      "more": "{percent}%-kal több zenét hallgattál, mint egy átlagos ranzaKord-használó.",
+      "less": "{percent}%-kal kevesebb zenét hallgattál, mint egy átlagos ranzaKord-használó.",
+      "same": "Nagyjából annyi zenét hallgattál, mint egy átlagos ranzaKord-használó.",
+      "you": "Te",
+      "average": "Átlag"
     },
     "twin": {
-      "eyebrow": "Zenei Testvéred",
-      "title": "Valaki Ugyanazt Érzi",
-      "matchLabel": "{percent}%-os zenei egyezés",
-      "sharedArtists": "Közös kedvencek",
-      "anonymousName": "Anonim Hallgató",
-      "soloTitle": "Egyedi Ízlés",
-      "soloDesc": "A zenei ízlésed jelenleg teljesen egyedülálló a ranzaKord közösségben."
+      "title": "{name} ugyanazt érzi",
+      "text": "Ő a zenei testvéred. Ezeket az előadókat mindketten szeretitek.",
+      "anonymousName": "Valaki",
+      "match": "{percent}%-os zenei egyezés",
+      "soloTitle": "Nincs még egy ilyen ízlés",
+      "soloText": "Senki más nem hallgat ugyanolyan zenéket a ranzaKordon, mint te.",
+      "openProfile": "Profil megnyitása"
+    },
+    "topArtist": {
+      "eyebrow": "Az év során legtöbbször",
+      "plays": "{count} lejátszás.",
+      "percentile": "Ezzel a hallgatói felső {percent} százalékában vagy.",
+      "open": "Előadó megnyitása"
+    },
+    "topArtists": {
+      "title": "Ők kísértek végig az éven"
+    },
+    "topTrack": {
+      "eyebrow": "Az éved himnusza",
+      "plays": "{count} lejátszás.",
+      "binge": "{count} lejátszás, ebből {binge} egyetlen napon ({date})."
+    },
+    "topTracks": {
+      "title": "Ezeket nem tudtad megunni"
     },
     "outro": {
-      "eyebrow": "Ez volt a Wrapped!",
-      "title": "Találkozunk jövőre 🎶",
+      "title": "Találkozunk jövőre",
+      "text": "A legtöbbet hallgatott dalaid egy listában várnak.",
       "playAll": "Top dalok lejátszása",
-      "close": "Wrapped bezárása"
+      "saveImage": "Kép mentése",
+      "saveFailed": "Nem sikerült elmenteni a képet.",
+      "artists": "Előadók",
+      "tracks": "Dalok",
+      "cardTitle": "ranzaKord {year}"
     },
     "close": "Bezárás",
     "prev": "Előző",
-    "next": "Következő"
+    "next": "Következő",
+    "dialogLabel": "ranzaKord Wrapped",
+    "goTo": "{index}. oldal"
   }
 }

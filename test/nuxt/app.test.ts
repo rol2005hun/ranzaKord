@@ -2,13 +2,14 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { mount } from '@vue/test-utils';
 import App from '../../app/app.vue';
 import { mockNuxtImport } from '@nuxt/test-utils/runtime';
-import { ref } from 'vue';
+import { computed, ref } from 'vue';
 import * as tauriCore from '@tauri-apps/api/core';
 import { createPinia, setActivePinia } from 'pinia';
 
 // Mock Tauri
 vi.mock('@tauri-apps/api/core', () => ({
-  isTauri: vi.fn()
+  isTauri: vi.fn(),
+  invoke: vi.fn().mockResolvedValue(undefined)
 }));
 
 const mockGetCurrentWindow = vi.fn().mockReturnValue({ show: vi.fn() });
@@ -19,13 +20,14 @@ vi.mock('@tauri-apps/api/window', () => ({
   }
 }));
 
-const mockThemeId = ref('dark');
-const mockCustomPalette = ref<{ primary: { h: number; s: number; l: number } } | null>(null);
+const mockThemeId = ref('black');
 
 mockNuxtImport('useTheme', () => {
   return () => ({
-    themeId: mockThemeId,
-    currentCustomPalette: mockCustomPalette
+    htmlAttributes: computed(() => ({ 'data-theme': mockThemeId.value })),
+    cssVariables: ref({}),
+    activeDecor: ref('none'),
+    initialize: vi.fn()
   });
 });
 
@@ -55,8 +57,7 @@ mockNuxtImport('useHead', () => mockUseHead);
 describe('app.vue', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    mockThemeId.value = 'dark';
-    mockCustomPalette.value = null;
+    mockThemeId.value = 'black';
     vi.mocked(tauriCore.isTauri).mockReturnValue(false);
     if (typeof window !== 'undefined') {
       delete (window as unknown as Window & Record<string, unknown>).__TAURI_INTERNALS__;
@@ -75,6 +76,7 @@ describe('app.vue', () => {
           NuxtErrorBoundary: { template: '<div><slot/></div>' },
           ClientOnly: { template: '<div><slot/></div>' },
           AppUpdateModal: true,
+          AppDownloadModal: true,
           AppTitlebar: true
         }
       }
@@ -100,20 +102,19 @@ describe('app.vue', () => {
     expect(headObj.htmlAttrs['lang']).toBe('en');
   });
 
-  it('calls getCurrentWindow.show() if in Tauri', async () => {
+  it('swaps the splash window for the main one in Tauri', async () => {
     vi.mocked(tauriCore.isTauri).mockReturnValue(true);
-    Object.defineProperty(window, '__TAURI_INTERNALS__', {
-      value: true,
-      configurable: true
-    });
+    Object.defineProperty(window, '__TAURI_INTERNALS__', { value: true, configurable: true });
     mountApp();
 
-    // Wait for the component to mount, dynamic imports, and the setTimeout to trigger
-    await vi.waitFor(
-      () => {
-        expect(mockGetCurrentWindow().show).toHaveBeenCalled();
-      },
-      { timeout: 2000 }
-    );
+    await vi.waitFor(() => expect(tauriCore.invoke).toHaveBeenCalledWith('finish_splash'), {
+      timeout: 2000
+    });
+  });
+
+  it('leaves the splash window alone in a browser', async () => {
+    mountApp();
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(tauriCore.invoke).not.toHaveBeenCalled();
   });
 });

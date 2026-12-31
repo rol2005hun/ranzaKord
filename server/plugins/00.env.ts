@@ -1,6 +1,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
+import { getSessionSecretProblem } from '../utils/sessionSecret';
+
 export default defineNitroPlugin(() => {
   if (import.meta.prerender || process.env.VITEST || process.env.NODE_ENV === 'test') {
     return;
@@ -23,18 +25,11 @@ export default defineNitroPlugin(() => {
   }
 
   const sessionSecret = (config.sessionSecret as string) || process.env.NUXT_SESSION_SECRET || '';
-  if (!sessionSecret) {
-    if (isDev) {
-      warnings.push('NUXT_SESSION_SECRET is missing');
-    } else {
-      missing.push('NUXT_SESSION_SECRET is missing');
-    }
-  } else if (sessionSecret.length < 32) {
-    if (isDev) {
-      warnings.push('NUXT_SESSION_SECRET is shorter than 32 characters');
-    } else {
-      missing.push('NUXT_SESSION_SECRET is shorter than 32 characters');
-    }
+  const secretProblem = getSessionSecretProblem(sessionSecret);
+  if (secretProblem) {
+    missing.push(
+      `${secretProblem}. Generate one: node -e "console.log(crypto.randomBytes(32).toString('hex'))"`
+    );
   }
 
   if (!config.ranzakonnectDomain) {

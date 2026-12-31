@@ -1,0 +1,11 @@
+{
+  "errors": {
+    "notFound": "Ez a szoba nem létezik vagy már bezárt",
+    "full": "Ez a szoba megtelt",
+    "notMember": "Nem vagy bent ebben a szobában",
+    "notAllowed": "Ezt csak a házigazda teheti meg",
+    "invalidInput": "Érvénytelen kérés",
+    "queueFull": "A közös sor megtelt",
+    "tooManyRooms": "Most túl sok szoba van nyitva. Próbáld újra később"
+  }
+}

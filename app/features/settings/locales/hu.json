@@ -4,172 +4,181 @@
     "account": "Fiók",
     "appearance": "Megjelenés",
     "player": "Lejátszó",
-    "audio": "Hangzás (EQ)",
+    "audio": "Hangzás",
     "info": "Információ",
-    "youtube": "YouTube & Szerver"
+    "youtube": "YouTube és szerver"
   },
   "account": {
     "title": "Fiók beállítások",
-    "signedInAs": "Bejelentkezve, mint",
     "noAccount": "Nem vagy bejelentkezve",
     "privacy": {
       "title": "Adatvédelem",
       "publicProfile": {
         "title": "Publikus profil",
-        "description": "Mások megtekinthetik a profilodat és követhetnek téged"
+        "description": "Mások megnézhetik a profilodat, és követhetnek."
       },
       "showPlaylists": {
-        "title": "Lejátszási listák mutatása",
-        "description": "Mások láthatják a publikus lejátszási listáidat a profilodon"
+        "title": "Listáim mutatása",
+        "description": "A publikus listáid látszanak a profilodon."
+      },
+      "shareActivity": {
+        "title": "Amit hallgatok",
+        "description": "A barátaid látják, mi szól nálad, és csatlakozhatnak a szobádhoz. Barát az, akivel kölcsönösen követitek egymást."
       },
       "saveSuccess": "Adatvédelmi beállítások elmentve",
       "saveError": "Hiba történt a mentés során"
+    },
+    "profile": "Profil",
+    "language": {
+      "title": "Nyelv",
+      "label": "A felület nyelve"
     }
   },
   "appearance": {
     "title": "Megjelenés",
-    "theme": {
-      "title": "Téma",
-      "description": "Válaszd ki az alkalmazás színtémáját."
-    },
-    "language": {
-      "title": "Nyelv",
-      "description": "Válaszd ki a felület nyelvét."
-    },
-    "adaptiveTheme": {
-      "title": "Dinamikus Téma (Adaptív Szín)",
-      "description": "Automatikusan igazítja az alkalmazás alapszínét az aktuális borítóképhez."
-    },
-    "customColor": {
-      "title": "Egyedi szín",
-      "description": "Szabd testre az aktív téma alapszínét.",
-      "reset": "Visszaállítás",
-      "hint": "Válassz saját színt"
-    },
     "visualizerStyle": {
       "title": "Vizualizáció stílusa",
       "description": "Válaszd ki a hanghullámok megjelenési stílusát."
     }
   },
   "player": {
-    "title": "Lejátszó beállítások"
+    "title": "Lejátszó beállítások",
+    "playback": "Lejátszás",
+    "lyrics": "Dalszöveg",
+    "shortcuts": "Gyorsbillentyűk",
+    "seconds": "{count} másodperc"
   },
   "audio": {
     "title": "Hangzás beállítások",
     "spatialAudio": {
-      "title": "8D Térhatású Hangzás",
-      "description": "Egy 3D-s, lenyűgöző élményt hoz létre úgy, hogy a hang körbe-körbe mozog a fejed körül."
+      "title": "Körbejáró hang",
+      "description": "A dal lassan körbemegy a fejed körül."
     },
     "stereoWidener": {
-      "title": "Ultraszéles térhangzás (Stereo Widener)",
-      "description": "Kiterjeszti a sztereó hangteret a fülhallgató határain túlra."
+      "title": "Szélesebb tér",
+      "description": "Fülhallgatóval a zene kinyílik két oldalra."
     },
     "bassBoost": {
-      "title": "Super Bass (Sub-Basszus)",
-      "description": "Mély, ütős sub-basszus kiemelést és meleg analóg teltséget ad a hangzásnak."
+      "title": "Mélyebb basszus",
+      "description": "Erősebb, teltebb mélyhangok."
     },
     "slowedReverb": {
-      "title": "Slowed + Reverb",
-      "description": "Lehúzza a tempót 0.85x-re, mélyíti a hangmagasságot és lágy terem visszhangot ad hozzá."
+      "title": "Lassítva, visszhanggal",
+      "description": "0,85-szörös tempó, mélyebb hang."
     },
     "nightcore": {
-      "title": "Nightcore mód",
-      "description": "Felgyorsítja a tempót 1.25x-re emelt hangmagassággal a pörgős anime hangulatért."
+      "title": "Gyorsítva, magasabb hangon",
+      "description": "1,25-szörös tempó, nightcore hangzás."
     },
     "speed": {
-      "title": "Lejátszási sebesség",
-      "description": "Állítsd be a zene sebességét 0.5x és 2.0x között.",
-      "preservePitch": "Eredeti hangmagasság megtartása",
-      "preservePitchDescription": "Sebességváltáskor megőrzi az énekhang és a hangszerek eredeti tónusát."
+      "title": "Sebesség",
+      "preservePitch": "Eredeti hangmagasság",
+      "preservePitchDescription": "Az ének és a hangszerek nem lesznek mélyebbek vagy magasabbak.",
+      "label": "Lejátszási sebesség",
+      "reset": "Alaphelyzet"
     },
     "reverb": {
-      "title": "Virtuális Helyszínek (Visszhang)",
-      "description": "Szimulálja a zene megszólalását különböző valós akusztikai terekben.",
-      "preset": "Környezet",
+      "title": "Helyszín",
+      "description": "Mintha ott szólna a zene.",
       "presets": {
-        "none": "Kikapcsolva (Közvetlen)",
+        "none": "Kikapcsolva",
         "room": "Szoba",
         "hall": "Koncertterem",
         "cathedral": "Katedrális",
-        "shower": "Fürdőszoba / Zuhanyzó",
-        "muffled": "Buli a szomszéd szobában (Muffled)"
+        "shower": "Fürdőszoba",
+        "muffled": "Buli a szomszédban"
       }
     },
     "eq": {
-      "title": "Hangszínszabályzó (Equalizer)",
-      "description": "Állítsd be a 10-sávos hangszínszabályzót a saját ízlésed szerint.",
-      "preset": "Előbeállítás (Preset)",
+      "title": "Hangszínszabályzó",
+      "preset": "Beállítások",
       "presets": {
-        "default": "Alapértelmezett",
-        "flat": "Lapos (Flat)",
-        "dynamic": "Dinamikus (Hi-Fi)",
-        "bassBoost": "Basszus kiemelés",
+        "default": "Alap",
+        "flat": "Lapos",
+        "dynamic": "Dinamikus",
+        "bassBoost": "Basszus",
         "electronic": "Elektronikus",
         "acoustic": "Akusztikus",
         "pop": "Pop",
         "rock": "Rock",
         "custom": "Egyéni"
       }
+    },
+    "effects": "Hatások",
+    "output": {
+      "title": "Kimenet",
+      "label": "Itt szóljon a zene",
+      "description": "Csak ezen az eszközön érvényes.",
+      "permission": "Az eszközök nevéhez a rendszer mikrofon-engedélyt kér. Nem veszünk fel semmit, azonnal kikapcsoljuk.",
+      "show": "Eszközök mutatása",
+      "default": "Alapértelmezett",
+      "denied": "Engedély nélkül nem látszanak az eszközök nevei.",
+      "failed": "Erre az eszközre most nem lehet váltani."
     }
   },
   "info": {
     "title": "Információ",
-    "description": "Az alkalmazásról és a hasznos billentyűparancsokról.",
     "shortcutsTitle": "Billentyűparancsok",
-    "shortcutsNote": "A globális parancsok akkor is működnek, ha az alkalmazás a háttérben fut.",
-    "changelogTitle": "Változások naplója (Changelog)",
-    "roadmapTitle": "Fejlesztési tervezet (Roadmap)",
-    "aboutTitle": "Névjegy",
-    "aboutNote": "Nyílt forráskódú zenelejátszó projekt, saját szórakozásra és személyes használatra. Nem hivatalos kliens — használd saját felelősségre.",
+    "shortcutsNote": "Akkor is működnek, ha az app a háttérben fut.",
+    "changelogTitle": "Mi változott?",
+    "roadmapTitle": "Tervek",
+    "aboutNote": "Nyílt forráskódú, nem hivatalos lejátszó, saját használatra.",
     "roadmapStatuses": {
-      "planned": "Tervezett",
-      "in-progress": "Folyamatban",
-      "critical": "Kritikus"
+      "planned": "tervben",
+      "in-progress": "folyamatban",
+      "critical": "ismert hiba"
     },
     "shortcuts": {
-      "playPause": "Lejátszás / Szünet",
-      "next": "Következő szám",
-      "prev": "Előző szám"
+      "playPause": "Lejátszás vagy szünet",
+      "next": "Következő dal",
+      "prev": "Előző dal"
+    },
+    "showAllReleases": "Összes verzió",
+    "keys": {
+      "space": "Szóköz"
     }
   },
   "youtube": {
-    "title": "YouTube & Szerver Kapcsolat",
-    "description": "YouTube stream hozzáférés, cookie-k és bejelentkezés kezelése.",
     "status": {
-      "title": "Kapcsolati állapot",
-      "cookies": "YouTube Sütik",
-      "poToken": "PO Token",
-      "visitorData": "Visitor Data",
-      "oauth": "Google Fiók",
-      "active": "Beállítva",
+      "title": "Kapcsolat",
+      "cookies": "Sütik",
+      "poToken": "PO token",
+      "visitorData": "Látogatói azonosító",
+      "oauth": "Google-fiók",
+      "active": "Rendben",
       "missing": "Nincs beállítva",
-      "refresh": "Állapot frissítése",
-      "delete": "Rekord törlése",
-      "deleted": "Rekord sikeresen törölve az adatbázisból.",
-      "deleteError": "Nem sikerült törölni a rekordot."
+      "refresh": "Frissítés",
+      "delete": "Törlés",
+      "deleted": "Törölve.",
+      "deleteError": "Nem sikerült törölni.",
+      "hints": {
+        "cookies": "A YouTube ezzel ismeri fel a fiókodat.",
+        "poToken": "Enélkül egyes dalok lassabban indulnak.",
+        "visitorData": "A YouTube munkamenet azonosítója.",
+        "oauth": "Belépés kóddal, sütik nélkül."
+      }
     },
     "cookie": {
-      "title": "Sütik (Cookies) megadása",
-      "description": "Másold be a böngészőből kimásolt cookie fejlécet vagy a teljes kérést / cURL-t:",
-      "placeholder": "cookie: ... vagy JSON / cURL másolat",
-      "save": "Sütik mentése",
-      "saving": "Mentés...",
+      "title": "Sütik kézzel",
+      "description": "Csak akkor kell, ha a fiókos belépés nem működik.",
+      "placeholder": "Süti fejléc, JSON vagy cURL",
+      "save": "Mentés",
       "success": "YouTube sütik sikeresen elmentve a szerverre!",
       "error": "Nem sikerült a sütik mentése."
     },
     "device": {
-      "title": "Google Fiók Bejelentkezés (Device Code)",
-      "description": "Jelentkezz be YouTube fiókkal az okostévé-szerű jóváhagyási kóddal:",
-      "start": "Új kód generálása",
+      "title": "Google-fiók csatlakoztatása",
+      "description": "Kapsz egy kódot, és a Google oldalán azzal lépsz be.",
+      "start": "Kód kérése",
       "reconnect": "Újrakapcsolódás",
       "disconnect": "Fiók leválasztása",
       "disconnected": "Google fiók sikeresen leválasztva!",
-      "instruction": "1. Nyisd meg a linket egy új böngészőlapon, és írd be a megadott kódot:",
-      "openLink": "Megnyitás a böngészőben",
+      "instruction": "Nyisd meg a Google oldalát, és írd be ezt a kódot.",
+      "openLink": "Megnyitás",
       "copyCode": "Kód másolása",
       "copied": "Kód kimásolva!",
-      "waiting": "Várakozás a fiók jóváhagyására a böngészőben...",
-      "success": "Sikeres bejelentkezés! A tokenek elmentve.",
+      "waiting": "Várjuk, hogy jóváhagyd a böngészőben...",
+      "success": "A fiókod csatlakoztatva van.",
       "error": "Bejelentkezési hiba történt."
     }
   }

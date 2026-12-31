@@ -2,6 +2,7 @@ import { getAuthHeaders } from '@/utils/auth';
 
 import type {
   PaginationInfo,
+  StreamStatusFilter,
   StreamStatsResponse
 } from '@/features/streamStats/types/streamStats.types';
 
@@ -12,6 +13,7 @@ export const useStreamStatsStore = defineStore('streamStats', () => {
   const error = ref<string | null>(null);
   const currentPage = ref<number>(1);
   const itemsPerPage = ref<number>(25);
+  const statusFilter = ref<StreamStatusFilter>('all');
 
   const totalRequests = computed<number>(() => data.value?.totalCount ?? 0);
 
@@ -72,10 +74,12 @@ export const useStreamStatsStore = defineStore('streamStats', () => {
     isLoading.value = true;
     error.value = null;
     try {
-      const url = useApiUrl(
-        `/api/stream/stats?page=${currentPage.value}&limit=${itemsPerPage.value}`
-      );
-      const response = await $fetch<StreamStatsResponse>(url, {
+      const response = await $fetch<StreamStatsResponse>(useApiUrl('/api/stream/stats'), {
+        query: {
+          page: currentPage.value,
+          limit: itemsPerPage.value,
+          status: statusFilter.value === 'all' ? undefined : statusFilter.value
+        },
         headers: getAuthHeaders()
       });
       data.value = response;
@@ -98,6 +102,12 @@ export const useStreamStatsStore = defineStore('streamStats', () => {
   async function setLimit(limit: number): Promise<void> {
     if (limit === itemsPerPage.value || limit < 1) return;
     await fetchStats(1, limit);
+  }
+
+  async function setStatus(status: StreamStatusFilter): Promise<void> {
+    if (status === statusFilter.value || isLoading.value) return;
+    statusFilter.value = status;
+    await fetchStats(1);
   }
 
   async function clearStats(): Promise<boolean> {
@@ -136,6 +146,7 @@ export const useStreamStatsStore = defineStore('streamStats', () => {
     error,
     currentPage,
     itemsPerPage,
+    statusFilter,
     pagination,
     totalRequests,
     cacheHits,
@@ -147,6 +158,7 @@ export const useStreamStatsStore = defineStore('streamStats', () => {
     fetchStats,
     setPage,
     setLimit,
+    setStatus,
     clearStats
   };
 });

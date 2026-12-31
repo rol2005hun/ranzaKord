@@ -1,70 +1,41 @@
 <script setup lang="ts">
-import { usePlayerStore } from '../../../player/stores/usePlayerStore';
 import { usePlayer } from '../../../player/composables/usePlayer';
+import { usePlayerStore } from '../../../player/stores/usePlayerStore';
+
+const CROSSFADE_SECONDS = [3, 5, 8, 10];
 
 const playerStore = usePlayerStore();
 const player = usePlayer();
 </script>
 
 <template>
-  <div class="settings-panel">
-    <h2 class="settings-panel__title">{{ $t('settings.categories.player') }}</h2>
-
-    <AppSettingsSection>
+  <div class="player-settings">
+    <AppSettingsSection :title="$t('settings.player.playback')">
       <AppSettingsItem
-        :title="$t('core.settings.audioReactiveLyrics.title')"
-        :description="$t('core.settings.audioReactiveLyrics.description')">
-        <AppToggle v-model="playerStore.isAudioReactiveLyrics" />
+        :title="$t('player.autoplay')"
+        :description="$t('player.autoplayDescription')">
+        <AppToggle v-model="playerStore.autoplayEnabled" />
       </AppSettingsItem>
-
-      <AppSettingsItem
-        :title="$t('player.karaokeMode')"
-        description="Vocal remover using phase cancellation"
-        border>
-        <AppToggle
-          :model-value="player.isKaraoke.value"
-          @update:model-value="player.toggleKaraoke()" />
-      </AppSettingsItem>
-
-      <AppSettingsItem
-        :title="$t('player.sponsorBlock.title')"
-        :description="$t('player.sponsorBlock.description')"
-        border>
-        <AppToggle v-model="playerStore.sponsorBlockEnabled" />
-      </AppSettingsItem>
-
-      <AppSettingsItem
-        :title="$t('core.settings.globalShortcuts.title')"
-        :description="$t('core.settings.globalShortcuts.description')"
-        border>
-        <AppToggle v-model="playerStore.globalShortcutsEnabled" />
-      </AppSettingsItem>
-
       <AppSettingsItem
         :title="$t('core.settings.crossfade.title')"
-        :description="$t('core.settings.crossfade.description')"
-        border>
+        :description="$t('core.settings.crossfade.description')">
         <AppToggle v-model="playerStore.crossfadeEnabled" />
       </AppSettingsItem>
-
       <AppSettingsItem
         v-if="playerStore.crossfadeEnabled"
-        :title="$t('core.settings.crossfade.duration')"
-        sub>
+        :title="$t('core.settings.crossfade.duration')">
         <AppSelect
           v-model="playerStore.crossfadeDuration"
-          :options="[
-            { label: '3s', value: 3 },
-            { label: '5s', value: 5 },
-            { label: '8s', value: 8 },
-            { label: '10s', value: 10 }
-          ]" />
+          :options="
+            CROSSFADE_SECONDS.map((value) => ({
+              value,
+              label: $t('settings.player.seconds', { count: value })
+            }))
+          " />
       </AppSettingsItem>
-
       <AppSettingsItem
         v-if="playerStore.crossfadeEnabled"
-        :title="$t('core.settings.crossfade.type')"
-        sub>
+        :title="$t('core.settings.crossfade.type')">
         <AppSelect
           v-model="playerStore.crossfadeType"
           :options="[
@@ -72,28 +43,42 @@ const player = usePlayer();
             { label: $t('core.settings.crossfade.types.dj'), value: 'dj' }
           ]" />
       </AppSettingsItem>
-
       <AppSettingsItem
-        :title="$t('player.autoplay')"
-        :description="$t('player.autoplayDescription')"
-        border>
-        <AppToggle v-model="playerStore.autoplayEnabled" />
+        :title="$t('player.sponsorBlock.title')"
+        :description="$t('player.sponsorBlock.description')">
+        <AppToggle v-model="playerStore.sponsorBlockEnabled" />
+      </AppSettingsItem>
+    </AppSettingsSection>
+
+    <AppSettingsSection :title="$t('settings.player.lyrics')">
+      <AppSettingsItem
+        :title="$t('core.settings.audioReactiveLyrics.title')"
+        :description="$t('core.settings.audioReactiveLyrics.description')">
+        <AppToggle v-model="playerStore.isAudioReactiveLyrics" />
+      </AppSettingsItem>
+      <AppSettingsItem
+        :title="$t('player.karaokeMode')"
+        :description="$t('player.karaokeDescription')">
+        <AppToggle
+          :model-value="player.isKaraoke.value"
+          @update:model-value="player.toggleKaraoke()" />
+      </AppSettingsItem>
+    </AppSettingsSection>
+
+    <AppSettingsSection :title="$t('settings.player.shortcuts')">
+      <AppSettingsItem
+        :title="$t('core.settings.globalShortcuts.title')"
+        :description="$t('core.settings.globalShortcuts.description')">
+        <AppToggle v-model="playerStore.globalShortcutsEnabled" />
       </AppSettingsItem>
     </AppSettingsSection>
   </div>
 </template>
 
 <style lang="scss" scoped>
-.settings-panel {
+.player-settings {
   display: flex;
   flex-direction: column;
-  gap: var(--space-8);
-
-  &__title {
-    font-size: var(--text-2xl);
-    font-weight: var(--font-weight-bold);
-    color: var(--color-text-primary);
-    margin-bottom: var(--space-4);
-  }
+  gap: var(--space-10);
 }
 </style>

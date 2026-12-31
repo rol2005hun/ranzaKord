@@ -1,13 +1,50 @@
 <script setup lang="ts">
+import { IMAGE_SIZE, resizeImageUrl } from '@/utils/image';
+
+const ROUTES_TO_PRELOAD = [
+  '/offline',
+  '/search',
+  '/library',
+  '/settings',
+  '/friends',
+  '/stats',
+  '/stream-stats',
+  '/artist/preload',
+  '/album/preload',
+  '/playlist/preload',
+  '/user/preload'
+];
+
+const GLASS_GAP = 12;
+const MIN_SPACE_FOR_PLAYER = 940;
+
 const route = useRoute();
 const { isAuthenticated } = useAuth();
 const { isOffline, initNetworkListener } = useNetworkStatus();
 const playlistsStore = usePlaylistsStore();
 const layoutStore = useLayoutStore();
+const newReleasesStore = useNewReleasesStore();
 
-const showCreateModal = ref(false);
-const showImportModal = ref(false);
-const showMobilePlaylists = ref(false);
+usePresence();
+
+const { items: navItems } = useMainNav();
+const { updateInfo, showUpdateModal, installUpdate } = useAppUpdate();
+const { isCreatePlaylistOpen, isImportPlaylistOpen } = storeToRefs(layoutStore);
+
+function onUpdateClick(): void {
+  if (!isTauriApp() && updateInfo.value.readyToInstall) {
+    installUpdate();
+    return;
+  }
+  showUpdateModal.value = true;
+}
+
+watch(
+  () => updateInfo.value.available,
+  (available) => {
+    if (available && updateInfo.value.isMandatory) showUpdateModal.value = true;
+  }
+);
 
 watch(
   isOffline,
@@ -33,7 +70,7 @@ useAsyncData(
 );
 
 async function onPlaylistCreated(id: string): Promise<void> {
-  showCreateModal.value = false;
+  isCreatePlaylistOpen.value = false;
   if (route.path === `/playlist/${id}`) {
     await refreshNuxtData(`playlist-${id}`);
   } else {
@@ -42,67 +79,80 @@ async function onPlaylistCreated(id: string): Promise<void> {
 }
 
 async function onPlaylistImported(id: string): Promise<void> {
-  showImportModal.value = false;
+  isImportPlaylistOpen.value = false;
   if (route.path === `/playlist/${id}`) {
     await refreshNuxtData(`playlist-${id}`);
   } else {
     await navigateTo(`/playlist/${id}`);
   }
 }
+async function preloadRoutes(): Promise<void> {
+  for (const path of ROUTES_TO_PRELOAD) {
+    await new Promise((resolve) => requestIdleCallback(resolve));
+    await preloadRouteComponents(path).catch(() => {});
+  }
+}
+
 const isHydrated = ref(false);
 onMounted(() => {
   isHydrated.value = true;
   initNetworkListener();
-  window.setTimeout(() => {
-    const routesToPreload = [
-      '/offline',
-      '/search',
-      '/stats',
-      '/stream-stats',
-      '/artist/preload',
-      '/album/preload',
-      '/playlist/preload',
-      '/user/preload'
-    ];
-    for (const path of routesToPreload) {
-      preloadRouteComponents(path).catch(() => {});
-    }
-  }, 300);
+  onNuxtReady(preloadRoutes);
+  onNuxtReady(() => void newReleasesStore.load());
 });
+
+const { sidebarWidth, rightSidebarWidth, isRightSidebarOpen } = storeToRefs(layoutStore);
+const themeStore = useThemeStore();
+const isGlass = computed(() => themeStore.layoutId === 'glass');
+const { width: windowWidth } = useWindowSize();
+const panelWidth = computed(() => (isRightSidebarOpen.value ? rightSidebarWidth.value : 0));
+const isPlayerBetween = computed(
+  () =>
+    isGlass.value &&
+    isHydrated.value &&
+    windowWidth.value - sidebarWidth.value - panelWidth.value >= MIN_SPACE_FOR_PLAYER
+);
+const glassStyle = computed(() =>
+  isPlayerBetween.value
+    ? {
+        '--glass-player-left': `${sidebarWidth.value + GLASS_GAP * 2}px`,
+        '--glass-player-right': `${panelWidth.value + GLASS_GAP * (panelWidth.value ? 2 : 1)}px`
+      }
+    : undefined
+);
+
+const mainRef = ref<HTMLElement | null>(null);
+let shownPath = route.path;
+const stopPageHook = useNuxtApp().hook('page:finish', () => {
+  const { path } = useRouter().currentRoute.value;
+  if (path === shownPath) return;
+  shownPath = path;
+  if (mainRef.value) mainRef.value.scrollTop = 0;
+});
+onBeforeUnmount(stopPageHook);
 </script>
 
 <template>
-  <div class="music-layout">
+  <div
+    class="music-layout"
+    :class="{ 'music-layout--player-between': isPlayerBetween }"
+    :style="glassStyle">
+    <GlassBackdrop v-if="isGlass" />
     <AppSidebar>
-      <template #header-top="{ isExpanded }">
-        <NuxtLink to="/" class="app-sidebar__brand">
-          <AppBrand :collapsed="!isExpanded" />
-        </NuxtLink>
-      </template>
-
       <template #default="{ isExpanded }">
         <div class="music-layout__main-nav">
           <AppSidebarItem
-            to="/"
-            icon="ph:house-duotone"
-            :label="$t('core.nav.home')"
+            v-for="item in navItems"
+            :key="item.to"
+            :to="item.to"
+            :icon="item.icon"
+            :label="$t(item.label)"
+            :is-new="item.isNew"
             :disabled="isOffline" />
           <AppSidebarItem
-            v-if="useAuthStore().isDeveloper || isWrappedSeason()"
-            to="/stats"
-            icon="ph:chart-bar-duotone"
-            :label="$t('stats.title')"
-            :disabled="isOffline"
-            is-new />
-          <AppSidebarItem
-            v-if="useAuthStore().isDeveloper"
-            to="/stream-stats"
-            icon="ph:chart-line-up"
-            :label="$t('streamStats.navLabel')"
-            :disabled="isOffline" />
-          <AppSidebarItem
+            v-if="isOffline"
             to="/offline"
-            icon="ph:wifi-slash-duotone"
+            icon="ph:wifi-slash"
             :label="$t('offline.navLabel')" />
         </div>
 
@@ -114,10 +164,6 @@ onMounted(() => {
             class="music-layout__library-header"
             :class="{ 'music-layout__library-header--expanded': isExpanded }">
             <div class="music-layout__library-title-wrapper" :title="$t('playlists.title')">
-              <AppIcon
-                v-if="isExpanded"
-                name="ph:books-duotone"
-                class="music-layout__library-icon" />
               <span class="music-layout__library-title app-sidebar__text">
                 {{ $t('playlists.title') }}
               </span>
@@ -130,16 +176,16 @@ onMounted(() => {
                 :aria-label="$t('playlists.importPlaylist')"
                 :data-tooltip="$t('playlists.importPlaylist')"
                 :data-tooltip-position="isExpanded ? 'top' : 'right'"
-                @click="showImportModal = true">
-                <AppIcon name="ph:download-simple-bold" />
+                @click="isImportPlaylistOpen = true">
+                <AppIcon name="ph:download-simple" />
               </button>
               <button
                 class="music-layout__library-add"
                 :aria-label="$t('playlists.newPlaylist')"
                 :data-tooltip="$t('playlists.newPlaylist')"
                 :data-tooltip-position="isExpanded ? 'top' : 'right'"
-                @click="showCreateModal = true">
-                <AppIcon name="ph:plus-bold" />
+                @click="isCreatePlaylistOpen = true">
+                <AppIcon name="ph:plus" />
               </button>
             </div>
           </div>
@@ -171,7 +217,9 @@ onMounted(() => {
                   class="music-layout__library-empty-icon" />
                 <p class="music-layout__library-empty-title">{{ $t('playlists.noPlaylists') }}</p>
                 <p class="music-layout__library-empty-desc">{{ $t('playlists.createFirst') }}</p>
-                <button class="music-layout__library-empty-btn" @click="showCreateModal = true">
+                <button
+                  class="music-layout__library-empty-btn"
+                  @click="isCreatePlaylistOpen = true">
                   {{ $t('playlists.newPlaylist') }}
                 </button>
               </div>
@@ -189,7 +237,11 @@ onMounted(() => {
                   'app-sidebar-item--active': route.path === `/playlist/${playlist.id}`
                 }">
                 <div class="music-layout__playlist-cover">
-                  <img v-if="playlist.imageUrl" :src="playlist.imageUrl" :alt="playlist.name" />
+                  <img
+                    v-if="playlist.imageUrl"
+                    v-skeleton
+                    :src="resizeImageUrl(playlist.imageUrl, IMAGE_SIZE.thumb)"
+                    :alt="playlist.name" />
                   <AppIcon v-else name="ph:music-notes-fill" />
                 </div>
                 <div class="music-layout__playlist-info app-sidebar__text">
@@ -211,7 +263,7 @@ onMounted(() => {
               :title="$t('playlists.noPlaylists')">
               <div class="music-layout__mini-empty-content app-sidebar__text">
                 <span class="music-layout__mini-empty-text">{{ $t('playlists.noPlaylists') }}</span>
-                <button class="music-layout__mini-empty-btn" @click="showCreateModal = true">
+                <button class="music-layout__mini-empty-btn" @click="isCreatePlaylistOpen = true">
                   {{ $t('playlists.newPlaylist') }}
                 </button>
               </div>
@@ -222,7 +274,9 @@ onMounted(() => {
                 class="music-layout__library-header music-layout__library-header--expanded"
                 :style="{ marginTop: '0.5rem', marginBottom: '0.25rem' }">
                 <div class="music-layout__library-title-wrapper" style="display: flex">
-                  <span class="music-layout__library-title app-sidebar__text">Közös listák</span>
+                  <span class="music-layout__library-title app-sidebar__text">
+                    {{ $t('playlists.sharedPlaylists') }}
+                  </span>
                 </div>
               </div>
               <div v-else class="app-sidebar__divider" :style="{ marginTop: '1rem' }"></div>
@@ -237,7 +291,11 @@ onMounted(() => {
                   'app-sidebar-item--active': route.path === `/playlist/${playlist.id}`
                 }">
                 <div class="music-layout__playlist-cover">
-                  <img v-if="playlist.imageUrl" :src="playlist.imageUrl" :alt="playlist.name" />
+                  <img
+                    v-if="playlist.imageUrl"
+                    v-skeleton
+                    :src="resizeImageUrl(playlist.imageUrl, IMAGE_SIZE.thumb)"
+                    :alt="playlist.name" />
                   <AppIcon v-else name="ph:users-fill" />
                 </div>
                 <div class="music-layout__playlist-info app-sidebar__text">
@@ -251,15 +309,30 @@ onMounted(() => {
           </template>
         </div>
       </template>
+
+      <template #footer>
+        <AppSidebarItem
+          v-if="updateInfo.available"
+          icon="ph:download-simple"
+          :label="$t('updater.updateAvailable')"
+          @click="onUpdateClick" />
+      </template>
     </AppSidebar>
 
     <div class="music-layout__content">
-      <AppNavbar @open-playlists="showMobilePlaylists = true" />
+      <header class="music-layout__topbar">
+        <SearchBar class="music-layout__search" :disabled="isOffline" />
+        <AppUserMenu />
+      </header>
       <div v-if="isOffline" class="music-layout__offline-banner">
         <AppIcon name="ph:wifi-slash-bold" />
         <span>{{ $t('core.offline.banner') }}</span>
       </div>
-      <main id="main-content" class="music-layout__main" :aria-label="$t('core.mainContent')">
+      <main
+        id="main-content"
+        ref="mainRef"
+        class="music-layout__main"
+        :aria-label="$t('core.mainContent')">
         <slot />
       </main>
     </div>
@@ -269,163 +342,21 @@ onMounted(() => {
     </Transition>
 
     <PlayerBar />
+    <AppMobileTabs />
 
     <PlaylistModal
-      :open="showCreateModal"
-      @close="showCreateModal = false"
+      :open="isCreatePlaylistOpen"
+      @close="isCreatePlaylistOpen = false"
       @created="onPlaylistCreated" />
 
     <ImportPlaylistModal
-      :open="showImportModal"
-      @close="showImportModal = false"
+      :open="isImportPlaylistOpen"
+      @close="isImportPlaylistOpen = false"
       @imported="onPlaylistImported" />
 
-    <AppModal
-      :model-value="showMobilePlaylists"
-      :title="$t('core.nav.menu')"
-      @update:model-value="showMobilePlaylists = false">
-      <div class="mobile-playlists">
-        <div class="mobile-playlists__main-nav">
-          <NuxtLink
-            to="/"
-            class="mobile-playlists__nav-item"
-            :class="{ 'mobile-playlists__nav-item--disabled': isOffline }"
-            @click="!isOffline && (showMobilePlaylists = false)">
-            <AppIcon name="ph:house-duotone" />
-            {{ $t('core.nav.home') }}
-          </NuxtLink>
-
-          <NuxtLink
-            v-if="useAuthStore().isDeveloper || isWrappedSeason()"
-            to="/stats"
-            class="mobile-playlists__nav-item"
-            :class="{ 'mobile-playlists__nav-item--disabled': isOffline }"
-            @click="!isOffline && (showMobilePlaylists = false)">
-            <div style="position: relative; display: inline-flex">
-              <AppIcon name="ph:chart-bar-duotone" />
-              <span class="app-sidebar-item__new-badge" style="top: -2px; right: -8px">
-                {{ $t('core.nav.new') }}
-              </span>
-            </div>
-            {{ $t('stats.title') }}
-          </NuxtLink>
-
-          <NuxtLink
-            v-if="useAuthStore().isDeveloper"
-            to="/stream-stats"
-            class="mobile-playlists__nav-item"
-            :class="{ 'mobile-playlists__nav-item--disabled': isOffline }"
-            @click="!isOffline && (showMobilePlaylists = false)">
-            <AppIcon name="ph:chart-line-up" />
-            {{ $t('streamStats.navLabel') }}
-          </NuxtLink>
-          <NuxtLink
-            to="/offline"
-            class="mobile-playlists__nav-item"
-            @click="showMobilePlaylists = false">
-            <AppIcon name="ph:wifi-slash-duotone" />
-            {{ $t('offline.navLabel') }}
-          </NuxtLink>
-        </div>
-
-        <div class="mobile-playlists__divider"></div>
-
-        <div
-          class="mobile-playlists__actions"
-          :class="{ 'mobile-playlists__actions--disabled': isOffline }">
-          <button
-            class="mobile-playlists__btn"
-            @click="
-              showMobilePlaylists = false;
-              showImportModal = true;
-            ">
-            <AppIcon name="ph:download-simple-bold" />
-            {{ $t('playlists.importPlaylist') }}
-          </button>
-          <button
-            class="mobile-playlists__btn mobile-playlists__btn--primary"
-            @click="
-              showMobilePlaylists = false;
-              showCreateModal = true;
-            ">
-            <AppIcon name="ph:plus-bold" />
-            {{ $t('playlists.newPlaylist') }}
-          </button>
-        </div>
-
-        <div v-if="playlistsStore.isLoading" class="mobile-playlists__list">
-          <AppSpinner />
-        </div>
-        <div
-          v-else-if="
-            playlistsStore.playlists.length === 0 && playlistsStore.sharedPlaylists.length === 0
-          "
-          class="mobile-playlists__empty">
-          <p>{{ $t('playlists.noPlaylists') }}</p>
-          <button @click="showCreateModal = true">{{ $t('playlists.newPlaylist') }}</button>
-        </div>
-        <div v-else class="mobile-playlists__list">
-          <template v-if="playlistsStore.playlists.length > 0">
-            <NuxtLink
-              v-for="playlist in playlistsStore.playlists"
-              :key="playlist.id"
-              :to="`/playlist/${playlist.id}`"
-              class="mobile-playlists__item"
-              :class="{
-                'mobile-playlists__item--active': route.path === `/playlist/${playlist.id}`
-              }"
-              @click="showMobilePlaylists = false">
-              <div class="mobile-playlists__cover">
-                <img v-if="playlist.imageUrl" :src="playlist.imageUrl" :alt="playlist.name" />
-                <AppIcon v-else name="ph:music-notes-fill" />
-              </div>
-              <div class="mobile-playlists__info">
-                <span class="mobile-playlists__name">{{ playlist.name }}</span>
-                <span class="mobile-playlists__count">
-                  {{ $t('playlists.trackCount', { count: playlist.trackCount }) }}
-                </span>
-              </div>
-            </NuxtLink>
-          </template>
-
-          <template v-if="playlistsStore.sharedPlaylists.length > 0">
-            <div
-              class="mobile-playlists__section-title"
-              :style="{
-                color: 'inherit',
-                textTransform: 'uppercase',
-                letterSpacing: '0.08em',
-                fontSize: 'var(--text-xs)',
-                fontWeight: 'var(--font-weight-semibold)',
-                padding: '0.5rem 1rem 0',
-                marginTop: '1rem'
-              }">
-              Közös listák
-            </div>
-            <NuxtLink
-              v-for="playlist in playlistsStore.sharedPlaylists"
-              :key="playlist.id"
-              :to="`/playlist/${playlist.id}`"
-              class="mobile-playlists__item"
-              :class="{
-                'mobile-playlists__item--active': route.path === `/playlist/${playlist.id}`
-              }"
-              @click="showMobilePlaylists = false">
-              <div class="mobile-playlists__cover">
-                <img v-if="playlist.imageUrl" :src="playlist.imageUrl" :alt="playlist.name" />
-                <AppIcon v-else name="ph:users-fill" />
-              </div>
-              <div class="mobile-playlists__info">
-                <span class="mobile-playlists__name">{{ playlist.name }}</span>
-                <span class="mobile-playlists__count">
-                  {{ $t('playlists.trackCount', { count: playlist.trackCount }) }}
-                </span>
-              </div>
-            </NuxtLink>
-          </template>
-        </div>
-      </div>
-    </AppModal>
+    <ClientOnly>
+      <RoomDialogs />
+    </ClientOnly>
   </div>
 </template>
 
@@ -437,12 +368,9 @@ onMounted(() => {
   width: 100%;
   background: var(--color-bg);
   overflow: hidden;
+  position: relative;
   box-sizing: border-box;
-  padding-bottom: calc(var(--player-height, 90px) + var(--safe-area-bottom));
-
-  @media (max-width: 768px) {
-    padding-bottom: calc(var(--player-height, 90px) + var(--safe-area-bottom));
-  }
+  padding-bottom: calc(var(--player-height) + var(--tabs-height) + var(--safe-area-bottom));
 
   &__content {
     flex: 1;
@@ -450,6 +378,7 @@ onMounted(() => {
     flex-direction: column;
     min-width: 0;
     position: relative;
+    box-sizing: border-box;
     height: 100%;
   }
 
@@ -472,18 +401,68 @@ onMounted(() => {
     min-height: 0;
     overflow-y: auto;
     position: relative;
+    container: page / inline-size;
+
+    &:not(:has(.music-page))::before {
+      content: '';
+      display: block;
+      height: var(--space-4);
+    }
   }
 
   &__main-nav {
     display: flex;
     flex-direction: column;
-    padding: var(--space-2) 0;
+  }
+
+  &__topbar {
+    position: relative;
+    z-index: var(--z-sidebar);
+    display: grid;
+    flex-shrink: 0;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 35rem) minmax(calc(44px + var(--space-3)), 1fr);
+    align-items: center;
+    box-sizing: border-box;
+    height: calc(var(--topbar-height) + var(--safe-area-top));
+    padding: var(--safe-area-top) var(--page-gutter) 0;
     border-bottom: 1px solid var(--color-border);
-    margin-bottom: var(--space-2);
+
+    > :last-child {
+      grid-column: 3;
+      justify-self: end;
+    }
+
+    @media (max-width: 768px) {
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: var(--space-4);
+
+      > :last-child {
+        grid-column: 2;
+      }
+    }
+  }
+
+  &__search {
+    grid-column: 2;
+    width: 100%;
+    min-width: 0;
+
+    @media (max-width: 768px) {
+      grid-column: 1;
+    }
   }
 
   &__library {
-    padding: var(--space-1) 0;
+    margin-top: var(--space-1);
+    padding: var(--space-2) 0;
+
+    &::before {
+      content: '';
+      display: block;
+      height: 1px;
+      margin: 0 var(--space-6) var(--space-2);
+      background: var(--color-border);
+    }
 
     &--disabled {
       opacity: 0.38;
@@ -514,29 +493,21 @@ onMounted(() => {
       }
 
       .music-layout__library-title {
-        margin-left: var(--space-2);
+        margin-left: var(--space-3);
       }
     }
   }
 
   &__library-title-wrapper {
-    display: none; /* hidden when collapsed */
+    display: none;
     align-items: center;
     color: var(--color-text-secondary);
   }
 
-  &__library-icon {
-    font-size: 1.5rem;
-    flex-shrink: 0;
-    transition: color var(--transition-fast);
-  }
-
   &__library-title {
     font-size: var(--text-xs);
-    font-weight: var(--font-weight-semibold);
+    font-weight: var(--font-weight-medium);
     color: inherit;
-    text-transform: uppercase;
-    letter-spacing: 0.08em;
   }
 
   &__library-actions {
@@ -629,7 +600,7 @@ onMounted(() => {
     text-align: center;
     width: 100%;
     box-sizing: border-box;
-    white-space: normal; /* override app-sidebar__text */
+    white-space: normal;
   }
 
   &__library-empty-icon {
@@ -695,7 +666,7 @@ onMounted(() => {
     flex-direction: column;
     gap: 2px;
     margin-top: 4px;
-    padding-left: 6px; /* align with playlist items */
+    padding-left: 6px;
   }
 
   &__mini-empty-text {
@@ -778,162 +749,28 @@ onMounted(() => {
 
 .right-sidebar-enter-active,
 .right-sidebar-leave-active {
-  transition:
-    width var(--transition-slow),
-    opacity var(--transition-slow);
-  overflow: hidden;
+  transition: transform 0.24s cubic-bezier(0.2, 0, 0, 1);
+  will-change: transform;
+}
+
+.right-sidebar-leave-active {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: var(--player-height);
+  z-index: 1;
+  height: auto;
 }
 
 .right-sidebar-enter-from,
 .right-sidebar-leave-to {
-  width: 0 !important;
-  opacity: 0;
+  transform: translateX(100%);
 }
 
-.mobile-playlists {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-4);
-
-  &__main-nav {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-2);
-    margin-bottom: var(--space-2);
-  }
-
-  &__nav-item {
-    display: flex;
-    align-items: center;
-    gap: var(--space-3);
-    padding: var(--space-3);
-    border-radius: var(--radius-lg);
-    color: var(--color-text-primary);
-    text-decoration: none;
-    font-weight: 600;
-    font-size: var(--text-base);
-    background: var(--color-surface-hover);
-
-    svg {
-      font-size: 1.25rem;
-      color: var(--color-primary);
-    }
-
-    &--disabled {
-      opacity: 0.38;
-      pointer-events: none;
-      cursor: not-allowed;
-    }
-  }
-
-  &__divider {
-    height: 1px;
-    background: var(--color-border);
-    margin: var(--space-2) 0;
-  }
-
-  &__actions {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-2);
-
-    &--disabled {
-      opacity: 0.38;
-      pointer-events: none;
-      cursor: not-allowed;
-    }
-  }
-
-  &__btn {
-    flex: 1;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: var(--space-2);
-    padding: var(--space-2);
-    background: transparent;
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-md);
-    color: var(--color-text-primary);
-    font-size: var(--text-sm);
-    font-weight: var(--font-weight-medium);
-    cursor: pointer;
-
-    &--primary {
-      background: var(--color-surface-hover);
-      border-color: transparent;
-    }
-  }
-
-  &__list {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-2);
-    max-height: 50vh;
-    overflow-y: auto;
-    padding-right: var(--space-2);
-  }
-
-  &__item {
-    display: flex;
-    align-items: center;
-    gap: var(--space-3);
-    padding: var(--space-2);
-    border-radius: var(--radius-md);
-    text-decoration: none;
-    transition: background var(--transition-fast);
-
-    &:hover,
-    &:active {
-      background: var(--color-surface-hover);
-    }
-  }
-
-  &__cover {
-    width: 48px;
-    height: 48px;
-    border-radius: var(--radius-sm);
-    background: var(--color-surface-hover);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    color: var(--color-text-secondary);
-    font-size: var(--text-2xl);
-    overflow: hidden;
-    flex-shrink: 0;
-
-    img {
-      width: 100%;
-      height: 100%;
-      object-fit: cover;
-    }
-  }
-
-  &__info {
-    display: flex;
-    flex-direction: column;
-    min-width: 0;
-  }
-
-  &__name {
-    font-size: var(--text-sm);
-    font-weight: var(--font-weight-medium);
-    color: var(--color-text-primary);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-
-  &__count {
-    font-size: var(--text-xs);
-    color: var(--color-text-secondary);
-  }
-
-  &__empty {
-    padding: var(--space-4) 0;
-    text-align: center;
-    color: var(--color-text-secondary);
-    font-size: var(--text-sm);
+@media (prefers-reduced-motion: reduce) {
+  .right-sidebar-enter-active,
+  .right-sidebar-leave-active {
+    transition: none;
   }
 }
 </style>

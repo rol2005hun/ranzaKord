@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import type { SearchInputExpose } from '@/types';
 import type { AlbumDetail, SearchResult } from '@/features/search/types/search.types';
 import type { Track } from '@/features/player/types/player.types';
 import type { MusicTrack } from '@/features/playlists/types/playlists.types';
+
+import DownloadAllButton from '@/features/offline/components/DownloadAllButton.vue';
 
 definePageMeta({
   layout: 'music'
@@ -105,11 +106,8 @@ watch(searchQuery, (newVal) => {
   }, 300);
 });
 
-let focusSearchTimeout: ReturnType<typeof setTimeout> | null = null;
-
 onBeforeUnmount(() => {
   if (searchTimeout) clearTimeout(searchTimeout);
-  if (focusSearchTimeout) clearTimeout(focusSearchTimeout);
 });
 
 const filteredMappedTracks = computed(() => {
@@ -119,15 +117,6 @@ const filteredMappedTracks = computed(() => {
     (t) => t.title.toLowerCase().includes(q) || t.artist.toLowerCase().includes(q)
   );
 });
-
-const searchInputRef = ref<SearchInputExpose | null>(null);
-
-function focusSearch(): void {
-  if (focusSearchTimeout) clearTimeout(focusSearchTimeout);
-  focusSearchTimeout = setTimeout(() => {
-    searchInputRef.value?.focus();
-  }, 100);
-}
 
 function buildAlbumQueue(): Track[] {
   if (!album.value) return [];
@@ -141,6 +130,8 @@ function buildAlbumQueue(): Track[] {
     durationSeconds: t.durationSeconds || 0
   }));
 }
+
+const albumQueue = computed<Track[]>(buildAlbumQueue);
 
 function onPlaySong(track: MusicTrack): void {
   if (currentTrack.value?.videoId === track.id && !playerStore.isLoading && !playerStore.error) {
@@ -242,7 +233,6 @@ function onShuffleAlbum(): void {
         <AppSearchInput
           v-if="album && album.tracks.length > 0"
           id="album-search-input"
-          ref="searchInputRef"
           v-model="searchQuery"
           class="album-page__search-bar"
           :placeholder="t('search.localPlaceholder')"
@@ -251,26 +241,13 @@ function onShuffleAlbum(): void {
 
       <template #actions>
         <button
-          class="album-page__action-btn album-page__action-btn--mobile-search"
-          :aria-label="t('search.localPlaceholder')"
-          :data-tooltip="t('search.localPlaceholder')"
-          @click="focusSearch">
-          <AppIcon name="ph:magnifying-glass" />
-        </button>
-        <button
           class="album-page__action-btn"
           :aria-label="t('player.shuffle')"
           :data-tooltip="t('player.shuffle')"
           @click="onShuffleAlbum">
           <AppIcon name="ph:shuffle" />
         </button>
-        <button
-          class="album-page__action-btn"
-          :aria-label="t('player.offlineDownload')"
-          :data-tooltip="t('player.offlineDownload')"
-          @click="() => {}">
-          <AppIcon name="ph:download-simple" />
-        </button>
+        <DownloadAllButton :tracks="albumQueue" :label="t('offline.downloadAlbum')" />
       </template>
 
       <template #skeleton-tracks>
@@ -338,7 +315,7 @@ function onShuffleAlbum(): void {
   &__action-btn {
     width: 48px;
     height: 48px;
-    border-radius: 50%;
+    border-radius: var(--radius-play);
     background: transparent;
     color: var(--color-text-secondary);
     border: none;
@@ -351,13 +328,6 @@ function onShuffleAlbum(): void {
 
     &:hover {
       color: var(--color-text-primary);
-    }
-
-    &--mobile-search {
-      display: none;
-      @media (max-width: 768px) {
-        display: flex;
-      }
     }
   }
 

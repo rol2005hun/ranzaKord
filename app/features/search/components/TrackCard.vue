@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { IMAGE_SIZE, resizeImageUrl } from '@/utils/image';
+
 import type { SearchResult } from '../types/search.types';
 
 interface Props {
@@ -10,13 +12,6 @@ const props = defineProps<Props>();
 const player = usePlayer();
 
 const isCurrentTrack = computed(() => player.currentTrack.value?.videoId === props.track.id);
-
-function formatTime(seconds: number): string {
-  if (!seconds) return '';
-  const m = Math.floor(seconds / 60);
-  const s = Math.floor(seconds % 60);
-  return `${m}:${s.toString().padStart(2, '0')}`;
-}
 
 const emit = defineEmits<{
   (e: 'play', track: SearchResult): void;
@@ -38,7 +33,8 @@ const isInAnyPlaylist = computed(() => playlistsStore.isTrackInAnyPlaylist(props
     <div class="track-card__thumbnail">
       <img
         v-if="track.thumbnailUrl"
-        :src="track.thumbnailUrl"
+        v-skeleton
+        :src="resizeImageUrl(track.thumbnailUrl, IMAGE_SIZE.card)"
         :alt="track.title"
         class="track-card__img"
         loading="lazy"
@@ -75,9 +71,6 @@ const isInAnyPlaylist = computed(() => playlistsStore.isTrackInAnyPlaylist(props
       <p class="track-card__artist">
         <AppTrackArtists :track="track" @click.stop />
       </p>
-      <p v-if="track.durationSeconds" class="track-card__duration">
-        {{ formatTime(track.durationSeconds) }}
-      </p>
     </div>
 
     <AddToPlaylistPopup
@@ -98,34 +91,22 @@ const isInAnyPlaylist = computed(() => playlistsStore.isTrackInAnyPlaylist(props
 .track-card {
   display: flex;
   flex-direction: column;
-  border-radius: var(--radius-lg);
-  background: var(--color-surface);
-  border: 1px solid var(--color-border);
   cursor: pointer;
-  overflow: hidden;
-  transition:
-    transform var(--transition-base),
-    border-color var(--transition-base),
-    box-shadow var(--transition-base);
 
   &:hover {
-    transform: translateY(-4px);
-    border-color: var(--color-border-focus);
-    box-shadow: var(--glow-primary, var(--shadow-lg));
-
     .track-card__overlay {
       opacity: 1;
     }
   }
 
-  &--active {
-    border-color: var(--color-primary);
-    box-shadow: var(--glow-primary, var(--shadow-md));
+  &--active .track-card__title {
+    color: var(--color-primary);
   }
 
   &__thumbnail {
     position: relative;
     aspect-ratio: 1;
+    border-radius: var(--radius-md);
     overflow: hidden;
     background: var(--color-surface-hover);
   }
@@ -166,9 +147,8 @@ const isInAnyPlaylist = computed(() => playlistsStore.isTrackInAnyPlaylist(props
       opacity: 1;
     }
 
-    @media (hover: none), (max-width: 768px) {
-      opacity: 1;
-      background: linear-gradient(transparent 60%, rgb(0 0 0 / 0.7) 100%);
+    @media (hover: none) {
+      display: none;
     }
   }
 
@@ -196,7 +176,7 @@ const isInAnyPlaylist = computed(() => playlistsStore.isTrackInAnyPlaylist(props
 
     &:hover {
       background: var(--color-primary);
-      color: #fff;
+      color: var(--color-primary-foreground);
       transform: scale(1.1);
     }
   }
@@ -204,7 +184,7 @@ const isInAnyPlaylist = computed(() => playlistsStore.isTrackInAnyPlaylist(props
   &__play-btn {
     width: 44px;
     height: 44px;
-    border-radius: var(--radius-full);
+    border-radius: var(--radius-play);
     border: none;
     background: var(--color-primary);
     color: var(--color-primary-foreground);
@@ -232,7 +212,7 @@ const isInAnyPlaylist = computed(() => playlistsStore.isTrackInAnyPlaylist(props
   }
 
   &__info {
-    padding: var(--space-3);
+    padding: var(--space-3) 0 0;
     display: flex;
     flex-direction: column;
     gap: 2px;
@@ -240,7 +220,7 @@ const isInAnyPlaylist = computed(() => playlistsStore.isTrackInAnyPlaylist(props
 
   &__title {
     font-size: var(--text-sm);
-    font-weight: var(--font-weight-semibold);
+    font-weight: var(--font-weight-medium);
     color: var(--color-text-primary);
     white-space: nowrap;
     overflow: hidden;
@@ -254,13 +234,6 @@ const isInAnyPlaylist = computed(() => playlistsStore.isTrackInAnyPlaylist(props
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
-  }
-
-  &__duration {
-    font-size: var(--text-xs);
-    color: var(--color-text-secondary);
-    margin-top: 4px;
-    font-variant-numeric: tabular-nums;
   }
 }
 

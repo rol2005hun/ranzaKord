@@ -1,0 +1,13 @@
+{
+  "title": "Library",
+  "playlists": "Playlists",
+  "shared": "Shared playlists",
+  "filterLabel": "Filter",
+  "filters": {
+    "all": "All",
+    "own": "Your playlists",
+    "shared": "Shared playlists"
+  },
+  "offline": "Downloaded music",
+  "wrapped": "Wrapped"
+}

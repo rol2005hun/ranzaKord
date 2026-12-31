@@ -38,6 +38,11 @@ export type ListenModeType = 'normal' | 'minimalist' | 'musicvideo' | 'karaoke' 
 
 export type ListenDeviceType = 'desktop' | 'mobile' | 'web';
 
+export interface RadioFeedback {
+  finishedIds: string[];
+  skippedArtists: string[];
+}
+
 export interface TrackStatPayload {
   trackId: string;
   title: string;
@@ -46,9 +51,6 @@ export interface TrackStatPayload {
   durationSeconds: number;
   listeningSeconds: number;
   skipped: boolean;
-  hour?: number;
-  dayOfWeek?: number;
-  dateKey?: string;
   source?: ListenSourceType;
   mode?: ListenModeType;
   device?: ListenDeviceType;
@@ -86,4 +88,56 @@ export type SkipSegment = [number, number];
 
 export interface SponsorBlockApiResponse {
   segments: SkipSegment[];
+}
+
+export interface StreamTicketResponse {
+  ticket: string;
+  expiresInMs: number;
+}
+
+export interface StoredStreamTicket {
+  owner: string;
+  value: string;
+  refreshAt: number;
+}
+
+export interface StoredQueue {
+  queue: Track[];
+  unshuffledQueue: Track[];
+}
+
+export interface PlayerRemote {
+  toggle: () => void;
+  resume: () => void;
+  pause: () => void;
+  seek: (seconds: number) => void;
+  next: () => void;
+  onTrackEnded: () => void;
+  onInterrupted: () => void;
+  load: (tracks: Track[], startIndex: number) => void;
+  add: (track: Track) => void;
+  leave: () => void;
+  getNextTrack: () => Track | null;
+  canControl: () => boolean;
+  needsUser: () => boolean;
+}
+
+export interface LocalPlayerControls {
+  playTrack: (track: Track, startTime: number, isShown: boolean) => Promise<void>;
+  pause: () => void;
+  resume: () => void;
+  seek: (seconds: number) => void;
+  setRateCorrection: (rate: number) => void;
+}
+
+export type LocalStreamKind = 'audio' | 'video';
+
+export interface AudioOutput {
+  id: string;
+  name: string;
+}
+
+export interface OutputAudioContext extends AudioContext {
+  sinkId?: string;
+  setSinkId?: (deviceId: string) => Promise<void>;
 }

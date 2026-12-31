@@ -78,7 +78,12 @@ export function useAppUpdate() {
   const config = useRuntimeConfig();
   const nuxtApp = useNuxtApp();
   const isTauri = import.meta.client && '__TAURI_INTERNALS__' in window;
-  const hasNativeAndroidUpdater = computed(() => Boolean(getAndroidUpdater()));
+  const isAndroid = import.meta.client && /android/i.test(navigator.userAgent);
+  const hasNativeAndroidUpdater = ref(Boolean(getAndroidUpdater()));
+
+  function refreshNativeAndroidUpdater(): void {
+    hasNativeAndroidUpdater.value = Boolean(getAndroidUpdater());
+  }
 
   function translate(key: string): string {
     const i18n = nuxtApp.$i18n as { t?: (k: string) => string } | undefined;
@@ -255,6 +260,11 @@ export function useAppUpdate() {
     store.hasChecked = true;
     store.patch({ error: null });
 
+    if (isAndroid) {
+      await checkViaGithub();
+      return;
+    }
+
     try {
       const update = await check();
       if (update) {
@@ -332,8 +342,16 @@ export function useAppUpdate() {
   }
 
   onMounted(() => {
+    refreshNativeAndroidUpdater();
     bindAndroidUpdaterListeners();
     checkForUpdates();
+    window.addEventListener('focus', refreshNativeAndroidUpdater);
+  });
+
+  onBeforeUnmount(() => {
+    if (import.meta.client) {
+      window.removeEventListener('focus', refreshNativeAndroidUpdater);
+    }
   });
 
   return {

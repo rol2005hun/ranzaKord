@@ -12,10 +12,19 @@ const props = withDefaults(defineProps<Props>(), {
 
 const { t } = useI18n();
 const offlineStore = useOfflineStore();
+const { isOffline } = useNetworkStatus();
 
 const status = computed(() => offlineStore.getStatus(props.track.videoId));
 const isDownloaded = computed(() => offlineStore.isTrackDownloaded(props.track.videoId));
 const progress = computed(() => offlineStore.getProgress(props.track.videoId));
+
+const isAvailable = computed(
+  () => offlineStore.isSupported && (isDownloaded.value || !isOffline.value)
+);
+
+onMounted(() => {
+  offlineStore.ensureReady();
+});
 
 async function handleClick(event: MouseEvent): Promise<void> {
   event.stopPropagation();
@@ -29,7 +38,7 @@ async function handleClick(event: MouseEvent): Promise<void> {
 </script>
 
 <template>
-  <AppTooltip :text="isDownloaded ? t('offline.delete') : t('offline.download')">
+  <AppTooltip v-if="isAvailable" :text="isDownloaded ? t('offline.delete') : t('offline.download')">
     <button
       class="download-btn"
       :class="[
@@ -68,9 +77,9 @@ async function handleClick(event: MouseEvent): Promise<void> {
         class="download-btn__icon download-btn__icon--error" />
       <AppIcon
         v-else-if="isDownloaded"
-        name="ph:check-circle-duotone"
+        name="ph:arrow-circle-down-fill"
         class="download-btn__icon download-btn__icon--done" />
-      <AppIcon v-else name="ph:arrow-circle-down-duotone" class="download-btn__icon" />
+      <AppIcon v-else name="ph:arrow-circle-down" class="download-btn__icon" />
     </button>
   </AppTooltip>
 </template>
@@ -130,12 +139,12 @@ async function handleClick(event: MouseEvent): Promise<void> {
     color: var(--color-primary);
 
     &:hover {
-      color: hsl(var(--color-error-h, 0), 70%, 55%);
+      color: var(--color-danger);
     }
   }
 
   &--error {
-    color: hsl(var(--color-error-h, 0), 70%, 55%);
+    color: var(--color-danger);
   }
 
   &--downloading {
@@ -182,7 +191,7 @@ async function handleClick(event: MouseEvent): Promise<void> {
     }
 
     &--error {
-      color: hsl(var(--color-error-h, 0), 70%, 55%);
+      color: var(--color-danger);
     }
   }
 }

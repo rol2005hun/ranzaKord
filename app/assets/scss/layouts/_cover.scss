@@ -1,0 +1,36 @@
+[data-layout='cover'] {
+  --font-sans: 'Onest', ui-sans-serif, system-ui, sans-serif;
+  --font-heading: var(--font-sans);
+  --font-weight-heading: 800;
+
+  --radius-sm: 0.625rem;
+  --radius-md: 0.875rem;
+  --radius-lg: 1rem;
+  --radius-xl: 2rem;
+  --radius-control: 9999px;
+  --radius-play: 50%;
+
+  --heading-spacing: -0.025em;
+  --text-display: clamp(2.625rem, 6.4vw, 6rem);
+
+  --hero-background: var(--color-hero);
+  --hero-foreground: var(--color-hero-foreground);
+  --hero-muted: var(--color-hero-foreground);
+  --hero-button: var(--color-hero-foreground);
+  --hero-button-foreground: var(--color-hero);
+  --cover-size: 15rem;
+  --hero-padding: var(--space-8);
+  --row-divider: transparent;
+
+  --page-gutter: 1.5rem;
+  --page-padding: 0.25rem var(--page-gutter) 2rem;
+  --text-page: clamp(2.125rem, 3.4vw, 3rem);
+  --text-section: 1.625rem;
+  --card-gap: 1.25rem;
+  --card-width: 205px;
+
+  @media (max-width: 768px) {
+    --page-gutter: 1.25rem;
+    --page-padding: 0.25rem var(--page-gutter) 1.5rem;
+  }
+}

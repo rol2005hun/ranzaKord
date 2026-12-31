@@ -5,7 +5,7 @@ interface Props {
   variant?: 'mixes' | 'radios' | 'tracks';
 }
 
-const props = withDefaults(defineProps<Props>(), {
+withDefaults(defineProps<Props>(), {
   variant: 'tracks'
 });
 
@@ -14,13 +14,8 @@ const canScrollLeft = ref(false);
 const canScrollRight = ref(false);
 let pageScrollStep = 0;
 
-function getTargetCardWidth(viewportWidth: number): number {
-  const isMobile = viewportWidth <= 768;
-  if (props.variant === 'mixes' || props.variant === 'radios') {
-    return isMobile ? 170 : 210;
-  }
-  return isMobile ? 135 : 165;
-}
+const MOBILE_CARD_WIDTH = 148;
+const DEFAULT_CARD_WIDTH = 170;
 
 function updateCardSizing() {
   const el = trackRef.value;
@@ -31,7 +26,13 @@ function updateCardSizing() {
   const style = window.getComputedStyle(el);
   const gapRaw = Number.parseFloat(style.columnGap || style.gap || '16');
   const gap = Number.isFinite(gapRaw) ? gapRaw : 16;
-  const targetWidth = getTargetCardWidth(window.innerWidth);
+  if (window.innerWidth <= 768) {
+    el.style.setProperty('--slider-card-width', `${MOBILE_CARD_WIDTH}px`);
+    pageScrollStep = 0;
+    return;
+  }
+  const targetWidth =
+    Number.parseFloat(style.getPropertyValue('--card-width')) || DEFAULT_CARD_WIDTH;
   const count = Math.max(1, Math.round((containerWidth + gap) / (targetWidth + gap)));
   const exactWidth = (containerWidth - (count - 1) * gap) / count;
 
@@ -139,7 +140,7 @@ onBeforeUnmount(() => {
 
   &__track {
     display: flex;
-    gap: var(--space-4);
+    gap: var(--card-gap);
     overflow-x: auto;
     scroll-behavior: smooth;
     scroll-snap-type: x mandatory;
@@ -162,14 +163,14 @@ onBeforeUnmount(() => {
     :deep(.home-mix-card),
     :deep(.home-radio-card),
     :deep(.home-dashboard__mix-skeleton) {
-      width: var(--slider-card-width, 210px);
+      width: var(--slider-card-width, 170px);
     }
   }
 
   &--tracks {
     :deep(.track-card),
     :deep(.home-dashboard__skeleton) {
-      width: var(--slider-card-width, 165px);
+      width: var(--slider-card-width, 170px);
     }
   }
 
@@ -195,9 +196,9 @@ onBeforeUnmount(() => {
   &__btn {
     width: 32px;
     height: 32px;
-    border-radius: 50%;
+    border-radius: var(--radius-play);
     border: 1px solid var(--color-border);
-    background: var(--color-surface);
+    background: var(--card-surface, var(--color-surface));
     color: var(--color-text-primary);
     display: flex;
     align-items: center;
@@ -222,20 +223,11 @@ onBeforeUnmount(() => {
 
 @media (max-width: 768px) {
   .home-slider {
-    &--mixes,
-    &--radios {
-      :deep(.home-mix-card),
-      :deep(.home-radio-card),
-      :deep(.home-dashboard__mix-skeleton) {
-        width: var(--slider-card-width, 170px);
-      }
-    }
-
-    &--tracks {
-      :deep(.track-card),
-      :deep(.home-dashboard__skeleton) {
-        width: var(--slider-card-width, 135px);
-      }
+    &__track {
+      gap: var(--space-4);
+      margin-inline: -1.25rem;
+      padding-inline: 1.25rem;
+      scroll-padding-inline: 1.25rem;
     }
   }
 }

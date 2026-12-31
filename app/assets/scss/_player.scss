@@ -1,0 +1,30 @@
+html[data-player='floating'] {
+  --player-gap: 0.75rem;
+  --player-height: 92px;
+
+  @media (max-width: 768px) {
+    --player-gap: 0.5rem;
+    --player-height: 72px;
+  }
+
+  .player-bar {
+    right: var(--player-gap);
+    bottom: calc(var(--player-gap) + var(--tabs-height) + var(--safe-area-bottom));
+    left: var(--player-gap);
+    height: calc(var(--player-height) - var(--player-gap) - 0.25rem);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-xl);
+    background: var(--color-surface);
+    box-shadow: var(--shadow-lg);
+
+    &::before {
+      right: var(--radius-xl);
+      left: var(--radius-xl);
+    }
+  }
+
+  .player-bar__mobile-progress {
+    right: var(--radius-xl);
+    left: var(--radius-xl);
+  }
+}

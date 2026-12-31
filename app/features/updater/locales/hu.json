@@ -1,18 +1,12 @@
 {
   "updateAvailable": "Frissítés elérhető",
-  "title": "Szoftverfrissítés",
-  "mandatory": "Kötelező Frissítés",
-  "newVersion": "Új verzió",
-  "releaseNotes": "Újdonságok",
+  "mandatory": "Ez a frissítés kötelező.",
   "noReleaseNotes": "Nincsenek kiadási megjegyzések.",
-  "downloading": "Letöltés folyamatban",
-  "downloadSize": "Letöltési méret",
-  "fileCount": "Fájlok száma",
-  "releasedOn": "Megjelent",
+  "downloading": "Letöltés",
   "readyToInstall": "Letöltés kész! Újraindítással frissül.",
-  "skip": "Kihagyás most",
+  "skip": "Később",
   "installing": "Telepítés...",
-  "installAndRestart": "Telepítés és Újraindítás",
+  "installAndRestart": "Telepítés és újraindítás",
   "downloadApk": "Frissítés letöltése",
   "openInBrowser": "Letöltés böngészőből",
   "restartNow": "Újraindítás most",
@@ -21,5 +15,7 @@
   "webUpdateAction": "Frissítés",
   "installNow": "Telepítés",
   "androidReadyToInstall": "Letöltés kész! Kattints a Telepítés gombra a folytatáshoz.",
-  "androidPermissionRequired": "Engedélyezd az ismeretlen forrásból történő telepítést a beállításokban, majd kattints a Telepítés gombra."
+  "androidPermissionRequired": "Engedélyezd az ismeretlen forrásból történő telepítést a beállításokban, majd kattints a Telepítés gombra.",
+  "arrived": "Megjött az új verzió: {version}",
+  "current": "most a {version} fut"
 }

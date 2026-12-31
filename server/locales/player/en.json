@@ -2,6 +2,7 @@
   "errors": {
     "missingVideoId": "Missing video ID",
     "noAudioFormat": "No audio format available",
+    "streamReplaced": "The stream was replaced. Load it again from the start.",
     "extractFailed": "Failed to extract stream URL: {msg}",
     "emptyStream": "Stream URL is empty",
     "invalidPayload": "Invalid payload"

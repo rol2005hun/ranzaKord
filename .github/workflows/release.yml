@@ -194,7 +194,7 @@ jobs:
             src-tauri/gen/android/gradle/wrapper/gradle-wrapper.properties
 
       - name: Generate Android Icons
-        run: npx tauri icon public/logo.webp
+        run: npx tauri icon src-tauri/app-icon.webp
 
       - name: Inject Deep Link Intent Filter
         run: |

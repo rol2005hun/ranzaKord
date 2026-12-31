@@ -1,10 +1,13 @@
 <script setup lang="ts">
 import { useMusicVideo } from '@/features/player/composables/useMusicVideo';
+import { createFrameLimiter, getCanvasPixelRatio } from '@/utils/canvas';
+import { IMAGE_SIZE, resizeImageUrl } from '@/utils/image';
 
 import type { LyricLine } from '@/features/player/types/sidebar.types';
 
 const player = usePlayer();
 const layoutStore = useLayoutStore();
+const { t } = useI18n();
 const {
   lyricsData,
   isLoading: lyricsLoading,
@@ -77,13 +80,14 @@ const isHydrated = ref(false);
 
 let animId: number | null = null;
 let dataArray = new Uint8Array(128);
+const shouldDrawFrame = createFrameLimiter();
 
 function resizeCanvas() {
   const canvas = canvasRef.value;
   const wrap = vizWrapRef.value;
   if (!canvas || !wrap) return;
   const { width, height } = wrap.getBoundingClientRect();
-  const dpr = window.devicePixelRatio || 1;
+  const dpr = getCanvasPixelRatio();
   canvas.width = width * dpr;
   canvas.height = height * dpr;
   canvas.style.width = `${width}px`;
@@ -108,12 +112,17 @@ function stopSidebarVisualizer() {
   }
 }
 
-function drawFrame() {
+function drawFrame(now: number) {
   if (
     !shouldAnimateSidebarVisualizer.value ||
     (typeof document !== 'undefined' && document.hidden)
   ) {
     stopSidebarVisualizer();
+    return;
+  }
+
+  if (!shouldDrawFrame(now)) {
+    animId = requestAnimationFrame(drawFrame);
     return;
   }
 
@@ -344,6 +353,17 @@ const syncedLines = computed<LyricLine[]>(() => lyricsData.value?.synced ?? []);
 const plainLyrics = computed<string | null>(() => lyricsData.value?.plain ?? null);
 const hasSyncedLyrics = computed(() => syncedLines.value.length > 0);
 const hasAnyLyrics = computed(() => hasSyncedLyrics.value || !!plainLyrics.value);
+const canTranslate = computed(
+  () =>
+    layoutStore.rightSidebarMode === 'lyrics' &&
+    hasAnyLyrics.value &&
+    !lyricsLoading.value &&
+    currentTrack.value?.videoId === lyricsData.value?.trackId
+);
+const translateLabel = computed(() => {
+  if (isTranslating.value) return t('player.translating');
+  return t(translatedLanguage.value ? 'player.showOriginal' : 'player.translateToHu');
+});
 
 let autoScrollEnabled = true;
 let scrollResumeTimer: ReturnType<typeof setTimeout> | null = null;
@@ -450,6 +470,20 @@ function onResizeStart(event: MouseEvent | TouchEvent) {
   document.addEventListener('touchend', onEnd);
 }
 
+const isShareOpen = ref(false);
+const lyricTexts = computed(
+  () =>
+    lyricsData.value?.synced?.map(({ text }) => text) ??
+    lyricsData.value?.plain?.split('\n').filter((line) => line.trim()) ??
+    []
+);
+const canShareLyrics = computed(
+  () =>
+    layoutStore.rightSidebarMode === 'lyrics' &&
+    lyricTexts.value.length > 0 &&
+    lyricsData.value?.trackId === currentTrack.value?.videoId
+);
+
 const sidebarStyle = computed(() => ({
   width: `${layoutStore.rightSidebarWidth}px`
 }));
@@ -510,7 +544,44 @@ const sidebarStyle = computed(() => ({
             <AppIcon name="ph:list-dashes" />
           </button>
         </AppTooltip>
+        <AppTooltip :text="$t('rooms.title')" position="bottom">
+          <button
+            id="sidebar-tab-room"
+            class="right-sidebar__tab"
+            :class="{
+              'right-sidebar__tab--active': layoutStore.rightSidebarMode === 'room'
+            }"
+            :aria-label="$t('rooms.title')"
+            @click="layoutStore.setRightSidebarMode('room')">
+            <AppIcon name="ph:users-three" />
+          </button>
+        </AppTooltip>
+        <AppTooltip :text="$t('friends.title')" position="bottom">
+          <button
+            id="sidebar-tab-friends"
+            class="right-sidebar__tab"
+            :class="{
+              'right-sidebar__tab--active': layoutStore.rightSidebarMode === 'friends'
+            }"
+            :aria-label="$t('friends.title')"
+            @click="layoutStore.setRightSidebarMode('friends')">
+            <AppIcon name="ph:user-sound" />
+          </button>
+        </AppTooltip>
       </div>
+      <AppTooltip v-if="canTranslate" :text="translateLabel" position="bottom">
+        <button
+          type="button"
+          class="right-sidebar__tab"
+          :class="{ 'right-sidebar__tab--active': translatedLanguage }"
+          :aria-label="translateLabel"
+          :aria-busy="isTranslating"
+          :disabled="isTranslating"
+          @click="translatedLanguage ? resetTranslation() : translateLyrics('hu')">
+          <AppSpinner v-if="isTranslating" size="sm" />
+          <AppIcon v-else name="ph:translate" />
+        </button>
+      </AppTooltip>
       <AppTooltip :text="$t('player.closeInfoPanel')" position="bottom">
         <button
           id="sidebar-close-btn"
@@ -522,8 +593,17 @@ const sidebarStyle = computed(() => ({
       </AppTooltip>
     </div>
 
+    <LyricsShareModal
+      v-if="currentTrack"
+      v-model="isShareOpen"
+      :track="currentTrack"
+      :lines="lyricTexts"
+      :active-index="activeLineIndex" />
+
     <div class="right-sidebar__body">
-      <div v-if="layoutStore.rightSidebarMode === 'info'" class="right-sidebar__info">
+      <RoomPanel v-if="layoutStore.rightSidebarMode === 'room'" has-title />
+      <FriendsPanel v-else-if="layoutStore.rightSidebarMode === 'friends'" has-title />
+      <div v-else-if="layoutStore.rightSidebarMode === 'info'" class="right-sidebar__info">
         <template v-if="!isHydrated">
           <div class="right-sidebar__artwork-wrap">
             <AppSkeleton width="100%" height="100%" border-radius="var(--radius-lg)" />
@@ -535,7 +615,11 @@ const sidebarStyle = computed(() => ({
         </template>
 
         <template v-else-if="currentTrack">
-          <div ref="vizWrapRef" class="right-sidebar__artwork-wrap">
+          <div
+            ref="vizWrapRef"
+            class="right-sidebar__artwork-wrap"
+            data-theme="black"
+            :style="themeStore.darkSurfaceVariables">
             <video
               v-if="isMusicVideoMode && musicVideoUrl"
               ref="musicVideoRef"
@@ -553,7 +637,7 @@ const sidebarStyle = computed(() => ({
               @error="onVideoError" />
             <img
               v-if="currentTrack.thumbnailUrl"
-              :src="currentTrack.thumbnailUrl"
+              :src="resizeImageUrl(currentTrack.thumbnailUrl, IMAGE_SIZE.thumb)"
               :alt="currentTrack.title"
               class="right-sidebar__artwork-bg" />
             <div v-else class="right-sidebar__artwork-placeholder">
@@ -580,7 +664,7 @@ const sidebarStyle = computed(() => ({
               :class="{ 'right-sidebar__artwork-center--spinning': isPlaying }">
               <img
                 v-if="currentTrack.thumbnailUrl"
-                :src="currentTrack.thumbnailUrl"
+                :src="resizeImageUrl(currentTrack.thumbnailUrl, IMAGE_SIZE.card)"
                 :alt="currentTrack.title"
                 class="right-sidebar__artwork-thumb" />
               <div v-else class="right-sidebar__artwork-placeholder-sm">
@@ -606,22 +690,16 @@ const sidebarStyle = computed(() => ({
       </div>
 
       <div v-else-if="layoutStore.rightSidebarMode === 'lyrics'" class="right-sidebar__lyrics">
-        <div
-          v-if="hasAnyLyrics && !lyricsLoading && currentTrack?.videoId === lyricsData?.trackId"
-          class="right-sidebar__lyrics-header">
-          <button
-            class="right-sidebar__translate-btn"
-            :disabled="isTranslating"
-            @click="translatedLanguage ? resetTranslation() : translateLyrics('hu')">
-            <AppIcon :name="translatedLanguage ? 'ph:arrow-u-up-left' : 'ph:translate'" />
-            <span v-if="isTranslating">{{ $t('player.translating') }}</span>
-            <span v-else-if="translatedLanguage">
-              {{ $t('player.showOriginal') }}
-            </span>
-            <span v-else>{{ $t('player.translateToHu') }}</span>
-          </button>
-        </div>
-
+        <button
+          v-if="canShareLyrics"
+          type="button"
+          class="right-sidebar__share"
+          :aria-label="$t('player.lyricsShare.title')"
+          :data-tooltip="$t('player.lyricsShare.title')"
+          data-tooltip-position="left"
+          @click="isShareOpen = true">
+          <AppIcon name="ph:share-network" />
+        </button>
         <div
           v-if="
             !isHydrated ||
@@ -724,7 +802,16 @@ const sidebarStyle = computed(() => ({
       </div>
 
       <div v-else-if="layoutStore.rightSidebarMode === 'queue'" class="right-sidebar__queue">
-        <PlayerQueue />
+        <div v-if="currentTrack" class="right-sidebar__now">
+          <img
+            v-if="currentTrack.thumbnailUrl"
+            :src="resizeImageUrl(currentTrack.thumbnailUrl, IMAGE_SIZE.thumb)"
+            :alt="currentTrack.title"
+            class="right-sidebar__now-cover" />
+          <p class="right-sidebar__now-title">{{ currentTrack.title }}</p>
+          <AppTrackArtists :track="currentTrack" class="right-sidebar__now-artist" />
+        </div>
+        <PlayerQueue class="right-sidebar__queue-list" />
       </div>
     </div>
   </aside>
@@ -736,13 +823,12 @@ const sidebarStyle = computed(() => ({
   display: flex;
   flex-direction: column;
   height: 100%;
-  background: var(--color-surface);
+  background: var(--color-bg);
   border-left: 1px solid var(--color-border);
   overflow: hidden;
   flex-shrink: 0;
-  min-width: 220px;
+  min-width: 240px;
   max-width: 30vw;
-  transition: width var(--transition-slow);
 
   &--resizing {
     transition: none;
@@ -771,15 +857,15 @@ const sidebarStyle = computed(() => ({
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding: var(--space-2) var(--space-3) var(--space-2) var(--space-4);
-    border-bottom: 1px solid var(--color-border);
+    min-height: var(--topbar-height);
+    box-sizing: border-box;
+    padding: 0 var(--space-2);
     flex-shrink: 0;
     gap: var(--space-2);
   }
 
   &__tabs {
     display: flex;
-    gap: var(--space-1);
     flex: 1;
     min-width: 0;
   }
@@ -814,7 +900,7 @@ const sidebarStyle = computed(() => ({
 
     &--active {
       color: var(--color-text-primary);
-      background: color-mix(in srgb, var(--color-primary) 20%, transparent);
+      background: var(--color-surface-hover);
     }
   }
 
@@ -1055,7 +1141,30 @@ const sidebarStyle = computed(() => ({
     margin: 0;
   }
 
+  &__share {
+    position: absolute;
+    right: var(--space-4);
+    bottom: var(--space-4);
+    z-index: 2;
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    border: 1px solid var(--color-border);
+    border-radius: 50%;
+    background: var(--color-surface);
+    color: var(--color-text-primary);
+    font-size: 1.25rem;
+    box-shadow: var(--shadow-lg);
+    cursor: pointer;
+
+    &:hover {
+      border-color: var(--color-border-hover);
+    }
+  }
+
   &__lyrics {
+    position: relative;
     flex: 1;
     overflow: hidden;
     display: flex;
@@ -1064,50 +1173,38 @@ const sidebarStyle = computed(() => ({
 
   &__queue {
     flex: 1;
+    overflow-y: auto;
+  }
+
+  &__queue-list {
+    height: auto;
+    overflow: visible;
+  }
+
+  &__now {
+    padding: var(--space-1) var(--space-4) 0;
+  }
+
+  &__now-cover {
+    display: block;
+    width: 100%;
+    aspect-ratio: 1;
+    border-radius: var(--radius-md);
+    object-fit: cover;
+  }
+
+  &__now-title {
+    margin-top: var(--space-3);
     overflow: hidden;
-    display: flex;
-    flex-direction: column;
+    font-size: 1.0625rem;
+    font-weight: var(--font-weight-semibold);
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
-  &__lyrics-header {
-    display: flex;
-    align-items: center;
-    justify-content: flex-end;
-    padding: var(--space-2) var(--space-4);
-    background: color-mix(in srgb, var(--color-surface) 95%, transparent);
-    backdrop-filter: blur(8px);
-    z-index: 10;
-    border-bottom: 1px solid var(--color-border);
-  }
-
-  &__translate-btn {
-    display: flex;
-    align-items: center;
-    gap: var(--space-2);
-    padding: var(--space-2) var(--space-4);
-    background: var(--color-surface-hover);
-    color: var(--color-text-primary);
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-full);
+  &__now-artist {
+    color: var(--color-text-secondary);
     font-size: var(--text-sm);
-    font-weight: var(--font-weight-medium);
-    cursor: pointer;
-    transition: all var(--transition-fast);
-
-    &:hover:not(:disabled) {
-      background: color-mix(in srgb, var(--color-primary) 15%, transparent);
-      border-color: var(--color-primary);
-      color: var(--color-primary);
-    }
-
-    &:disabled {
-      opacity: 0.5;
-      cursor: not-allowed;
-    }
-
-    svg {
-      font-size: 1.1rem;
-    }
   }
 
   &__lyrics-list {
@@ -1145,7 +1242,7 @@ const sidebarStyle = computed(() => ({
     font-size: 1.5rem;
     font-weight: 700;
     color: var(--color-text-secondary);
-    opacity: 0.52;
+    opacity: 0.9;
     transition: all 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
     transform-origin: left center;
     cursor: pointer;
@@ -1156,7 +1253,7 @@ const sidebarStyle = computed(() => ({
 
     &:hover {
       color: var(--color-text-primary);
-      opacity: 0.85;
+      opacity: 1;
     }
 
     &--active {

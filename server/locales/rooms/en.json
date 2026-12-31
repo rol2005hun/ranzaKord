@@ -1,0 +1,11 @@
+{
+  "errors": {
+    "notFound": "This room does not exist or has closed",
+    "full": "This room is full",
+    "notMember": "You are not in this room",
+    "notAllowed": "Only the host can do this",
+    "invalidInput": "Invalid request",
+    "queueFull": "The shared queue is full",
+    "tooManyRooms": "There are too many rooms open right now. Try again later"
+  }
+}

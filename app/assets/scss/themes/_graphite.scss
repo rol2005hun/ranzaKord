@@ -1,0 +1,35 @@
+[data-theme='graphite'] {
+  color-scheme: dark;
+
+  --color-bg: #17181a;
+  --color-surface: #1f2123;
+  --color-surface-hover: #2a2d30;
+  --color-surface-raised: #303337;
+  --color-surface-glass: rgb(31 33 35 / 0.88);
+  --color-text-primary: #f4f4f3;
+  --color-text-secondary: #b0b2b5;
+  --color-text-tertiary: #989b9f;
+  --color-text-disabled: #666a6f;
+  --color-border: #303337;
+  --color-border-hover: #4a4e53;
+
+  --color-danger: #dc2626;
+  --color-danger-hover: #b91c1c;
+  --color-danger-foreground: #ffffff;
+  --color-danger-light: color-mix(in srgb, #dc2626 16%, transparent);
+
+  --color-success: #4cc38a;
+  --color-success-hover: #6dd3a2;
+  --color-success-foreground: #000000;
+  --color-success-light: color-mix(in srgb, #4cc38a 14%, transparent);
+
+  --color-warning: #f5b73d;
+  --color-warning-hover: #f8c869;
+  --color-warning-foreground: #000000;
+  --color-warning-light: color-mix(in srgb, #f5b73d 14%, transparent);
+
+  --color-neutral: #73777c;
+  --color-neutral-foreground: #ffffff;
+  --color-neutral-light: rgb(255 255 255 / 0.1);
+  --color-overlay: rgb(0 0 0 / 0.7);
+}

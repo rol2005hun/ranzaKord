@@ -1,182 +1,96 @@
 <script setup lang="ts">
-import { nextTick } from 'vue';
+import { IMAGE_SIZE, resizeImageUrl } from '@/utils/image';
 
 const player = usePlayer();
 const layoutStore = useLayoutStore();
 const themeStore = useThemeStore();
 const { t } = useI18n();
 
-const { connect: connectVisualizer } = useAudioVisualizer();
-const { drawVisualizer } = useCanvasVisualizer();
-
-const canvasRef = ref<HTMLCanvasElement | null>(null);
-const containerRef = ref<HTMLElement | null>(null);
-
-let animId: number | null = null;
-let ro: ResizeObserver | null = null;
-let dataArray = new Uint8Array(0);
-
-let primaryH = '0';
-let primaryS = '0';
-
-function syncThemeColors() {
-  if (!import.meta.client) return;
-  if (themeStore.currentCustomPalette) {
-    primaryH = String(themeStore.currentCustomPalette.primary.h);
-    primaryS = String(themeStore.currentCustomPalette.primary.s) + '%';
-  } else {
-    const raw = themeStore.DEFAULT_THEME_COLORS[themeStore.themeId] || '158 85% 65%';
-    const m = raw.match(/(\d+(?:\.\d+)?)\s+(\d+(?:\.\d+)?)%\s+(\d+(?:\.\d+)?)%/);
-    if (m) {
-      primaryH = m[1] || '0';
-      primaryS = (m[2] || '0') + '%';
-    }
-  }
-}
-
-function handleResize() {
-  const canvas = canvasRef.value;
-  const wrap = containerRef.value;
-  if (!canvas || !wrap) return;
-  const { width, height } = wrap.getBoundingClientRect();
-  const dpr = window.devicePixelRatio || 1;
-  canvas.width = width * dpr;
-  canvas.height = height * dpr;
-  canvas.style.width = `${width}px`;
-  canvas.style.height = `${height}px`;
-}
-
-function stopMiniCanvas() {
-  if (animId !== null) {
-    cancelAnimationFrame(animId);
-    animId = null;
-  }
-}
-
-function syncMiniCanvas() {
-  if (layoutStore.isMiniPlayer && player.isPlaying.value) {
-    if (animId === null) {
-      animId = requestAnimationFrame(drawFrame);
-    }
-  } else {
-    stopMiniCanvas();
-  }
-}
-
-function drawFrame() {
-  if (!layoutStore.isMiniPlayer || !player.isPlaying.value) {
-    stopMiniCanvas();
-    return;
-  }
-
-  const canvas = canvasRef.value;
-  if (!canvas) {
-    animId = requestAnimationFrame(drawFrame);
-    return;
-  }
-  const ctx = canvas.getContext('2d');
-  if (!ctx) {
-    animId = requestAnimationFrame(drawFrame);
-    return;
-  }
-
-  const audio1 = player.audioElement1.value;
-  const audio2 = player.audioElement2.value;
-  if (audio1 && audio2) {
-    const analyser = connectVisualizer(audio1, audio2, player.volume.value);
-    if (analyser) {
-      if (dataArray.length !== analyser.frequencyBinCount) {
-        dataArray = new Uint8Array(analyser.frequencyBinCount);
-      }
-      analyser.getByteFrequencyData(dataArray);
-    }
-  }
-
-  const W = canvas.width;
-  const H = canvas.height;
-  const time = performance.now();
-
-  drawVisualizer({
-    ctx,
-    width: W,
-    height: H,
-    dataArray,
-    style: layoutStore.visualizerStyle,
-    primaryH,
-    primaryS,
-    time
-  });
-
-  animId = requestAnimationFrame(drawFrame);
-}
-
-watch(
-  () => player.isPlaying.value,
-  () => {
-    if (import.meta.client) {
-      syncMiniCanvas();
-    }
-  }
-);
-
-watch(
-  () => [themeStore.themeId, themeStore.currentCustomPalette],
-  () => {
-    if (import.meta.client && layoutStore.isMiniPlayer) {
-      nextTick(() => {
-        syncThemeColors();
-      });
-    }
-  }
-);
-
-const displayTrack = computed(() => player.currentTrack.value);
 const isPinned = ref(true);
-const previousVolume = ref(1);
+const hasImageError = ref(false);
 
-const volumeIcon = computed(() => {
-  if (player.volume.value === 0) return 'ph:speaker-slash-fill';
-  if (player.volume.value < 0.3) return 'ph:speaker-low-fill';
-  return 'ph:speaker-high-fill';
-});
+const track = computed(() => player.currentTrack.value);
+const coverUrl = computed(() =>
+  hasImageError.value ? undefined : track.value?.thumbnailUrl || undefined
+);
+const progress = computed(() =>
+  player.durationSeconds.value
+    ? Math.min(1, player.currentTimeSeconds.value / player.durationSeconds.value)
+    : 0
+);
 
-function toggleMute(): void {
-  if (player.volume.value > 0) {
-    previousVolume.value = player.volume.value;
-    player.setVolume(0);
-  } else {
-    player.setVolume(previousVolume.value || 1);
+const colorSource = computed(() =>
+  layoutStore.isMiniPlayer &&
+  themeStore.layoutId === 'cover' &&
+  themeStore.accentId === 'neutral' &&
+  !themeStore.hasDecorAccent
+    ? coverUrl.value
+    : undefined
+);
+const coverColor = useImageColor(colorSource);
+const colorStyle = computed(() =>
+  coverColor.value
+    ? {
+        '--hero-background': coverColor.value,
+        '--hero-foreground': '#ffffff',
+        '--hero-muted': '#ffffff',
+        '--hero-button': '#ffffff',
+        '--hero-button-foreground': coverColor.value
+      }
+    : undefined
+);
+
+watch(
+  () => track.value?.thumbnailUrl,
+  () => {
+    hasImageError.value = false;
   }
+);
+
+watch(
+  () => layoutStore.isMiniPlayer,
+  (isMini) => {
+    if (!import.meta.client) return;
+    document.body.style.overflow = isMini ? 'hidden' : '';
+    if (isMini) isPinned.value = true;
+  },
+  { immediate: true }
+);
+
+function formatTime(seconds: number): string {
+  if (!seconds || !isFinite(seconds)) return '0:00';
+  const minutes = Math.floor(seconds / 60);
+  const rest = Math.floor(seconds % 60);
+  return `${minutes}:${rest.toString().padStart(2, '0')}`;
 }
 
-function onVolumeInput(event: Event): void {
-  const input = event.target as HTMLInputElement;
-  player.setVolume(parseFloat(input.value));
+function onMouseDown(event: MouseEvent): void {
+  const target = event.target as HTMLElement;
+  if (event.button !== 0 || event.detail !== 2 || target.closest('button, a, input')) return;
+  event.preventDefault();
+  event.stopPropagation();
+  void layoutStore.toggleMiniPlayer();
+}
+
+function onArtistClick(event: MouseEvent): void {
+  if ((event.target as HTMLElement).closest('a')) void layoutStore.toggleMiniPlayer();
+}
+
+function onSeek(event: Event): void {
+  player.seek(parseFloat((event.target as HTMLInputElement).value));
 }
 
 async function togglePin(): Promise<void> {
-  const next = !isPinned.value;
-  isPinned.value = next;
+  isPinned.value = !isPinned.value;
   try {
     const { getCurrentWindow } = await import('@tauri-apps/api/window');
-    await getCurrentWindow().setAlwaysOnTop(next);
+    await getCurrentWindow().setAlwaysOnTop(isPinned.value);
   } catch {
     void 0;
   }
 }
-const progress = computed(() => {
-  if (!player.durationSeconds.value) return 0;
-  return (player.currentTimeSeconds.value / player.durationSeconds.value) * 100;
-});
 
-function formatTime(seconds: number): string {
-  if (!seconds || !isFinite(seconds)) return '0:00';
-  const m = Math.floor(seconds / 60);
-  const s = Math.floor(seconds % 60);
-  return `${m}:${s.toString().padStart(2, '0')}`;
-}
-
-async function closeApp() {
+async function closeApp(): Promise<void> {
   try {
     const { getCurrentWindow } = await import('@tauri-apps/api/window');
     await getCurrentWindow().close();
@@ -184,216 +98,145 @@ async function closeApp() {
     void 0;
   }
 }
-
-watch(
-  () => layoutStore.isMiniPlayer,
-  (isMini) => {
-    if (import.meta.client) {
-      if (isMini) {
-        isPinned.value = true;
-        document.body.style.overflow = 'hidden';
-        syncThemeColors();
-        nextTick(() => {
-          if (containerRef.value && ro) {
-            ro.observe(containerRef.value);
-          }
-          handleResize();
-          syncMiniCanvas();
-        });
-      } else {
-        document.body.style.overflow = '';
-        stopMiniCanvas();
-        if (containerRef.value && ro) {
-          ro.unobserve(containerRef.value);
-        }
-      }
-    }
-  },
-  { immediate: true }
-);
-
-onMounted(() => {
-  if (import.meta.client) {
-    ro = new ResizeObserver(() => {
-      handleResize();
-    });
-    // In case it's already mounted and true
-    if (containerRef.value && layoutStore.isMiniPlayer) {
-      ro.observe(containerRef.value);
-    }
-  }
-});
-
-onUnmounted(() => {
-  if (animId) cancelAnimationFrame(animId);
-  if (ro) ro.disconnect();
-});
 </script>
 
 <template>
   <Transition name="mini-player-fade" appear>
     <div
       v-if="layoutStore.isMiniPlayer"
-      ref="containerRef"
       class="mini-player"
+      :style="colorStyle"
       role="region"
       :aria-label="t('core.miniPlayer')"
-      data-tauri-drag-region>
-      <div class="mini-player__bg" aria-hidden="true" data-tauri-drag-region>
+      data-tauri-drag-region="deep"
+      @mousedown="onMouseDown">
+      <div class="mini-player__cover">
         <img
-          v-if="displayTrack?.thumbnailUrl"
-          :src="displayTrack.thumbnailUrl"
-          aria-hidden="true"
-          class="mini-player__bg-img"
-          data-tauri-drag-region />
-        <canvas ref="canvasRef" class="mini-player__bg-canvas" data-tauri-drag-region></canvas>
+          v-if="coverUrl"
+          :key="coverUrl"
+          v-skeleton
+          :src="resizeImageUrl(coverUrl, IMAGE_SIZE.card)"
+          alt=""
+          referrerpolicy="no-referrer"
+          draggable="false"
+          class="mini-player__image"
+          @error="hasImageError = true" />
+        <AppIcon v-else name="ph:music-notes" />
       </div>
 
-      <div class="mini-player__content-wrap" data-tauri-drag-region>
-        <div class="mini-player__top" data-tauri-drag-region>
-          <div class="mini-player__artwork" data-tauri-drag-region>
-            <img
-              v-if="displayTrack?.thumbnailUrl"
-              :src="displayTrack.thumbnailUrl"
-              :alt="displayTrack?.title"
-              data-tauri-drag-region />
-            <div v-else class="mini-player__artwork-placeholder" data-tauri-drag-region>
-              <AppIcon name="ph:music-notes-simple" />
-            </div>
-          </div>
-
-          <div class="mini-player__info" data-tauri-drag-region>
-            <div class="mini-player__meta" data-tauri-drag-region>
-              <p class="mini-player__title" data-tauri-drag-region>
-                {{ displayTrack?.title ?? t('player.noTrack') }}
-              </p>
-              <AppTrackArtists
-                v-if="displayTrack"
-                :track="displayTrack"
-                class="mini-player__artist"
-                @click.capture="layoutStore.isMiniPlayer = false" />
-              <p v-else class="mini-player__artist" data-tauri-drag-region>—</p>
-            </div>
-
-            <div class="mini-player__progress" data-tauri-drag-region>
-              <input
-                type="range"
-                class="mini-player__seek"
-                min="0"
-                :max="player.durationSeconds.value || 100"
-                :value="player.currentTimeSeconds.value"
-                :style="{
-                  '--pct': `${progress}%`,
-                  '--progress-ratio': progress / 100
-                }"
-                step="0.5"
-                @input="(e) => player.seek(parseFloat((e.target as HTMLInputElement).value))"
-                @click.stop />
-              <div class="mini-player__times" data-tauri-drag-region>
-                <span data-tauri-drag-region>
-                  {{ formatTime(player.currentTimeSeconds.value) }}
-                </span>
-                <span data-tauri-drag-region>{{ formatTime(player.durationSeconds.value) }}</span>
-              </div>
-            </div>
-          </div>
+      <div class="mini-player__body">
+        <div class="mini-player__window">
+          <span class="mini-player__next">
+            {{
+              player.nextTrack.value
+                ? t('player.upNext', { title: player.nextTrack.value.title })
+                : t('core.appName')
+            }}
+          </span>
+          <button
+            type="button"
+            class="mini-player__btn mini-player__btn--small"
+            :class="{ 'mini-player__btn--active': isPinned }"
+            :aria-label="t('core.pinMiniPlayer')"
+            :aria-pressed="isPinned"
+            @click="togglePin">
+            <AppIcon
+              :name="isPinned ? 'ph:push-pin-simple-fill' : 'ph:push-pin-simple'"
+              size="0.8125rem" />
+          </button>
+          <button
+            type="button"
+            class="mini-player__btn mini-player__btn--small"
+            :aria-label="t('core.exitMiniPlayer')"
+            @click="layoutStore.toggleMiniPlayer()">
+            <AppIcon name="ph:arrows-out-simple" size="0.8125rem" />
+          </button>
+          <button
+            type="button"
+            class="mini-player__btn mini-player__btn--small"
+            :aria-label="t('core.actions.close')"
+            @click="closeApp">
+            <AppIcon name="ph:x" size="0.8125rem" />
+          </button>
         </div>
 
-        <div class="mini-player__bottom" data-tauri-drag-region>
-          <div class="mini-player__controls" data-tauri-drag-region>
-            <button
-              class="mini-player__btn"
-              :class="{ 'mini-player__btn--active': player.playbackOrder.value === 'random' }"
-              :aria-label="t('player.shuffle')"
-              @click.stop="player.toggleShuffle()">
-              <AppIcon name="ph:shuffle" />
-            </button>
+        <p class="mini-player__title">
+          {{ track?.title ?? t('player.noTrack') }}
+        </p>
+        <AppTrackArtists
+          v-if="track"
+          :track="track"
+          class="mini-player__artist"
+          @click.capture="onArtistClick" />
 
-            <button
-              class="mini-player__btn"
-              :disabled="!player.hasPrev.value"
-              :aria-label="t('player.prev')"
-              @click.stop="player.playPrev()">
-              <AppIcon name="ph:skip-back-fill" />
-            </button>
-
-            <button
-              class="mini-player__btn mini-player__btn--play"
-              :disabled="!displayTrack"
-              :aria-label="player.isPlaying.value ? t('player.pause') : t('player.play')"
-              @click.stop="player.togglePlay()">
-              <AppSpinner v-if="player.isLoading.value" size="sm" />
-              <AppIcon v-else-if="player.isPlaying.value" name="ph:pause-fill" />
-              <AppIcon v-else name="ph:play-fill" />
-            </button>
-
-            <button
-              class="mini-player__btn"
-              :disabled="!player.hasNext.value"
-              :aria-label="t('player.next')"
-              @click.stop="player.playNext()">
-              <AppIcon name="ph:skip-forward-fill" />
-            </button>
-
-            <button
-              class="mini-player__btn"
-              :class="{ 'mini-player__btn--active': player.repeatMode.value !== 'off' }"
-              :aria-label="t('player.repeat')"
-              @click.stop="player.toggleRepeat()">
-              <AppIcon :name="player.repeatMode.value === 'one' ? 'ph:repeat-once' : 'ph:repeat'" />
-            </button>
-          </div>
-
-          <div class="mini-player__volume" data-tauri-drag-region>
-            <button
-              class="mini-player__btn mini-player__btn--volume"
-              :aria-label="t('player.mute')"
-              :data-tooltip="t('player.mute')"
-              @click.stop="toggleMute()">
-              <AppIcon :name="volumeIcon" />
-            </button>
-            <input
-              type="range"
-              class="mini-player__seek mini-player__volume-slider"
-              min="0"
-              max="1"
-              step="0.01"
-              :value="player.volume.value"
-              :aria-label="t('player.volume')"
-              :style="{
-                '--progress-ratio': player.volume.value
-              }"
-              @input.stop="onVolumeInput"
-              @click.stop />
-          </div>
+        <div class="mini-player__controls">
+          <button
+            type="button"
+            class="mini-player__btn mini-player__btn--mode"
+            :class="{ 'mini-player__btn--active': player.playbackOrder.value === 'random' }"
+            :disabled="!track || player.isRemote.value"
+            :aria-label="t('player.shuffle')"
+            :aria-pressed="player.playbackOrder.value === 'random'"
+            @click="player.toggleShuffle()">
+            <AppIcon name="ph:shuffle" size="0.9375rem" />
+          </button>
+          <button
+            type="button"
+            class="mini-player__btn"
+            :disabled="!player.hasPrev.value || player.isLocked.value"
+            :aria-label="t('player.prev')"
+            @click="player.playPrev()">
+            <AppIcon name="ph:skip-back" size="1rem" />
+          </button>
+          <button
+            type="button"
+            class="mini-player__btn mini-player__btn--play"
+            :disabled="!track || player.isPlayLocked.value"
+            :aria-label="player.isPlaying.value ? t('player.pause') : t('player.play')"
+            @click="player.togglePlay()">
+            <AppSpinner v-if="player.isLoading.value" size="sm" />
+            <AppIcon
+              v-else
+              :name="player.isPlaying.value ? 'ph:pause-fill' : 'ph:play-fill'"
+              size="1rem" />
+          </button>
+          <button
+            type="button"
+            class="mini-player__btn"
+            :disabled="!player.hasNext.value || player.isLocked.value"
+            :aria-label="t('player.next')"
+            @click="player.playNext()">
+            <AppIcon name="ph:skip-forward" size="1rem" />
+          </button>
+          <button
+            type="button"
+            class="mini-player__btn mini-player__btn--mode"
+            :class="{ 'mini-player__btn--active': player.repeatMode.value !== 'off' }"
+            :disabled="!track || player.isRemote.value"
+            :aria-label="t('player.repeat')"
+            :aria-pressed="player.repeatMode.value !== 'off'"
+            @click="player.toggleRepeat()">
+            <AppIcon
+              :name="player.repeatMode.value === 'one' ? 'ph:repeat-once' : 'ph:repeat'"
+              size="0.9375rem" />
+          </button>
+          <span class="mini-player__time">
+            {{ formatTime(player.currentTimeSeconds.value) }}
+          </span>
         </div>
-      </div>
 
-      <div class="mini-player__actions">
-        <button
-          class="mini-player__action-btn"
-          :class="{ 'mini-player__action-btn--pinned': isPinned }"
-          :aria-label="isPinned ? t('core.unpinMiniPlayer') : t('core.pinMiniPlayer')"
-          :data-tooltip="isPinned ? t('core.unpinMiniPlayer') : t('core.pinMiniPlayer')"
-          data-tooltip-position="bottom"
-          @click.stop="togglePin()">
-          <AppIcon :name="isPinned ? 'ph:push-pin-fill' : 'ph:push-pin'" />
-        </button>
-        <button
-          class="mini-player__action-btn mini-player__action-btn--close"
-          :aria-label="t('core.actions.close')"
-          data-tooltip-position="bottom"
-          @click.stop="closeApp()">
-          <AppIcon name="ph:x-bold" />
-        </button>
-        <button
-          class="mini-player__action-btn"
-          :aria-label="t('core.exitMiniPlayer')"
-          :data-tooltip="t('core.exitMiniPlayer')"
-          data-tooltip-position="bottom"
-          @click.stop="layoutStore.toggleMiniPlayer()">
-          <AppIcon name="ph:arrows-out" />
-        </button>
+        <input
+          type="range"
+          class="mini-player__seek"
+          min="0"
+          step="0.5"
+          :max="player.durationSeconds.value || 100"
+          :value="player.currentTimeSeconds.value"
+          :disabled="!track || player.isLocked.value"
+          :aria-label="t('player.seek')"
+          :aria-valuetext="formatTime(player.currentTimeSeconds.value)"
+          :style="{ '--progress': `${progress * 100}%` }"
+          @input="onSeek" />
       </div>
     </div>
   </Transition>
@@ -403,359 +246,237 @@ onUnmounted(() => {
 .mini-player {
   position: fixed;
   inset: 0;
-  width: 100%;
-  height: 100%;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  align-items: center;
-  padding: var(--space-2) var(--space-4);
-  overflow: hidden;
   z-index: 200000;
+  display: flex;
+  overflow: hidden;
+  background: linear-gradient(var(--hero-background), var(--hero-background)) var(--color-bg);
+  color: var(--hero-foreground);
   user-select: none;
-  border-radius: 0;
-  background: var(--color-bg);
 
-  &__bg {
-    position: absolute;
-    inset: 0;
-    pointer-events: none;
-
-    &-img {
-      width: 100%;
-      height: 100%;
-      object-fit: cover;
-      filter: blur(28px) saturate(1.5) brightness(0.32);
-      transform: scale(1.15);
-      will-change: transform;
-    }
-
-    &-canvas {
-      position: absolute;
-      inset: 0;
-      width: 100%;
-      height: 100%;
-      opacity: 0.9;
-      mix-blend-mode: screen;
-      filter: blur(8px);
-      transform: scale(1.25);
-      will-change: transform;
-    }
+  &__cover {
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+    height: 100%;
+    max-width: 45%;
+    aspect-ratio: 1;
+    overflow: hidden;
+    background: var(--color-surface-raised);
+    color: var(--color-text-secondary);
+    font-size: 2rem;
   }
 
-  &::after {
-    content: '';
-    position: absolute;
-    inset: 0;
-    background: rgba(0, 0, 0, 0.35);
-    pointer-events: none;
-  }
-
-  &__content-wrap {
-    position: relative;
-    z-index: 1;
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-2);
+  &__image {
     width: 100%;
+    height: 100%;
+    object-fit: cover;
   }
 
-  &__top {
+  &__body {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    box-sizing: border-box;
+    min-width: 0;
+    padding: 0.25rem 0.5rem 0.25rem 0.75rem;
+  }
+
+  &__window {
     display: flex;
     align-items: center;
-    gap: var(--space-3);
-    width: 100%;
+    margin: 0 -0.25rem 0 0;
   }
 
-  &__bottom {
-    display: flex;
-    justify-content: center;
-    width: 100%;
-  }
-
-  &__artwork {
-    position: relative;
-    flex-shrink: 0;
-    width: 60px;
-    height: 60px;
-    border-radius: var(--radius-md);
-    overflow: hidden;
-    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.5);
-
-    img {
-      width: 100%;
-      height: 100%;
-      object-fit: cover;
-      pointer-events: none;
-    }
-
-    &-placeholder {
-      width: 100%;
-      height: 100%;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      background: rgba(255, 255, 255, 0.08);
-      font-size: 1.5rem;
-      color: rgba(255, 255, 255, 0.4);
-    }
-  }
-
-  &__info {
+  &__next {
     flex: 1;
     min-width: 0;
-    display: flex;
-    flex-direction: column;
-    justify-content: center;
-    gap: 4px;
+    margin-right: 0.5rem;
+    overflow: hidden;
+    color: var(--hero-muted);
+    font-size: 0.6875rem;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
-  &__meta {
-    min-width: 0;
-    padding-right: 50px;
-
-    .mini-player__title,
-    .mini-player__artist {
-      margin: 0;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      display: block;
-    }
+  &__title,
+  &__artist {
+    flex-shrink: 0;
+    margin: 0;
+    overflow: hidden;
+    line-height: 1.3;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
   &__title {
-    font-size: 0.82rem;
-    font-weight: 700;
-    color: #fff;
-    letter-spacing: -0.01em;
+    font-size: 0.8125rem;
+    font-weight: var(--font-weight-semibold);
   }
 
   &__artist {
-    font-size: 0.7rem;
-    color: rgba(255, 255, 255, 0.6);
-    margin-top: 1px;
-  }
-
-  &__progress {
-    display: flex;
-    flex-direction: column;
-    gap: 3px;
-  }
-
-  &__seek {
-    -webkit-appearance: none;
-    appearance: none;
-    width: 100%;
-    height: 3px;
-    background: transparent;
-    cursor: pointer;
-    margin: 0;
-    padding: 0;
-
-    &::-webkit-slider-runnable-track {
-      width: 100%;
-      height: 3px;
-      background: linear-gradient(
-        to right,
-        rgba(255, 255, 255, 0.9) 0%,
-        rgba(255, 255, 255, 0.9)
-          calc(
-            var(--thumb-radius, 6px) + var(--progress-ratio, 0) * (100% - var(--thumb-width, 12px))
-          ),
-        rgba(255, 255, 255, 0.2)
-          calc(
-            var(--thumb-radius, 6px) + var(--progress-ratio, 0) * (100% - var(--thumb-width, 12px))
-          ),
-        rgba(255, 255, 255, 0.2) 100%
-      );
-      border-radius: var(--radius-full);
-    }
-
-    &::-webkit-slider-thumb {
-      -webkit-appearance: none;
-      appearance: none;
-      width: 10px;
-      height: 10px;
-      border-radius: 50%;
-      background: #fff;
-      margin-top: -3.5px;
-      box-shadow: 0 0 4px rgba(0, 0, 0, 0.5);
-      transition: transform 0.1s;
-    }
-
-    &:hover::-webkit-slider-thumb {
-      transform: scale(1.3);
-    }
-
-    &::-moz-range-track {
-      height: 3px;
-      background: rgba(255, 255, 255, 0.2);
-      border-radius: var(--radius-full);
-    }
-
-    &::-moz-range-progress {
-      height: 3px;
-      background: rgba(255, 255, 255, 0.9);
-      border-radius: var(--radius-full);
-    }
-
-    &::-moz-range-thumb {
-      width: 10px;
-      height: 10px;
-      border: none;
-      border-radius: 50%;
-      background: #fff;
-      box-shadow: 0 0 4px rgba(0, 0, 0, 0.5);
-    }
-  }
-
-  &__times {
-    display: flex;
-    justify-content: space-between;
-    font-size: 0.58rem;
-    color: rgba(255, 255, 255, 0.45);
-    font-variant-numeric: tabular-nums;
-    letter-spacing: 0.02em;
-  }
-
-  &__bottom {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    width: 100%;
-    gap: var(--space-2);
+    display: block;
+    color: var(--hero-muted);
+    font-size: 0.75rem;
   }
 
   &__controls {
     display: flex;
     align-items: center;
-    justify-content: flex-start;
-    gap: 2px;
+    margin: auto 0 0 -0.375rem;
   }
 
-  &__volume {
-    display: flex;
-    align-items: center;
-    gap: 4px;
-    flex-shrink: 0;
-  }
-
-  &__volume-slider {
-    width: 56px;
+  &__time {
+    margin-left: auto;
+    color: var(--hero-muted);
+    font-size: 0.75rem;
+    font-variant-numeric: tabular-nums;
   }
 
   &__btn {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 26px;
-    height: 26px;
-    border: none;
-    background: transparent;
-    color: rgba(255, 255, 255, 0.75);
-    cursor: pointer;
-    border-radius: var(--radius-full);
-    font-size: 0.95rem;
-    transition: all 0.15s;
+    display: grid;
+    place-items: center;
     flex-shrink: 0;
+    width: 30px;
+    height: 30px;
+    padding: 0;
+    border: 0;
+    border-radius: var(--radius-lg);
+    background: none;
+    color: inherit;
+    cursor: pointer;
+    transition:
+      background-color var(--transition-fast),
+      box-shadow var(--transition-fast);
 
     &:hover:not(:disabled) {
-      color: #fff;
+      background: color-mix(in srgb, currentColor 20%, transparent);
     }
 
     &:disabled {
-      opacity: 0.25;
+      opacity: 0.4;
       cursor: default;
     }
 
-    &--active {
-      color: var(--color-primary);
+    &--mode {
+      position: relative;
+    }
+
+    &--mode#{&}--active::after {
+      content: '';
+      position: absolute;
+      bottom: 1px;
+      left: 50%;
+      width: 3px;
+      height: 3px;
+      border-radius: 50%;
+      background: var(--hero-button);
+      transform: translateX(-50%);
+    }
+
+    &--small {
+      width: 24px;
+      height: 24px;
+      color: var(--hero-muted);
 
       &:hover:not(:disabled) {
-        color: var(--color-primary);
-        filter: brightness(1.2);
+        color: var(--hero-foreground);
       }
+    }
+
+    &--small#{&}--active {
+      color: var(--hero-button);
     }
 
     &--play {
-      width: 32px;
-      height: 32px;
-      font-size: 1rem;
-      background: rgba(255, 255, 255, 0.9);
-      color: #111;
-      --spinner-color: #111;
-      backdrop-filter: blur(4px);
+      --spinner-color: currentColor;
 
-      :deep(.spinner) {
-        color: #111;
-      }
+      margin: 0 0.25rem;
+      border-radius: var(--radius-play);
+      background: var(--hero-button);
+      color: var(--hero-button-foreground);
 
       &:hover:not(:disabled) {
-        background: #fff;
-        color: #111;
-        --spinner-color: #111;
-        transform: scale(1.06);
-      }
-
-      &:active:not(:disabled) {
-        transform: scale(0.94);
+        background: var(--hero-button);
+        box-shadow: 0 0 0 3px color-mix(in srgb, var(--hero-button) 35%, transparent);
       }
     }
   }
 
-  &__actions {
-    position: absolute;
-    top: var(--space-2);
-    right: var(--space-3);
-    z-index: 10;
-    display: flex;
-    gap: 2px;
-  }
+  &__seek {
+    --track: linear-gradient(
+      to right,
+      var(--hero-button) var(--progress),
+      color-mix(in srgb, var(--hero-foreground) 30%, transparent) var(--progress)
+    );
 
-  &__action-btn {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 22px;
-    height: 22px;
-    border: none;
-    background: transparent;
-    color: rgba(255, 255, 255, 0.4);
+    flex-shrink: 0;
+    width: 100%;
+    height: 14px;
+    margin: 0;
+    padding: 0;
+    appearance: none;
+    background: none;
     cursor: pointer;
-    border-radius: var(--radius-sm);
-    font-size: 0.78rem;
-    transition: all 0.15s;
 
-    &:hover {
-      color: rgba(255, 255, 255, 0.85);
+    &:disabled {
+      cursor: default;
     }
 
-    &--close:hover {
-      color: #ff4444;
+    &::-webkit-slider-runnable-track {
+      height: 4px;
+      border-radius: var(--radius-full);
+      background: var(--track);
     }
 
-    &--pinned {
-      color: var(--color-primary);
-
-      &:hover {
-        color: var(--color-primary);
-        filter: brightness(1.15);
-      }
+    &::-webkit-slider-thumb {
+      width: 12px;
+      height: 12px;
+      margin-top: -4px;
+      appearance: none;
+      border-radius: 50%;
+      background: var(--hero-button);
+      opacity: 0;
     }
+
+    &::-moz-range-track {
+      height: 4px;
+      border-radius: var(--radius-full);
+      background: var(--track);
+    }
+
+    &::-moz-range-thumb {
+      width: 12px;
+      height: 12px;
+      border: 0;
+      border-radius: 50%;
+      background: var(--hero-button);
+      opacity: 0;
+    }
+
+    &:hover:not(:disabled)::-webkit-slider-thumb,
+    &:focus-visible::-webkit-slider-thumb {
+      opacity: 1;
+    }
+
+    &:hover:not(:disabled)::-moz-range-thumb,
+    &:focus-visible::-moz-range-thumb {
+      opacity: 1;
+    }
+  }
+
+  :is(&__btn, &__seek):focus-visible {
+    outline: 2px solid var(--hero-foreground);
+    outline-offset: -2px;
   }
 }
 
 .mini-player-fade-enter-active,
 .mini-player-fade-leave-active {
-  transition:
-    opacity 0.25s cubic-bezier(0.22, 1, 0.36, 1),
-    transform 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+  transition: opacity 0.2s ease;
 }
 
 .mini-player-fade-enter-from,
 .mini-player-fade-leave-to {
   opacity: 0;
-  transform: scale(0.96);
 }
 </style>

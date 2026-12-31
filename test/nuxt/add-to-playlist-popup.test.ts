@@ -102,7 +102,7 @@ describe('AddToPlaylistPopup', () => {
 
     await nextTick();
 
-    const item = wrapper.find('.add-playlist-popup__name');
+    const item = wrapper.find('.add-playlist-popup__btn .add-playlist-popup__name');
     expect(item.exists()).toBe(true);
     expect(item.text()).toBe('My Playlist');
 
@@ -157,5 +157,36 @@ describe('AddToPlaylistPopup', () => {
 
     await wrapper.find('.add-playlist-popup__close').trigger('click');
     expect(wrapper.emitted('close')).toBeTruthy();
+  });
+
+  it('creates a new playlist and adds the track to it', async () => {
+    const store = usePlaylistsStore();
+    const createSpy = vi.spyOn(store, 'create').mockResolvedValue({
+      id: 'p9',
+      name: 'Road trip',
+      description: '',
+      imageUrl: '',
+      trackCount: 0,
+      trackIds: [],
+      createdAt: '',
+      updatedAt: ''
+    });
+    const addSpy = vi.spyOn(store, 'addTrack').mockResolvedValue();
+
+    const wrapper = mount(AddToPlaylistPopup, {
+      props: { track: mockTrack, anchor },
+      global: {
+        mocks: { $t: (k: string) => k },
+        stubs: { AppIcon: true, AppSpinner: true, Teleport: { template: '<div><slot/></div>' } }
+      }
+    });
+
+    await wrapper.find('.add-playlist-popup__new').trigger('click');
+    await wrapper.find('.add-playlist-popup__input').setValue('  Road trip ');
+    await wrapper.find('.add-playlist-popup__form').trigger('submit');
+    await vi.waitFor(() => expect(addSpy).toHaveBeenCalledWith('p9', mockTrack));
+
+    expect(createSpy).toHaveBeenCalledWith({ name: 'Road trip', description: '', imageUrl: '' });
+    expect(wrapper.find('.add-playlist-popup__form').exists()).toBe(false);
   });
 });

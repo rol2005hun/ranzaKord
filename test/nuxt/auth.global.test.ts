@@ -47,6 +47,17 @@ describe('auth.global.ts middleware', () => {
     expect(result).toEqual({ path: '/' });
   });
 
+  it('opens the room invite after signing in', () => {
+    const fn = getMiddleware();
+    const authStore = useAuthStore();
+    authStore.setUser(null);
+    expect(fn({ path: '/room/KQ7M2P' })).toEqual({ path: '/login' });
+
+    authStore.setUser({ sub: '1', name: 'Test', email: '', hasAccess: true });
+    expect(fn({ path: '/' })).toEqual({ path: '/room/KQ7M2P' });
+    useCookie('room_invite').value = null;
+  });
+
   it('allows other routes if authenticated', () => {
     const fn = getMiddleware();
     const authStore = useAuthStore();

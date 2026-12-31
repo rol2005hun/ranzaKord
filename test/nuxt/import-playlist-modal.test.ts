@@ -107,6 +107,68 @@ describe('ImportPlaylistModal', () => {
     expect(wrapper.emitted('imported')?.[0]).toEqual(['new-id']);
   });
 
+  it.each([true, false])('shows the truncated warning only when needed: %s', (isTruncated) => {
+    const store = usePlaylistsStore();
+    store.importResult = {
+      success: 100,
+      failed: 0,
+      skipped: 0,
+      alreadyExists: 0,
+      successTracks: [],
+      failedTracks: [],
+      skippedTracks: [],
+      alreadyExistsTracks: [],
+      isTruncated
+    };
+
+    const wrapper = mountModal();
+
+    expect(wrapper.find('.import-modal__result-row--truncated').exists()).toBe(isTruncated);
+  });
+
+  it('shows the existing cover when the incoming track has none', async () => {
+    const store = usePlaylistsStore();
+    store.importResult = {
+      success: 0,
+      failed: 0,
+      skipped: 0,
+      alreadyExists: 1,
+      successTracks: [],
+      failedTracks: [],
+      skippedTracks: [],
+      alreadyExistsTracks: [
+        {
+          incoming: { title: 'Song', artist: 'Artist', thumbnailUrl: '' },
+          existing: { title: 'Song', artist: 'Artist', thumbnailUrl: 'https://i.ytimg.com/a.jpg' }
+        }
+      ]
+    };
+
+    const wrapper = mountModal();
+    await wrapper.find('.import-modal__result-row--already').trigger('click');
+
+    expect(wrapper.find('.import-modal__failed-thumb').attributes('src')).toBe(
+      'https://i.ytimg.com/a.jpg'
+    );
+  });
+
+  it('shows the loading status before the track count is known', async () => {
+    const store = usePlaylistsStore();
+    store.importProgress = { current: 0, total: 0 };
+    const wrapper = mountModal();
+
+    expect(wrapper.text()).toContain('playlists.importFetching');
+    expect(wrapper.find('.import-modal__progress-bar--indeterminate').exists()).toBe(true);
+
+    store.importSource = { name: 'Road trip', imageUrl: 'https://i.scdn.co/cover' };
+    store.importProgress = { current: 50, total: 200 };
+    await nextTick();
+
+    expect(wrapper.text()).toContain('Road trip');
+    expect(wrapper.text()).toContain('50/200');
+    expect(wrapper.find('[role="progressbar"]').attributes('aria-valuenow')).toBe('25');
+  });
+
   it('emits close when cancel clicked', async () => {
     const wrapper = mountModal();
     await wrapper.find('.import-modal__button--secondary').trigger('click');

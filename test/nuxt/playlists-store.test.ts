@@ -268,6 +268,191 @@ describe('usePlaylistsStore', () => {
       );
     });
 
+    it('imports every track of a long playlist exactly once', async () => {
+      const tracks = Array.from({ length: 30 }, (_, index) => ({
+        title: `song ${index}`,
+        artist: 'artist',
+        videoId: '',
+        durationSeconds: 10
+      }));
+      const addedIds: string[] = [];
+      fetchMock.mockImplementation(async (url, options) => {
+        const path = String(url);
+        if (path.includes('/api/import/spotify')) {
+          return { name: 'Long', description: '', imageUrl: 'img', tracks };
+        }
+        if (path.includes('/api/search')) {
+          const title = String(options.query.q).replace(' artist', '');
+          return [{ id: title, title, artist: 'artist', durationSeconds: 10 }];
+        }
+        if (path.includes('/tracks')) {
+          addedIds.push(options.body.videoId);
+          return { success: true };
+        }
+        return { id: 'long', name: 'Long', trackIds: [], tracks: [] };
+      });
+
+      const store = usePlaylistsStore();
+      await store.importPlaylist('http://sp', 'spotify');
+
+      expect(store.importResult?.success).toBe(30);
+      expect(new Set(addedIds).size).toBe(30);
+      expect(addedIds).toHaveLength(30);
+      expect(store.importProgress).toBeNull();
+    });
+
+    it.each([
+      { existingTracks: [], list: 'skippedTracks', success: 1 },
+      {
+        existingTracks: [{ videoId: 'same', title: 'Resolved', artist: 'artist' }],
+        list: 'alreadyExistsTracks',
+        success: 0
+      }
+    ] as const)(
+      'lists tracks that resolve to the same song in $list',
+      async ({ existingTracks, list, success }) => {
+        fetchMock.mockImplementation(async (url) => {
+          const path = String(url);
+          if (path.includes('/api/import/spotify')) {
+            return {
+              name: 'Same',
+              description: '',
+              imageUrl: '',
+              tracks: [
+                { title: 'Resolved!', artist: 'artist', videoId: '', durationSeconds: 10 },
+                { title: 'Resolved (Live)', artist: 'artist', videoId: '', durationSeconds: 10 }
+              ]
+            };
+          }
+          if (path.includes('/api/search')) {
+            return [{ id: 'same', title: 'Resolved', artist: 'artist', durationSeconds: 10 }];
+          }
+          if (path.includes('/tracks')) return { success: true };
+          return { id: 'same-list', name: 'Same', trackIds: [], tracks: existingTracks };
+        });
+
+        const store = usePlaylistsStore();
+        await store.importPlaylist('http://sp', 'spotify');
+
+        const result = store.importResult;
+        expect(result?.success).toBe(success);
+        expect(result?.[list]).toHaveLength(2 - success);
+        expect(result?.[list][0]?.existing.title).toBe('Resolved');
+        expect(result?.skipped).toBe(result?.skippedTracks.length);
+        expect(result?.alreadyExists).toBe(result?.alreadyExistsTracks.length);
+      }
+    );
+
+    it.each([
+      ['no song', []],
+      [
+        'only a live song',
+        [{ id: 'live', title: 'Az én apám (Live)', artist: 'Kárpátia', durationSeconds: 200 }]
+      ]
+    ])('falls back to the official video when there is %s', async (_name, songs) => {
+      const added: { videoId: string; thumbnailUrl: string }[] = [];
+      const wanted = { title: 'Az én apám', artist: 'Kárpátia', durationSeconds: 154 };
+      fetchMock.mockImplementation(async (url, options) => {
+        const path = String(url);
+        if (path.includes('/api/import/spotify')) {
+          const tracks = [{ ...wanted, videoId: '', thumbnailUrl: 'cover' }];
+          return { name: 'Video', description: '', imageUrl: '', tracks };
+        }
+        if (path.includes('/api/search')) {
+          return options.query.type === 'video' ? [{ ...wanted, id: 'official' }] : songs;
+        }
+        if (path.includes('/tracks')) {
+          added.push(options.body);
+          return { success: true };
+        }
+        return { id: 'video', name: 'Video', trackIds: [], tracks: [] };
+      });
+
+      const store = usePlaylistsStore();
+      await store.importPlaylist('http://sp', 'spotify');
+
+      expect(store.importResult?.failed).toBe(0);
+      expect(added).toEqual([
+        expect.objectContaining({ videoId: 'official', thumbnailUrl: 'cover' })
+      ]);
+    });
+
+    it('does not add a second version when the list already has the live one', async () => {
+      const live = { title: 'Huszár (Live)', artist: 'Kárpátia', durationSeconds: 189 };
+      const wanted = { title: 'Huszár', artist: 'Kárpátia', durationSeconds: 209 };
+      const added: string[] = [];
+      fetchMock.mockImplementation(async (url, options) => {
+        const path = String(url);
+        if (path.includes('/api/import/spotify')) {
+          const tracks = [{ ...wanted, videoId: '', thumbnailUrl: '' }];
+          return { name: 'Live', description: '', imageUrl: '', tracks };
+        }
+        if (path.includes('/api/search')) {
+          return options.query.type === 'video'
+            ? [{ ...wanted, id: 'official' }]
+            : [{ ...live, id: 'live' }];
+        }
+        if (path.includes('/tracks')) {
+          added.push(options.body.videoId);
+          return { success: true };
+        }
+        const tracks = [{ ...live, videoId: 'live', thumbnailUrl: '' }];
+        return { id: 'live-list', name: 'Live', trackIds: ['live'], tracks };
+      });
+
+      const store = usePlaylistsStore();
+      await store.importPlaylist('http://sp', 'spotify');
+
+      expect(added).toEqual([]);
+      expect(store.importResult?.alreadyExists).toBe(1);
+    });
+
+    it('reports a track as failed when only a different song is found', async () => {
+      const addedIds: string[] = [];
+      fetchMock.mockImplementation(async (url, options) => {
+        const path = String(url);
+        if (path.includes('/api/import/spotify')) {
+          return {
+            name: 'Mismatch',
+            description: '',
+            imageUrl: '',
+            tracks: [
+              { title: 'Tűzoltó dal', artist: 'Kárpátia', videoId: '', durationSeconds: 191 }
+            ]
+          };
+        }
+        if (path.includes('/api/search')) {
+          return [
+            { id: 'wrong', title: 'Menetel a század', artist: 'Kárpátia', durationSeconds: 223 }
+          ];
+        }
+        if (path.includes('/tracks')) {
+          addedIds.push(options.body.videoId);
+          return { success: true };
+        }
+        return { id: 'mismatch', name: 'Mismatch', trackIds: [], tracks: [] };
+      });
+
+      const store = usePlaylistsStore();
+      await store.importPlaylist('http://sp', 'spotify');
+
+      expect(addedIds).toEqual([]);
+      expect(store.importResult?.failedTracks[0]?.title).toBe('Tűzoltó dal');
+    });
+
+    it('does not create a playlist when cancelled while loading', async () => {
+      const store = usePlaylistsStore();
+      fetchMock.mockClear();
+      fetchMock.mockImplementation(async () => {
+        store.cancelImport();
+        return { name: 'Cancelled', description: '', imageUrl: '', tracks: [] };
+      });
+
+      expect(await store.importPlaylist('http://sp', 'spotify')).toBeNull();
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      expect(store.importProgress).toBeNull();
+    });
+
     it('returns null if create fails during import', async () => {
       const mockResult = {
         name: 'Fail Import',

@@ -49,7 +49,7 @@ export function isAllowedAppOrigin(rawOrigin: string | null | undefined): boolea
     return true;
   }
 
-  if (host === 'ranzak.dev' || host.endsWith('.ranzak.dev') || host.endsWith('.netlify.app')) {
+  if (host === 'ranzak.dev' || host.endsWith('.ranzak.dev')) {
     return true;
   }
 

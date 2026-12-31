@@ -1,6 +1,8 @@
 <script setup lang="ts">
-import type { SearchInputExpose } from '@/types';
+import type { Track } from '@/features/player/types/player.types';
 import type { SearchResult } from '../types/search.types';
+
+import DownloadAllButton from '@/features/offline/components/DownloadAllButton.vue';
 
 interface Props {
   artistId: string;
@@ -29,8 +31,7 @@ const {
   onScroll
 } = useArtist(props.artistId);
 
-const { playTrack } = usePlayer();
-const playerStore = usePlayerStore();
+const { playQueue } = usePlayer();
 
 const { setTitlebarMeta, primeTitlebarMeta, getPrimedTitlebarMeta } = useTitlebarMeta();
 const route = useRoute();
@@ -54,25 +55,27 @@ useHead({
   )
 });
 
-function onShuffleArtist() {
-  if (!artist.value) return;
-  const sourceSongs =
-    artist.value.topSongs?.length > 0 ? artist.value.topSongs.slice(0, 10) : allSongs.value;
-  if (sourceSongs.length === 0) return;
+const POPULAR_TRACK_COUNT = 10;
 
-  const shuffled = [...sourceSongs].sort(() => Math.random() - 0.5);
-  const queue = shuffled.map((t: SearchResult) => ({
-    videoId: t.id,
-    title: t.title,
-    artist: t.artist,
-    artists: t.artists,
-    artistId: t.artistId,
-    thumbnailUrl: t.thumbnailUrl,
-    durationSeconds: t.durationSeconds || 0
+const popularTracks = computed<Track[]>(() => {
+  const topSongs = artist.value?.topSongs ?? [];
+  const songs = topSongs.length > 0 ? topSongs : allSongs.value;
+  return songs.slice(0, POPULAR_TRACK_COUNT).map((song: SearchResult) => ({
+    videoId: song.id,
+    title: song.title,
+    artist: song.artist,
+    artists: song.artists,
+    artistId: song.artistId,
+    thumbnailUrl: song.thumbnailUrl,
+    durationSeconds: song.durationSeconds || 0
   }));
+});
 
-  playerStore.setQueue(queue);
-  if (queue[0]) playTrack(queue[0]);
+function onShuffleArtist() {
+  if (popularTracks.value.length === 0) return;
+  const queue = [...popularTracks.value].sort(() => Math.random() - 0.5);
+
+  playQueue(queue);
 }
 
 function onNavigateAlbum(album: SearchResult) {
@@ -125,14 +128,6 @@ const filteredMappedAllSongs = computed(() => {
     (t) => t.title.toLowerCase().includes(q) || t.artist.toLowerCase().includes(q)
   );
 });
-
-const searchInputRef = ref<SearchInputExpose | null>(null);
-
-function focusSearch(): void {
-  setTimeout(() => {
-    searchInputRef.value?.focus();
-  }, 100);
-}
 </script>
 
 <template>
@@ -164,7 +159,6 @@ function focusSearch(): void {
           <AppSearchInput
             v-if="artist && !isEmpty"
             id="artist-search-input"
-            ref="searchInputRef"
             v-model="searchQuery"
             class="artist-page__search-bar"
             :placeholder="t('search.localPlaceholder')"
@@ -173,31 +167,18 @@ function focusSearch(): void {
 
         <template #actions>
           <button
-            class="artist-page__action-btn artist-page__action-btn--mobile-search"
-            :aria-label="t('search.localPlaceholder')"
-            :data-tooltip="t('search.localPlaceholder')"
-            @click="focusSearch">
-            <AppIcon name="ph:magnifying-glass" />
-          </button>
-          <button
             class="artist-page__action-btn"
             :aria-label="t('player.shuffle')"
             :data-tooltip="t('player.shuffle')"
             @click="onShuffleArtist">
             <AppIcon name="ph:shuffle" />
           </button>
-          <button
-            class="artist-page__action-btn"
-            :aria-label="t('player.offlineDownload')"
-            :data-tooltip="t('player.offlineDownload')"
-            @click="() => {}">
-            <AppIcon name="ph:download-simple" />
-          </button>
+          <DownloadAllButton :tracks="popularTracks" :label="t('offline.downloadPopular')" />
         </template>
 
         <template #skeleton-tracks>
           <div class="artist-page__skeleton">
-            <div class="artist-page__skeleton-title" />
+            <div class="artist-page__skeleton-title app-skeleton" />
             <AppTrackList
               :is-loading="true"
               :columns="['index', 'title', 'time']"
@@ -214,7 +195,7 @@ function focusSearch(): void {
             "
             class="artist-page__skeleton-tracks-wrapper">
             <div class="artist-page__section">
-              <div class="artist-page__skeleton-title" />
+              <div class="artist-page__skeleton-title app-skeleton" />
               <AppTrackList
                 :is-loading="true"
                 :columns="['index', 'title', 'plays', 'time']"
@@ -303,14 +284,17 @@ function focusSearch(): void {
     flex-direction: column;
     gap: 1.5rem;
     padding: 0 var(--space-6);
+
+    @media (max-width: 768px) {
+      gap: 1rem;
+      padding: 0 var(--space-4);
+    }
   }
 
   &__skeleton-title {
     height: 1.5rem;
-    width: 180px;
+    width: min(180px, 60%);
     border-radius: var(--radius-md);
-    background: var(--color-bg-elevated);
-    animation: shimmer 1.5s infinite;
   }
 
   &__section {
@@ -323,8 +307,8 @@ function focusSearch(): void {
   }
 
   &__section-title {
-    font-size: 1.35rem;
-    font-weight: 700;
+    font-size: var(--text-xl);
+    font-weight: var(--font-weight-heading);
     color: var(--color-text-primary);
     margin: 0 0 1rem;
   }
@@ -378,13 +362,6 @@ function focusSearch(): void {
 
     &:hover {
       color: var(--color-text-primary);
-    }
-
-    &--mobile-search {
-      display: none;
-      @media (max-width: 768px) {
-        display: flex;
-      }
     }
   }
 

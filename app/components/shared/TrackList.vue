@@ -1,8 +1,11 @@
 <script setup lang="ts">
+import { IMAGE_SIZE, resizeImageUrl } from '@/utils/image';
+
 import { computed, ref, onMounted } from 'vue';
 import OfflineDownloadButton from '@/features/offline/components/DownloadButton.vue';
 
 const player = usePlayer();
+const { locale } = useI18n({ useScope: 'global' });
 
 export interface TrackItemArtist {
   name: string;
@@ -154,10 +157,11 @@ function formatDuration(seconds: number): string {
 function formatDate(dateStr?: string): string {
   if (!dateStr) return '';
   const d = new Date(dateStr);
-  return d.toLocaleDateString('hu-HU', {
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit'
+  const isThisYear = d.getFullYear() === new Date().getFullYear();
+  return d.toLocaleDateString(locale.value, {
+    year: isThisYear ? undefined : 'numeric',
+    month: 'short',
+    day: 'numeric'
   });
 }
 
@@ -197,17 +201,15 @@ onMounted(() => {
         v-if="hasTimeColumn"
         class="app-track-list__col-time app-track-list__col-sortable"
         @click="handleSort('duration')">
-        <AppIcon name="ph:clock" />
+        {{ $t('core.musicDetail.durationColumn') }}
         <AppIcon
           v-if="sortBy === 'duration'"
           :name="sortOrder === 'asc' ? 'ph:arrow-up' : 'ph:arrow-down'"
           class="app-track-list__sort-icon" />
       </div>
-      <div v-if="hasDownloadColumn" class="app-track-list__col-action"></div>
-      <div v-if="hasActionColumn" class="app-track-list__col-action"></div>
+      <div v-if="hasDownloadColumn || hasActionColumn" class="app-track-list__col-action"></div>
     </div>
 
-    <!-- VIRTUAL CONTAINER -->
     <div v-if="virtual" class="app-track-list__virtual-container">
       <div class="app-track-list__virtual-spacer" :style="{ height: `${totalHeight}px` }">
         <div
@@ -266,8 +268,7 @@ onMounted(() => {
                 v-if="hasTimeColumn"
                 class="skeleton-box"
                 style="height: 14px; width: 40px"></div>
-              <div v-if="hasDownloadColumn"></div>
-              <div v-if="hasActionColumn"></div>
+              <div v-if="hasDownloadColumn || hasActionColumn"></div>
             </template>
 
             <template v-else>
@@ -321,7 +322,8 @@ onMounted(() => {
                   v-if="showThumbnails && track.thumbnailUrl"
                   class="app-track-list__track-thumb">
                   <NuxtImg
-                    :src="track.thumbnailUrl"
+                    v-skeleton
+                    :src="resizeImageUrl(track.thumbnailUrl, IMAGE_SIZE.thumb)"
                     :alt="track.title"
                     width="40"
                     height="40"
@@ -341,6 +343,14 @@ onMounted(() => {
                     <AppTrackArtists :track="track" class="artists-list" />
                   </div>
                 </div>
+                <RoomAddButton
+                  :track="{
+                    videoId: track.id,
+                    title: track.title,
+                    artist: track.artist,
+                    thumbnailUrl: track.thumbnailUrl || '',
+                    durationSeconds: track.durationSeconds
+                  }" />
               </div>
 
               <div v-if="hasDateColumn" class="app-track-list__track-date">
@@ -352,6 +362,7 @@ onMounted(() => {
                   @click.stop>
                   <img
                     v-if="track.addedBy.picture"
+                    v-skeleton
                     :src="track.addedBy.picture"
                     :alt="track.addedBy.name"
                     class="w-5 h-5 rounded-full object-cover" />
@@ -413,7 +424,6 @@ onMounted(() => {
       </div>
     </div>
 
-    <!-- NORMAL CONTAINER -->
     <div v-else class="app-track-list__container">
       <div
         v-for="(track, index) in tracks"
@@ -485,7 +495,8 @@ onMounted(() => {
         <div class="app-track-list__track-info">
           <div v-if="showThumbnails && track.thumbnailUrl" class="app-track-list__track-thumb">
             <NuxtImg
-              :src="track.thumbnailUrl"
+              v-skeleton
+              :src="resizeImageUrl(track.thumbnailUrl, IMAGE_SIZE.thumb)"
               :alt="track.title"
               width="40"
               height="40"
@@ -505,6 +516,14 @@ onMounted(() => {
               <AppTrackArtists :track="track" class="artists-list" />
             </div>
           </div>
+          <RoomAddButton
+            :track="{
+              videoId: track.id,
+              title: track.title,
+              artist: track.artist,
+              thumbnailUrl: track.thumbnailUrl || '',
+              durationSeconds: track.durationSeconds
+            }" />
         </div>
 
         <div v-if="hasDateColumn" class="app-track-list__track-date">
@@ -516,6 +535,7 @@ onMounted(() => {
             @click.stop>
             <img
               v-if="track.addedBy.picture"
+              v-skeleton
               :src="track.addedBy.picture"
               :alt="track.addedBy.name"
               class="w-5 h-5 rounded-full object-cover" />
@@ -591,8 +611,7 @@ onMounted(() => {
             </div>
             <div v-if="hasDateColumn" class="skeleton-box" style="height: 14px; width: 80px"></div>
             <div class="skeleton-box" style="height: 14px; width: 40px"></div>
-            <div v-if="hasDownloadColumn"></div>
-            <div v-if="hasActionColumn"></div>
+            <div v-if="hasDownloadColumn || hasActionColumn"></div>
           </div>
         </div>
       </template>
@@ -618,12 +637,10 @@ onMounted(() => {
     -webkit-backdrop-filter: blur(12px);
     padding: var(--space-3) var(--space-6);
     color: var(--color-text-secondary);
-    font-size: var(--text-xs);
-    font-weight: var(--font-weight-semibold);
+    font-size: 0.8125rem;
+    font-weight: var(--font-weight-medium);
     line-height: 1;
     border-bottom: 1px solid var(--color-border);
-    text-transform: uppercase;
-    letter-spacing: 0.08em;
     flex-shrink: 0;
   }
 
@@ -678,7 +695,6 @@ onMounted(() => {
   &__virtual-spacer {
     position: relative;
     width: 100%;
-    /* We don't need fixed height here, it's set by inline style totalHeight */
   }
 
   &__virtual-window {
@@ -697,6 +713,8 @@ onMounted(() => {
   }
 
   &__track {
+    background: linear-gradient(var(--row-divider), var(--row-divider)) bottom center /
+      calc(100% - var(--space-8)) 1px no-repeat;
     display: grid;
     align-items: center;
     margin: 0 var(--space-2);
@@ -867,7 +885,7 @@ onMounted(() => {
     gap: 4px;
     font-size: var(--text-xs);
     color: var(--color-text-tertiary);
-    background: var(--color-surface);
+    background: var(--card-surface, var(--color-surface));
     padding: 2px 6px;
     border-radius: var(--radius-full);
     width: fit-content;
@@ -881,7 +899,7 @@ onMounted(() => {
   &__action-btn {
     width: 48px;
     height: 48px;
-    border-radius: 50%;
+    border-radius: var(--radius-play);
     background: transparent;
     color: var(--color-text-secondary);
     border: none;
@@ -920,26 +938,24 @@ onMounted(() => {
     }
   }
 
-  @media (max-width: 768px) {
-    --track-list-idx: 32px;
-    --track-list-date: 0fr;
-    --track-list-action: 40px;
-
-    &__header {
-      padding: var(--space-3) var(--space-2);
+  @container (max-width: 600px) {
+    &__header,
+    &__track-num-wrapper,
+    &__track-date,
+    &__track-plays {
+      display: none;
     }
 
     &__track {
-      margin: 0 var(--space-1);
-      padding: 0 var(--space-1);
-      gap: var(--space-2);
+      grid-template-columns: minmax(0, 1fr) auto auto !important;
+      margin: 0;
+      padding: 0 var(--track-list-gutter, 1.25rem);
+      background: none;
     }
 
-    &__col-date,
-    &__track-date {
-      opacity: 0;
-      overflow: hidden;
-      white-space: nowrap;
+    &__track-thumb {
+      width: 44px;
+      height: 44px;
     }
 
     &__action-btn {

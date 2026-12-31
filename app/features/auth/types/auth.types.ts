@@ -1,6 +1,8 @@
+import type { AppearanceSettings } from '@/features/theme/types/theme.types';
 import type { ComputedRef } from 'vue';
 
 export interface UserSettings {
+  appearance?: AppearanceSettings;
   theme?: string;
   customColor?: string;
   customColors?: Record<string, string>;
@@ -36,6 +38,7 @@ export interface OAuthUser {
   isDemo?: boolean;
   isPublicProfile?: boolean;
   showPlaylists?: boolean;
+  shareActivity?: boolean;
   settings?: UserSettings;
   lastPlayback?: {
     videoId: string;
@@ -72,6 +75,7 @@ export interface UseAuthReturn {
   isAuthenticated: ComputedRef<boolean>;
   currentUser: ComputedRef<OAuthUser | null>;
   isTauri: ComputedRef<boolean>;
+  getLoginUrl: (rememberMe?: boolean) => string;
   loginWithRanzaKonnect: (rememberMe?: boolean) => Promise<void>;
   logout: () => Promise<void>;
   fetchUser: () => Promise<void>;

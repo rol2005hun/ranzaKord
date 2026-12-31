@@ -1,5 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
 import { mountSuspended, mockNuxtImport } from '@nuxt/test-utils/runtime';
+import { flushPromises } from '@vue/test-utils';
 
 import LoginPage from '@/pages/login.vue';
 import UnauthorizedPage from '@/pages/unauthorized.vue';
@@ -8,15 +9,20 @@ const mockLoginWithRanzaKonnect = vi.fn();
 const mockLogout = vi.fn();
 const mockIsAuthenticated = ref(false);
 const mockIsTauri = ref(false);
+const mockFetchUser = vi.fn();
+const mockCurrentUser = ref<{ hasAccess: boolean } | null>(null);
+const { mockNavigateTo } = vi.hoisted(() => ({ mockNavigateTo: vi.fn() }));
 
 mockNuxtImport('useAuth', () => () => ({
   loginWithRanzaKonnect: mockLoginWithRanzaKonnect,
   logout: mockLogout,
+  fetchUser: mockFetchUser,
+  currentUser: mockCurrentUser,
   isAuthenticated: mockIsAuthenticated,
   isTauri: mockIsTauri
 }));
 
-mockNuxtImport('navigateTo', () => vi.fn());
+mockNuxtImport('navigateTo', () => mockNavigateTo);
 
 describe('LoginPage', () => {
   it('renders login button and title', async () => {
@@ -39,7 +45,7 @@ describe('LoginPage', () => {
 
   it('renders language toggle buttons', async () => {
     const wrapper = await mountSuspended(LoginPage);
-    const buttons = wrapper.findAll('.login-page__lang-toggle button');
+    const buttons = wrapper.findAll('.login-page__language');
     expect(buttons.length).toBe(2);
     expect(buttons[0]?.text()).toBe('EN');
     expect(buttons[1]?.text()).toBe('HU');
@@ -59,9 +65,30 @@ describe('UnauthorizedPage', () => {
     expect(mockLogout).toHaveBeenCalled();
   });
 
+  it('opens the app once access is granted while the page is open', async () => {
+    mockIsAuthenticated.value = true;
+    mockCurrentUser.value = { hasAccess: false };
+    const wrapper = await mountSuspended(UnauthorizedPage);
+    mockNavigateTo.mockClear();
+
+    window.dispatchEvent(new Event('focus'));
+    await flushPromises();
+    expect(mockNavigateTo).not.toHaveBeenCalled();
+
+    mockFetchUser.mockImplementationOnce(async () => {
+      mockCurrentUser.value = { hasAccess: true };
+    });
+    window.dispatchEvent(new Event('focus'));
+    await flushPromises();
+    expect(mockNavigateTo).toHaveBeenCalledWith('/');
+
+    wrapper.unmount();
+    mockIsAuthenticated.value = false;
+  });
+
   it('renders github link', async () => {
     const wrapper = await mountSuspended(UnauthorizedPage);
-    const link = wrapper.find('.login-page__github-link');
+    const link = wrapper.find('.unauthorized-page__source');
     expect(link.exists()).toBe(true);
     expect(link.attributes('href')).toContain('github.com');
   });

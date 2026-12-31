@@ -22,3 +22,5 @@ export interface ServerSession {
   expiresAt: number;
   user: OAuthUser;
 }
+
+export type AccessLevel = 'public' | 'stream' | 'session' | 'member';

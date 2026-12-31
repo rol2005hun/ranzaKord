@@ -1,9 +1,11 @@
-import { Innertube, UniversalCache, Platform } from 'youtubei.js';
+import { Innertube, Log, UniversalCache, Platform } from 'youtubei.js';
 
 import { SystemConfig } from '../models/SystemConfig';
 
 import type { OAuth2Tokens } from 'youtubei.js';
 import type { InnertubeCache } from '../types/innertube.types';
+
+Log.setLevel(Log.Level.ERROR);
 
 const MAX_MEMORY_CACHE_ITEMS = 100;
 
@@ -217,6 +219,11 @@ export async function createPoInnertube(visitorData: string, poToken?: string): 
   return poPromise;
 }
 
+export function renewCleanInnertube(stale: Innertube): Promise<Innertube> {
+  if (cleanInstance === stale) cleanInstance = null;
+  return createInnertube(false, false);
+}
+
 const resetListeners = new Set<() => void>();
 
 export function onInnertubeReset(listener: () => void): void {
@@ -251,12 +258,14 @@ export async function createInnertube(withAuth = false, withCookie = true): Prom
       try {
         cleanInstance = await Innertube.create({
           cache: new SafeCache(),
+          enable_session_cache: false,
           retrieve_player: true,
           lang: 'en'
         });
       } catch {
         cleanInstance = await Innertube.create({
           cache: new SafeCache(),
+          enable_session_cache: false,
           retrieve_player: false,
           lang: 'en'
         });

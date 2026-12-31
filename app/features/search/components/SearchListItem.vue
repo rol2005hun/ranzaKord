@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { IMAGE_SIZE, resizeImageUrl } from '@/utils/image';
+
 import type { SearchResult, SearchResultArtist } from '@/features/search/types/search.types';
 
 interface Props {
@@ -126,7 +128,8 @@ const resolvedArtists = computed<SearchResultArtist[]>(() => {
     <div class="search-list-item__thumb">
       <img
         v-if="track.thumbnailUrl"
-        :src="track.thumbnailUrl"
+        v-skeleton
+        :src="resizeImageUrl(track.thumbnailUrl, IMAGE_SIZE.thumb)"
         :alt="track.title"
         referrerpolicy="no-referrer"
         loading="lazy"
@@ -139,6 +142,7 @@ const resolvedArtists = computed<SearchResultArtist[]>(() => {
         <AppIcon v-if="isPlaying" name="ph:pause-fill" />
         <AppIcon v-else name="ph:play-fill" />
       </div>
+      <AppRankBadge :rank="track.rank" is-overlay />
     </div>
 
     <div class="search-list-item__info">
@@ -221,7 +225,7 @@ const resolvedArtists = computed<SearchResultArtist[]>(() => {
             </template>
           </template>
         </span>
-        <span v-else-if="track.type === 'profile'">{{ $t('search.badges.profile') }}</span>
+        <span v-else-if="track.type === 'profile'">{{ $t('search.badge.profile') }}</span>
         <span v-else-if="track.type === 'playlist'">
           Playlist
           <template v-if="track.artistId || track.artist">
@@ -243,6 +247,16 @@ const resolvedArtists = computed<SearchResultArtist[]>(() => {
         </span>
       </p>
     </div>
+
+    <RoomAddButton
+      v-if="track.type === 'song'"
+      :track="{
+        videoId: track.id,
+        title: track.title,
+        artist: track.artist,
+        thumbnailUrl: track.thumbnailUrl,
+        durationSeconds: track.durationSeconds || 0
+      }" />
 
     <div v-if="track.type === 'song'" class="search-list-item__actions">
       <button class="search-list-item__action" :aria-label="$t('search.list.options')" @click.stop>
@@ -307,12 +321,12 @@ const resolvedArtists = computed<SearchResultArtist[]>(() => {
     display: flex;
     align-items: center;
     justify-content: center;
-    overflow: hidden;
     flex-shrink: 0;
 
     img {
       width: 100%;
       height: 100%;
+      border-radius: inherit;
       object-fit: cover;
     }
   }
@@ -320,6 +334,7 @@ const resolvedArtists = computed<SearchResultArtist[]>(() => {
   &__overlay {
     position: absolute;
     inset: 0;
+    border-radius: inherit;
     background: rgba(0, 0, 0, 0.4);
     display: flex;
     align-items: center;

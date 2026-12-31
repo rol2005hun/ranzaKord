@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { IMAGE_SIZE, resizeImageUrl } from '@/utils/image';
+
 import type { SearchResult } from '../types/search.types';
 
 interface Props {
@@ -85,7 +87,8 @@ onBeforeUnmount(() => {
         <div class="artist-discography__cover-wrap">
           <img
             v-if="album.thumbnailUrl"
-            :src="album.thumbnailUrl"
+            v-skeleton
+            :src="resizeImageUrl(album.thumbnailUrl, IMAGE_SIZE.card)"
             :alt="album.title"
             referrerpolicy="no-referrer"
             loading="lazy"
@@ -139,9 +142,9 @@ onBeforeUnmount(() => {
   &__nav-btn {
     width: 32px;
     height: 32px;
-    border-radius: 50%;
+    border-radius: var(--radius-play);
     border: 1px solid var(--color-border);
-    background: var(--color-surface);
+    background: var(--card-surface, var(--color-surface));
     color: var(--color-text-primary);
     display: flex;
     align-items: center;
@@ -241,10 +244,10 @@ onBeforeUnmount(() => {
   &__play-btn {
     width: 44px;
     height: 44px;
-    border-radius: 50%;
+    border-radius: var(--radius-play);
     border: none;
     background: hsl(var(--color-primary-h) var(--color-primary-s) var(--color-primary-l));
-    color: #fff;
+    color: var(--color-primary-foreground);
     cursor: pointer;
     display: flex;
     align-items: center;

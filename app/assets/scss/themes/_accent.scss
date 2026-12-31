@@ -1,0 +1,12 @@
+[data-theme] {
+  --color-primary: hsl(var(--color-primary-h) var(--color-primary-s) var(--color-primary-l));
+  --color-primary-hover: color-mix(in srgb, var(--color-primary) 88%, var(--color-text-secondary));
+  --color-primary-subtle: color-mix(in srgb, var(--color-primary) 14%, var(--color-bg));
+  --color-primary-glow: transparent;
+  --color-border-focus: var(--color-text-primary);
+  --color-ring: color-mix(in srgb, var(--color-text-primary) 60%, transparent);
+
+  --gradient-hero: none;
+  --gradient-card: linear-gradient(transparent 40%, rgb(0 0 0 / 0.65) 100%);
+  --glow-primary: none;
+}

@@ -1,53 +1,46 @@
 {
-  "title": "Stream Sebesség Elemzés",
-  "subtitle": "YouTube kliensek feloldási sebessége és cache hatékonysága (Production)",
+  "title": "Stream sebesség",
   "navLabel": "Stream Statisztika",
   "kpi": {
-    "totalRequests": "Összes Kérés",
-    "cacheHitRate": "Cache Találati Arány",
-    "avgResolutionTime": "Átlagos Feloldási Idő",
-    "fastestClient": "Leggyorsabb Kliens"
+    "totalRequests": "kérés",
+    "cacheHitRate": "gyorsítótárból",
+    "avgResolutionTime": "átlagos feloldás",
+    "fastestClient": "leggyorsabb kliens"
   },
   "clients": {
-    "title": "Kliensek Sebességének Összehasonlítása",
-    "name": "Kliens",
-    "resolvedCount": "Feloldott Zenék",
-    "avgSpeed": "Átlagos Idő",
-    "minSpeed": "Leggyorsabb",
-    "maxSpeed": "Leglassabb"
+    "title": "Kliensek",
+    "songs": "{count} dal"
   },
   "logs": {
-    "title": "Legutóbbi Feloldási Napló",
+    "title": "Legutóbbi kérések",
+    "all": "Összes",
     "time": "Időpont",
-    "videoId": "Videó Azonosító",
+    "videoId": "Videó",
     "client": "Kliens",
-    "duration": "Időtartam",
+    "duration": "Idő",
     "status": "Állapot",
-    "deciphered": "Kódfejtett",
     "size": "Méret"
   },
   "actions": {
     "refresh": "Frissítés",
-    "clearData": "Összes Adat Törlése",
-    "clearing": "Törlés...",
-    "clearConfirm": "Biztosan törölni szeretnéd az összes rögzített stream sebesség adatot? Ez a művelet nem vonható vissza."
+    "clearData": "Adatok törlése",
+    "clearTitle": "Törlöd a mérési adatokat?",
+    "clearConfirm": "Az összes rögzített sebességadat törlődik, és nem hozható vissza."
   },
   "status": {
-    "hit": "Cache Találat",
+    "hit": "Gyorsítótárból",
     "resolved": "Feloldva",
     "failed": "Sikertelen"
   },
   "pagination": {
-    "first": "Első oldal",
-    "prev": "Előző",
-    "next": "Következő",
-    "last": "Utolsó oldal",
-    "showing": "{from} - {to} / {total} bejegyzés",
-    "perPage": "Oldalméret:"
+    "prev": "Előző oldal",
+    "next": "Következő oldal",
+    "showing": "{from}–{to}, összesen {total}"
   },
-  "empty": "Még nem érkezett rögzített stream statisztika.",
+  "empty": "Itt még nincs rögzített kérés.",
   "toast": {
     "clearedSuccess": "Stream statisztikák sikeresen törölve.",
-    "loadError": "Nem sikerült betölteni a stream statisztikákat."
+    "loadError": "Nem sikerült betölteni a stream statisztikákat.",
+    "clearError": "Nem sikerült törölni az adatokat."
   }
 }

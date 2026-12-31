@@ -1,99 +1,81 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { setActivePinia, createPinia } from 'pinia';
-import { useThemeStore } from '../../app/features/theme/stores/useThemeStore';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { createPinia, setActivePinia } from 'pinia';
+import { nextTick } from 'vue';
+
 import { useTheme } from '../../app/features/theme/composables/useTheme';
+import { useThemeStore } from '../../app/features/theme/stores/useThemeStore';
+import { useLayoutStore } from '../../app/features/core/stores/useLayoutStore';
+import { DEFAULT_APPEARANCE } from '../../app/features/theme/constants/appearance';
 
 describe('Theme Module', () => {
   beforeEach(() => {
-    localStorage.clear();
     setActivePinia(createPinia());
+    useThemeStore().applyAppearance({ ...DEFAULT_APPEARANCE, decor: 'none' });
+  });
+
+  it('starts with the black theme and the calm layout', () => {
     const store = useThemeStore();
-    store.setTheme('dark');
-    store.resetCustomColor();
-    vi.resetAllMocks();
+    store.initialize();
+    const root = document.documentElement;
+    expect(root.getAttribute('data-theme')).toBe('black');
+    expect(root.getAttribute('data-layout')).toBe('calm');
+    expect(root.getAttribute('data-decor')).toBe('none');
+    expect(store.currentCustomPalette.primary.hex).toBe('#ffffff');
   });
 
-  describe('useThemeStore', () => {
-    it('initializes with default values', () => {
-      const store = useThemeStore();
-      expect(store.themeId).toBe('dark');
-      expect(store.customColors['dark']).toBeUndefined();
-    });
-
-    it('sets theme', () => {
-      const store = useThemeStore();
-      store.setTheme('rose');
-      expect(store.themeId).toBe('rose');
-    });
-
-    it('sets custom color', () => {
-      const store = useThemeStore();
-      store.setCustomColor('#ff0000');
-      expect(store.currentCustomPalette?.primary.hex).toBe('#ff0000');
-    });
-
-    it('clears custom color', () => {
-      const store = useThemeStore();
-      store.setCustomColor('#ff0000');
-      store.resetCustomColor();
-      expect(store.customColors['dark']).toBeUndefined();
-    });
+  it('changes the theme without touching the layout or the decoration', async () => {
+    const store = useThemeStore();
+    store.setLayout('studio');
+    store.setDecor('walker');
+    store.setTheme('light');
+    await nextTick();
+    expect(store.appearance).toMatchObject({ theme: 'light', layout: 'studio', decor: 'walker' });
+    expect(document.documentElement.getAttribute('data-theme')).toBe('light');
+    expect(document.documentElement.getAttribute('data-decor')).toBe('walker');
   });
 
-  describe('useTheme', () => {
-    it('initializes theme from localStorage and handles body attributes', () => {
-      const store = useThemeStore();
-      const { initialize, setTheme, setCustomColor, themeId, currentCustomPalette, themes } =
-        useTheme();
+  it('leaves both side menus as they are when the layout changes', () => {
+    const layoutStore = useLayoutStore();
+    const { layouts, layoutId, setLayout } = useTheme();
 
-      expect(themes.length).toBeGreaterThan(0);
-      expect(themeId.value).toBe('dark');
-      expect(currentCustomPalette.value?.primary.hex).toBe(store.DEFAULT_THEME_COLORS['dark']);
+    for (const isOpen of [true, false]) {
+      layoutStore.setSidebarWidth(isOpen ? 320 : 0);
+      layoutStore.isRightSidebarOpen = isOpen;
+      const width = layoutStore.sidebarWidth;
 
-      // Reset state first to avoid cross-test pollution
-      store.setTheme('dark');
-      initialize();
+      for (const layout of layouts) {
+        setLayout(layout.id);
+        expect(layoutId.value).toBe(layout.id);
+        expect(layoutStore.sidebarWidth).toBe(width);
+        expect(layoutStore.isRightSidebarOpen).toBe(isOpen);
+      }
+    }
+  });
 
-      expect(store.themeId).toBe('dark');
-      expect(document.documentElement.getAttribute('data-theme')).toBe('dark');
+  it('uses the decoration color until another accent is chosen', () => {
+    const store = useThemeStore();
+    store.setAccent('blue');
+    const blue = store.currentCustomPalette.primary.hex;
+    store.setDecor('walker');
+    expect(store.currentCustomPalette.primary.hex).toBe('#ffde00');
+    store.setDecor('none');
+    expect(store.currentCustomPalette.primary.hex).toBe(blue);
+    store.setDecor('walker');
+    store.setAccent('green');
+    expect(store.hasDecorAccent).toBe(false);
+  });
 
-      // Test changing theme
-      setTheme('rose');
-      expect(store.themeId).toBe('rose');
-      expect(document.documentElement.getAttribute('data-theme')).toBe('rose');
+  it('exposes the custom color through css variables', async () => {
+    const store = useThemeStore();
+    store.setCustomColor('#ff0000');
+    await nextTick();
+    expect(store.accentId).toBe('custom');
+    expect(document.documentElement.style.getPropertyValue('--color-primary-h')).toBe('0');
+  });
 
-      // Test changing custom color
-      setCustomColor('#123456');
-      expect(store.currentCustomPalette?.primary.hex).toBe('#123456');
-    });
-
-    it('applies custom color via css variables', () => {
-      const { setCustomColor } = useTheme();
-      setCustomColor('#ff0000');
-
-      const style = document.documentElement.style;
-      expect(style.getPropertyValue('--color-primary-h')).toBeDefined();
-    });
-
-    it('removes custom color variables when cleared and applies default', () => {
-      const { setCustomColor, resetCustomColor } = useTheme();
-      setCustomColor('#ff0000');
-      resetCustomColor();
-
-      const style = document.documentElement.style;
-      // Default color for 'dark' is #7430e8, which is HSL 262 80% 55%
-      expect(style.getPropertyValue('--color-primary-h')).toBe('262');
-    });
-
-    it('supports the future theme option and default color', () => {
-      const store = useThemeStore();
-      const { setTheme, themes, currentCustomPalette } = useTheme();
-
-      expect(themes.some((option) => option.id === 'future')).toBe(true);
-      setTheme('future');
-      expect(store.themeId).toBe('future');
-      expect(document.documentElement.getAttribute('data-theme')).toBe('future');
-      expect(currentCustomPalette.value?.primary.hex).toBe(store.DEFAULT_THEME_COLORS['future']);
-    });
+  it('ignores unknown saved values', () => {
+    const store = useThemeStore();
+    store.applyAppearance({ theme: 'future', layout: 'x', accent: 5, customColor: 'red' });
+    expect(store.appearance).toEqual(DEFAULT_APPEARANCE);
   });
 });

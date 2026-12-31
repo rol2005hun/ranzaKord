@@ -1,5 +1,9 @@
 <script setup lang="ts">
-import type { StatsCommunity } from '../../types/stats.types';
+import { buildBars, getDifferenceFromAverage } from '../../utils/wrapped';
+
+import type { CommunityLeaderboardEntry, StatsCommunity } from '../../types/stats.types';
+
+import WrappedSlide from './WrappedSlide.vue';
 
 interface Props {
   community: StatsCommunity;
@@ -8,438 +12,221 @@ interface Props {
 
 const props = defineProps<Props>();
 
-const { t } = useI18n();
+const { t } = useI18n({ useScope: 'global' });
+const { formatNumber, formatListenTime } = useWrappedFormat();
+const SIMILAR_PERCENT = 5;
 
-const barsReady = ref<boolean>(false);
-
-const maxCompareSeconds = computed<number>(() =>
-  Math.max(1, props.userListenSeconds, props.community.averageListenSeconds)
+const entries = computed<CommunityLeaderboardEntry[]>(
+  () => props.community.neighbors ?? props.community.leaderboard
 );
-
-const userBarPercent = computed<number>(() =>
-  barsReady.value
-    ? Math.max(8, Math.round((props.userListenSeconds / maxCompareSeconds.value) * 100))
-    : 0
-);
-
-const avgBarPercent = computed<number>(() =>
-  barsReady.value
-    ? Math.max(
-        8,
-        Math.round((props.community.averageListenSeconds / maxCompareSeconds.value) * 100)
-      )
-    : 0
-);
-
-function formatDuration(seconds: number): string {
-  const hours = Math.floor(seconds / 3600);
-  const minutes = Math.floor((seconds % 3600) / 60);
-  if (hours > 0) {
-    return `${hours}h ${minutes}m`;
-  }
-  return `${minutes}m`;
-}
-
-function getMedal(rank: number): string {
-  if (rank === 1) return '🥇';
-  if (rank === 2) return '🥈';
-  if (rank === 3) return '🥉';
-  return `#${rank}`;
-}
-
-onMounted(() => {
-  requestAnimationFrame(() => {
-    barsReady.value = true;
+const text = computed<string>(() => {
+  const difference = getDifferenceFromAverage(
+    props.userListenSeconds,
+    props.community.averageListenSeconds
+  );
+  if (Math.abs(difference) <= SIMILAR_PERCENT) return t('stats.wrapped.community.same');
+  return t(`stats.wrapped.community.${difference > 0 ? 'more' : 'less'}`, {
+    percent: formatNumber(Math.abs(difference))
   });
 });
+const comparison = computed(() => {
+  const seconds = [props.userListenSeconds, props.community.averageListenSeconds];
+  const labels = [t('stats.wrapped.community.you'), t('stats.wrapped.community.average')];
+  return buildBars(seconds, [0], labels).map((bar) => ({
+    ...bar,
+    value: formatListenTime(seconds[bar.key] ?? 0)
+  }));
+});
+
+function getName(entry: CommunityLeaderboardEntry): string {
+  if (entry.isCurrentUser) return t('stats.wrapped.community.you');
+  return entry.name || t('stats.wrapped.hiddenListener', { rank: entry.rank });
+}
 </script>
 
 <template>
-  <div class="slide-community">
-    <div class="slide-community__aurora" aria-hidden="true">
-      <div class="slide-community__blob slide-community__blob--1" />
-      <div class="slide-community__blob slide-community__blob--2" />
-    </div>
-
-    <div class="slide-community__content">
-      <p class="slide-community__eyebrow">{{ t('stats.wrapped.community.eyebrow') }}</p>
-
-      <div class="slide-community__hero-badge">
-        <AppIcon name="ph:trophy-duotone" class="slide-community__trophy" />
-        <span class="slide-community__percentile">
-          {{ t('stats.topPercentBadge', { percent: props.community.topPercentile }) }}
-        </span>
+  <WrappedSlide
+    is-aside-wide
+    :title="
+      $t('stats.wrapped.community.title', {
+        rank: formatNumber(community.rank),
+        total: formatNumber(community.totalUsers)
+      })
+    "
+    :text="text">
+    <dl class="slide-community__compare">
+      <div
+        v-for="row in comparison"
+        :key="row.key"
+        class="slide-community__compare-row"
+        :class="{ 'slide-community__compare-row--me': row.isHighlighted }">
+        <dt>{{ row.label }}</dt>
+        <dd class="slide-community__compare-value">
+          <span class="slide-community__bar" :style="{ '--bar-width': `${row.heightPercent}%` }" />
+          <span class="slide-community__time">{{ row.value }}</span>
+        </dd>
       </div>
-
-      <p class="slide-community__rank-summary">
-        {{
-          t('stats.wrapped.community.rankSummary', {
-            rank: props.community.rank,
-            total: Math.max(1, props.community.totalUsers)
-          })
-        }}
-      </p>
-
-      <div class="slide-community__compare">
-        <span class="slide-community__section-label">
-          {{ t('stats.wrapped.community.youVsAvg') }}
-        </span>
-        <div class="slide-community__bar-row">
-          <span class="slide-community__bar-name">{{ t('stats.wrapped.community.you') }}</span>
-          <div class="slide-community__bar-track">
-            <div
-              class="slide-community__bar-fill slide-community__bar-fill--user"
-              :style="{ width: `${userBarPercent}%` }" />
-          </div>
-          <span class="slide-community__bar-val">
-            {{ formatDuration(props.userListenSeconds) }}
+    </dl>
+    <template #aside>
+      <ol class="slide-community__list">
+        <li
+          v-for="entry in entries"
+          :key="entry.userId"
+          class="slide-community__entry"
+          :class="{ 'slide-community__entry--me': entry.isCurrentUser }">
+          <span class="slide-community__rank">{{ entry.rank }}</span>
+          <span class="slide-community__avatar">
+            <AppCoverImage :src="entry.picture || undefined">
+              {{ getName(entry).charAt(0).toUpperCase() }}
+            </AppCoverImage>
           </span>
-        </div>
-        <div class="slide-community__bar-row">
-          <span class="slide-community__bar-name">{{ t('stats.wrapped.community.average') }}</span>
-          <div class="slide-community__bar-track">
-            <div
-              class="slide-community__bar-fill slide-community__bar-fill--avg"
-              :style="{ width: `${avgBarPercent}%` }" />
-          </div>
-          <span class="slide-community__bar-val">
-            {{ formatDuration(props.community.averageListenSeconds) }}
+          <NuxtLink
+            v-if="entry.name"
+            :to="`/user/${entry.userId}`"
+            class="slide-community__name slide-community__name--link">
+            {{ getName(entry) }}
+          </NuxtLink>
+          <span v-else class="slide-community__name">{{ getName(entry) }}</span>
+          <span class="slide-community__time">
+            {{ formatListenTime(entry.totalListenSeconds) }}
           </span>
-        </div>
-      </div>
-
-      <div v-if="props.community.leaderboard.length > 0" class="slide-community__leaderboard">
-        <span class="slide-community__section-label">
-          {{ t('stats.wrapped.community.leaderboard') }}
-        </span>
-        <div class="slide-community__list">
-          <div
-            v-for="(entry, idx) in props.community.leaderboard"
-            :key="entry.userId"
-            class="slide-community__row"
-            :class="{ 'slide-community__row--me': entry.isCurrentUser }"
-            :style="{ '--delay': `${0.25 + idx * 0.08}s` }">
-            <span class="slide-community__medal">{{ getMedal(entry.rank) }}</span>
-            <div class="slide-community__avatar">
-              <img v-if="entry.picture" :src="entry.picture" :alt="entry.name" />
-              <span v-else>{{ entry.name.charAt(0).toUpperCase() }}</span>
-            </div>
-            <span class="slide-community__name">
-              {{ entry.name }}
-              <span v-if="entry.isCurrentUser" class="slide-community__you-pill">
-                {{ t('stats.youTag') }}
-              </span>
-            </span>
-            <span class="slide-community__time">
-              {{ formatDuration(entry.totalListenSeconds) }}
-            </span>
-          </div>
-        </div>
-      </div>
-    </div>
-  </div>
+        </li>
+      </ol>
+    </template>
+  </WrappedSlide>
 </template>
 
 <style scoped lang="scss">
 .slide-community {
-  position: relative;
-  width: 100%;
-  height: 100%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  overflow: hidden;
-  background: hsl(calc(var(--color-primary-h) + 15), 25%, 6%);
-
-  &__aurora {
-    position: absolute;
-    inset: 0;
-    pointer-events: none;
-    z-index: 0;
-  }
-
-  &__blob {
-    position: absolute;
-    width: 58vw;
-    height: 58vw;
-    border-radius: 50%;
-    filter: blur(95px);
-    opacity: 0.45;
-    animation: community-float 10s ease-in-out infinite alternate;
-
-    &--1 {
-      top: -20%;
-      left: -10%;
-      background: hsla(var(--color-primary-h), 85%, 52%, 0.45);
-    }
-
-    &--2 {
-      bottom: -20%;
-      right: -10%;
-      background: hsla(calc(var(--color-primary-h) + 80), 80%, 50%, 0.35);
-      animation-delay: -5s;
-    }
-  }
-
-  &__content {
-    position: relative;
-    z-index: 1;
-    width: 100%;
-    max-width: 620px;
-    padding: var(--space-8) var(--space-6);
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    text-align: center;
-  }
-
-  &__eyebrow {
-    font-size: var(--text-sm);
-    font-weight: var(--font-weight-semibold);
-    letter-spacing: 0.16em;
-    text-transform: uppercase;
-    color: hsl(var(--color-primary-h), var(--color-primary-s), 72%);
-    margin: 0 0 var(--space-3);
-    animation: community-in 0.55s ease both;
-  }
-
-  &__hero-badge {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--space-3);
-    padding: var(--space-3) var(--space-6);
-    border-radius: var(--radius-full);
-    background: linear-gradient(
-      135deg,
-      hsla(var(--color-primary-h), 85%, 55%, 0.32),
-      hsla(calc(var(--color-primary-h) + 45), 85%, 55%, 0.2)
-    );
-    border: 1px solid hsla(var(--color-primary-h), 85%, 72%, 0.5);
-    box-shadow: 0 0 36px hsla(var(--color-primary-h), 85%, 55%, 0.35);
-    margin-bottom: var(--space-2);
-    animation: community-pop 0.7s cubic-bezier(0.34, 1.56, 0.64, 1) both;
-  }
-
-  &__trophy {
-    font-size: 2rem;
-    color: #fbbf24;
-    filter: drop-shadow(0 0 10px rgba(251, 191, 36, 0.6));
-  }
-
-  &__percentile {
-    font-size: clamp(1.75rem, 5vw, 2.75rem);
-    font-weight: var(--font-weight-black);
-    color: #fff;
-    line-height: 1;
-  }
-
-  &__rank-summary {
-    margin: 0 0 var(--space-5);
-    font-size: var(--text-base);
-    color: rgba(255, 255, 255, 0.72);
-    animation: community-in 0.6s 0.12s ease both;
-  }
-
-  &__section-label {
-    display: block;
-    text-align: left;
-    font-size: 0.72rem;
-    font-weight: var(--font-weight-bold);
-    text-transform: uppercase;
-    letter-spacing: 0.12em;
-    color: rgba(255, 255, 255, 0.55);
-    margin-bottom: var(--space-3);
-  }
-
   &__compare {
-    width: 100%;
-    padding: var(--space-4);
-    border-radius: var(--radius-xl);
-    background: rgba(255, 255, 255, 0.05);
-    backdrop-filter: blur(14px);
-    -webkit-backdrop-filter: blur(14px);
-    border: 1px solid rgba(255, 255, 255, 0.1);
-    margin-bottom: var(--space-4);
-    animation: community-in 0.6s 0.2s ease both;
-  }
-
-  &__bar-row {
     display: grid;
-    grid-template-columns: 72px 1fr 64px;
+    gap: 12px;
+    margin: 0;
+    font-size: 17px;
+  }
+
+  &__compare-row {
+    display: grid;
+    grid-template-columns: minmax(44px, 120px) minmax(0, 1fr);
+    gap: 18px;
     align-items: center;
-    gap: var(--space-3);
 
-    & + & {
-      margin-top: var(--space-2);
+    &--me {
+      font-weight: var(--font-weight-semibold);
     }
   }
 
-  &__bar-name {
-    text-align: left;
-    font-size: var(--text-xs);
-    font-weight: var(--font-weight-semibold);
-    color: rgba(255, 255, 255, 0.8);
+  &__compare-value {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 90px;
+    gap: 18px;
+    align-items: center;
+    margin: 0;
   }
 
-  &__bar-track {
-    height: 10px;
-    border-radius: var(--radius-full);
-    background: rgba(255, 255, 255, 0.1);
-    overflow: hidden;
+  &__bar {
+    width: max(14px, var(--bar-width));
+    height: 14px;
+    border-radius: 7px;
+    background: currentColor;
+    opacity: 0.4;
   }
 
-  &__bar-fill {
-    height: 100%;
-    border-radius: var(--radius-full);
-    transition: width 1s cubic-bezier(0.22, 1, 0.36, 1);
-
-    &--user {
-      background: linear-gradient(
-        90deg,
-        hsl(var(--color-primary-h), var(--color-primary-s), 55%),
-        hsl(calc(var(--color-primary-h) + 35), 90%, 65%)
-      );
-      box-shadow: 0 0 12px hsla(var(--color-primary-h), 85%, 60%, 0.6);
-    }
-
-    &--avg {
-      background: rgba(255, 255, 255, 0.35);
-    }
+  &__compare-row--me &__bar {
+    opacity: 1;
   }
 
-  &__bar-val {
-    text-align: right;
-    font-size: var(--text-xs);
-    font-weight: var(--font-weight-bold);
-    color: #fff;
+  &__time {
     font-variant-numeric: tabular-nums;
-  }
-
-  &__leaderboard {
-    width: 100%;
-    padding: var(--space-4);
-    border-radius: var(--radius-xl);
-    background: rgba(255, 255, 255, 0.05);
-    backdrop-filter: blur(14px);
-    -webkit-backdrop-filter: blur(14px);
-    border: 1px solid rgba(255, 255, 255, 0.1);
+    white-space: nowrap;
   }
 
   &__list {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-2);
+    margin: 0;
+    padding: 0;
+    list-style: none;
   }
 
-  &__row {
+  &__entry {
+    position: relative;
     display: flex;
     align-items: center;
-    gap: var(--space-3);
-    padding: var(--space-2) var(--space-3);
-    border-radius: var(--radius-lg);
-    background: rgba(255, 255, 255, 0.04);
-    animation: community-in 0.55s var(--delay, 0.25s) cubic-bezier(0.22, 1, 0.36, 1) both;
+    gap: 14px;
+    padding: 9px 14px;
+    border-radius: 14px;
+    font-size: 18px;
+
+    &:has(.slide-community__name--link:hover) {
+      background: color-mix(in srgb, var(--slide-fg) 12%, transparent);
+    }
 
     &--me {
-      background: hsla(var(--color-primary-h), 80%, 55%, 0.24);
-      border: 1px solid hsla(var(--color-primary-h), 85%, 70%, 0.45);
+      background: color-mix(in srgb, var(--slide-fg) 16%, transparent);
+      font-weight: var(--font-weight-semibold);
     }
   }
 
-  &__medal {
-    width: 26px;
-    text-align: center;
-    font-size: var(--text-base);
-    font-weight: var(--font-weight-bold);
-    color: rgba(255, 255, 255, 0.7);
-    flex-shrink: 0;
+  &__rank {
+    min-width: 24px;
+    font-variant-numeric: tabular-nums;
   }
 
   &__avatar {
-    width: 30px;
-    height: 30px;
-    border-radius: var(--radius-full);
-    overflow: hidden;
-    background: rgba(255, 255, 255, 0.14);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-size: var(--text-xs);
-    font-weight: var(--font-weight-bold);
-    color: #fff;
-    flex-shrink: 0;
-
-    img {
-      width: 100%;
-      height: 100%;
-      object-fit: cover;
-    }
+    flex: none;
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
   }
 
   &__name {
     flex: 1;
     min-width: 0;
-    text-align: left;
-    font-size: var(--text-sm);
-    font-weight: var(--font-weight-semibold);
-    color: #fff;
-    white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
-    display: flex;
-    align-items: center;
-    gap: var(--space-2);
-  }
+    white-space: nowrap;
 
-  &__you-pill {
-    font-size: 0.65rem;
-    text-transform: uppercase;
-    letter-spacing: 0.08em;
-    padding: 2px 6px;
-    border-radius: var(--radius-full);
-    background: var(--color-primary);
-    color: var(--color-primary-foreground);
-    font-weight: var(--font-weight-bold);
-    flex-shrink: 0;
-  }
+    &--link {
+      color: inherit;
+      text-decoration: none;
 
-  &__time {
-    font-size: var(--text-xs);
-    font-weight: var(--font-weight-bold);
-    color: rgba(255, 255, 255, 0.75);
-    font-variant-numeric: tabular-nums;
-    flex-shrink: 0;
+      &::after {
+        content: '';
+        position: absolute;
+        inset: 0;
+      }
+    }
   }
 }
 
-@keyframes community-float {
-  from {
-    transform: translate(0, 0) scale(1);
-  }
-  to {
-    transform: translate(4%, -4%) scale(1.08);
+@container wrapped (max-width: 700px) {
+  .slide-community {
+    &__compare {
+      font-size: 15px;
+    }
+
+    &__compare-row {
+      grid-template-columns: 52px minmax(0, 1fr);
+      gap: 10px;
+    }
+
+    &__compare-value {
+      grid-template-columns: minmax(0, 1fr) 74px;
+      gap: 10px;
+    }
   }
 }
 
-@keyframes community-in {
-  from {
-    opacity: 0;
-    transform: translateY(16px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
+@container wrapped (max-width: 700px) and (max-height: 700px) {
+  .slide-community {
+    &__entry {
+      padding: 3px 10px;
+      font-size: 16px;
+    }
 
-@keyframes community-pop {
-  from {
-    opacity: 0;
-    transform: scale(0.8);
-  }
-  to {
-    opacity: 1;
-    transform: scale(1);
+    &__avatar {
+      width: 32px;
+      height: 32px;
+    }
   }
 }
 </style>

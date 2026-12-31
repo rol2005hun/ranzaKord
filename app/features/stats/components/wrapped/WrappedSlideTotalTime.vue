@@ -1,188 +1,111 @@
 <script setup lang="ts">
+import { buildBars, getPeakIndex, getWrappedDate } from '../../utils/wrapped';
+
+import type { WrappedBar } from '../../types/stats.types';
+
+import WrappedBars from './WrappedBars.vue';
+import WrappedSlide from './WrappedSlide.vue';
+
 interface Props {
+  year: number;
   totalSeconds: number;
+  monthlySeconds?: number[];
+  trackedSince?: string | null;
 }
 
-const props = defineProps<Props>();
+const props = withDefaults(defineProps<Props>(), {
+  monthlySeconds: () => [],
+  trackedSince: null
+});
 
-const hours = computed(() => Math.floor(props.totalSeconds / 3600));
-const minutes = computed(() => Math.floor((props.totalSeconds % 3600) / 60));
+const { t } = useI18n({ useScope: 'global' });
+const { formatNumber, formatListenTime, formatDate } = useWrappedFormat();
+
+const SECONDS_IN_HOUR = 3600;
+const SECONDS_IN_MINUTE = 60;
+const MIN_CHART_MONTHS = 2;
+
+const hasHours = computed<boolean>(() => props.totalSeconds >= SECONDS_IN_HOUR);
+const total = computed<string>(() =>
+  formatNumber(
+    Math.floor(props.totalSeconds / (hasHours.value ? SECONDS_IN_HOUR : SECONDS_IN_MINUTE))
+  )
+);
+const peakMonth = computed<number | null>(() => getPeakIndex(props.monthlySeconds));
+const bars = computed<WrappedBar[]>(() =>
+  buildBars(
+    props.monthlySeconds,
+    peakMonth.value === null ? [] : [peakMonth.value],
+    props.monthlySeconds.map((_, month) =>
+      formatDate(new Date(props.year, month, 1), { month: 'short' }).slice(0, 3)
+    )
+  )
+);
+const hasChart = computed<boolean>(
+  () => props.monthlySeconds.filter((seconds) => seconds > 0).length >= MIN_CHART_MONTHS
+);
+const partialText = computed<string>(() => {
+  const date = props.trackedSince ? getWrappedDate(props.trackedSince) : null;
+  return date
+    ? t('stats.wrapped.totalTime.partial', {
+        date: formatDate(date, { month: 'long', day: 'numeric' })
+      })
+    : '';
+});
+const peakText = computed<string>(() =>
+  peakMonth.value === null
+    ? ''
+    : t('stats.wrapped.totalTime.peak', {
+        month: t(`stats.wrapped.totalTime.peakMonths.${peakMonth.value}`),
+        time: formatListenTime(props.monthlySeconds[peakMonth.value] ?? 0)
+      })
+);
+const note = computed<string>(() => partialText.value || peakText.value);
 </script>
 
 <template>
-  <div class="slide-time">
-    <div class="slide-time__bg-rings">
-      <span v-for="i in 5" :key="i" class="slide-time__ring" :style="{ '--i': i }" />
+  <WrappedSlide
+    :align="hasChart ? 'between' : 'center'"
+    :eyebrow="
+      $t(`stats.wrapped.totalTime.${hasHours ? 'hoursEyebrow' : 'minutesEyebrow'}`, { year })
+    ">
+    <template #subtitle>
+      <p class="slide-time__total" :style="{ '--digits': total.length }">{{ total }}</p>
+    </template>
+    <div v-if="note" class="slide-time__months">
+      <WrappedBars v-if="hasChart" :bars="bars" :label="peakText" />
+      <p class="slide-time__peak">{{ note }}</p>
     </div>
-    <div class="slide-time__content">
-      <p class="slide-time__eyebrow">{{ $t('stats.wrapped.totalTime.eyebrow') }}</p>
-      <div class="slide-time__numbers">
-        <div v-if="hours > 0" class="slide-time__number-block">
-          <span class="slide-time__number">{{ hours }}</span>
-          <span class="slide-time__unit">{{ $t('stats.hours') }}</span>
-        </div>
-        <div class="slide-time__number-block">
-          <span class="slide-time__number">{{ minutes }}</span>
-          <span class="slide-time__unit">{{ $t('stats.minutes') }}</span>
-        </div>
-      </div>
-      <p class="slide-time__suffix">{{ $t('stats.wrapped.totalTime.suffix') }}</p>
-      <div class="slide-time__wave">
-        <span v-for="i in 40" :key="i" class="slide-time__wave-bar" :style="{ '--i': i }" />
-      </div>
-    </div>
-  </div>
+  </WrappedSlide>
 </template>
 
 <style scoped lang="scss">
 .slide-time {
-  position: relative;
-  width: 100%;
-  height: 100%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  overflow: hidden;
-  background: linear-gradient(
-    160deg,
-    hsl(260, 60%, 10%) 0%,
-    hsl(280, 50%, 8%) 50%,
-    hsl(240, 60%, 12%) 100%
-  );
-
-  &__bg-rings {
-    position: absolute;
-    inset: 0;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    pointer-events: none;
+  &__total {
+    margin: 0;
+    font-size: min((100cqw - 144px) / (var(--digits) * 0.62), 31cqw, 62cqh - 170px, 450px);
+    font-weight: var(--font-weight-heading);
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.07em;
+    line-height: 0.95;
+    white-space: nowrap;
   }
 
-  &__ring {
-    position: absolute;
-    border-radius: 50%;
-    border: 1px solid hsla(var(--color-primary-h), 60%, 60%, calc(0.15 - var(--i) * 0.025));
-    width: calc(var(--i) * 18vmin);
-    height: calc(var(--i) * 18vmin);
-    animation: ring-pulse calc(3s + var(--i) * 0.5s) ease-in-out infinite;
-    animation-delay: calc(var(--i) * 0.3s);
-  }
-
-  &__content {
-    position: relative;
-    z-index: 1;
+  &__months {
     display: flex;
     flex-direction: column;
-    align-items: center;
-    text-align: center;
-    padding: var(--space-8);
-    gap: var(--space-6);
+    gap: 18px;
   }
 
-  &__eyebrow {
-    font-size: var(--text-sm);
-    font-weight: var(--font-weight-semibold);
-    letter-spacing: 0.12em;
-    text-transform: uppercase;
-    color: rgba(255, 255, 255, 0.5);
+  &__peak {
     margin: 0;
-    animation: fadeInUp 0.7s both;
-  }
-
-  &__numbers {
-    display: flex;
-    gap: 4rem;
-    align-items: flex-end;
-    animation: fadeInUp 0.7s 0.15s both;
-  }
-
-  &__number-block {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: var(--space-2);
-  }
-
-  &__number {
-    font-size: clamp(4rem, 15vw, 9rem);
-    font-weight: var(--font-weight-black);
-    line-height: 1;
-    background: linear-gradient(
-      135deg,
-      hsl(var(--color-primary-h), var(--color-primary-s), 80%) 0%,
-      hsl(calc(var(--color-primary-h) + 60), 80%, 75%) 100%
-    );
-    background-clip: text;
-    -webkit-background-clip: text;
-    -webkit-text-fill-color: transparent;
-    filter: drop-shadow(0 0 30px hsla(var(--color-primary-h), 80%, 60%, 0.4));
-  }
-
-  &__unit {
-    font-size: var(--text-lg);
-    font-weight: var(--font-weight-semibold);
-    color: rgba(255, 255, 255, 0.5);
-    text-transform: uppercase;
-    letter-spacing: 0.1em;
-  }
-
-  &__suffix {
-    font-size: var(--text-xl);
-    color: rgba(255, 255, 255, 0.7);
-    margin: 0;
-    font-weight: var(--font-weight-medium);
-    animation: fadeInUp 0.7s 0.3s both;
-  }
-
-  &__wave {
-    display: flex;
-    align-items: flex-end;
-    gap: 3px;
-    height: 60px;
-    animation: fadeInUp 0.7s 0.45s both;
-  }
-
-  &__wave-bar {
-    width: 4px;
-    border-radius: 2px;
-    background: hsla(var(--color-primary-h), var(--color-primary-s), 65%, 0.6);
-    height: calc(20% + sin(var(--i)) * 80%);
-    animation: wave-anim calc(1.2s + var(--i) * 0.05s) ease-in-out infinite alternate;
-    animation-delay: calc(var(--i) * 0.04s);
-    min-height: 4px;
+    font-size: clamp(17px, 1.5cqw, 21px);
   }
 }
 
-@keyframes ring-pulse {
-  0%,
-  100% {
-    transform: scale(1);
-    opacity: 0.6;
-  }
-  50% {
-    transform: scale(1.03);
-    opacity: 1;
-  }
-}
-
-@keyframes wave-anim {
-  from {
-    height: 8px;
-  }
-  to {
-    height: calc(20px + var(--i) * 1.5px);
-  }
-}
-
-@keyframes fadeInUp {
-  from {
-    opacity: 0;
-    transform: translateY(30px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
+@container wrapped (max-width: 700px) {
+  .slide-time__total {
+    font-size: min((100cqw - 48px) / (var(--digits) * 0.62), 45cqw, 30cqh);
   }
 }
 </style>

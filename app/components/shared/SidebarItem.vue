@@ -32,22 +32,23 @@ withDefaults(defineProps<Props>(), {
     exact-active-class="app-sidebar-item--active">
     <div class="app-sidebar-item__icon-wrapper">
       <AppIcon v-if="icon" :name="icon" class="app-sidebar-item__icon" />
-      <span v-if="isNew" class="app-sidebar-item__new-badge">{{ $t('core.nav.new') }}</span>
     </div>
     <span class="app-sidebar__text">{{ label }}</span>
+    <span v-if="isNew" class="app-sidebar-item__new-badge">{{ $t('core.nav.new') }}</span>
   </component>
 </template>
 
 <style lang="scss">
 .app-sidebar-item {
+  position: relative;
   display: flex;
   align-items: center;
-  gap: var(--space-2);
+  gap: var(--space-3);
   width: 3rem;
-  height: 3rem;
-  margin: 0 0.75rem 4px 0.75rem;
+  height: 2.75rem;
+  margin: 0 0.75rem 2px;
   padding: 0;
-  padding-left: 0.75rem;
+  padding-left: 0.8rem;
   border-radius: var(--radius-lg);
   color: var(--color-text-secondary);
   text-decoration: none;
@@ -69,9 +70,8 @@ withDefaults(defineProps<Props>(), {
   }
 
   &--active {
-    background-color: var(--color-primary-subtle);
+    background-color: var(--color-surface-raised);
     color: var(--color-text-primary);
-    font-weight: var(--font-weight-bold);
   }
 
   &--disabled {
@@ -88,43 +88,33 @@ withDefaults(defineProps<Props>(), {
   }
 
   &__icon {
-    font-size: 1.5rem;
+    font-size: 1.375rem;
     flex-shrink: 0;
   }
 
   &__new-badge {
     position: absolute;
-    top: -4px;
-    right: -12px;
-    background-color: var(--color-brand, #7c3aed);
-    color: #ffffff;
+    top: 2px;
+    right: -4px;
+    background-color: var(--color-primary);
+    color: var(--color-primary-foreground);
     font-size: 0.5rem;
     font-weight: 800;
     padding: 1px 5px;
     border-radius: var(--radius-full);
     text-transform: uppercase;
-    box-shadow: 0 2px 5px rgba(0, 0, 0, 0.4);
     z-index: 10;
     pointer-events: none;
     letter-spacing: 0.5px;
     border: 1px solid color-mix(in srgb, var(--color-surface) 50%, transparent);
   }
 
-  @media (max-width: 768px) {
-    width: auto;
-    height: auto;
-    margin: 0;
-    padding: var(--space-2);
-    flex-direction: column;
-    justify-content: center;
-
-    .app-sidebar__text {
-      display: none;
-    }
-
-    .app-sidebar-item__icon {
-      font-size: 1.5rem;
-    }
+  .app-sidebar--expanded &__new-badge {
+    position: static;
+    margin-left: auto;
+    margin-right: var(--space-1);
+    padding: 1px 4px;
+    font-size: 0.5625rem;
   }
 }
 </style>

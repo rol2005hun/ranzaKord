@@ -1,6 +1,10 @@
 import { invoke, isTauri } from '@tauri-apps/api/core';
 
+import { loadStoredQueue, saveStoredQueue } from '@/features/player/utils/queueStorage';
+
 import type { CrossfadeType, PlaybackContext, Track } from '@/features/player/types/player.types';
+
+const SERVER_SAVE_INTERVAL_MS = 20_000;
 
 export const usePlayerStore = defineStore(
   'player',
@@ -20,7 +24,13 @@ export const usePlayerStore = defineStore(
     const playHistory = shallowRef<Track[]>([]);
     const isPlaying = ref(false);
     const volume = ref(0.8);
-    const currentTimeSeconds = ref(0);
+    const playbackPosition = ref(0);
+    const currentTimeSeconds = computed<number>({
+      get: () => playbackPosition.value,
+      set: (seconds) => {
+        playbackPosition.value = seconds;
+      }
+    });
     const authStore = useAuthStore();
 
     function shuffleArray<T>(array: T[]): T[] {
@@ -40,6 +50,32 @@ export const usePlayerStore = defineStore(
         Authorization: `Bearer ${token}`,
         'x-h3-session': token
       };
+    }
+
+    let lastSavedPlayback = '';
+
+    function savePlaybackToServer(isLeaving = false): void {
+      const track = currentTrack.value;
+      if (!authStore.isAuthenticated || !track?.videoId) return;
+      const currentTime = currentTimeSeconds.value;
+      const playback = `${track.videoId}:${currentTime}`;
+      if (playback === lastSavedPlayback) return;
+      lastSavedPlayback = playback;
+      $fetch(useApiUrl('/api/me/playback'), {
+        method: 'PUT',
+        headers: getAuthHeaders(),
+        keepalive: isLeaving,
+        body: {
+          videoId: track.videoId,
+          currentTime,
+          title: track.title,
+          artist: track.artist,
+          thumbnailUrl: track.thumbnailUrl,
+          durationSeconds: track.durationSeconds
+        }
+      }).catch(() => {
+        lastSavedPlayback = '';
+      });
     }
 
     if (import.meta.client) {
@@ -122,24 +158,39 @@ export const usePlayerStore = defineStore(
         { deep: true }
       );
 
-      watch(queue, (val) => {
+      function persistQueueLocally(): void {
         try {
-          if (val && val.length) localStorage.setItem('player_queue', JSON.stringify(val));
-          else localStorage.removeItem('player_queue');
+          localStorage.setItem('player_queue', JSON.stringify(queue.value));
+          localStorage.setItem('player_unshuffledQueue', JSON.stringify(unshuffledQueue.value));
         } catch {
           void 0;
         }
-      });
+      }
 
-      watch(unshuffledQueue, (val) => {
+      async function persistQueue(): Promise<void> {
         try {
-          if (val && val.length)
-            localStorage.setItem('player_unshuffledQueue', JSON.stringify(val));
-          else localStorage.removeItem('player_unshuffledQueue');
+          await saveStoredQueue({ queue: queue.value, unshuffledQueue: unshuffledQueue.value });
+          localStorage.removeItem('player_queue');
+          localStorage.removeItem('player_unshuffledQueue');
         } catch {
-          void 0;
+          persistQueueLocally();
         }
-      });
+      }
+
+      async function restoreQueue(): Promise<void> {
+        const stored = await loadStoredQueue().catch(() => null);
+        if (!stored || queue.value.length > 0) return;
+        unshuffledQueue.value = stored.unshuffledQueue;
+        queue.value = stored.queue;
+      }
+
+      if (savedQueue) {
+        void persistQueue();
+      } else {
+        void restoreQueue();
+      }
+
+      watch([queue, unshuffledQueue], persistQueue);
 
       watchThrottled(
         currentTimeSeconds,
@@ -149,33 +200,21 @@ export const usePlayerStore = defineStore(
           } catch {
             void 0;
           }
-
-          if (authStore.isAuthenticated && currentTrack.value?.videoId) {
-            try {
-              const res = $fetch(useApiUrl('/api/me/playback'), {
-                method: 'PUT',
-                headers: getAuthHeaders(),
-                body: {
-                  videoId: currentTrack.value.videoId,
-                  currentTime: val,
-                  title: currentTrack.value.title,
-                  artist: currentTrack.value.artist,
-                  thumbnailUrl: currentTrack.value.thumbnailUrl,
-                  durationSeconds: currentTrack.value.durationSeconds
-                }
-              });
-              if (res && res.catch) {
-                res.catch(() => {
-                  void 0;
-                });
-              }
-            } catch {
-              void 0;
-            }
-          }
         },
         { throttle: 5000 }
       );
+
+      watchThrottled(currentTimeSeconds, () => savePlaybackToServer(), {
+        throttle: SERVER_SAVE_INTERVAL_MS
+      });
+
+      watch(isPlaying, (isNowPlaying) => {
+        if (!isNowPlaying) savePlaybackToServer();
+      });
+
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'hidden') savePlaybackToServer(true);
+      });
 
       window.addEventListener('beforeunload', () => {
         const val = currentTimeSeconds.value;
@@ -186,24 +225,7 @@ export const usePlayerStore = defineStore(
             currentTime: val
           };
         }
-        if (authStore.isAuthenticated && currentTrack.value?.videoId) {
-          try {
-            $fetch(useApiUrl('/api/me/playback'), {
-              method: 'PUT',
-              headers: getAuthHeaders(),
-              body: {
-                videoId: currentTrack.value.videoId,
-                currentTime: val,
-                title: currentTrack.value.title,
-                artist: currentTrack.value.artist,
-                thumbnailUrl: currentTrack.value.thumbnailUrl,
-                durationSeconds: currentTrack.value.durationSeconds
-              }
-            });
-          } catch {
-            void 0;
-          }
-        }
+        savePlaybackToServer(true);
 
         if (typeof window !== 'undefined') {
           const tauriWindow = window as unknown as {
@@ -255,22 +277,7 @@ export const usePlayerStore = defineStore(
                   };
                 }
               } else if (localTime > 0 && currentTime < localTime && currentTrack.value) {
-                try {
-                  $fetch(useApiUrl('/api/me/playback'), {
-                    method: 'PUT',
-                    headers: getAuthHeaders(),
-                    body: {
-                      videoId,
-                      currentTime: localTime,
-                      title: currentTrack.value.title,
-                      artist: currentTrack.value.artist,
-                      thumbnailUrl: currentTrack.value.thumbnailUrl,
-                      durationSeconds: currentTrack.value.durationSeconds
-                    }
-                  });
-                } catch {
-                  void 0;
-                }
+                savePlaybackToServer();
               }
             } else if (!currentTrack.value && videoId) {
               const restoredTrack: Track = {
@@ -386,6 +393,22 @@ export const usePlayerStore = defineStore(
       } else {
         queue.value = [...q];
       }
+    }
+
+    function dropUpcomingRadio(next: Track, isUnwanted: (artist: string) => boolean) {
+      const nextIndex = queue.value.findIndex(
+        (t) => (next.queueId && t.queueId === next.queueId) || t.videoId === next.videoId
+      );
+      if (nextIndex < 0) return;
+      const dropped = new Set(
+        queue.value
+          .slice(nextIndex + 1)
+          .filter((t) => t.isRadio && isUnwanted(t.artist))
+          .map((t) => t.queueId)
+      );
+      if (dropped.size === 0) return;
+      queue.value = queue.value.filter((t) => !dropped.has(t.queueId));
+      unshuffledQueue.value = unshuffledQueue.value.filter((t) => !dropped.has(t.queueId));
     }
 
     function addToQueue(track: Track) {
@@ -829,6 +852,7 @@ export const usePlayerStore = defineStore(
       crossfadeType,
       setTrack,
       setQueue,
+      dropUpcomingRadio,
       addToQueue,
       reorderQueue,
       removeFromQueue,

@@ -13,7 +13,8 @@ const mockToastSuccess = vi.fn();
 const mockToastDanger = vi.fn();
 
 mockNuxtImport('useI18n', () => () => ({
-  t: (key: string) => key
+  t: (key: string) => key,
+  locale: ref('hu')
 }));
 
 mockNuxtImport('useAuth', () => () => ({
@@ -45,8 +46,7 @@ describe('AccountSettings.vue', () => {
         mocks: { $t: (k: string) => k },
         stubs: {
           AppIcon: true,
-          AppButton: true,
-          AppSettingsSection: { template: '<div><slot/></div>' }
+          AppButton: true
         }
       }
     });
@@ -72,7 +72,6 @@ describe('AccountSettings.vue', () => {
         stubs: {
           AppIcon: true,
           AppButton: true,
-          AppSettingsSection: { template: '<div><slot/></div>' },
           AppSettingsItem: {
             template: '<div>{{ title }}{{ description }}<slot/></div>',
             props: ['title', 'description']
@@ -89,6 +88,26 @@ describe('AccountSettings.vue', () => {
     expect(wrapper.text()).toContain('Test User');
     expect(wrapper.text()).toContain('test@example.com');
     expect(wrapper.text()).toContain('settings.account.privacy.title');
+  });
+
+  it('shows the rank badge on the profile picture', async () => {
+    mockIsAuthenticated.value = true;
+    mockCurrentUser.value = {
+      sub: '123',
+      hasAccess: true,
+      name: 'Test User',
+      email: 'test@example.com',
+      picture: 'pic.jpg',
+      roles: ['ranzakreator']
+    };
+    useAuthStore().setUser(mockCurrentUser.value);
+
+    const wrapper = await mountSuspended(AccountSettings, {
+      global: { mocks: { $t: (k: string) => k }, stubs: { AppIcon: true, AppButton: true } }
+    });
+
+    expect(wrapper.find('.account-settings__portrait .rank-badge--overlay').exists()).toBe(true);
+    expect(wrapper.find('.account-settings__name .rank-badge').exists()).toBe(false);
   });
 
   it('calls API and shows success toast when saving privacy settings', async () => {
@@ -111,7 +130,6 @@ describe('AccountSettings.vue', () => {
         stubs: {
           AppIcon: true,
           AppButton: true,
-          AppSettingsSection: { template: '<div><slot/></div>' },
           AppSettingsItem: {
             template: '<div>{{ title }}{{ description }}<slot/></div>',
             props: ['title', 'description']
@@ -132,7 +150,8 @@ describe('AccountSettings.vue', () => {
       method: 'PATCH',
       body: {
         isPublicProfile: true,
-        showPlaylists: true
+        showPlaylists: true,
+        shareActivity: true
       }
     });
 
@@ -160,7 +179,6 @@ describe('AccountSettings.vue', () => {
         stubs: {
           AppIcon: true,
           AppButton: true,
-          AppSettingsSection: { template: '<div><slot/></div>' },
           AppSettingsItem: {
             template: '<div>{{ title }}{{ description }}<slot/></div>',
             props: ['title', 'description']

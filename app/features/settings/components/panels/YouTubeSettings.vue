@@ -19,25 +19,21 @@ const deletingKey = ref<YouTubeConfigKey | null>(null);
 const statusCards = computed<YouTubeStatusCardItem[]>(() => [
   {
     key: 'cookies',
-    icon: 'ph:cookie-duotone',
     labelKey: 'settings.youtube.status.cookies',
     isConfigured: Boolean(statusData.value?.hasCookies)
   },
   {
     key: 'poToken',
-    icon: 'ph:shield-check-duotone',
     labelKey: 'settings.youtube.status.poToken',
     isConfigured: Boolean(statusData.value?.hasPoToken)
   },
   {
     key: 'visitorData',
-    icon: 'ph:identification-card-duotone',
     labelKey: 'settings.youtube.status.visitorData',
     isConfigured: Boolean(statusData.value?.hasVisitorData)
   },
   {
     key: 'oauth',
-    icon: 'ph:user-circle-gear-duotone',
     labelKey: 'settings.youtube.status.oauth',
     isConfigured: Boolean(statusData.value?.hasOauth)
   }
@@ -197,561 +193,227 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="settings-panel">
-    <div class="settings-panel__header">
-      <h2 class="settings-panel__title">
-        <AppIcon name="ph:youtube-logo-duotone" class="settings-panel__title-icon" />
-        {{ t('settings.youtube.title') }}
-      </h2>
-      <p class="settings-panel__subtitle">{{ t('settings.youtube.description') }}</p>
-    </div>
-
-    <div class="youtube-section">
-      <div class="youtube-section__header">
-        <h3 class="youtube-section__title">{{ t('settings.youtube.status.title') }}</h3>
-        <AppButton variant="secondary" size="sm" :loading="isLoadingStatus" @click="fetchStatus">
-          <AppIcon name="ph:arrows-clockwise-bold" />
+  <div class="youtube-settings">
+    <AppSettingsSection :title="t('settings.youtube.status.title')">
+      <template #action>
+        <AppButton variant="ghost" :loading="isLoadingStatus" @click="fetchStatus">
+          <AppIcon name="ph:arrows-clockwise" />
           {{ t('settings.youtube.status.refresh') }}
         </AppButton>
-      </div>
+      </template>
 
-      <div class="status-grid">
-        <div v-for="card in statusCards" :key="card.key" class="status-card">
-          <div class="status-card__left">
-            <div class="status-card__icon-box">
-              <AppIcon :name="card.icon" />
-            </div>
-            <div class="status-card__text">
-              <span class="status-card__label">{{ t(card.labelKey) }}</span>
-            </div>
-          </div>
-          <div class="status-card__badge-wrap">
-            <AppSkeleton
-              v-if="!statusData"
-              width="80px"
-              height="24px"
-              border-radius="var(--radius-full)" />
-            <template v-else>
-              <AppBadge
-                :variant="card.isConfigured ? 'success' : 'warning'"
-                size="sm"
-                class="status-card__badge">
-                <AppIcon
-                  :name="card.isConfigured ? 'ph:check-circle-bold' : 'ph:warning-circle-bold'" />
-                {{
-                  card.isConfigured
-                    ? t('settings.youtube.status.active')
-                    : t('settings.youtube.status.missing')
-                }}
-              </AppBadge>
-              <button
-                v-if="card.isConfigured"
-                type="button"
-                class="status-card__delete-btn"
-                :data-test="`delete-config-${card.key}`"
-                :aria-label="t('settings.youtube.status.delete')"
-                :data-tooltip="t('settings.youtube.status.delete')"
-                :disabled="deletingKey !== null"
-                @click="onDeleteConfig(card.key)">
-                <AppSpinner v-if="deletingKey === card.key" size="sm" />
-                <AppIcon v-else name="ph:trash-bold" />
-              </button>
-            </template>
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <div class="youtube-section">
-      <div class="youtube-section__header">
-        <div>
-          <h3 class="youtube-section__title">{{ t('settings.youtube.cookie.title') }}</h3>
-          <p class="youtube-section__desc">{{ t('settings.youtube.cookie.description') }}</p>
-        </div>
-      </div>
-
-      <div class="cookie-box">
-        <textarea
-          v-model="rawCookie"
-          class="cookie-textarea"
-          rows="4"
-          :placeholder="t('settings.youtube.cookie.placeholder')" />
-        <div class="cookie-footer">
-          <span class="cookie-hint">
-            <AppIcon name="ph:info-bold" />
-            cURL / JSON / raw cookie
-          </span>
-          <AppButton
-            variant="primary"
-            size="md"
-            :loading="isSavingCookie"
-            :disabled="!rawCookie.trim()"
-            @click="onSaveCookie">
-            <AppIcon name="ph:floppy-disk-bold" />
+      <AppSettingsItem
+        v-for="card in statusCards"
+        :key="card.key"
+        :title="t(card.labelKey)"
+        :description="t(`settings.youtube.status.hints.${card.key}`)">
+        <AppSkeleton
+          v-if="!statusData"
+          width="96px"
+          height="24px"
+          border-radius="var(--radius-md)" />
+        <div v-else class="youtube-settings__status">
+          <span
+            class="youtube-settings__state"
+            :class="{ 'youtube-settings__state--missing': !card.isConfigured }">
+            <AppIcon v-if="card.isConfigured" name="ph:check" />
             {{
-              isSavingCookie
-                ? t('settings.youtube.cookie.saving')
-                : t('settings.youtube.cookie.save')
+              t(
+                card.isConfigured
+                  ? 'settings.youtube.status.active'
+                  : 'settings.youtube.status.missing'
+              )
             }}
-          </AppButton>
+          </span>
+          <button
+            v-if="card.isConfigured"
+            type="button"
+            class="youtube-settings__delete"
+            :data-test="`delete-config-${card.key}`"
+            :aria-label="t('settings.youtube.status.delete')"
+            :data-tooltip="t('settings.youtube.status.delete')"
+            :disabled="deletingKey !== null"
+            @click="onDeleteConfig(card.key)">
+            <AppSpinner v-if="deletingKey === card.key" size="sm" />
+            <AppIcon v-else name="ph:trash" />
+          </button>
         </div>
-      </div>
-    </div>
+      </AppSettingsItem>
+    </AppSettingsSection>
 
-    <div class="youtube-section">
-      <div class="youtube-section__header">
-        <div>
-          <h3 class="youtube-section__title">{{ t('settings.youtube.device.title') }}</h3>
-          <p class="youtube-section__desc">{{ t('settings.youtube.device.description') }}</p>
-        </div>
-      </div>
-
-      <div class="device-box">
-        <div v-if="isAuthPending" class="device-flow">
-          <p class="device-instruction">{{ t('settings.youtube.device.instruction') }}</p>
-
-          <div class="device-code-row">
-            <div class="device-code-value">
-              <span class="device-code-text">{{ deviceCode }}</span>
-            </div>
-            <AppButton variant="secondary" size="md" @click="copyCode">
-              <AppIcon :name="isCopied ? 'ph:check-bold' : 'ph:copy-bold'" />
-              {{
-                isCopied
-                  ? t('settings.youtube.device.copied')
-                  : t('settings.youtube.device.copyCode')
-              }}
+    <AppSettingsSection
+      :title="t('settings.youtube.device.title')"
+      :description="
+        t(
+          isAuthPending
+            ? 'settings.youtube.device.instruction'
+            : 'settings.youtube.device.description'
+        )
+      ">
+      <template v-if="isAuthPending">
+        <div class="youtube-settings__panel">
+          <span class="youtube-settings__code">{{ deviceCode }}</span>
+          <div class="youtube-settings__actions">
+            <AppButton variant="secondary" @click="copyCode">
+              {{ t(`settings.youtube.device.${isCopied ? 'copied' : 'copyCode'}`) }}
             </AppButton>
             <AppButton
               v-if="verificationUrl"
               :href="verificationUrl"
-              variant="primary"
-              size="md"
               target="_blank"
               rel="noopener noreferrer">
-              <AppIcon name="ph:arrow-square-out-bold" />
               {{ t('settings.youtube.device.openLink') }}
             </AppButton>
           </div>
-
-          <div class="device-waiting">
-            <AppSpinner size="sm" />
-            <span>{{ t('settings.youtube.device.waiting') }}</span>
-          </div>
         </div>
+        <p class="youtube-settings__waiting" role="status">
+          <AppSpinner size="sm" />
+          {{ t('settings.youtube.device.waiting') }}
+        </p>
+      </template>
 
-        <div v-else-if="statusData?.hasOauth || isAuthSuccess" class="device-connected">
-          <div class="device-connected__info">
-            <div class="device-card device-card--success">
-              <AppIcon name="ph:check-circle-fill" />
-              <span>{{ t('settings.youtube.device.success') }}</span>
-            </div>
-          </div>
-          <div class="device-connected__actions">
-            <AppButton
-              variant="secondary"
-              size="sm"
-              :loading="isGeneratingCode"
-              @click="onStartDeviceAuth">
-              <AppIcon name="ph:arrows-clockwise-bold" />
-              {{ t('settings.youtube.device.reconnect') }}
-            </AppButton>
-            <AppButton
-              variant="danger"
-              size="sm"
-              :loading="isDisconnecting"
-              @click="onDisconnectOauth">
-              <AppIcon name="ph:sign-out-bold" />
-              {{ t('settings.youtube.device.disconnect') }}
-            </AppButton>
-          </div>
-        </div>
-
-        <div v-else class="device-init">
-          <div class="device-init__info">
-            <div class="device-init__icon-box">
-              <AppIcon name="ph:television-bold" />
-            </div>
-            <div class="device-init__text">
-              <span class="device-init__title">{{ t('settings.youtube.device.title') }}</span>
-              <span class="device-init__desc">{{ t('settings.youtube.device.description') }}</span>
-            </div>
-          </div>
-          <AppButton
-            variant="secondary"
-            size="md"
-            :loading="isGeneratingCode"
-            @click="onStartDeviceAuth">
-            <AppIcon name="ph:key-bold" />
-            {{ t('settings.youtube.device.start') }}
+      <div v-else-if="statusData?.hasOauth || isAuthSuccess" class="youtube-settings__panel">
+        <span class="youtube-settings__state">
+          <AppIcon name="ph:check" />
+          {{ t('settings.youtube.device.success') }}
+        </span>
+        <div class="youtube-settings__actions">
+          <AppButton variant="secondary" :loading="isGeneratingCode" @click="onStartDeviceAuth">
+            {{ t('settings.youtube.device.reconnect') }}
+          </AppButton>
+          <AppButton variant="danger" :loading="isDisconnecting" @click="onDisconnectOauth">
+            {{ t('settings.youtube.device.disconnect') }}
           </AppButton>
         </div>
-
-        <div v-if="authError" class="device-card device-card--error">
-          <AppIcon name="ph:warning-circle-fill" />
-          <span>{{ authError }}</span>
-        </div>
       </div>
-    </div>
+
+      <AppButton v-else :loading="isGeneratingCode" @click="onStartDeviceAuth">
+        {{ t('settings.youtube.device.start') }}
+      </AppButton>
+
+      <p v-if="authError" class="youtube-settings__error" role="alert">{{ authError }}</p>
+    </AppSettingsSection>
+
+    <AppSettingsSection
+      :title="t('settings.youtube.cookie.title')"
+      :description="t('settings.youtube.cookie.description')">
+      <textarea
+        v-model="rawCookie"
+        class="youtube-settings__cookie"
+        rows="3"
+        :aria-label="t('settings.youtube.cookie.title')"
+        :placeholder="t('settings.youtube.cookie.placeholder')" />
+      <div class="youtube-settings__save">
+        <AppButton :loading="isSavingCookie" :disabled="!rawCookie.trim()" @click="onSaveCookie">
+          {{ t('settings.youtube.cookie.save') }}
+        </AppButton>
+      </div>
+    </AppSettingsSection>
   </div>
 </template>
 
 <style scoped lang="scss">
-.settings-panel {
+.youtube-settings {
   display: flex;
   flex-direction: column;
-  gap: var(--space-6);
+  gap: var(--space-10);
 
-  &__header {
-    margin-bottom: var(--space-1);
-  }
-
-  &__title {
-    display: flex;
-    align-items: center;
-    gap: var(--space-3);
-    font-size: var(--text-2xl);
-    font-weight: var(--font-weight-bold);
-    color: var(--color-text-primary);
-    margin-bottom: var(--space-1);
-  }
-
-  &__title-icon {
-    color: var(--color-primary);
-  }
-
-  &__subtitle {
-    font-size: var(--text-sm);
-    color: var(--color-text-secondary);
-  }
-}
-
-.youtube-section {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-
-  &__header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--space-3);
-  }
-
-  &__title {
-    font-size: var(--text-base);
-    font-weight: var(--font-weight-bold);
-    color: var(--color-text-primary);
-  }
-
-  &__desc {
-    font-size: var(--text-xs);
-    color: var(--color-text-secondary);
-    margin-top: var(--space-1);
-  }
-}
-
-.status-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-3);
-
-  @media (max-width: 580px) {
-    grid-template-columns: 1fr;
-  }
-}
-
-.status-card {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
-  padding: var(--space-3) var(--space-4);
-  background: var(--color-surface);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
-  min-height: 58px;
-  box-sizing: border-box;
-  transition:
-    background-color var(--transition-base),
-    border-color var(--transition-base);
-
-  &:hover {
-    background: var(--color-surface-hover);
-    border-color: var(--color-border-hover, rgba(255, 255, 255, 0.15));
-  }
-
-  &__left {
-    display: flex;
-    align-items: center;
-    gap: var(--space-3);
-    min-width: 0;
-  }
-
-  &__icon-box {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    width: 32px;
-    height: 32px;
-    border-radius: var(--radius-md);
-    background: hsla(var(--color-primary-h), var(--color-primary-s), var(--color-primary-l), 0.12);
-    color: var(--color-primary);
-    font-size: var(--text-lg);
-    flex-shrink: 0;
-  }
-
-  &__text {
-    min-width: 0;
-    overflow: hidden;
-  }
-
-  &__label {
-    font-size: var(--text-xs);
-    font-weight: var(--font-weight-semibold);
-    color: var(--color-text-primary);
-    white-space: normal;
-    line-height: 1.3;
-    display: -webkit-box;
-    -webkit-line-clamp: 2;
-    -webkit-box-orient: vertical;
-    overflow: hidden;
-  }
-
-  &__badge-wrap {
+  &__status,
+  &__state,
+  &__actions,
+  &__waiting {
     display: flex;
     align-items: center;
     gap: var(--space-2);
-    flex-shrink: 0;
   }
 
-  &__badge {
-    gap: var(--space-1);
-    white-space: nowrap;
-  }
-
-  &__delete-btn {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 28px;
-    height: 28px;
-    padding: 0;
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-md);
-    background: transparent;
+  &__state--missing,
+  &__waiting {
     color: var(--color-text-secondary);
+  }
+
+  &__delete {
+    display: grid;
+    place-items: center;
+    width: 36px;
+    height: 36px;
+    border: 0;
+    border-radius: var(--radius-control);
+    background: none;
+    color: var(--color-text-secondary);
+    font-size: 1.125rem;
     cursor: pointer;
-    font-size: var(--text-sm);
-    flex-shrink: 0;
-    transition:
-      color var(--transition-fast),
-      background-color var(--transition-fast),
-      border-color var(--transition-fast);
 
     &:hover:not(:disabled) {
-      color: var(--color-danger);
-      background: var(--color-danger-light);
-      border-color: color-mix(in srgb, var(--color-danger) 40%, transparent);
+      background: var(--color-surface-hover);
+      color: var(--color-text-primary);
     }
 
     &:disabled {
       opacity: 0.5;
-      cursor: not-allowed;
+      cursor: default;
     }
   }
-}
 
-.cookie-box {
-  background: var(--color-surface);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-xl);
-  padding: var(--space-4);
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-  box-sizing: border-box;
-}
-
-.cookie-textarea {
-  width: 100%;
-  padding: var(--space-3);
-  background: var(--color-background);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  color: var(--color-text-primary);
-  font-family: monospace;
-  font-size: var(--text-xs);
-  line-height: 1.5;
-  resize: vertical;
-  min-height: 80px;
-  box-sizing: border-box;
-  transition:
-    border-color var(--transition-base),
-    box-shadow var(--transition-base);
-
-  &:focus {
-    outline: none;
-    border-color: var(--color-primary);
-    box-shadow: 0 0 0 2px var(--color-primary-glow, rgba(99, 102, 241, 0.25));
-  }
-}
-
-.cookie-footer {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
-}
-
-.cookie-hint {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  font-size: var(--text-xs);
-  color: var(--color-text-secondary);
-}
-
-.device-box {
-  background: var(--color-surface);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-xl);
-  padding: var(--space-4);
-  box-sizing: border-box;
-}
-
-.device-connected {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-4);
-  flex-wrap: wrap;
-
-  &__info {
-    flex: 1;
-    min-width: 200px;
+  &__panel {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+    padding: var(--space-4) var(--space-5);
+    border-radius: max(var(--radius-md), 10px);
+    background: var(--card-surface, var(--color-surface));
   }
 
   &__actions {
-    display: flex;
-    align-items: center;
-    gap: var(--space-2);
     flex-wrap: wrap;
   }
-}
 
-.device-init {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-4);
-
-  @media (max-width: 580px) {
-    flex-direction: column;
-    align-items: flex-start;
-  }
-
-  &__info {
-    display: flex;
-    align-items: center;
-    gap: var(--space-3);
-    min-width: 0;
-  }
-
-  &__icon-box {
-    width: 36px;
-    height: 36px;
-    border-radius: var(--radius-md);
-    background: hsla(var(--color-primary-h), var(--color-primary-s), var(--color-primary-l), 0.12);
-    color: var(--color-primary);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-size: var(--text-xl);
-    flex-shrink: 0;
-  }
-
-  &__text {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-1);
-    min-width: 0;
-  }
-
-  &__title {
-    font-size: var(--text-sm);
+  &__code {
+    font-size: 2rem;
     font-weight: var(--font-weight-semibold);
+    letter-spacing: 0.06em;
+  }
+
+  &__waiting,
+  &__error {
+    margin: var(--space-3) 0 0;
+    font-size: var(--text-sm);
+  }
+
+  &__error {
+    color: color-mix(in srgb, var(--color-danger) 60%, var(--color-text-primary));
+  }
+
+  &__cookie {
+    display: block;
+    box-sizing: border-box;
+    width: 100%;
+    min-height: 96px;
+    padding: 14px var(--space-4);
+    border: 1px solid transparent;
+    border-radius: max(var(--radius-md), 10px);
+    background: var(--color-surface-hover);
     color: var(--color-text-primary);
+    font: inherit;
+    line-height: var(--leading-normal);
+    resize: vertical;
+
+    &::placeholder {
+      color: var(--color-text-secondary);
+    }
+
+    &:focus {
+      border-color: var(--color-text-primary);
+      outline: none;
+    }
   }
 
-  &__desc {
-    font-size: var(--text-xs);
-    color: var(--color-text-secondary);
-  }
-}
-
-.device-flow {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-}
-
-.device-instruction {
-  font-size: var(--text-sm);
-  color: var(--color-text-primary);
-}
-
-.device-code-row {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  flex-wrap: wrap;
-}
-
-.device-code-value {
-  display: inline-flex;
-  align-items: center;
-  padding: var(--space-2) var(--space-4);
-  background: var(--color-background);
-  border: 1.5px dashed var(--color-primary);
-  border-radius: var(--radius-md);
-}
-
-.device-code-text {
-  font-family: monospace;
-  font-size: var(--text-xl);
-  font-weight: var(--font-weight-bold);
-  letter-spacing: 0.15em;
-  color: var(--color-primary);
-}
-
-.device-waiting {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  color: var(--color-text-secondary);
-  font-size: var(--text-sm);
-}
-
-.device-card {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  padding: var(--space-3) var(--space-4);
-  border-radius: var(--radius-md);
-  font-size: var(--text-sm);
-  font-weight: var(--font-weight-medium);
-
-  &--success {
-    background: var(--color-success-light);
-    color: var(--color-success);
-    border: 1px solid var(--color-success);
-  }
-
-  &--error {
-    background: var(--color-danger-light);
-    color: var(--color-danger);
-    border: 1px solid var(--color-danger);
+  &__save {
+    display: flex;
+    justify-content: flex-end;
+    margin-top: var(--space-3);
   }
 }
 </style>

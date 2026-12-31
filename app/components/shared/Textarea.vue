@@ -66,7 +66,7 @@ function handleInput(event: Event): void {
   font-size: var(--textarea-font-size, var(--text-sm));
   line-height: var(--leading-normal);
   color: var(--color-text-primary);
-  background-color: var(--textarea-bg, var(--color-surface));
+  background-color: var(--textarea-bg, var(--card-surface, var(--color-surface)));
   border: var(--textarea-border-width, 1px) solid var(--color-border);
   border-radius: var(--textarea-radius, var(--radius-md));
   transition:
@@ -81,7 +81,7 @@ function handleInput(event: Event): void {
   &:focus {
     outline: none;
     border-color: var(--color-border-focus);
-    box-shadow: 0 0 0 3px var(--color-ring);
+    box-shadow: var(--field-focus-shadow, 0 0 0 3px var(--color-ring));
   }
 
   &--error {

@@ -1,65 +1,35 @@
-:root,
 [data-theme='light'] {
   color-scheme: light;
 
-  --color-primary-h: 258;
-  --color-primary-s: 74%;
-  --color-primary-l: 52%;
+  --color-bg: #ffffff;
+  --color-surface: #f6f6f6;
+  --color-surface-hover: #ececec;
+  --color-surface-raised: #e6e6e6;
+  --color-surface-glass: rgb(255 255 255 / 0.9);
+  --color-text-primary: #121212;
+  --color-text-secondary: #5a5a5a;
+  --color-text-tertiary: #666666;
+  --color-text-disabled: #a3a3a3;
+  --color-border: #e3e3e3;
+  --color-border-hover: #c9c9c9;
 
-  --color-primary: hsl(var(--color-primary-h) var(--color-primary-s) var(--color-primary-l));
-  --color-primary-hover: hsl(
-    var(--color-primary-h) var(--color-primary-s) calc(var(--color-primary-l) - 7%)
-  );
-  --color-primary-foreground: #ffffff;
-  --color-primary-subtle: hsl(var(--color-primary-h) 70% 93%);
-  --color-primary-glow: hsl(
-    var(--color-primary-h) var(--color-primary-s) var(--color-primary-l) / 0.16
-  );
-
-  --color-bg: #ebedf2;
-  --color-surface: #f7f8fa;
-  --color-surface-hover: #e4e7ee;
-  --color-surface-raised: #ffffff;
-  --color-surface-glass: rgb(247 248 250 / 0.85);
-
-  --color-text-primary: #171923;
-  --color-text-secondary: #5a6275;
-  --color-text-tertiary: #848c9e;
-  --color-text-disabled: #b8bfcc;
-
-  --color-border: #dcdfe6;
-  --color-border-hover: #c3c8d4;
-  --color-border-focus: hsl(var(--color-primary-h) var(--color-primary-s) var(--color-primary-l));
-
-  --color-danger: #dc2626;
-  --color-danger-hover: #b91c1c;
+  --color-danger: #b91c1c;
+  --color-danger-hover: #991b1b;
   --color-danger-foreground: #ffffff;
-  --color-danger-light: #fef2f2;
+  --color-danger-light: color-mix(in srgb, #b91c1c 10%, transparent);
 
-  --color-success: #16a34a;
-  --color-success-hover: #15803d;
+  --color-success: #177347;
+  --color-success-hover: #125c39;
   --color-success-foreground: #ffffff;
-  --color-success-light: #f0fdf4;
+  --color-success-light: color-mix(in srgb, #177347 10%, transparent);
 
-  --color-warning: #d97706;
-  --color-warning-hover: #b45309;
+  --color-warning: #8a5a00;
+  --color-warning-hover: #6f4800;
   --color-warning-foreground: #ffffff;
-  --color-warning-light: #fffbeb;
+  --color-warning-light: color-mix(in srgb, #8a5a00 12%, transparent);
 
-  --color-neutral: #6b7280;
+  --color-neutral: #6f6f6f;
   --color-neutral-foreground: #ffffff;
-  --color-neutral-light: #eef0f4;
-
-  --color-ring: hsl(var(--color-primary-h) var(--color-primary-s) var(--color-primary-l) / 0.25);
-  --color-overlay: rgb(15 23 42 / 0.35);
-
-  --shadow-sm: 0 1px 2px 0 rgb(15 23 42 / 0.05);
-  --shadow-md: 0 4px 10px -2px rgb(15 23 42 / 0.08), 0 2px 4px -2px rgb(15 23 42 / 0.05);
-  --shadow-lg: 0 10px 22px -4px rgb(15 23 42 / 0.1), 0 4px 8px -4px rgb(15 23 42 / 0.06);
-  --shadow-xl: 0 18px 34px -6px rgb(15 23 42 / 0.12), 0 8px 14px -6px rgb(15 23 42 / 0.06);
-
-  --gradient-hero: linear-gradient(135deg, hsl(var(--color-primary-h) 35% 91%) 0%, #f4f5f8 100%);
-  --gradient-card: linear-gradient(transparent 40%, rgb(15 23 42 / 0.55) 100%);
-  --glow-primary: 0 0 18px
-    hsl(var(--color-primary-h) var(--color-primary-s) var(--color-primary-l) / 0.2);
+  --color-neutral-light: rgb(0 0 0 / 0.07);
+  --color-overlay: rgb(0 0 0 / 0.45);
 }

@@ -26,7 +26,6 @@ describe('CollaboratorModal.vue', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mockFetch.mockReset();
-    window.confirm = vi.fn().mockReturnValue(true);
   });
 
   const mountComponent = async (props = {}) => {
@@ -60,6 +59,10 @@ describe('CollaboratorModal.vue', () => {
           },
           AppIcon: true,
           AppSpinner: true,
+          AppPersonRow: {
+            props: ['name', 'detail'],
+            template: '<div>{{ name }} {{ detail }}<slot /></div>'
+          },
           NuxtLink: {
             template: '<a><slot /></a>'
           }
@@ -148,11 +151,9 @@ describe('CollaboratorModal.vue', () => {
       collaborators: [{ sub: 'sub-to-remove', name: 'Remove Me' }]
     });
 
-    // There is only one button in the list (remove button)
-    const removeBtn = wrapper.find('button');
+    const removeBtn = wrapper.find('.collaborator-modal__remove');
     await removeBtn.trigger('click');
 
-    expect(window.confirm).toHaveBeenCalled();
     expect(mockFetch).toHaveBeenCalledWith('/api/playlists/pl-1/collaborators', {
       method: 'POST',
       body: {

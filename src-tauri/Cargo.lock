@@ -53,6 +53,8 @@ version = "0.1.0"
 dependencies = [
  "discord-rich-presence",
  "log",
+ "reqwest",
+ "rustls",
  "serde",
  "serde_json",
  "tauri",

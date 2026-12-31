@@ -1,4 +1,11 @@
 import {
+  getLocalStreamUrl,
+  isLocalStreamUrl,
+  pauseLocalStream
+} from '@/features/player/utils/localStream';
+import { signStreamUrl } from '@/features/player/utils/streamUrl';
+
+import {
   saveTrack,
   getTrackBlob,
   getAllMetas,
@@ -26,6 +33,8 @@ export const useOfflineStore = defineStore('offline', () => {
   const downloadProgress = ref<Record<string, number>>({});
   const objectUrlCache = new Map<string, string>();
   const storageQuotaBytes = ref(0);
+  const isSupported = ref(false);
+  let readyPromise: Promise<void> | null = null;
 
   const totalSizeBytes = computed(() =>
     downloadedTracks.value.reduce((acc, t) => acc + t.sizeBytes, 0)
@@ -37,6 +46,7 @@ export const useOfflineStore = defineStore('offline', () => {
       const metas = await getAllMetas();
       downloadedTracks.value = metas;
       downloadedIds.value = new Set(metas.map((m) => m.videoId));
+      isSupported.value = true;
 
       if (navigator.storage && navigator.storage.estimate) {
         const estimate = await navigator.storage.estimate();
@@ -47,6 +57,11 @@ export const useOfflineStore = defineStore('offline', () => {
     } catch (e) {
       console.warn('Failed to initialize offline store:', e);
     }
+  }
+
+  function ensureReady(): Promise<void> {
+    readyPromise ??= init();
+    return readyPromise;
   }
 
   function isTrackDownloaded(videoId: string): boolean {
@@ -97,12 +112,14 @@ export const useOfflineStore = defineStore('offline', () => {
     downloadProgress.value[track.videoId] = 0;
 
     try {
-      const streamUrl = useApiUrl(`/api/stream?v=${track.videoId}`);
+      const getServerUrl = () => signStreamUrl(useApiUrl(`/api/stream?v=${track.videoId}`));
+      let streamUrl = (await getLocalStreamUrl(track.videoId)) ?? (await getServerUrl());
       const chunks: Uint8Array[] = [];
       let received = 0;
       let offset = 0;
       let totalBytes = 0;
       let mimeType = 'audio/webm';
+      let hasRestarted = false;
       const estimatedTotal =
         track.durationSeconds > 0 ? Math.round(track.durationSeconds * 16_000) : 0;
 
@@ -116,6 +133,20 @@ export const useOfflineStore = defineStore('offline', () => {
 
         if (response.status === 416 && offset > 0) {
           break;
+        }
+        const isLocalFailure = !response.ok && isLocalStreamUrl(streamUrl);
+        if (isLocalFailure || (response.status === 410 && offset > 0 && !hasRestarted)) {
+          if (isLocalFailure) {
+            pauseLocalStream(streamUrl);
+            streamUrl = await getServerUrl();
+          } else {
+            hasRestarted = true;
+          }
+          chunks.length = 0;
+          received = 0;
+          offset = 0;
+          totalBytes = 0;
+          continue;
         }
         if (!response.ok) throw new Error('Stream fetch failed');
 
@@ -255,7 +286,9 @@ export const useOfflineStore = defineStore('offline', () => {
     downloadStatuses,
     downloadProgress,
     totalSizeBytes,
+    isSupported,
     init,
+    ensureReady,
     isTrackDownloaded,
     getStatus,
     getProgress,

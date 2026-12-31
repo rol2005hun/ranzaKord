@@ -1,0 +1,36 @@
+[data-layout='calm'] {
+  --font-sans: 'Geist', ui-sans-serif, system-ui, sans-serif;
+  --font-heading: var(--font-sans);
+  --font-weight-heading: 500;
+
+  --radius-sm: 0.25rem;
+  --radius-md: 0.25rem;
+  --radius-lg: 0.5rem;
+  --radius-xl: 0.5rem;
+  --radius-control: 9999px;
+  --radius-play: 50%;
+
+  --heading-spacing: -0.025em;
+  --text-display: clamp(2.25rem, 4vw, 3.5rem);
+
+  --hero-background: transparent;
+  --hero-foreground: var(--color-text-primary);
+  --hero-muted: var(--color-text-secondary);
+  --hero-button: var(--color-primary);
+  --hero-button-foreground: var(--color-primary-foreground);
+  --cover-size: 13rem;
+  --hero-padding: 0;
+  --row-divider: transparent;
+
+  --page-gutter: 2.5rem;
+  --page-padding: 0.5rem var(--page-gutter) 2.5rem;
+  --text-page: clamp(2rem, 3.1vw, 2.75rem);
+  --text-section: 1.25rem;
+  --card-gap: 1.5rem;
+  --card-width: 170px;
+
+  @media (max-width: 768px) {
+    --page-gutter: 1.25rem;
+    --page-padding: 0.25rem var(--page-gutter) 1.5rem;
+  }
+}

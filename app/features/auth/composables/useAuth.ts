@@ -1,5 +1,6 @@
 import { isTauri as checkIsTauri } from '@tauri-apps/api/core';
-import { openUrl } from '@tauri-apps/plugin-opener';
+
+import { openExternalUrl } from '@/utils/tauri';
 
 import type { UseAuthReturn } from '../types/auth.types';
 
@@ -13,7 +14,7 @@ export function useAuth(): UseAuthReturn {
     ? (useRequestFetch() as unknown as (req: string) => Promise<unknown>)
     : null;
 
-  async function loginWithRanzaKonnect(rememberMe: boolean = false): Promise<void> {
+  function getLoginUrl(rememberMe: boolean = false): string {
     const origin = encodeURIComponent(window.location.origin);
     const lang = nuxtApp.$i18n?.locale?.value || 'en';
     const desktopAuth = isTauri.value ? '&desktop=1' : '';
@@ -21,13 +22,15 @@ export function useAuth(): UseAuthReturn {
     const rawBaseUrl = (config.public.baseUrl as string) || '';
     const baseUrl =
       isTauri.value && rawBaseUrl ? rawBaseUrl.replace(/\/+$/, '') : window.location.origin;
-    const loginUrl =
-      isTauri.value && baseUrl
-        ? `${baseUrl}/auth/login?source=${origin}&lang=${lang}${desktopAuth}${rememberAuth}`
-        : `/auth/login?source=${origin}&lang=${lang}${desktopAuth}${rememberAuth}`;
+    return isTauri.value && baseUrl
+      ? `${baseUrl}/auth/login?source=${origin}&lang=${lang}${desktopAuth}${rememberAuth}`
+      : `/auth/login?source=${origin}&lang=${lang}${desktopAuth}${rememberAuth}`;
+  }
 
+  async function loginWithRanzaKonnect(rememberMe: boolean = false): Promise<void> {
+    const loginUrl = getLoginUrl(rememberMe);
     if (isTauri.value) {
-      await openUrl(loginUrl);
+      await openExternalUrl(loginUrl);
     } else {
       window.location.assign(loginUrl);
     }
@@ -97,6 +100,7 @@ export function useAuth(): UseAuthReturn {
     isAuthenticated: computed(() => store.isAuthenticated),
     currentUser: computed(() => store.currentUser),
     isTauri,
+    getLoginUrl,
     loginWithRanzaKonnect,
     logout,
     fetchUser

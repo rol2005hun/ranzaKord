@@ -30,7 +30,7 @@ describe('PlayerSettings.vue', () => {
       }
     });
     // the title uses translation key settings.categories.player
-    expect(wrapper.text()).toContain('settings.categories.player');
+    expect(wrapper.text()).toContain('player.karaokeMode');
     expect(wrapper.text()).toContain('core.settings.audioReactiveLyrics.title');
   });
 });

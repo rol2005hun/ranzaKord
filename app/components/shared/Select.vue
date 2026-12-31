@@ -28,6 +28,8 @@ const emit = defineEmits<{
   'update:modelValue': [value: string | number];
 }>();
 
+const settingsItemTitleId = inject<string | undefined>('settingsItemTitleId', undefined);
+const valueId = useId();
 const isOpen = ref(false);
 const selectRef = ref<HTMLElement | null>(null);
 
@@ -70,12 +72,15 @@ onBeforeUnmount(() => {
         'select-container--open': isOpen
       }"
       :aria-disabled="props.disabled"
+      :aria-labelledby="settingsItemTitleId ? `${settingsItemTitleId} ${valueId}` : undefined"
+      :aria-expanded="isOpen"
+      aria-haspopup="listbox"
       role="button"
       tabindex="0"
       @click="toggleDropdown"
       @keydown.enter.prevent="toggleDropdown"
       @keydown.space.prevent="toggleDropdown">
-      <div class="select-trigger">
+      <div :id="valueId" class="select-trigger">
         <template v-if="selectedOption">
           <AppIcon v-if="selectedOption.icon" :name="selectedOption.icon" class="select-icon" />
           <span class="select-label">{{ selectedOption.label }}</span>
@@ -154,7 +159,7 @@ onBeforeUnmount(() => {
   font-size: var(--select-font-size, var(--text-sm));
   line-height: var(--leading-normal);
   color: var(--color-text-primary);
-  background-color: var(--select-bg, var(--color-surface));
+  background-color: var(--select-bg, var(--card-surface, var(--color-surface)));
   border: var(--select-border-width, 1px) solid var(--color-border);
   border-radius: var(--select-radius, var(--radius-md));
   cursor: pointer;
@@ -170,7 +175,7 @@ onBeforeUnmount(() => {
   &:focus-visible {
     outline: none;
     border-color: var(--color-border-focus, var(--color-primary));
-    box-shadow: 0 0 0 3px var(--color-ring);
+    box-shadow: var(--field-focus-shadow, 0 0 0 3px var(--color-ring));
   }
 
   &--open {

@@ -45,8 +45,7 @@ describe('YouTubeSettings.vue', () => {
           AppButton: { template: '<button @click="$emit(\'click\')"><slot/></button>' },
           AppBadge: { template: '<span class="badge"><slot/></span>' },
           AppSkeleton: { template: '<div class="skeleton"></div>' },
-          AppSpinner: { template: '<div class="spinner"></div>' },
-          AppSettingsSection: { template: '<div><slot/></div>' }
+          AppSpinner: { template: '<div class="spinner"></div>' }
         }
       }
     });
@@ -57,7 +56,7 @@ describe('YouTubeSettings.vue', () => {
 
   it('renders status and labels properly', async () => {
     const wrapper = await mountComponent();
-    expect(wrapper.text()).toContain('settings.youtube.title');
+    expect(wrapper.text()).toContain('settings.youtube.status.title');
     expect(wrapper.text()).toContain('settings.youtube.status.cookies');
     expect(wrapper.text()).toContain('settings.youtube.status.poToken');
     expect(wrapper.text()).toContain('settings.youtube.status.visitorData');
@@ -75,8 +74,7 @@ describe('YouTubeSettings.vue', () => {
           AppButton: { template: '<button @click="$emit(\'click\')"><slot/></button>' },
           AppBadge: { template: '<span class="badge"><slot/></span>' },
           AppSkeleton: { template: '<div class="skeleton"></div>' },
-          AppSpinner: { template: '<div class="spinner"></div>' },
-          AppSettingsSection: { template: '<div><slot/></div>' }
+          AppSpinner: { template: '<div class="spinner"></div>' }
         }
       }
     });

@@ -3,7 +3,7 @@ import { useI18n } from 'vue-i18n';
 
 import { getAuthHeaders } from '@/utils/auth';
 
-import type { UserConnectionsResponse } from '../types/profile.types';
+import type { UserConnection, UserConnectionsResponse } from '../types/profile.types';
 
 interface Props {
   modelValue: boolean;
@@ -14,14 +14,17 @@ interface Props {
 const props = defineProps<Props>();
 const emit = defineEmits<{
   'update:modelValue': [value: boolean];
+  followChanged: [isFollowed: boolean];
 }>();
 
 const { t } = useI18n({ useScope: 'global' });
-const { primeTitlebarMeta } = useTitlebarMeta();
+const authStore = useAuthStore();
+const toast = useToast();
 
 const data = ref<UserConnectionsResponse | null>(null);
 const pending = ref(false);
 const error = ref<Error | null>(null);
+const busySub = ref('');
 
 watch(
   () => props.modelValue,
@@ -56,160 +59,82 @@ const modalTitle = computed(() => {
     : t('profile.connectionsModalTitle.following');
 });
 
-const close = () => {
+function close(): void {
   emit('update:modelValue', false);
-};
+}
+
+async function toggleFollow(user: UserConnection): Promise<void> {
+  if (busySub.value) return;
+  busySub.value = user.sub;
+  try {
+    await $fetch(useApiUrl('/api/user/follow'), {
+      method: 'POST',
+      headers: getAuthHeaders(),
+      body: { action: user.isFollowed ? 'unfollow' : 'follow', targetSub: user.sub }
+    });
+    user.isFollowed = !user.isFollowed;
+    emit('followChanged', user.isFollowed);
+  } catch {
+    toast.danger(t('profile.followError'));
+  } finally {
+    busySub.value = '';
+  }
+}
 </script>
 
 <template>
   <AppModal :model-value="modelValue" :title="modalTitle" @update:model-value="close">
     <div class="connections-modal">
-      <div v-if="pending && !data" class="connections-modal__loading">
-        <AppSpinner size="md" />
-      </div>
-
-      <div v-else-if="error" class="connections-modal__error">
-        {{ t('core.errors.unknown') }}
-      </div>
-
-      <div v-else-if="data" class="connections-modal__content">
-        <div v-if="data.users.length === 0" class="connections-modal__empty">
-          <template v-if="data.anonymousCount === 0">
-            {{ t('profile.noConnections') }}
-          </template>
-          <template v-else>
-            {{ t('profile.anonymousCountOnly', { count: data.anonymousCount }) }}
-          </template>
-        </div>
-
-        <div v-else class="connections-modal__list">
-          <NuxtLink
-            v-for="user in data.users"
-            :key="user.sub"
-            :to="`/user/${user.sub}`"
-            class="connections-modal__user"
-            @click="
-              () => {
-                primeTitlebarMeta(`/user/${user.sub}`, {
-                  title: user.name,
-                  image: user.picture || undefined,
-                  icon: 'ph:user-circle',
-                  rounded: true
-                });
-                close();
-              }
-            ">
-            <div class="connections-modal__avatar">
-              <img v-if="user.picture" :src="user.picture" :alt="user.name" />
-              <AppIcon v-else name="ph:user-fill" class="connections-modal__avatar-icon" />
-            </div>
-            <span class="connections-modal__name">{{ user.name }}</span>
-          </NuxtLink>
-
-          <div v-if="data.anonymousCount > 0" class="connections-modal__anonymous">
-            {{ t('profile.anonymousCount', { count: data.anonymousCount }) }}
-          </div>
-        </div>
-      </div>
+      <AppSpinner v-if="pending && !data" size="md" class="connections-modal__spinner" />
+      <p v-else-if="error" class="connections-modal__note">{{ t('core.errors.unknown') }}</p>
+      <template v-else-if="data">
+        <p
+          v-if="data.users.length === 0 && data.anonymousCount === 0"
+          class="connections-modal__note">
+          {{ t('profile.noConnections') }}
+        </p>
+        <AppPersonRow
+          v-for="user in data.users"
+          :key="user.sub"
+          :sub="user.sub"
+          :name="user.name"
+          :picture="user.picture"
+          @open="close">
+          <template #badge><AppRankBadge :rank="user.rank" is-overlay /></template>
+          <AppButton
+            v-if="user.sub !== authStore.currentUser?.sub"
+            class="connections-modal__follow"
+            :variant="user.isFollowed ? 'ghost' : 'secondary'"
+            :loading="busySub === user.sub"
+            :aria-pressed="Boolean(user.isFollowed)"
+            :aria-label="`${t('profile.follow')}: ${user.name}`"
+            @click="toggleFollow(user)">
+            {{ t(user.isFollowed ? 'profile.following' : 'profile.follow') }}
+          </AppButton>
+        </AppPersonRow>
+        <p v-if="data.anonymousCount > 0" class="connections-modal__note">
+          {{
+            t(data.users.length > 0 ? 'profile.anonymousCount' : 'profile.anonymousCountOnly', {
+              count: data.anonymousCount
+            })
+          }}
+        </p>
+      </template>
     </div>
   </AppModal>
 </template>
 
 <style scoped lang="scss">
 .connections-modal {
-  display: flex;
-  flex-direction: column;
-  min-height: 200px;
-  max-height: 50vh;
+  &__spinner {
+    display: block;
+    margin: var(--space-6) auto;
+  }
 
-  &__loading,
-  &__error,
-  &__empty {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    flex: 1;
+  &__note {
+    margin: var(--space-3) 0 0;
     color: var(--color-text-secondary);
-    padding: var(--space-6);
-    text-align: center;
-  }
-
-  &__content {
-    display: flex;
-    flex-direction: column;
-    overflow-y: auto;
-
-    &::-webkit-scrollbar {
-      width: 6px;
-    }
-    &::-webkit-scrollbar-track {
-      background: transparent;
-    }
-    &::-webkit-scrollbar-thumb {
-      background: var(--color-surface-raised);
-      border-radius: var(--radius-full);
-    }
-  }
-
-  &__list {
-    display: flex;
-    flex-direction: column;
-  }
-
-  &__user {
-    display: flex;
-    align-items: center;
-    gap: var(--space-3);
-    padding: var(--space-3) var(--space-4);
-    text-decoration: none;
-    color: var(--color-text-primary);
-    transition: background-color var(--transition-fast);
-    border-radius: var(--radius-md);
-
-    &:hover {
-      background-color: var(--color-surface-hover);
-    }
-  }
-
-  &__avatar {
-    width: 40px;
-    height: 40px;
-    border-radius: 50%;
-    background-color: var(--color-surface-raised);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    overflow: hidden;
-    flex-shrink: 0;
-
-    img {
-      width: 100%;
-      height: 100%;
-      object-fit: cover;
-    }
-  }
-
-  &__avatar-icon {
-    font-size: 1.5rem;
-    color: var(--color-text-secondary);
-  }
-
-  &__name {
-    font-size: var(--text-base);
-    font-weight: var(--font-weight-medium);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-
-  &__anonymous {
-    padding: var(--space-3) var(--space-4);
-    text-align: center;
     font-size: var(--text-sm);
-    color: var(--color-text-secondary);
-    font-style: italic;
-    border-top: 1px solid var(--color-surface-raised);
-    margin-top: var(--space-2);
   }
 }
 </style>

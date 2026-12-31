@@ -1,0 +1,22 @@
+{
+  "title": "Friends",
+  "empty": "See what people are listening to when you follow each other.",
+  "findPeople": "Find people",
+  "nowPlaying": "Listening now",
+  "lastPlayed": "Last played {time}",
+  "nothing": "Nothing to show yet",
+  "inRoom": "Listening together",
+  "play": "Play {title}",
+  "listenTogether": "Listen together",
+  "join": "Join",
+  "roomFull": "The room is full",
+  "invited": "You invited {name}",
+  "inviteTitle": "{name} wants to listen with you",
+  "accept": "Join",
+  "decline": "Not now",
+  "loadFailed": "Your friends could not be loaded",
+  "errors": {
+    "inviteFailed": "The invitation could not be sent",
+    "notFriends": "You can only invite people when you follow each other"
+  }
+}

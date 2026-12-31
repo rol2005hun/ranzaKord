@@ -1,0 +1,35 @@
+[data-theme='black'] {
+  color-scheme: dark;
+
+  --color-bg: #000000;
+  --color-surface: #0d0d0d;
+  --color-surface-hover: #1b1b1b;
+  --color-surface-raised: #212121;
+  --color-surface-glass: rgb(13 13 13 / 0.86);
+  --color-text-primary: #ffffff;
+  --color-text-secondary: #a6a6a6;
+  --color-text-tertiary: #8c8c8c;
+  --color-text-disabled: #5c5c5c;
+  --color-border: #232323;
+  --color-border-hover: #3a3a3a;
+
+  --color-danger: #dc2626;
+  --color-danger-hover: #b91c1c;
+  --color-danger-foreground: #ffffff;
+  --color-danger-light: color-mix(in srgb, #dc2626 16%, transparent);
+
+  --color-success: #4cc38a;
+  --color-success-hover: #6dd3a2;
+  --color-success-foreground: #000000;
+  --color-success-light: color-mix(in srgb, #4cc38a 14%, transparent);
+
+  --color-warning: #f5b73d;
+  --color-warning-hover: #f8c869;
+  --color-warning-foreground: #000000;
+  --color-warning-light: color-mix(in srgb, #f5b73d 14%, transparent);
+
+  --color-neutral: #6f6f6f;
+  --color-neutral-foreground: #ffffff;
+  --color-neutral-light: rgb(255 255 255 / 0.1);
+  --color-overlay: rgb(0 0 0 / 0.76);
+}

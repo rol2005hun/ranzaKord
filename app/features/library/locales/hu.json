@@ -1,0 +1,13 @@
+{
+  "title": "Könyvtár",
+  "playlists": "Lejátszási listák",
+  "shared": "Közös listák",
+  "filterLabel": "Szűrés",
+  "filters": {
+    "all": "Minden",
+    "own": "Saját listák",
+    "shared": "Közös listák"
+  },
+  "offline": "Letöltött zenék",
+  "wrapped": "Wrapped"
+}

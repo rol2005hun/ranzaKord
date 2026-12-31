@@ -27,6 +27,34 @@ export interface RecommendedRadio {
   tracks: SearchResult[];
 }
 
+export interface NewRelease extends SearchResult {
+  releasedAt: string;
+}
+
+export interface NewReleasesResponse {
+  releases: NewRelease[];
+  isComplete: boolean;
+}
+
+export interface WeeklyArtist {
+  name: string;
+  plays: number;
+}
+
+export interface WeeklyTrack extends SearchResult {
+  playCount: number;
+}
+
+export interface WeeklyRecap {
+  week: string;
+  seconds: number;
+  previousSeconds: number;
+  plays: number;
+  topArtist: WeeklyArtist | null;
+  discovery: WeeklyArtist | null;
+  topTrack: WeeklyTrack | null;
+}
+
 export interface HomeDiscoveryData {
   dailyMixes: DailyMix[];
   radios: RecommendedRadio[];

@@ -1,38 +1,31 @@
 import { useStreamStatsStore } from '../stores/useStreamStatsStore';
 
-export function useStreamStats() {
+import type { UseStreamStats } from '../types/streamStats.types';
+
+export function useStreamStats(): UseStreamStats {
   const store = useStreamStatsStore();
+  const { $i18n } = useNuxtApp();
+
+  function formatNumber(value: number): string {
+    return new Intl.NumberFormat($i18n.locale.value).format(value);
+  }
 
   function formatBytes(bytes?: number): string {
-    if (!bytes || bytes <= 0) return '-';
-    const mb = bytes / (1024 * 1024);
-    return `${mb.toFixed(2)} MB`;
+    return bytes && bytes > 0 ? formatFileSize(bytes, $i18n.locale.value) : '–';
   }
 
   function formatDuration(ms: number): string {
-    if (ms === 0) return '0 ms';
-    if (ms < 1000) return `${ms} ms`;
-    return `${(ms / 1000).toFixed(2)} s`;
+    return `${formatNumber(Math.round(ms))} ms`;
   }
 
   function formatDate(iso: string): string {
-    if (!iso) return '-';
     const date = new Date(iso);
-    return date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+    if (Number.isNaN(date.getTime())) return '–';
+    const time: Intl.DateTimeFormatOptions = { hour: '2-digit', minute: '2-digit' };
+    return date.toDateString() === new Date().toDateString()
+      ? date.toLocaleTimeString($i18n.locale.value, { ...time, second: '2-digit' })
+      : date.toLocaleString($i18n.locale.value, { ...time, month: 'short', day: 'numeric' });
   }
 
-  function getDurationBadgeVariant(ms: number): 'success' | 'warning' | 'danger' | 'primary' {
-    if (ms === 0) return 'primary';
-    if (ms < 1000) return 'success';
-    if (ms < 2500) return 'warning';
-    return 'danger';
-  }
-
-  return {
-    store,
-    formatBytes,
-    formatDuration,
-    formatDate,
-    getDurationBadgeVariant
-  };
+  return { store, formatNumber, formatBytes, formatDuration, formatDate };
 }

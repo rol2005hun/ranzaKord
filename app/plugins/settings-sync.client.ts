@@ -1,4 +1,3 @@
-import type { ThemeId } from '../features/theme/types/theme.types';
 import type { CrossfadeType } from '../features/player/types/player.types';
 
 export default defineNuxtPlugin((nuxtApp) => {
@@ -10,21 +9,7 @@ export default defineNuxtPlugin((nuxtApp) => {
   let hasAppliedServerSettings = false;
 
   function applySettings(s: Record<string, unknown>): void {
-    if (s.theme !== undefined && themeStore.themeId !== s.theme) {
-      themeStore.setTheme(s.theme as ThemeId);
-    }
-    if (s.customColors !== undefined) {
-      themeStore.customColors = s.customColors as Record<string, string>;
-    } else if (s.customColor !== undefined && s.theme) {
-      themeStore.customColors[s.theme as string] = s.customColor as string;
-    }
-
-    if (
-      s.isAdaptiveThemeEnabled !== undefined &&
-      themeStore.isAdaptiveThemeEnabled !== s.isAdaptiveThemeEnabled
-    ) {
-      themeStore.isAdaptiveThemeEnabled = s.isAdaptiveThemeEnabled as boolean;
-    }
+    if (s.appearance !== undefined) themeStore.applyAppearance(s.appearance);
 
     if (s.crossfadeEnabled !== undefined)
       playerStore.crossfadeEnabled = s.crossfadeEnabled as boolean;
@@ -58,9 +43,7 @@ export default defineNuxtPlugin((nuxtApp) => {
 
   function getCurrentSettings(): Record<string, unknown> {
     return {
-      theme: themeStore.themeId,
-      customColors: themeStore.customColors,
-      isAdaptiveThemeEnabled: themeStore.isAdaptiveThemeEnabled,
+      appearance: themeStore.appearance,
       crossfadeEnabled: playerStore.crossfadeEnabled,
       crossfadeDuration: playerStore.crossfadeDuration,
       crossfadeType: playerStore.crossfadeType,
@@ -191,9 +174,7 @@ export default defineNuxtPlugin((nuxtApp) => {
 
     watch(
       () => [
-        themeStore.themeId,
-        themeStore.customColors,
-        themeStore.isAdaptiveThemeEnabled,
+        themeStore.appearance,
         playerStore.crossfadeEnabled,
         playerStore.crossfadeDuration,
         playerStore.crossfadeType,

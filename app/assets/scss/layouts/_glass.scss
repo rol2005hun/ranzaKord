@@ -1,0 +1,341 @@
+@mixin glass-surface {
+  position: relative;
+  border: 0;
+  background: var(--glass-fill);
+  box-shadow: var(--glass-shadow);
+
+  &::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    padding: 1.3px;
+    border-radius: inherit;
+    background: var(--glass-edge);
+    mask:
+      linear-gradient(#000 0 0) content-box exclude,
+      linear-gradient(#000 0 0);
+    pointer-events: none;
+  }
+
+  @media (prefers-reduced-transparency: reduce) {
+    background: var(--color-surface);
+  }
+}
+
+@mixin glass-blur($saturation: 1.6) {
+  -webkit-backdrop-filter: blur(24px) saturate($saturation);
+  backdrop-filter: blur(24px) saturate($saturation);
+
+  @media (prefers-reduced-transparency: reduce) {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
+@mixin glass-popup {
+  border-color: color-mix(in srgb, var(--glass-highlight) 50%, transparent);
+  background: var(--glass-popup);
+  box-shadow: var(--glass-shadow);
+  -webkit-backdrop-filter: blur(32px) saturate(1.5);
+  backdrop-filter: blur(32px) saturate(1.5);
+
+  @media (prefers-reduced-transparency: reduce) {
+    background: var(--color-surface);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
+html[data-layout='glass'] {
+  --font-sans: 'Figtree', ui-sans-serif, system-ui, sans-serif;
+  --font-heading: var(--font-sans);
+  --font-weight-heading: 700;
+
+  --radius-sm: 0.75rem;
+  --radius-md: 1rem;
+  --radius-lg: 1.25rem;
+  --radius-xl: 1.75rem;
+  --radius-control: 9999px;
+  --radius-play: 50%;
+
+  --heading-spacing: -0.025em;
+  --text-display: clamp(2.25rem, 4vw, 3.75rem);
+
+  --hero-background: transparent;
+  --hero-foreground: var(--color-text-primary);
+  --hero-muted: var(--color-text-secondary);
+  --hero-button: var(--color-primary);
+  --hero-button-foreground: var(--color-primary-foreground);
+  --cover-size: 14rem;
+  --hero-padding: 0;
+  --row-divider: transparent;
+
+  --page-gutter: 1.5rem;
+  --page-padding: 0.5rem var(--page-gutter) 2rem;
+  --text-page: clamp(2rem, 3.1vw, 2.75rem);
+  --text-section: 1.375rem;
+  --card-gap: 1.25rem;
+  --card-width: 176px;
+
+  --color-text-secondary: color-mix(in srgb, var(--color-text-primary) 78%, transparent);
+  --color-text-tertiary: color-mix(in srgb, var(--color-text-primary) 70%, transparent);
+  --color-surface-hover: color-mix(in srgb, var(--color-text-primary) 13%, transparent);
+  --color-surface-raised: color-mix(in srgb, var(--color-text-primary) 17%, transparent);
+  --color-border: color-mix(in srgb, var(--color-text-primary) 14%, transparent);
+  --color-border-hover: color-mix(in srgb, var(--color-text-primary) 28%, transparent);
+
+  --card-surface: color-mix(in srgb, var(--color-text-primary) 10%, transparent);
+
+  --field-focus-shadow:
+    0 0 0 4px color-mix(in srgb, var(--color-text-primary) 12%, transparent),
+    inset 0 0 16px color-mix(in srgb, var(--color-text-primary) 8%, transparent);
+
+  --glass-gap: 12px;
+  --glass-veil: 50%;
+  --glass-brightness: 0.75;
+  --glass-highlight: rgb(255 255 255 / 0.5);
+  --glass-fill: color-mix(in srgb, var(--color-surface) 38%, transparent);
+  --glass-fill-strong: color-mix(in srgb, var(--color-surface) 56%, transparent);
+  --glass-popup: color-mix(in srgb, var(--color-surface) 62%, transparent);
+  --glass-field: color-mix(in srgb, var(--color-text-primary) 12%, transparent);
+  --glass-shadow: 0 14px 38px rgb(0 0 0 / 0.3), inset 0 0 20px rgb(255 255 255 / 0.09);
+  --glass-edge: linear-gradient(
+    135deg,
+    var(--glass-highlight),
+    transparent 34%,
+    transparent 62%,
+    var(--glass-highlight)
+  );
+
+  --player-height: 98px;
+
+  @media (max-width: 768px) {
+    --page-gutter: 1.25rem;
+    --page-padding: 0.25rem var(--page-gutter) 1.5rem;
+    --player-height: 74px;
+    --tabs-height: 76px;
+  }
+
+  &:not([data-theme='light']) {
+    --color-danger: #ff9189;
+    --color-danger-hover: #ffaca6;
+    --color-danger-foreground: #2a0505;
+    --color-danger-light: color-mix(in srgb, #ff9189 16%, transparent);
+    --color-overlay: rgb(0 0 0 / 0.5);
+  }
+
+  &[data-theme='light'] {
+    --color-overlay: rgb(0 0 0 / 0.3);
+    --glass-veil: 58%;
+    --glass-brightness: 1.2;
+    --glass-highlight: #ffffff;
+    --glass-fill: rgb(255 255 255 / 0.5);
+    --glass-fill-strong: rgb(255 255 255 / 0.66);
+    --glass-popup: rgb(255 255 255 / 0.74);
+    --glass-field: rgb(255 255 255 / 0.82);
+    --glass-shadow: 0 14px 38px rgb(30 40 60 / 0.18), inset 0 0 20px rgb(255 255 255 / 0.6);
+  }
+
+  .titlebar {
+    border-bottom: 0;
+    background: none;
+  }
+
+  .music-layout {
+    padding-bottom: 0;
+    background: none;
+  }
+
+  .music-layout__topbar {
+    height: calc(var(--glass-gap) + 3.25rem + var(--safe-area-top));
+    padding-top: calc(var(--glass-gap) + var(--safe-area-top));
+    border-bottom: 0;
+  }
+
+  .music-layout__main:not(:has(.music-page))::before {
+    height: var(--space-2);
+
+    @media (max-width: 768px) {
+      height: var(--space-3);
+    }
+  }
+
+  .music-layout__main,
+  .music-layout__main .music-page__scroll-area {
+    padding-bottom: calc(
+      var(--player-height) + var(--tabs-height) + var(--safe-area-bottom) + var(--space-3)
+    );
+  }
+
+  .music-layout__topbar .app-search-input {
+    border-radius: var(--radius-full);
+    box-shadow: var(--glass-shadow);
+  }
+
+  .music-layout__topbar .app-search-input__field:not(:focus) {
+    border-color: color-mix(in srgb, var(--glass-highlight) 55%, transparent);
+    background: var(--glass-fill);
+  }
+
+  .app-search-input .app-search-input__field:focus {
+    border-color: color-mix(in srgb, var(--color-text-primary) 60%, transparent);
+    background: var(--glass-field);
+  }
+
+  .modal,
+  .select-dropdown,
+  .tooltip,
+  .add-playlist-popup,
+  .user-menu__panel,
+  .friend-invite,
+  .right-sidebar__share,
+  .search-bar__dropdown,
+  .player-more__panel,
+  .playlist-page__dropdown,
+  .toast::before {
+    @include glass-popup;
+  }
+
+  .player-bar__volume-panel {
+    @media (min-width: 769px) and (max-width: 1100px) {
+      @include glass-popup;
+    }
+  }
+
+  .toast--info {
+    background: none;
+  }
+
+  .app-sidebar,
+  .right-sidebar {
+    @include glass-surface;
+
+    height: auto;
+    margin: var(--glass-gap) 0 var(--player-height);
+    border-radius: var(--radius-xl);
+
+    @media (max-width: 768px) {
+      display: none;
+    }
+  }
+
+  .app-sidebar {
+    margin-left: var(--glass-gap);
+  }
+
+  .right-sidebar {
+    margin-right: var(--glass-gap);
+  }
+
+  .app-sidebar__footer {
+    background: none;
+  }
+
+  .right-sidebar-leave-active {
+    bottom: 0;
+  }
+
+  .music-layout--player-between {
+    .app-sidebar,
+    .right-sidebar {
+      margin-bottom: var(--glass-gap);
+    }
+
+    .player-bar {
+      right: var(--glass-player-right);
+      left: var(--glass-player-left);
+      grid-template-columns: minmax(0, 1fr) minmax(280px, 25rem) minmax(0, 1fr);
+      gap: var(--space-5);
+    }
+  }
+
+  .player-bar {
+    right: var(--glass-gap);
+    bottom: var(--glass-gap);
+    left: var(--glass-gap);
+    height: calc(var(--player-height) - var(--glass-gap) * 2);
+    padding: 0 var(--space-5) 0 var(--space-3);
+    border: 0;
+    border-radius: var(--radius-full);
+    background: none;
+    box-shadow: none;
+
+    &::before {
+      right: 2.5rem;
+      left: 2.5rem;
+    }
+
+    @media (max-width: 768px) {
+      bottom: calc(var(--tabs-height) + var(--safe-area-bottom));
+      height: calc(var(--player-height) - 8px);
+      padding: 0;
+    }
+  }
+
+  .player-bar__artwork {
+    border-radius: 50%;
+  }
+
+  .player-bar__mobile-progress {
+    right: 2rem;
+    left: 2rem;
+  }
+
+  .mobile-tabs {
+    @media (max-width: 768px) {
+      @include glass-surface;
+      @include glass-blur;
+
+      position: fixed;
+      inset: auto var(--glass-gap) calc(var(--safe-area-bottom) + 8px);
+      height: calc(var(--tabs-height) - 16px);
+      padding: 5px;
+      border-radius: var(--radius-full);
+      background: var(--glass-fill-strong);
+    }
+  }
+
+  .mobile-tabs__item {
+    border-radius: var(--radius-full);
+  }
+
+  .mobile-tabs__item--active {
+    background: var(--color-surface-hover);
+  }
+
+  .music-page__sticky-bar-bg,
+  .app-track-list__header,
+  .settings .settings__nav {
+    @include glass-blur(1);
+
+    background: none;
+  }
+
+  .music-page__cover,
+  .mobile-player-sheet__artwork {
+    box-shadow: 0 20px 50px rgb(0 0 0 / 0.32);
+  }
+
+  .mobile-player-sheet__artwork {
+    border-radius: 2.25rem;
+  }
+
+  .mobile-player-sheet__icon-btn {
+    border-radius: 50%;
+  }
+
+  .mobile-player-sheet__panel {
+    @include glass-surface;
+
+    margin: 0 calc(var(--space-2) * -1);
+    padding: var(--space-5);
+    border-radius: 2.25rem;
+  }
+
+  .mobile-lyrics-overlay {
+    @include glass-blur;
+
+    background: color-mix(in srgb, var(--color-bg) 62%, transparent);
+  }
+}

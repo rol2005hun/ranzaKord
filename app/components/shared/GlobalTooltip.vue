@@ -78,15 +78,11 @@ onBeforeUnmount(() => {
   }
 }
 
-.tooltip-enter-active,
-.tooltip-leave-active {
-  transition:
-    opacity var(--transition-fast),
-    transform var(--transition-fast);
+.tooltip-enter-active {
+  transition: transform var(--transition-fast);
 }
 
-.tooltip-enter-from,
-.tooltip-leave-to {
+.tooltip-enter-from {
   &.tooltip--top {
     transform: translateY(4px) scale(0.96);
   }
@@ -102,9 +98,5 @@ onBeforeUnmount(() => {
   &.tooltip--right {
     transform: translateX(-4px) scale(0.96);
   }
-}
-
-.tooltip-leave-to {
-  opacity: 0;
 }
 </style>
