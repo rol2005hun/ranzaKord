@@ -148,7 +148,17 @@ html[data-layout='glass'] {
   }
 
   .music-layout__topbar {
+    height: calc(var(--glass-gap) + 3.25rem + var(--safe-area-top));
+    padding-top: calc(var(--glass-gap) + var(--safe-area-top));
     border-bottom: 0;
+  }
+
+  .music-layout__main:not(:has(.music-page))::before {
+    height: var(--space-2);
+
+    @media (max-width: 768px) {
+      height: var(--space-3);
+    }
   }
 
   .music-layout__main,
