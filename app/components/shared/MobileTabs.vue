@@ -13,6 +13,11 @@ const { isOffline } = useNetworkStatus();
       exact-active-class="mobile-tabs__item--active">
       <AppIcon :name="item.icon" class="mobile-tabs__icon" />
       <span class="mobile-tabs__label">{{ $t(item.label) }}</span>
+      <span
+        v-if="item.isNew"
+        class="mobile-tabs__dot"
+        role="img"
+        :aria-label="$t('core.nav.new')" />
     </NuxtLink>
     <NuxtLink
       to="/settings"
@@ -39,7 +44,18 @@ const { isOffline } = useNetworkStatus();
     background: var(--color-bg);
   }
 
+  &__dot {
+    position: absolute;
+    top: 8px;
+    left: calc(50% + 10px);
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--color-primary);
+  }
+
   &__item {
+    position: relative;
     flex: 1;
     min-width: 0;
     display: flex;

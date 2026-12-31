@@ -27,6 +27,15 @@ export interface RecommendedRadio {
   tracks: SearchResult[];
 }
 
+export interface NewRelease extends SearchResult {
+  releasedAt: string;
+}
+
+export interface NewReleasesResponse {
+  releases: NewRelease[];
+  isComplete: boolean;
+}
+
 export interface HomeDiscoveryData {
   dailyMixes: DailyMix[];
   radios: RecommendedRadio[];

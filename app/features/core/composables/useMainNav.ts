@@ -2,10 +2,16 @@ import type { MainNavItem } from '../types/navigation.types';
 
 export function useMainNav() {
   const authStore = useAuthStore();
+  const newReleasesStore = useNewReleasesStore();
 
   const items = computed<MainNavItem[]>(() => {
     const nav: MainNavItem[] = [
-      { to: '/', icon: 'ph:house', label: 'core.nav.home' },
+      {
+        to: '/',
+        icon: 'ph:house',
+        label: 'core.nav.home',
+        isNew: newReleasesStore.hasUnseen
+      },
       { to: '/search', icon: 'ph:magnifying-glass', label: 'core.nav.search' },
       { to: '/library', icon: 'ph:books', label: 'core.nav.library' }
     ];

@@ -28,6 +28,8 @@
   "walkerTitle": "Walker Selection",
   "walkerSubtitle": "The most played tracks in one place.",
   "walkerFeatured": "Most played",
+  "newForYou": "New for you",
+  "releaseFailed": "This album could not be loaded",
   "playSeason": "Play",
   "dayparts": {
     "morning": "Good morning",

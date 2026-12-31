@@ -21,6 +21,7 @@ const { isAuthenticated } = useAuth();
 const { isOffline, initNetworkListener } = useNetworkStatus();
 const playlistsStore = usePlaylistsStore();
 const layoutStore = useLayoutStore();
+const newReleasesStore = useNewReleasesStore();
 
 const { items: navItems } = useMainNav();
 const { updateInfo, showUpdateModal, installUpdate } = useAppUpdate();
@@ -93,6 +94,7 @@ onMounted(() => {
   isHydrated.value = true;
   initNetworkListener();
   onNuxtReady(preloadRoutes);
+  onNuxtReady(() => void newReleasesStore.load());
 });
 
 const { sidebarWidth, rightSidebarWidth, isRightSidebarOpen } = storeToRefs(layoutStore);

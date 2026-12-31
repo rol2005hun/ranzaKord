@@ -12,6 +12,7 @@ import type { MusicTrack } from '@/features/playlists/types/playlists.types';
 import type { SearchResult } from '@/features/search/types/search.types';
 
 import HomeMixCard from './HomeMixCard.vue';
+import HomeNewReleases from './HomeNewReleases.vue';
 import HomeRadioCard from './HomeRadioCard.vue';
 import HomeQuickList from './HomeQuickList.vue';
 import HomeSectionSlider from './HomeSectionSlider.vue';
@@ -352,6 +353,10 @@ function onPlayRadio(radio: RecommendedRadio) {
             @play="(t) => onPlayFromList(t, listenAgainTracks)" />
         </HomeSectionSlider>
       </section>
+    </ClientOnly>
+
+    <ClientOnly>
+      <HomeNewReleases class="home-dashboard__section" />
     </ClientOnly>
 
     <ClientOnly>
