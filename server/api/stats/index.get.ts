@@ -1,10 +1,11 @@
 import { ListenEventModel, type IListenEvent } from '../../models/ListenEvent';
 import { TrackModel } from '../../models/Track';
-import { TrackStatModel } from '../../models/TrackStat';
 import { UserModel } from '../../models/User';
 import { getTrackedSince } from '../../utils/listenHistory';
+import { getYearTrackStats } from '../../utils/yearStats';
 
 import type { ServerSession } from '../../types/auth.server.types';
+import type { YearTrackStat } from '../../types/listenHistory.types';
 
 type ListeningPersona = 'explorer' | 'loyalist' | 'marathon' | 'skipper' | 'connoisseur';
 type TimeOfDayPersona = 'nightOwl' | 'morningBird' | 'afternoonGroover' | 'eveningChiller';
@@ -14,12 +15,6 @@ interface CommunityUserAggregate {
   _id: string;
   totalListenSeconds: number;
   totalPlays: number;
-}
-
-interface CommunityArtistAggregate {
-  userId: string;
-  artist: string;
-  playCount: number;
 }
 
 interface UserSummaryDoc {
@@ -66,10 +61,7 @@ const LEADERBOARD_SIZE = 5;
 const communityStatsCache = new Map<number, CachedCommunityStats>();
 const communityStatsInFlight = new Map<number, Promise<CachedCommunityStats>>();
 
-async function getCommunityYearStats(
-  targetYear: number,
-  yearRangeFilter: { lastPlayedAt: { $gte: Date; $lte: Date } }
-): Promise<CachedCommunityStats> {
+async function getCommunityYearStats(targetYear: number): Promise<CachedCommunityStats> {
   const cached = communityStatsCache.get(targetYear);
   if (cached && Date.now() < cached.expiresAt) {
     return cached;
@@ -81,64 +73,30 @@ async function getCommunityYearStats(
   }
 
   const fetchPromise = (async (): Promise<CachedCommunityStats> => {
-    const [communityUsers, communityArtistsRaw] = await Promise.all([
-      TrackStatModel.aggregate<CommunityUserAggregate>([
-        { $match: yearRangeFilter },
-        {
-          $lookup: {
-            from: 'tracks',
-            localField: 'trackId',
-            foreignField: 'trackId',
-            as: 'trackDetails'
-          }
-        },
-        { $unwind: '$trackDetails' },
-        {
-          $group: {
-            _id: '$userId',
-            totalListenSeconds: {
-              $sum: {
-                $multiply: ['$trackDetails.durationSeconds', { $divide: ['$totalListening', 100] }]
-              }
-            },
-            totalPlays: { $sum: '$playCount' }
-          }
-        },
-        { $sort: { totalListenSeconds: -1 } }
-      ]),
-      TrackStatModel.aggregate<CommunityArtistAggregate>([
-        { $match: yearRangeFilter },
-        {
-          $lookup: {
-            from: 'tracks',
-            localField: 'trackId',
-            foreignField: 'trackId',
-            as: 'trackDetails'
-          }
-        },
-        { $unwind: '$trackDetails' },
-        {
-          $project: {
-            userId: 1,
-            artist: '$trackDetails.artist',
-            playCount: 1
-          }
-        }
-      ])
-    ]);
-
+    const yearStats = await getYearTrackStats(targetYear);
+    const usersById = new Map<string, CommunityUserAggregate>();
     const userArtistMaps = new Map<string, Map<string, number>>();
-    for (const row of communityArtistsRaw) {
-      if (!row.userId || !row.artist) continue;
-      let map = userArtistMaps.get(row.userId);
-      if (!map) {
-        map = new Map<string, number>();
-        userArtistMaps.set(row.userId, map);
+
+    for (const stat of yearStats) {
+      const totals = usersById.get(stat.userId) ?? {
+        _id: stat.userId,
+        totalListenSeconds: 0,
+        totalPlays: 0
+      };
+      totals.totalListenSeconds += getListenSeconds(stat);
+      totals.totalPlays += stat.playCount;
+      usersById.set(stat.userId, totals);
+
+      const artistCounts = userArtistMaps.get(stat.userId) ?? new Map<string, number>();
+      for (const artist of splitArtists(stat.artist)) {
+        artistCounts.set(artist, (artistCounts.get(artist) ?? 0) + stat.playCount);
       }
-      for (const a of splitArtists(row.artist)) {
-        map.set(a, (map.get(a) || 0) + (row.playCount || 0));
-      }
+      userArtistMaps.set(stat.userId, artistCounts);
     }
+
+    const communityUsers = [...usersById.values()].sort(
+      (a, b) => b.totalListenSeconds - a.totalListenSeconds
+    );
 
     const entry: CachedCommunityStats = {
       expiresAt: Date.now() + COMMUNITY_CACHE_TTL_MS,
@@ -166,6 +124,10 @@ async function getCommunityYearStats(
 }
 
 const ARTIST_SEPARATOR_RE = /,\s*|\s+feat\.\s+|\s+ft\.\s+|\s+&\s+/i;
+
+function getListenSeconds(stat: YearTrackStat): number {
+  return (stat.durationSeconds * stat.totalListening) / 100;
+}
 
 function splitArtists(artistRaw?: string): string[] {
   if (!artistRaw) return [];
@@ -271,92 +233,11 @@ export default defineEventHandler(async (event) => {
 
   const userId = sessionData.user.sub;
   const targetYear = isJanuary ? now.getFullYear() - 1 : now.getFullYear();
-  const yearStart = new Date(targetYear, 0, 1, 0, 0, 0, 0);
   const yearEnd = new Date(targetYear, 11, 31, 23, 59, 59, 999);
-  const yearRangeFilter = { lastPlayedAt: { $gte: yearStart, $lte: yearEnd } };
-  const matchFilter = { userId, ...yearRangeFilter };
 
-  const [topTracks, totalStats, allStats, cachedCommunity, userListenEvents] = await Promise.all([
-    TrackStatModel.aggregate<TopTrackDoc>([
-      { $match: matchFilter },
-      { $sort: { playCount: -1 } },
-      { $limit: 20 },
-      {
-        $lookup: {
-          from: 'tracks',
-          localField: 'trackId',
-          foreignField: 'trackId',
-          as: 'trackDetails'
-        }
-      },
-      { $unwind: '$trackDetails' },
-      {
-        $project: {
-          trackId: 1,
-          playCount: 1,
-          title: '$trackDetails.title',
-          artist: '$trackDetails.artist',
-          thumbnailUrl: '$trackDetails.thumbnailUrl',
-          durationSeconds: '$trackDetails.durationSeconds'
-        }
-      }
-    ]),
-    TrackStatModel.aggregate<{
-      totalListenSeconds: number;
-      totalPlays: number;
-      totalSkips: number;
-      uniqueTracks: number;
-    }>([
-      { $match: matchFilter },
-      {
-        $lookup: {
-          from: 'tracks',
-          localField: 'trackId',
-          foreignField: 'trackId',
-          as: 'trackDetails'
-        }
-      },
-      { $unwind: '$trackDetails' },
-      {
-        $group: {
-          _id: null,
-          totalListenSeconds: {
-            $sum: {
-              $multiply: ['$trackDetails.durationSeconds', { $divide: ['$totalListening', 100] }]
-            }
-          },
-          totalPlays: { $sum: '$playCount' },
-          totalSkips: { $sum: '$skipCount' },
-          uniqueTracks: { $sum: { $cond: [{ $gt: ['$playCount', 0] }, 1, 0] } }
-        }
-      }
-    ]),
-    TrackStatModel.aggregate<{
-      artist?: string;
-      playCount: number;
-      lastPlayedAt?: Date;
-      createdAt?: Date;
-    }>([
-      { $match: matchFilter },
-      {
-        $lookup: {
-          from: 'tracks',
-          localField: 'trackId',
-          foreignField: 'trackId',
-          as: 'trackDetails'
-        }
-      },
-      { $unwind: '$trackDetails' },
-      {
-        $project: {
-          artist: '$trackDetails.artist',
-          playCount: 1,
-          lastPlayedAt: 1,
-          createdAt: 1
-        }
-      }
-    ]),
-    getCommunityYearStats(targetYear, yearRangeFilter),
+  const [allStats, cachedCommunity, userListenEvents] = await Promise.all([
+    getYearTrackStats(targetYear, userId),
+    getCommunityYearStats(targetYear),
     ListenEventModel.find({ userId, year: targetYear })
       .select(
         'trackId artist month dayOfWeek hour dateKey listeningSeconds counted skipped source mode device effects'
@@ -381,6 +262,18 @@ export default defineEventHandler(async (event) => {
       >()
   ]);
 
+  const topTracks: TopTrackDoc[] = [...allStats]
+    .sort((a, b) => b.playCount - a.playCount)
+    .slice(0, 20)
+    .map(({ trackId, playCount, title, artist, thumbnailUrl, durationSeconds }) => ({
+      trackId,
+      playCount,
+      title,
+      artist,
+      thumbnailUrl,
+      durationSeconds
+    }));
+
   const artistMap = new Map<string, number>();
   const monthCounts = new Array<number>(12).fill(0);
   const seasonOrder: SeasonKey[] = ['winter', 'spring', 'summer', 'autumn'];
@@ -389,7 +282,7 @@ export default defineEventHandler(async (event) => {
   );
 
   for (const stat of allStats) {
-    if (userListenEvents.length === 0 && stat.lastPlayedAt) {
+    if (userListenEvents.length === 0 && stat.lastPlayedAt && stat.lastPlayedAt <= yearEnd) {
       const monthIdx = new Date(stat.lastPlayedAt).getMonth();
       if (monthIdx >= 0 && monthIdx < 12) {
         monthCounts[monthIdx] = (monthCounts[monthIdx] ?? 0) + (stat.playCount || 1);
@@ -504,11 +397,12 @@ export default defineEventHandler(async (event) => {
     .sort((a, b) => b.playCount - a.playCount)
     .slice(0, 20);
 
-  const summary = totalStats[0];
-  const totalListenSeconds = Math.round(summary?.totalListenSeconds ?? 0);
-  const totalPlays = summary?.totalPlays ?? 0;
-  const totalSkips = summary?.totalSkips ?? 0;
-  const uniqueTracks = summary?.uniqueTracks ?? 0;
+  const totalListenSeconds = Math.round(
+    allStats.reduce((total, stat) => total + getListenSeconds(stat), 0)
+  );
+  const totalPlays = allStats.reduce((total, stat) => total + stat.playCount, 0);
+  const totalSkips = allStats.reduce((total, stat) => total + stat.skipCount, 0);
+  const uniqueTracks = allStats.filter((stat) => stat.playCount > 0).length;
   const uniqueArtists = artistMap.size;
   const loyaltyRate =
     totalPlays + totalSkips > 0 ? Math.round((totalPlays / (totalPlays + totalSkips)) * 100) : 100;
