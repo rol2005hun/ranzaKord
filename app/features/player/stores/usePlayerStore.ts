@@ -395,6 +395,22 @@ export const usePlayerStore = defineStore(
       }
     }
 
+    function dropUpcomingRadio(next: Track, isUnwanted: (artist: string) => boolean) {
+      const nextIndex = queue.value.findIndex(
+        (t) => (next.queueId && t.queueId === next.queueId) || t.videoId === next.videoId
+      );
+      if (nextIndex < 0) return;
+      const dropped = new Set(
+        queue.value
+          .slice(nextIndex + 1)
+          .filter((t) => t.isRadio && isUnwanted(t.artist))
+          .map((t) => t.queueId)
+      );
+      if (dropped.size === 0) return;
+      queue.value = queue.value.filter((t) => !dropped.has(t.queueId));
+      unshuffledQueue.value = unshuffledQueue.value.filter((t) => !dropped.has(t.queueId));
+    }
+
     function addToQueue(track: Track) {
       if (!track.videoId || track.videoId === 'undefined') return;
       const newTrack = {
@@ -836,6 +852,7 @@ export const usePlayerStore = defineStore(
       crossfadeType,
       setTrack,
       setQueue,
+      dropUpcomingRadio,
       addToQueue,
       reorderQueue,
       removeFromQueue,

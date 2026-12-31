@@ -336,7 +336,10 @@ describe('usePlayer', () => {
       audio.currentTime = 96;
       audio.dispatchEvent('timeupdate');
 
-      expect(fetchSpy).toHaveBeenCalledWith(expect.stringContaining('/api/search/related'));
+      expect(fetchSpy).toHaveBeenCalledWith(
+        expect.stringContaining('/api/player/radio'),
+        expect.objectContaining({ method: 'POST' })
+      );
     });
 
     it('does not crossfade away from a repeated track', async () => {

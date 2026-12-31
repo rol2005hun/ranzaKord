@@ -9,6 +9,12 @@ import {
   pauseLocalStream
 } from '@/features/player/utils/localStream';
 import { getPlayerRemote } from '@/features/player/utils/playerRemote';
+import {
+  getRadioFeedback,
+  isTiredOf,
+  recordRadioFeedback,
+  resetRadioFeedback
+} from '../utils/radioFeedback';
 import { signStreamUrl } from '@/features/player/utils/streamUrl';
 
 import type {
@@ -1004,6 +1010,9 @@ export function usePlayer() {
 
     if (store.currentTrack) {
       recordTrackStat(store.currentTrack, Math.floor(store.currentTimeSeconds), false);
+      if (store.currentTrack.isRadio) {
+        recordRadioFeedback(store.currentTrack, store.currentTimeSeconds);
+      }
     }
     store.setTrack(nextTrack);
     checkAndFetchMore(nextTrack);
@@ -1228,9 +1237,15 @@ export function usePlayer() {
       }
     }
 
-    const requestTracks = async (url: string): Promise<Track[]> => {
+    const requestTracks = async (
+      url: string,
+      body?: Record<string, string[]>
+    ): Promise<Track[]> => {
       try {
-        const res = await $fetch<Array<Track | SearchResult>>(useApiUrl(url));
+        const res = await $fetch<Array<Track | SearchResult>>(
+          useApiUrl(url),
+          body ? { method: 'POST', body } : undefined
+        );
         if (!Array.isArray(res)) return [];
         const result: Track[] = [];
         for (const item of res) {
@@ -1259,11 +1274,19 @@ export function usePlayer() {
       }
     };
 
-    let res = await requestTracks(`/api/search/related?videoId=${videoId}`);
+    const { finishedIds, skippedArtists } = getRadioFeedback();
+    let candidates = await requestTracks('/api/player/radio', {
+      seedIds: [...finishedIds.filter((id) => id !== videoId), videoId],
+      excludeIds: [...store.playHistory, ...store.queue.slice(-100)].map((item) => item.videoId),
+      skippedArtists
+    });
 
-    let candidates = (res || []).filter(
-      (rt) => !store.queue.slice(-20).some((qt) => qt.videoId === rt.videoId)
-    );
+    if (candidates.length === 0) {
+      const related = await requestTracks(`/api/search/related?videoId=${videoId}`);
+      candidates = related.filter(
+        (rt) => !store.queue.slice(-20).some((qt) => qt.videoId === rt.videoId)
+      );
+    }
 
     if (candidates.length === 0 && store.queue.length > 0) {
       const lastTrack = store.queue[store.queue.length - 1];
@@ -1273,8 +1296,8 @@ export function usePlayer() {
         lastTrack.videoId !== 'undefined' &&
         lastTrack.videoId !== videoId
       ) {
-        res = await requestTracks(`/api/search/related?videoId=${lastTrack.videoId}`);
-        candidates = (res || []).filter(
+        const related = await requestTracks(`/api/search/related?videoId=${lastTrack.videoId}`);
+        candidates = related.filter(
           (rt) => !store.queue.slice(-20).some((qt) => qt.videoId === rt.videoId)
         );
       }
@@ -1354,6 +1377,10 @@ export function usePlayer() {
     if (store.currentTrack && store.currentTimeSeconds > 0 && isNewPlay) {
       const skipped = store.currentTimeSeconds < store.durationSeconds * 0.9;
       recordTrackStat(store.currentTrack, Math.floor(store.currentTimeSeconds), skipped);
+      if (store.currentTrack.isRadio) {
+        recordRadioFeedback(store.currentTrack, store.currentTimeSeconds);
+        if (isTiredOf(store.currentTrack.artist)) store.dropUpcomingRadio(track, isTiredOf);
+      }
     }
 
     const introStartTime = startTime ?? (isSponsorBlockOn() ? getIntroSkip(track.videoId) : 0);
@@ -1662,9 +1689,14 @@ export function usePlayer() {
       name: radioTitle || `${seed.artist} Rádió`,
       currentOffset: 0
     };
+    resetRadioFeedback();
     store.setQueue([mappedTrack]);
-    playTrack(mappedTrack, false, true);
-    fetchRadioNext(mappedTrack.videoId);
+    if (store.currentTrack?.videoId !== mappedTrack.videoId) {
+      playTrack(mappedTrack, false, true);
+    } else {
+      if (!store.isPlaying) resume();
+      checkAndFetchMore(mappedTrack);
+    }
   }
 
   function startDailyMix(mixTitle: string, tracks: Array<Track | SearchResult>) {

@@ -38,6 +38,11 @@ export type ListenModeType = 'normal' | 'minimalist' | 'musicvideo' | 'karaoke' 
 
 export type ListenDeviceType = 'desktop' | 'mobile' | 'web';
 
+export interface RadioFeedback {
+  finishedIds: string[];
+  skippedArtists: string[];
+}
+
 export interface TrackStatPayload {
   trackId: string;
   title: string;

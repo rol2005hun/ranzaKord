@@ -22,6 +22,8 @@ const emit = defineEmits<{
 const player = usePlayer();
 const layoutStore = useLayoutStore();
 const roomStore = useRoomStore();
+const toast = useToast();
+const { t } = useI18n({ useScope: 'global' });
 
 const isOpen = ref(false);
 const menuRef = ref<HTMLElement | null>(null);
@@ -43,6 +45,14 @@ function toggleFullscreen(): void {
 function openMiniPlayer(): void {
   close();
   layoutStore.toggleMiniPlayer();
+}
+
+function startRadio(): void {
+  const track = player.currentTrack.value;
+  close();
+  if (!track) return;
+  player.startRadio(track, t('player.radioOf', { title: track.title }));
+  toast.info(t('player.radioStarted', { title: track.title }));
 }
 
 function openRoom(): void {
@@ -83,6 +93,14 @@ onClickOutside(menuRef, close);
         <SleepTimerButton />
         {{ $t('player.sleepTimer') }}
       </div>
+      <button
+        v-if="player.currentTrack.value && !roomStore.isInRoom"
+        type="button"
+        class="player-more__row"
+        @click="startRadio">
+        <AppIcon name="ph:radio" class="player-more__icon" />
+        {{ $t('player.startRadio') }}
+      </button>
       <button v-if="canListenTogether" type="button" class="player-more__row" @click="openRoom">
         <AppIcon name="ph:users-three" class="player-more__icon" />
         {{ $t('rooms.title') }}
