@@ -21,6 +21,10 @@
         "title": "Listáim mutatása",
         "description": "A publikus listáid látszanak a profilodon."
       },
+      "shareActivity": {
+        "title": "Amit hallgatok",
+        "description": "A barátaid látják, mi szól nálad, és csatlakozhatnak a szobádhoz. Barát az, akivel kölcsönösen követitek egymást."
+      },
       "saveSuccess": "Adatvédelmi beállítások elmentve",
       "saveError": "Hiba történt a mentés során"
     },

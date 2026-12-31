@@ -61,6 +61,10 @@ const showsShared = computed(
         <AppIcon name="ph:arrow-circle-down" />
         {{ $t('library.offline') }}
       </NuxtLink>
+      <NuxtLink to="/friends" class="library__chip">
+        <AppIcon name="ph:user-sound" />
+        {{ $t('friends.title') }}
+      </NuxtLink>
       <NuxtLink v-if="hasWrapped" to="/stats" class="library__chip">
         <AppIcon name="ph:sparkle" />
         {{ $t('library.wrapped') }}

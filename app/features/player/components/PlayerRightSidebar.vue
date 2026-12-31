@@ -470,6 +470,20 @@ function onResizeStart(event: MouseEvent | TouchEvent) {
   document.addEventListener('touchend', onEnd);
 }
 
+const isShareOpen = ref(false);
+const lyricTexts = computed(
+  () =>
+    lyricsData.value?.synced?.map(({ text }) => text) ??
+    lyricsData.value?.plain?.split('\n').filter((line) => line.trim()) ??
+    []
+);
+const canShareLyrics = computed(
+  () =>
+    layoutStore.rightSidebarMode === 'lyrics' &&
+    lyricTexts.value.length > 0 &&
+    lyricsData.value?.trackId === currentTrack.value?.videoId
+);
+
 const sidebarStyle = computed(() => ({
   width: `${layoutStore.rightSidebarWidth}px`
 }));
@@ -542,6 +556,18 @@ const sidebarStyle = computed(() => ({
             <AppIcon name="ph:users-three" />
           </button>
         </AppTooltip>
+        <AppTooltip :text="$t('friends.title')" position="bottom">
+          <button
+            id="sidebar-tab-friends"
+            class="right-sidebar__tab"
+            :class="{
+              'right-sidebar__tab--active': layoutStore.rightSidebarMode === 'friends'
+            }"
+            :aria-label="$t('friends.title')"
+            @click="layoutStore.setRightSidebarMode('friends')">
+            <AppIcon name="ph:user-sound" />
+          </button>
+        </AppTooltip>
       </div>
       <AppTooltip v-if="canTranslate" :text="translateLabel" position="bottom">
         <button
@@ -567,8 +593,16 @@ const sidebarStyle = computed(() => ({
       </AppTooltip>
     </div>
 
+    <LyricsShareModal
+      v-if="currentTrack"
+      v-model="isShareOpen"
+      :track="currentTrack"
+      :lines="lyricTexts"
+      :active-index="activeLineIndex" />
+
     <div class="right-sidebar__body">
       <RoomPanel v-if="layoutStore.rightSidebarMode === 'room'" has-title />
+      <FriendsPanel v-else-if="layoutStore.rightSidebarMode === 'friends'" has-title />
       <div v-else-if="layoutStore.rightSidebarMode === 'info'" class="right-sidebar__info">
         <template v-if="!isHydrated">
           <div class="right-sidebar__artwork-wrap">
@@ -656,6 +690,16 @@ const sidebarStyle = computed(() => ({
       </div>
 
       <div v-else-if="layoutStore.rightSidebarMode === 'lyrics'" class="right-sidebar__lyrics">
+        <button
+          v-if="canShareLyrics"
+          type="button"
+          class="right-sidebar__share"
+          :aria-label="$t('player.lyricsShare.title')"
+          :data-tooltip="$t('player.lyricsShare.title')"
+          data-tooltip-position="left"
+          @click="isShareOpen = true">
+          <AppIcon name="ph:share-network" />
+        </button>
         <div
           v-if="
             !isHydrated ||
@@ -783,7 +827,7 @@ const sidebarStyle = computed(() => ({
   border-left: 1px solid var(--color-border);
   overflow: hidden;
   flex-shrink: 0;
-  min-width: 220px;
+  min-width: 240px;
   max-width: 30vw;
 
   &--resizing {
@@ -822,7 +866,6 @@ const sidebarStyle = computed(() => ({
 
   &__tabs {
     display: flex;
-    gap: var(--space-1);
     flex: 1;
     min-width: 0;
   }
@@ -1098,7 +1141,30 @@ const sidebarStyle = computed(() => ({
     margin: 0;
   }
 
+  &__share {
+    position: absolute;
+    right: var(--space-4);
+    bottom: var(--space-4);
+    z-index: 2;
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    border: 1px solid var(--color-border);
+    border-radius: 50%;
+    background: var(--color-surface);
+    color: var(--color-text-primary);
+    font-size: 1.25rem;
+    box-shadow: var(--shadow-lg);
+    cursor: pointer;
+
+    &:hover {
+      border-color: var(--color-border-hover);
+    }
+  }
+
   &__lyrics {
+    position: relative;
     flex: 1;
     overflow: hidden;
     display: flex;

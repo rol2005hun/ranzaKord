@@ -1,0 +1,22 @@
+{
+  "title": "Barátok",
+  "empty": "Itt látod, mit hallgatnak azok, akikkel kölcsönösen követitek egymást.",
+  "findPeople": "Emberek keresése",
+  "nowPlaying": "Most hallgatja",
+  "lastPlayed": "Legutóbb: {time}",
+  "nothing": "Még nem látszik, mit hallgat",
+  "inRoom": "Közös hallgatásban van",
+  "play": "{title} lejátszása",
+  "listenTogether": "Hallgassuk együtt",
+  "join": "Csatlakozás",
+  "roomFull": "Megtelt a szoba",
+  "invited": "Meghívtad: {name}",
+  "inviteTitle": "{name} együtt hallgatna veled",
+  "accept": "Csatlakozás",
+  "decline": "Most nem",
+  "loadFailed": "A barátaidat most nem sikerült betölteni",
+  "errors": {
+    "inviteFailed": "A meghívót most nem sikerült elküldeni",
+    "notFriends": "Csak azt hívhatod meg, akivel kölcsönösen követitek egymást"
+  }
+}

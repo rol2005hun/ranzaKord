@@ -1,3 +1,5 @@
+import { downloadBlob, fitText, loadProxiedImage, toPngBlob } from '@/utils/imageCard';
+
 import type { WrappedCardColumn, WrappedCardContent } from '../types/stats.types';
 
 const WIDTH = 1080;
@@ -11,25 +13,6 @@ const BACKGROUND = '#ffffff';
 const FOREGROUND = '#111111';
 const PLACEHOLDER = '#e5e5e5';
 const FILE_NAME = 'ranzakord-wrapped.png';
-
-function loadImage(url: string): Promise<HTMLImageElement | null> {
-  return new Promise((resolve) => {
-    const image = new Image();
-    image.crossOrigin = 'anonymous';
-    image.onload = () => resolve(image);
-    image.onerror = () => resolve(null);
-    image.src = useApiUrl(`/api/proxy-image?url=${encodeURIComponent(url)}`);
-  });
-}
-
-function fitText(context: CanvasRenderingContext2D, text: string, maxWidth: number): string {
-  if (context.measureText(text).width <= maxWidth) return text;
-  let end = text.length;
-  while (end > 0 && context.measureText(`${text.slice(0, end).trimEnd()}…`).width > maxWidth) {
-    end -= 1;
-  }
-  return `${text.slice(0, end).trimEnd()}…`;
-}
 
 function drawCover(
   context: CanvasRenderingContext2D,
@@ -77,14 +60,8 @@ function drawColumn(
   );
 }
 
-function toBlob(canvas: HTMLCanvasElement): Promise<Blob> {
-  return new Promise((resolve, reject) =>
-    canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error('Empty image'))), 'image/png')
-  );
-}
-
 export async function saveWrappedCard(content: WrappedCardContent): Promise<void> {
-  const images = await Promise.all(content.imageUrls.map(loadImage));
+  const images = await Promise.all(content.imageUrls.map(loadProxiedImage));
   const size = (WIDTH - PADDING * 2 - GAP) / 2;
   const rows = Math.ceil(images.length / 2);
   const columnsTop = IMAGES_TOP + rows * (size + GAP) + LINE_HEIGHT;
@@ -123,10 +100,5 @@ export async function saveWrappedCard(content: WrappedCardContent): Promise<void
     drawColumn(context, column, font, PADDING + index * (size + GAP), columnsTop, size)
   );
 
-  const url = URL.createObjectURL(await toBlob(canvas));
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = FILE_NAME;
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  downloadBlob(await toPngBlob(canvas), FILE_NAME);
 }

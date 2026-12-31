@@ -38,6 +38,7 @@ export interface OAuthUser {
   isDemo?: boolean;
   isPublicProfile?: boolean;
   showPlaylists?: boolean;
+  shareActivity?: boolean;
   settings?: UserSettings;
   lastPlayback?: {
     videoId: string;

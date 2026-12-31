@@ -128,6 +128,14 @@ const plainLyrics = computed(() => lyricsData.value?.plain ?? null);
 const hasSyncedLyrics = computed(() => syncedLines.value.length > 0);
 const hasAnyLyrics = computed(() => hasSyncedLyrics.value || !!plainLyrics.value);
 
+const isShareOpen = ref(false);
+const lyricTexts = computed(
+  () =>
+    lyricsData.value?.synced?.map(({ text }) => text) ??
+    plainLyrics.value?.split('\n').filter((line) => line.trim()) ??
+    []
+);
+
 let mobileAutoScroll = true;
 const { start: startMobileScrollTimer, stop: stopMobileScrollTimer } = useTimeoutFn(
   () => {
@@ -778,6 +786,14 @@ function onVolumeInput(event: Event) {
               </div>
             </div>
             <button
+              v-if="hasAnyLyrics"
+              type="button"
+              class="mobile-lyrics-overlay__close"
+              :aria-label="$t('player.lyricsShare.title')"
+              @click="isShareOpen = true">
+              <AppIcon name="ph:share-network" />
+            </button>
+            <button
               id="mobile-lyrics-close"
               class="mobile-lyrics-overlay__close"
               :aria-label="$t('core.actions.close')"
@@ -829,6 +845,13 @@ function onVolumeInput(event: Event) {
         </div>
       </Transition>
     </Teleport>
+
+    <LyricsShareModal
+      v-if="displayTrack && layoutStore.isMobileLyricsOpen"
+      v-model="isShareOpen"
+      :track="displayTrack"
+      :lines="lyricTexts"
+      :active-index="mobileActiveLine" />
 
     <AddToPlaylistPopup
       v-if="!layoutStore.isMinimalistView && layoutStore.isAddToPlaylistOpen && displayTrack"

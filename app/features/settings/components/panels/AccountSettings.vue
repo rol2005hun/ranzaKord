@@ -6,6 +6,7 @@ const authStore = useAuthStore();
 
 const isPublicProfile = ref(true);
 const showPlaylists = ref(true);
+const shareActivity = ref(true);
 
 watch(
   () => currentUser.value,
@@ -13,6 +14,7 @@ watch(
     if (user) {
       isPublicProfile.value = user.isPublicProfile ?? true;
       showPlaylists.value = user.showPlaylists ?? true;
+      shareActivity.value = user.shareActivity ?? true;
     }
   },
   { immediate: true }
@@ -24,7 +26,8 @@ const updatePrivacySettings = async (): Promise<void> => {
       method: 'PATCH',
       body: {
         isPublicProfile: isPublicProfile.value,
-        showPlaylists: showPlaylists.value
+        showPlaylists: showPlaylists.value,
+        shareActivity: shareActivity.value
       }
     });
     await fetchUser();
@@ -82,6 +85,11 @@ const updatePrivacySettings = async (): Promise<void> => {
         :title="$t('settings.account.privacy.showPlaylists.title')"
         :description="$t('settings.account.privacy.showPlaylists.description')">
         <AppToggle v-model="showPlaylists" @update:model-value="updatePrivacySettings" />
+      </AppSettingsItem>
+      <AppSettingsItem
+        :title="$t('settings.account.privacy.shareActivity.title')"
+        :description="$t('settings.account.privacy.shareActivity.description')">
+        <AppToggle v-model="shareActivity" @update:model-value="updatePrivacySettings" />
       </AppSettingsItem>
     </AppSettingsSection>
 

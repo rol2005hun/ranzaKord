@@ -47,6 +47,7 @@ export interface IUser extends Document {
   roles?: string[];
   isPublicProfile?: boolean;
   showPlaylists?: boolean;
+  shareActivity?: boolean;
   followers?: string[];
   following?: string[];
   createdAt: Date;
@@ -111,6 +112,7 @@ const userSchema = new Schema<IUser>(
     roles: { type: [String], default: ['user'] },
     isPublicProfile: { type: Boolean, default: true },
     showPlaylists: { type: Boolean, default: true },
+    shareActivity: { type: Boolean, default: true },
     followers: { type: [String], default: [] },
     following: { type: [String], default: [] }
   },

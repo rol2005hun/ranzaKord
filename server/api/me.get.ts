@@ -11,6 +11,7 @@ export interface MeResponse {
   settings?: Record<string, unknown>;
   isPublicProfile?: boolean;
   showPlaylists?: boolean;
+  shareActivity?: boolean;
   lastPlayback?: {
     videoId: string;
     currentTime: number;
@@ -53,6 +54,7 @@ export default defineEventHandler(async (event): Promise<MeResponse> => {
     settings: userDoc?.settings ?? {},
     isPublicProfile: userDoc?.isPublicProfile ?? true,
     showPlaylists: userDoc?.showPlaylists ?? true,
+    shareActivity: userDoc?.shareActivity ?? true,
     lastPlayback: userDoc?.lastPlayback?.videoId
       ? {
           videoId: userDoc.lastPlayback.videoId,

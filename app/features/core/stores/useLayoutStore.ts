@@ -6,7 +6,7 @@ import type {
 } from '@/features/core/types/layout.types';
 
 const RIGHT_SIDEBAR_DEFAULT_WIDTH = 300;
-const RIGHT_SIDEBAR_MIN_WIDTH = 220;
+const RIGHT_SIDEBAR_MIN_WIDTH = 240;
 const RIGHT_SIDEBAR_MAX_PERCENT = 0.3;
 const SIDEBAR_RAIL_WIDTH = 72;
 const SIDEBAR_WIDE_WIDTH = 240;

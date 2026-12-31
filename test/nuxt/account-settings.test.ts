@@ -150,7 +150,8 @@ describe('AccountSettings.vue', () => {
       method: 'PATCH',
       body: {
         isPublicProfile: true,
-        showPlaylists: true
+        showPlaylists: true,
+        shareActivity: true
       }
     });
 

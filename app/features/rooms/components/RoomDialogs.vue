@@ -26,6 +26,7 @@ onMounted(() => {
   <div>
     <RoomStartModal />
     <RoomReactionLayer />
+    <FriendInviteCard />
     <AppModal
       v-model="roomStore.isSheetOpen"
       :title="$t('rooms.title')"

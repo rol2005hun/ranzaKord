@@ -75,13 +75,13 @@ describe('useLayoutStore', () => {
     const store = useLayoutStore();
 
     // Max width should be 1000 * 0.3 = 300
-    // Min width is 220
+    // Min width is 240
     store.setRightSidebarWidth(250);
     expect(store.rightSidebarWidth).toBe(250);
 
     // Test min bound
     store.setRightSidebarWidth(100);
-    expect(store.rightSidebarWidth).toBe(220);
+    expect(store.rightSidebarWidth).toBe(240);
 
     // Test max bound
     store.setRightSidebarWidth(500);

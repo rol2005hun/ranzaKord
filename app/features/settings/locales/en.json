@@ -21,6 +21,10 @@
         "title": "Show my playlists",
         "description": "Your public playlists appear on your profile."
       },
+      "shareActivity": {
+        "title": "What I listen to",
+        "description": "Friends can see what you are playing and join your room. Friends are people who follow each other."
+      },
       "saveSuccess": "Privacy settings saved",
       "saveError": "An error occurred while saving"
     },

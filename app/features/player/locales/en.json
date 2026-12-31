@@ -29,6 +29,14 @@
   "queueEmpty": "Queue is empty",
   "clearQueue": "Clear Queue",
   "removeFromQueue": "Remove",
+  "lyricsShare": {
+    "title": "Share lyrics",
+    "hint": "Choose up to {count} lines",
+    "empty": "Choose a line",
+    "save": "Save image",
+    "share": "Share",
+    "failed": "The image could not be created"
+  },
   "startRadio": "Radio from this song",
   "radioOf": "{title} radio",
   "radioStarted": "Similar songs will follow {title}",

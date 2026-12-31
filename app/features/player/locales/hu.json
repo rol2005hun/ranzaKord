@@ -29,6 +29,14 @@
   "queueEmpty": "A várólista üres",
   "clearQueue": "Várólista törlése",
   "removeFromQueue": "Eltávolítás",
+  "lyricsShare": {
+    "title": "Dalszöveg megosztása",
+    "hint": "Válassz legfeljebb {count} sort",
+    "empty": "Válassz ki egy sort",
+    "save": "Kép mentése",
+    "share": "Megosztás",
+    "failed": "A képet most nem sikerült elkészíteni"
+  },
   "startRadio": "Rádió ebből a dalból",
   "radioOf": "{title} rádió",
   "radioStarted": "Innentől ehhez hasonló dalok jönnek: {title}",

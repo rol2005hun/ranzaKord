@@ -58,6 +58,9 @@ export default defineEventHandler(async (event) => {
   if ('showPlaylists' in body) {
     updates['showPlaylists'] = Boolean(body.showPlaylists);
   }
+  if ('shareActivity' in body) {
+    updates['shareActivity'] = Boolean(body.shareActivity);
+  }
 
   for (const [key, value] of Object.entries(body)) {
     if (ALLOWED_SETTINGS_KEYS.has(key) && value !== undefined) {
@@ -72,10 +75,10 @@ export default defineEventHandler(async (event) => {
           { $set: updates },
           { returnDocument: 'after' }
         )
-          .select('settings isPublicProfile showPlaylists')
+          .select('settings isPublicProfile showPlaylists shareActivity')
           .lean()
       : await UserModel.findOne({ sub: sessionData.user.sub })
-          .select('settings isPublicProfile showPlaylists')
+          .select('settings isPublicProfile showPlaylists shareActivity')
           .lean();
 
   if (!user) {
@@ -86,6 +89,7 @@ export default defineEventHandler(async (event) => {
     success: true,
     settings: user.settings,
     isPublicProfile: user.isPublicProfile,
-    showPlaylists: user.showPlaylists
+    showPlaylists: user.showPlaylists,
+    shareActivity: user.shareActivity
   };
 });

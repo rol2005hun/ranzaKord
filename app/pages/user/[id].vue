@@ -32,6 +32,12 @@ const profile = computed(() => data.value?.profile);
 const playlists = computed(() => data.value?.playlists || []);
 const isSelf = computed(() => authStore.currentUser?.sub === userId.value);
 
+const friendsStore = useFriendsStore();
+const { watchFriends } = useFriends();
+const friend = computed(() => friendsStore.getFriend(userId.value));
+
+watchFriends();
+
 const themeStore = useThemeStore();
 const heroImage = computed(() =>
   themeStore.layoutId === 'cover' && themeStore.accentId === 'neutral'
@@ -215,6 +221,7 @@ const openConnections = (type: ConnectionType): void => {
       <template #tracks>
         <div class="user-page__content">
           <ProfileYear v-if="isSelf" />
+          <FriendActivityCard v-if="friend" :friend="friend" class="user-page__activity" />
           <h2 class="user-page__section-title">{{ $t('profile.playlistsTitle') }}</h2>
           <p v-if="playlists.length === 0" class="user-page__empty">
             {{ $t(isSelf ? 'profile.noOwnPlaylists' : 'profile.noPlaylists') }}
@@ -334,6 +341,11 @@ const openConnections = (type: ConnectionType): void => {
 
   &__content {
     padding: 0 var(--page-gutter) var(--space-8);
+  }
+
+  &__activity {
+    max-width: 420px;
+    margin-bottom: var(--space-8);
   }
 
   &__section-title {

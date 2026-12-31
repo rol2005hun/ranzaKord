@@ -1,5 +1,6 @@
 import { randomInt, randomUUID } from 'node:crypto';
 
+import type { FriendRoom } from '#shared/types/friends.types';
 import type { RoomErrorKey, RoomListener, RoomRecord } from '../types/room.types';
 import type {
   RoomEmoji,
@@ -230,6 +231,11 @@ export function previewRoom(code: string, sub?: string): RoomPreview {
     isMember: sub !== undefined && room.members.has(sub),
     track: room.playback.item
   };
+}
+
+export function getRoomForFriends(sub: string): FriendRoom | null {
+  const room = rooms.get(codeBySub.get(sub) ?? '');
+  return room ? { code: room.code, isFull: room.members.size >= room.maxMembers } : null;
 }
 
 export function updateRoomSettings(

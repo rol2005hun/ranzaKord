@@ -6,6 +6,7 @@ const ROUTES_TO_PRELOAD = [
   '/search',
   '/library',
   '/settings',
+  '/friends',
   '/stats',
   '/stream-stats',
   '/artist/preload',
@@ -23,6 +24,8 @@ const { isOffline, initNetworkListener } = useNetworkStatus();
 const playlistsStore = usePlaylistsStore();
 const layoutStore = useLayoutStore();
 const newReleasesStore = useNewReleasesStore();
+
+usePresence();
 
 const { items: navItems } = useMainNav();
 const { updateInfo, showUpdateModal, installUpdate } = useAppUpdate();
