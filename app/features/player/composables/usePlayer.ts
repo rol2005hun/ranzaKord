@@ -569,6 +569,7 @@ export function usePlayer() {
 
               if (
                 sleepTimerMode.value !== 'end-of-track' &&
+                store.repeatMode !== 'one' &&
                 store.crossfadeEnabled &&
                 store.crossfadeDuration > 0 &&
                 !crossfadeTriggered &&
@@ -653,6 +654,7 @@ export function usePlayer() {
           store.isPlaying = false;
           if (store.currentTrack) {
             recordTrackStat(store.currentTrack, Math.floor(el.currentTime), false);
+            store.currentTimeSeconds = 0;
           }
           const handledBySleepTimer = sleepTimerOnTrackEnded();
           if (handledBySleepTimer) {
@@ -950,7 +952,11 @@ export function usePlayer() {
         logPlaybackError('startCrossfade getStreamUrl failed', err, inAudio);
       });
 
+    if (store.currentTrack) {
+      recordTrackStat(store.currentTrack, Math.floor(store.currentTimeSeconds), false);
+    }
     store.setTrack(nextTrack);
+    checkAndFetchMore(nextTrack);
     if (isFinite(inAudio.duration) && inAudio.duration > 0) {
       store.durationSeconds = inAudio.duration;
       if (store.currentTrack && !store.currentTrack.durationSeconds) {
@@ -1520,10 +1526,14 @@ export function usePlayer() {
     if (next) {
       playTrack(next);
     } else if (store.autoplayEnabled && store.currentTrack) {
+      const requestId = currentPlayRequestId;
       store.isLoading = true;
       const radioTrack = await fetchRadioNext(store.currentTrack.videoId);
+      if (requestId !== currentPlayRequestId) return;
       if (radioTrack) {
         playTrack(radioTrack);
+      } else {
+        store.isLoading = false;
       }
     }
   }
