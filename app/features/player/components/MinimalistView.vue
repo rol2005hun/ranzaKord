@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { useMusicVideo } from '@/features/player/composables/useMusicVideo';
 import { useSponsorBlock } from '@/features/player/composables/useSponsorBlock';
-import { createFrameLimiter, getCanvasPixelRatio } from '@/features/player/utils/canvas';
+import { createFrameLimiter, getCanvasPixelRatio } from '@/utils/canvas';
 import { IMAGE_SIZE, resizeImageUrl } from '@/utils/image';
 
 import type { LyricLine } from '../types/sidebar.types';

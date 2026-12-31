@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { useMusicVideo } from '@/features/player/composables/useMusicVideo';
-import { createFrameLimiter, getCanvasPixelRatio } from '@/features/player/utils/canvas';
+import { createFrameLimiter, getCanvasPixelRatio } from '@/utils/canvas';
 import { IMAGE_SIZE, resizeImageUrl } from '@/utils/image';
 
 import type { LyricLine } from '@/features/player/types/sidebar.types';

@@ -1,6 +1,18 @@
 <script setup lang="ts">
 import { IMAGE_SIZE, resizeImageUrl } from '@/utils/image';
 
+const ROUTES_TO_PRELOAD = [
+  '/offline',
+  '/search',
+  '/library',
+  '/stats',
+  '/stream-stats',
+  '/artist/preload',
+  '/album/preload',
+  '/playlist/preload',
+  '/user/preload'
+];
+
 const route = useRoute();
 const { isAuthenticated } = useAuth();
 const { isOffline, initNetworkListener } = useNetworkStatus();
@@ -66,26 +78,18 @@ async function onPlaylistImported(id: string): Promise<void> {
     await navigateTo(`/playlist/${id}`);
   }
 }
+async function preloadRoutes(): Promise<void> {
+  for (const path of ROUTES_TO_PRELOAD) {
+    await new Promise((resolve) => requestIdleCallback(resolve));
+    await preloadRouteComponents(path).catch(() => {});
+  }
+}
+
 const isHydrated = ref(false);
 onMounted(() => {
   isHydrated.value = true;
   initNetworkListener();
-  window.setTimeout(() => {
-    const routesToPreload = [
-      '/offline',
-      '/search',
-      '/library',
-      '/stats',
-      '/stream-stats',
-      '/artist/preload',
-      '/album/preload',
-      '/playlist/preload',
-      '/user/preload'
-    ];
-    for (const path of routesToPreload) {
-      preloadRouteComponents(path).catch(() => {});
-    }
-  }, 300);
+  onNuxtReady(preloadRoutes);
 });
 </script>
 

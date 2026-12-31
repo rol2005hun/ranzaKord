@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { createFrameLimiter } from '../../app/features/player/utils/canvas';
+import { createFrameLimiter } from '../../app/utils/canvas';
 
 describe('createFrameLimiter', () => {
   it.each([60, 144])('draws about 30 frames a second on a %i Hz display', (refreshRate) => {

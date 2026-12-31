@@ -1,4 +1,4 @@
-import { getCanvasPixelRatio } from '@/features/player/utils/canvas';
+import { getCanvasPixelRatio } from '@/utils/canvas';
 
 import type { VisualizerStyle } from '@/features/core/types/layout.types';
 

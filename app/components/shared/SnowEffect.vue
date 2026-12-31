@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { createFrameLimiter } from '@/utils/canvas';
+
 import type { Snowflake } from '@/features/theme/types/theme.types';
 
 const canvasRef = ref<HTMLCanvasElement | null>(null);
@@ -8,6 +10,7 @@ const SNOWFLAKE_COUNT = 45;
 const BASE_FRAME_MS = 1000 / 60;
 const MAX_FRAME_STEP = 3;
 let lastFrameAt = 0;
+const shouldDrawFrame = createFrameLimiter();
 
 const themeStore = useThemeStore();
 const snowColor = computed(() => (themeStore.themeId === 'light' ? '143 176 201' : '255 255 255'));
@@ -26,10 +29,8 @@ function createSnowflake(width: number, height: number, initialY = false): Snowf
 }
 
 function resizeCanvas(canvas: HTMLCanvasElement) {
-  const pixelRatio = window.devicePixelRatio || 1;
-  canvas.width = Math.round(window.innerWidth * pixelRatio);
-  canvas.height = Math.round(window.innerHeight * pixelRatio);
-  canvas.getContext('2d')?.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
+  canvas.width = window.innerWidth;
+  canvas.height = window.innerHeight;
 }
 
 function handleResize() {
@@ -73,6 +74,8 @@ function updateAndDraw(
 }
 
 function animate(now: number) {
+  animationFrameId = requestAnimationFrame(animate);
+  if (!shouldDrawFrame(now)) return;
   const canvas = canvasRef.value;
   if (!canvas) return;
   const ctx = canvas.getContext('2d');
@@ -81,7 +84,6 @@ function animate(now: number) {
     updateAndDraw(ctx, window.innerWidth, window.innerHeight, Math.min(frameStep, MAX_FRAME_STEP));
   }
   lastFrameAt = now;
-  animationFrameId = requestAnimationFrame(animate);
 }
 
 onMounted(() => {

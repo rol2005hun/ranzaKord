@@ -98,3 +98,8 @@ export interface StoredStreamTicket {
   value: string;
   refreshAt: number;
 }
+
+export interface StoredQueue {
+  queue: Track[];
+  unshuffledQueue: Track[];
+}
