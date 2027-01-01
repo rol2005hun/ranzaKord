@@ -22,7 +22,17 @@ describe('useMainNav', () => {
   it('hides statistics outside the yearly recap season', () => {
     vi.setSystemTime(new Date(2026, 5, 10));
     signIn([]);
-    expect(useMainNav().items.value.map(({ to }) => to)).toEqual(['/', '/search', '/library']);
+    expect(useMainNav().items.value.map(({ to }) => to)).toEqual([
+      '/',
+      '/search',
+      '/library',
+      '/dj'
+    ]);
+  });
+
+  it('keeps the DJ deck out of the phone tabs', () => {
+    signIn([]);
+    expect(useMainNav().mobileItems.value.map(({ to }) => to)).not.toContain('/dj');
   });
 
   it('marks statistics as new in January', () => {

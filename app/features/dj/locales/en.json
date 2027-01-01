@@ -1,0 +1,74 @@
+{
+  "title": "DJ deck",
+  "decks": "Decks",
+  "masterVolume": "Volume",
+  "auto": {
+    "title": "Auto mix",
+    "on": "Fades into the next track by itself",
+    "off": "You are mixing now",
+    "mixNow": "Mix now"
+  },
+  "deck": {
+    "name": "Deck {deck}",
+    "empty": "Empty deck",
+    "emptyHint": "Load a track from the list",
+    "loading": "Loading: {percent}%",
+    "analyzing": "Analyzing…",
+    "failed": "Could not load this track",
+    "bpm": "BPM",
+    "position": "Track position, deck {deck}",
+    "tempo": "Tempo, deck {deck}",
+    "cue": "Cue",
+    "play": "Play, deck {deck}",
+    "pause": "Pause, deck {deck}",
+    "sync": "Sync",
+    "loop": "Loop",
+    "loopBeats": "{count} beat loop"
+  },
+  "cues": {
+    "start": "Intro",
+    "peak": "Peak",
+    "calm": "Break",
+    "end": "Outro"
+  },
+  "mixer": {
+    "title": "Mixer",
+    "high": "High",
+    "mid": "Mid",
+    "low": "Low",
+    "filter": "Filter",
+    "knob": "{name}, deck {deck}",
+    "volume": "Volume, deck {deck}",
+    "crossfade": "Crossfade between A and B"
+  },
+  "crate": {
+    "title": "What's next?",
+    "open": "Track list",
+    "queue": "Queue",
+    "search": "Search this list",
+    "analyze": "Analyze ({count})",
+    "stopAnalysis": "Stop ({done}/{total})",
+    "empty": "This list is empty. Pick another one or add tracks to the queue.",
+    "noResults": "No such track in this list.",
+    "track": "Title",
+    "key": "Key",
+    "match": "Match",
+    "length": "Length",
+    "load": "Load",
+    "loadTo": "Load {title} to deck {deck}"
+  },
+  "match": {
+    "unknown": "Not analyzed yet",
+    "none": "Different tempo and key",
+    "tempo": "Tempo fits",
+    "key": "Key fits",
+    "perfect": "Perfect"
+  },
+  "errors": {
+    "room": "The DJ deck does not work in a room. Leave the room first.",
+    "tooLong": "This track is too long. The limit is 15 minutes.",
+    "load": "Could not load: {title}",
+    "tooFar": "The tempos are too far apart to sync.",
+    "noNext": "There are no more tracks to load, so auto mix stopped."
+  }
+}

@@ -5,6 +5,7 @@ const ROUTES_TO_PRELOAD = [
   '/offline',
   '/search',
   '/library',
+  '/dj',
   '/settings',
   '/friends',
   '/stats',
@@ -104,8 +105,11 @@ onMounted(() => {
 const { sidebarWidth, rightSidebarWidth, isRightSidebarOpen } = storeToRefs(layoutStore);
 const themeStore = useThemeStore();
 const isGlass = computed(() => themeStore.layoutId === 'glass');
+const isDjPage = computed(() => route.path === '/dj');
 const { width: windowWidth } = useWindowSize();
-const panelWidth = computed(() => (isRightSidebarOpen.value ? rightSidebarWidth.value : 0));
+const panelWidth = computed(() =>
+  isRightSidebarOpen.value && !isDjPage.value ? rightSidebarWidth.value : 0
+);
 const isPlayerBetween = computed(
   () =>
     isGlass.value &&
@@ -135,7 +139,10 @@ onBeforeUnmount(stopPageHook);
 <template>
   <div
     class="music-layout"
-    :class="{ 'music-layout--player-between': isPlayerBetween }"
+    :class="{
+      'music-layout--player-between': isPlayerBetween,
+      'music-layout--dj': isDjPage
+    }"
     :style="glassStyle">
     <GlassBackdrop v-if="isGlass" />
     <AppSidebar>
@@ -338,7 +345,7 @@ onBeforeUnmount(stopPageHook);
     </div>
 
     <Transition name="right-sidebar">
-      <PlayerRightSidebar v-if="layoutStore.isRightSidebarOpen" />
+      <PlayerRightSidebar v-if="layoutStore.isRightSidebarOpen && !isDjPage" />
     </Transition>
 
     <PlayerBar />
@@ -371,6 +378,25 @@ onBeforeUnmount(stopPageHook);
   position: relative;
   box-sizing: border-box;
   padding-bottom: calc(var(--player-height) + var(--tabs-height) + var(--safe-area-bottom));
+
+  &--dj {
+    --player-height: 0px;
+
+    :deep(.player-bar) {
+      display: none;
+    }
+
+    @media (max-height: 480px) and (orientation: landscape) and (pointer: coarse) {
+      --tabs-height: 0px;
+
+      .music-layout__topbar,
+      .music-layout__main:not(:has(.music-page))::before,
+      :deep(.app-sidebar),
+      :deep(.mobile-tabs) {
+        display: none;
+      }
+    }
+  }
 
   &__content {
     flex: 1;

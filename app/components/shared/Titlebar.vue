@@ -20,6 +20,7 @@ const imageFailed = ref(false);
 const PAGES: TitlebarPage[] = [
   { path: '/search', icon: 'ph:magnifying-glass', title: 'search.page.title' },
   { path: '/library', icon: 'ph:books', title: 'library.title' },
+  { path: '/dj', icon: 'ph:vinyl-record', title: 'dj.title' },
   { path: '/settings', icon: 'ph:gear', title: 'settings.title' },
   { path: '/offline', icon: 'ph:wifi-slash', title: 'offline.title' },
   { path: '/stream-stats', icon: 'ph:chart-line-up', title: 'streamStats.title' },

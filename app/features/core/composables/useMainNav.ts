@@ -1,5 +1,7 @@
 import type { MainNavItem } from '../types/navigation.types';
 
+const DJ_PATH = '/dj';
+
 export function useMainNav() {
   const authStore = useAuthStore();
   const newReleasesStore = useNewReleasesStore();
@@ -13,7 +15,8 @@ export function useMainNav() {
         isNew: newReleasesStore.hasUnseen
       },
       { to: '/search', icon: 'ph:magnifying-glass', label: 'core.nav.search' },
-      { to: '/library', icon: 'ph:books', label: 'core.nav.library' }
+      { to: '/library', icon: 'ph:books', label: 'core.nav.library' },
+      { to: DJ_PATH, icon: 'ph:vinyl-record', label: 'dj.title' }
     ];
     if (authStore.isDeveloper || isWrappedSeason()) {
       nav.push({
@@ -26,7 +29,9 @@ export function useMainNav() {
     return nav;
   });
 
-  const mobileItems = computed<MainNavItem[]>(() => items.value.slice(0, 4));
+  const mobileItems = computed<MainNavItem[]>(() =>
+    items.value.filter(({ to }) => to !== DJ_PATH).slice(0, 4)
+  );
 
   return { items, mobileItems };
 }

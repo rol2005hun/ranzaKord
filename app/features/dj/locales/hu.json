@@ -1,0 +1,74 @@
+{
+  "title": "DJ pult",
+  "decks": "Deckek",
+  "masterVolume": "Hangerő",
+  "auto": {
+    "title": "Automata keverés",
+    "on": "Magától úsztat át a következőre",
+    "off": "Most te keversz",
+    "mixNow": "Keverés most"
+  },
+  "deck": {
+    "name": "{deck} deck",
+    "empty": "Üres deck",
+    "emptyHint": "Tölts be egy számot a listából",
+    "loading": "Betöltés: {percent}%",
+    "analyzing": "Elemzés…",
+    "failed": "Nem sikerült betölteni",
+    "bpm": "BPM",
+    "position": "Hol tart a szám, {deck} deck",
+    "tempo": "Tempó, {deck} deck",
+    "cue": "Cue",
+    "play": "Lejátszás, {deck} deck",
+    "pause": "Szünet, {deck} deck",
+    "sync": "Szinkron",
+    "loop": "Hurok",
+    "loopBeats": "{count} ütemű hurok"
+  },
+  "cues": {
+    "start": "Intró",
+    "peak": "Csúcspont",
+    "calm": "Kiállás",
+    "end": "Zárás"
+  },
+  "mixer": {
+    "title": "Keverő",
+    "high": "Magas",
+    "mid": "Közép",
+    "low": "Mély",
+    "filter": "Szűrő",
+    "knob": "{name}, {deck} deck",
+    "volume": "Hangerő, {deck} deck",
+    "crossfade": "Átúsztatás A és B között"
+  },
+  "crate": {
+    "title": "Mi jöjjön most?",
+    "open": "Számok listája",
+    "queue": "Lejátszási sor",
+    "search": "Keresés a listában",
+    "analyze": "Elemzés ({count})",
+    "stopAnalysis": "Leállítás ({done}/{total})",
+    "empty": "Ez a lista üres. Válassz másikat, vagy tegyél számokat a sorba.",
+    "noResults": "Nincs ilyen szám ebben a listában.",
+    "track": "Cím",
+    "key": "Hangnem",
+    "match": "Illeszkedés",
+    "length": "Hossz",
+    "load": "Betöltés",
+    "loadTo": "{title} betöltése, {deck} deck"
+  },
+  "match": {
+    "unknown": "Még nincs elemezve",
+    "none": "Más tempó, más hangnem",
+    "tempo": "Tempóban illik",
+    "key": "Hangnemben illik",
+    "perfect": "Tökéletes"
+  },
+  "errors": {
+    "room": "Szobában nem használható a DJ pult. Előbb lépj ki a szobából.",
+    "tooLong": "Ez a szám túl hosszú, legfeljebb 15 perces tölthető be.",
+    "load": "Nem sikerült betölteni: {title}",
+    "tooFar": "Túl messze van a két szám tempója, nem lehet szinkronizálni.",
+    "noNext": "Nincs több betölthető szám a listában, az automata keverés leállt."
+  }
+}
