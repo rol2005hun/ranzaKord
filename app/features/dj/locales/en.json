@@ -14,6 +14,7 @@
       "loop": "Loop out",
       "filter": "Filter fade",
       "drop": "Drop",
+      "fade": "Smooth fade",
       "echo": "Echo out",
       "brake": "Vinyl brake"
     },

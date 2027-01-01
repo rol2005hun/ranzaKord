@@ -45,7 +45,7 @@ export interface TrackStructure {
   energy: number;
 }
 
-export type TransitionStyle = 'blend' | 'loop' | 'filter' | 'drop' | 'echo' | 'brake';
+export type TransitionStyle = 'blend' | 'loop' | 'filter' | 'drop' | 'fade' | 'echo' | 'brake';
 
 export interface MixTrack {
   bpm: number;

@@ -13,7 +13,7 @@ import type {
 } from '../../app/features/dj/types/dj.types';
 
 const RATE = 11025;
-const STYLES: TransitionStyle[] = ['blend', 'loop', 'filter', 'drop', 'echo', 'brake'];
+const STYLES: TransitionStyle[] = ['blend', 'loop', 'filter', 'drop', 'fade', 'echo', 'brake'];
 
 function createSong(bpm: number, offset: number, levels: number[], pickup = 0): Float32Array {
   const beat = (60 / bpm) * RATE;
@@ -32,7 +32,7 @@ function createSong(bpm: number, offset: number, levels: number[], pickup = 0): 
   return samples;
 }
 
-function createTrack(changes: Partial<MixTrack> = {}, drop = 8, fall = 48): MixTrack {
+function createTrack(changes: Partial<MixTrack> = {}, drop = 8, fall = 56): MixTrack {
   const bpm = changes.bpm ?? 120;
   const bar = 240 / bpm;
   const bars: Bar[] = Array.from({ length: 64 }, (_, index) => ({
@@ -84,7 +84,7 @@ describe('findStructure', () => {
 
 describe('planTransition', () => {
   it('lands the drop of the next track where the live one calms down', () => {
-    expect(plan()).toMatchObject({ exit: 96, entry: 16, isSynced: true });
+    expect(plan()).toMatchObject({ exit: 112, entry: 16, isSynced: true });
   });
 
   it('swaps styles instead of repeating the same one', () => {
@@ -119,15 +119,50 @@ describe('planTransition', () => {
     const next = createTrack({ bpm: 98 });
     const first = plan({ next });
     expect(first).toMatchObject({ isSynced: false, nextTempo: 0 });
-    expect(['echo', 'brake']).toContain(first.style);
+    expect(first.style).toBe('fade');
     expect(plan({ next, recentStyles: [first.style] }).style).not.toBe(first.style);
   });
 
   it('hits a loud bar of the next track after a brake, not its quiet intro', () => {
-    const next = createTrack({ bpm: 98 }, 24);
-    const { style, entry } = plan({ next, recentStyles: ['echo'] });
+    const next = createTrack({ bpm: 98 }, 8);
+    const { style, entry } = plan({ next, recentStyles: ['echo', 'fade'] });
     expect(style).toBe('brake');
-    expect(entry).toBeCloseTo((24 * 240) / 98);
+    expect(entry).toBeCloseTo((8 * 240) / 98);
+  });
+
+  it('never cuts long parts off a song, whatever style it picks', () => {
+    const long = { duration: 256, bars: [] as Bar[] };
+    long.bars = Array.from({ length: 128 }, (_, index) => ({
+      time: index * 2,
+      energy: index >= 50 && index < 76 ? 1 : 0.6,
+      energyBefore: index > 50 && index <= 76 ? 1 : 0.6,
+      change: index === 50 ? 0.9 : index === 76 ? -0.9 : 0,
+      isPhrase: index % 4 === 0
+    }));
+    for (const bpm of [120, 98]) {
+      for (const first of STYLES) {
+        for (const second of STYLES) {
+          const { style, lead, exit, entry } = plan({
+            live: createTrack(long),
+            next: createTrack({ ...long, bpm }),
+            recentStyles: [first, second]
+          });
+          const heardFrom = ['drop', 'echo', 'brake'].includes(style) ? entry : entry - lead * 0.5;
+          expect(256 - exit).toBeLessThanOrEqual(26);
+          expect(heardFrom).toBeLessThanOrEqual(24);
+        }
+      }
+    }
+  });
+
+  it('leaves before a silent ending', () => {
+    const live = createTrack();
+    live.bars = live.bars.map((bar, index) =>
+      index > 40 ? { ...bar, energy: 0, energyBefore: 0, change: 0 } : bar
+    );
+    const { exit } = plan({ live });
+    expect(exit).toBeLessThanOrEqual(80);
+    expect(exit).toBeGreaterThanOrEqual(56);
   });
 
   it('avoids long blends when the keys clash', () => {
@@ -166,12 +201,28 @@ describe('getMixState', () => {
     });
   });
 
-  it.each(['blend', 'loop', 'filter', 'drop'] as const)('%s never plays two basslines', (style) => {
-    for (let beat = -16; beat <= 8; beat += 0.25) {
-      const { crossfade, incoming, outgoing } = getMixState(create(style), beat);
-      const isOldHeard = crossfade < 1 && outgoing.low > -0.5;
-      const isNewHeard = crossfade > 0 && incoming.low > -0.5;
-      expect(isOldHeard && isNewHeard).toBe(false);
+  it.each(['blend', 'loop', 'filter', 'drop', 'fade'] as const)(
+    '%s never plays two basslines',
+    (style) => {
+      for (let beat = -16; beat <= 8; beat += 0.25) {
+        const { crossfade, incoming, outgoing } = getMixState(create(style), beat);
+        const isOldHeard = crossfade < 1 && outgoing.low > -0.5;
+        const isNewHeard = crossfade > 0 && incoming.low > -0.5;
+        expect(isOldHeard && isNewHeard).toBe(false);
+      }
+    }
+  );
+
+  it.each(['blend', 'loop', 'filter', 'fade'] as const)('%s has no sudden jumps', (style) => {
+    let previous = getMixState(create(style), -16);
+    for (let beat = -15.95; beat <= 8; beat += 0.05) {
+      const state = getMixState(create(style), beat);
+      expect(Math.abs(state.crossfade - previous.crossfade)).toBeLessThan(0.05);
+      for (const knob of ['high', 'mid', 'low', 'filter'] as const) {
+        expect(Math.abs(state.incoming[knob] - previous.incoming[knob])).toBeLessThan(0.15);
+        expect(Math.abs(state.outgoing[knob] - previous.outgoing[knob])).toBeLessThan(0.15);
+      }
+      previous = state;
     }
   });
 
