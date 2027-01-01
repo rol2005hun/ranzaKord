@@ -113,7 +113,7 @@
   "demoModeToast": "Changes are not saved in Demo mode.",
   "demoModeAudioToast": "For legal reasons, only royalty-free (NCS) music is playable in Demo mode.",
   "offline": {
-    "banner": "Offline mode: No connection. Only downloaded tracks are accessible.",
+    "banner": "No connection. Only your downloaded music plays now.",
     "disabled": "Not available offline"
   },
   "rank": {

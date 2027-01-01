@@ -148,9 +148,13 @@ html[data-layout='glass'] {
   }
 
   .music-layout__topbar {
-    height: calc(var(--glass-gap) + 3.25rem + var(--safe-area-top));
-    padding-top: calc(var(--glass-gap) + var(--safe-area-top));
+    height: calc(var(--glass-gap) * 2 + 3.25rem + var(--safe-area-top));
+    padding: calc(var(--glass-gap) + var(--safe-area-top)) var(--page-gutter) var(--glass-gap);
     border-bottom: 0;
+  }
+
+  .music-layout__main:not(:has(.music-page, .settings, .app-track-list__header)) {
+    mask-image: linear-gradient(to bottom, transparent, #000000 var(--space-4));
   }
 
   .music-layout__main:not(:has(.music-page))::before {

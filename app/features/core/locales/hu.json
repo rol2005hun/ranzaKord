@@ -102,7 +102,7 @@
   "demoModeToast": "Demo módban a módosítások nem kerülnek mentésre.",
   "demoModeAudioToast": "Jogi okokból Demo módban csak jogtiszta (NCS) zenék hallgathatóak!",
   "offline": {
-    "banner": "Offline mód: Nincs internet- vagy szerverkapcsolat. Csak a letöltött zenék érhetők el.",
+    "banner": "Nincs kapcsolat, most csak a letöltött zenéid szólnak.",
     "disabled": "Offline módban nem elérhető"
   },
   "rank": {

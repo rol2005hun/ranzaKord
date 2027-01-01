@@ -331,8 +331,8 @@ onBeforeUnmount(stopPageHook);
         <SearchBar class="music-layout__search" :disabled="isOffline" />
         <AppUserMenu />
       </header>
-      <div v-if="isOffline" class="music-layout__offline-banner">
-        <AppIcon name="ph:wifi-slash-bold" />
+      <div v-if="isOffline" class="music-layout__offline-notice" role="status">
+        <AppIcon name="ph:wifi-slash-bold" class="music-layout__offline-icon" />
         <span>{{ $t('core.offline.banner') }}</span>
       </div>
       <main
@@ -408,18 +408,27 @@ onBeforeUnmount(stopPageHook);
     height: 100%;
   }
 
-  &__offline-banner {
+  &__offline-notice {
     display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: var(--space-2);
-    padding: var(--space-2) var(--space-4);
-    background: #f59e0b;
-    color: #000000;
-    font-size: var(--text-sm);
-    font-weight: var(--font-weight-medium);
     flex-shrink: 0;
-    z-index: 50;
+    align-items: center;
+    align-self: center;
+    gap: var(--space-2);
+    box-sizing: border-box;
+    max-width: calc(100% - var(--page-gutter) * 2);
+    margin: var(--space-3) var(--page-gutter);
+    padding: var(--space-2) var(--space-4);
+    border-radius: var(--radius-control);
+    background: var(--card-surface, var(--color-surface-raised));
+    color: var(--color-text-primary);
+    font-size: var(--text-sm);
+    line-height: 1.35;
+  }
+
+  &__offline-icon {
+    flex-shrink: 0;
+    color: var(--color-warning);
+    font-size: 1.125rem;
   }
 
   &__main {
