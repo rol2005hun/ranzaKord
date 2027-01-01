@@ -19,8 +19,8 @@ const KNOBS: KnobId[] = ['high', 'mid', 'low', 'filter'];
 const METER_FALL = 0.04;
 
 const store = useDjStore();
-const dj = useDj();
-const autoMix = useDjAutoMix();
+const hands = useDjHandsStore();
+const dj = useDjControls();
 const meters = useTemplateRef<HTMLElement[]>('meters');
 const levels: Record<DeckId, number> = { a: 0, b: 0 };
 
@@ -38,11 +38,6 @@ useRafFn(() => {
 function getDeckStyle(id: DeckId): Record<string, string> {
   return { '--deck-accent': props.colors[id].accent };
 }
-
-function onCrossfade(position: number): void {
-  autoMix.stop();
-  dj.moveCrossfade(position);
-}
 </script>
 
 <template>
@@ -50,6 +45,7 @@ function onCrossfade(position: number): void {
     <div v-if="mode === 'phone'" class="dj-mixer__row" :style="getDeckStyle(selected)">
       <div v-for="knob in knobs" :key="knob" class="dj-mixer__labelled">
         <DjKnob
+          v-bind="hands.getHand(`${selected}-${knob}`)"
           :model-value="store.decks[selected].knobs[knob]"
           :label="
             $t('dj.mixer.knob', {
@@ -68,6 +64,7 @@ function onCrossfade(position: number): void {
             {{ $t(`dj.mixer.${knob}`) }}
           </span>
           <DjKnob
+            v-bind="hands.getHand(`${id}-${knob}`)"
             :style="getDeckStyle(id)"
             :model-value="store.decks[id].knobs[knob]"
             :label="$t('dj.mixer.knob', { name: $t(`dj.mixer.${knob}`), deck: id.toUpperCase() })"
@@ -85,6 +82,7 @@ function onCrossfade(position: number): void {
         :style="getDeckStyle(id)">
         <DjRange
           is-vertical
+          v-bind="hands.getHand(`${id}-volume`)"
           :model-value="store.decks[id].volume"
           :label="$t('dj.mixer.volume', { deck: id.toUpperCase() })"
           :value-text="`${Math.round(store.decks[id].volume * 100)}%`"
@@ -98,11 +96,12 @@ function onCrossfade(position: number): void {
     <div class="dj-mixer__crossfade">
       <b :style="{ color: colors.a.accent }" aria-hidden="true">A</b>
       <DjRange
+        v-bind="hands.getHand('crossfade')"
         :model-value="store.crossfade"
         :neutral="0.5"
         :label="$t('dj.mixer.crossfade')"
         :value-text="`${Math.round(store.crossfade * 100)}%`"
-        @update:model-value="onCrossfade" />
+        @update:model-value="dj.moveCrossfade" />
       <b :style="{ color: colors.b.accent }" aria-hidden="true">B</b>
     </div>
   </section>
@@ -185,6 +184,20 @@ function onCrossfade(position: number): void {
     font-size: var(--text-lg);
   }
 
+  &--full {
+    --knob-size: 46px;
+
+    gap: var(--space-4);
+  }
+
+  &--full &__knobs {
+    gap: 10px var(--space-2);
+  }
+
+  &--full &__channel {
+    gap: var(--space-5);
+  }
+
   &--landscape {
     --knob-size: 46px;
 
@@ -198,7 +211,7 @@ function onCrossfade(position: number): void {
 }
 
 [data-layout='cover'] .dj-mixer--full {
-  padding: var(--space-6) var(--space-4);
+  padding: var(--space-4);
   border-radius: var(--radius-xl);
   background: var(--color-surface);
 }

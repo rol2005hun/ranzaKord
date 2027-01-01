@@ -1,12 +1,16 @@
 [
   {
     "version": "v0.3.0",
-    "date": "2026-12-31",
+    "date": "2027-01-02",
     "changes": {
       "en": [
         "Brand new look: choose from four layouts, three themes and any color, including the see-through Glass",
         "The old themes, such as Ocean, Rose and Future, are gone. Your choice was moved to the closest new look",
-        "Seasonal decorations for Christmas and football, which you can turn off",
+        "Seasonal decorations that appear by themselves at Christmas and during football season, and can be turned off",
+        "DJ deck: mix two songs with matched beats, loops, filters and a crossfader",
+        "AI DJ: it mixes your playlist by itself and shows every move, and you can step in at any time",
+        "The DJ deck suggests songs that fit the one playing, and you can search for any song there",
+        "Search shows more songs, artists and albums, and uses the whole screen",
         "Listen together: open a room, everyone hears the same second, and send emoji reactions",
         "See what your friends are playing, play it too, or invite them to listen with you",
         "New for you: fresh albums and singles from the artists you play most",
@@ -21,7 +25,11 @@
       "hu": [
         "Teljesen új kinézet: négy elrendezés, három téma és bármilyen szín, köztük az áttetsző Üveg",
         "A régi témák (például Ocean, Rózsa, Jövő) megszűntek, helyettük a legközelebbi új kinézetet kaptad",
-        "Ünnepi díszek karácsonyra és focira, amiket ki is kapcsolhatsz",
+        "Ünnepi díszek, amik karácsonykor és fociidényben maguktól megjelennek, és ki is kapcsolhatod őket",
+        "DJ pult: keverj össze két számot egy ütemre, hurkokkal, szűrőkkel és átúsztatóval",
+        "AI DJ: magától összekeveri a listádat, megmutatja minden mozdulatát, és bármikor közbenyúlhatsz",
+        "A DJ pult ajánl a szóló számhoz illő zenéket, és bármilyen dalra rákereshetsz benne",
+        "A kereső több zenét, előadót és albumot mutat, és kihasználja az egész képernyőt",
         "Közös hallgatás: nyiss szobát, mindenki ugyanazt a pillanatot hallja, és emojikkal reagálhattok",
         "Látod, mit hallgatnak a barátaid, elindíthatod te is, vagy meghívhatod őket közös hallgatásra",
         "Új neked: friss albumok és kislemezek a kedvenc előadóidtól",

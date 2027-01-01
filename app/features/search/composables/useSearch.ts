@@ -88,8 +88,8 @@ export function useSearch() {
       try {
         const path =
           type === 'all'
-            ? `/api/search?q=${encodeURIComponent(q.trim())}&_v=2`
-            : `/api/search?q=${encodeURIComponent(q.trim())}&type=${type}&_v=2`;
+            ? `/api/search?q=${encodeURIComponent(q.trim())}&full=1&_v=2`
+            : `/api/search?q=${encodeURIComponent(q.trim())}&type=${type}&full=1&_v=2`;
         const fetchUrl = useApiUrl(path);
 
         if (searchCache.has(fetchUrl)) {

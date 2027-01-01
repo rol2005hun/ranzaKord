@@ -1961,14 +1961,8 @@ function scrollToInsights() {
     &::-webkit-slider-runnable-track {
       background: linear-gradient(
         to right,
-        var(--color-primary)
-          calc(
-            var(--thumb-radius, 7px) + var(--progress-ratio, 0) * (100% - var(--thumb-width, 14px))
-          ),
-        rgba(255, 255, 255, 0.2)
-          calc(
-            var(--thumb-radius, 7px) + var(--progress-ratio, 0) * (100% - var(--thumb-width, 14px))
-          )
+        var(--color-primary) calc(var(--progress-ratio, 0) * 100%),
+        rgba(255, 255, 255, 0.2) calc(var(--progress-ratio, 0) * 100%)
       );
       border-radius: var(--radius-full);
       height: 4px;

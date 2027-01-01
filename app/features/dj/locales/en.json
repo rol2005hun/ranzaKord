@@ -3,10 +3,21 @@
   "decks": "Decks",
   "masterVolume": "Volume",
   "auto": {
-    "title": "Auto mix",
-    "on": "Fades into the next track by itself",
-    "off": "You are mixing now",
-    "mixNow": "Mix now"
+    "title": "AI DJ",
+    "on": "Looking for the next track",
+    "off": "You are mixing",
+    "mixNow": "Mix now",
+    "next": "{style} in {time}",
+    "mixing": "Now: {style}",
+    "styles": {
+      "blend": "Bass swap",
+      "loop": "Loop out",
+      "filter": "Filter fade",
+      "drop": "Drop",
+      "echo": "Echo out",
+      "brake": "Vinyl brake"
+    },
+    "held": "You paused it, press play to go on"
   },
   "deck": {
     "name": "Deck {deck}",
@@ -43,19 +54,20 @@
   },
   "crate": {
     "title": "What's next?",
+    "count": "{count} track | {count} tracks",
     "open": "Track list",
     "queue": "Queue",
-    "search": "Search this list",
-    "analyze": "Analyze ({count})",
-    "stopAnalysis": "Stop ({done}/{total})",
+    "search": "Search for any song",
     "empty": "This list is empty. Pick another one or add tracks to the queue.",
-    "noResults": "No such track in this list.",
+    "noResults": "No such song.",
     "track": "Title",
     "key": "Key",
     "match": "Match",
     "length": "Length",
     "load": "Load",
-    "loadTo": "Load {title} to deck {deck}"
+    "loadTo": "Load {title} to deck {deck}",
+    "others": "More songs",
+    "searchFailed": "Only your own list could be searched this time."
   },
   "match": {
     "unknown": "Not analyzed yet",
@@ -70,5 +82,57 @@
     "load": "Could not load: {title}",
     "tooFar": "The tempos are too far apart to sync.",
     "noNext": "There are no more tracks to load, so auto mix stopped."
+  },
+  "activity": {
+    "title": "What is the AI doing?",
+    "release": "Give back to AI"
+  },
+  "moves": {
+    "ai": {
+      "load": "Loads {title} to deck {deck}",
+      "play": "Starts {title}",
+      "start": "Begins a transition: {style}",
+      "bassOut": "Cuts the bass on deck {deck}",
+      "bassSwap": "Swaps the basslines",
+      "filter": "Sweeps the filter on deck {deck}",
+      "loop": "{beats} beat loop on deck {deck}",
+      "riser": "Adds a noise riser",
+      "echo": "Adds echo to deck {deck}",
+      "brake": "Brakes the record on deck {deck}",
+      "swap": "Switches to {title}",
+      "tempo": "Restores the tempo of deck {deck}",
+      "handOver": "Leaves this transition to you"
+    },
+    "user": {
+      "knob": "You: {knob}, deck {deck}",
+      "volume": "You: volume, deck {deck}",
+      "crossfade": "You: crossfader",
+      "loop": "You: {beats} beat loop, deck {deck}",
+      "play": "You: play, deck {deck}",
+      "pause": "You: pause, deck {deck}",
+      "cue": "You: cue, deck {deck}",
+      "seek": "You: jump, deck {deck}",
+      "tempo": "You: tempo, deck {deck}",
+      "sync": "You: sync, deck {deck}",
+      "load": "You: {title}, deck {deck}"
+    }
+  },
+  "leave": {
+    "title": "Leave the DJ deck?",
+    "text": "The music stops and your mix may be lost.",
+    "confirm": "Leave"
+  },
+  "suggestions": {
+    "title": "This would fit",
+    "empty": "The more you play, the more songs it knows. Suggestions will show up here.",
+    "reasons": {
+      "sameKey": "Same key",
+      "closeKey": "Matching key",
+      "sameTempo": "same tempo",
+      "tempo": "{bpm} BPM",
+      "louder": "more energy",
+      "calmer": "calmer",
+      "drop": "big drop"
+    }
   }
 }

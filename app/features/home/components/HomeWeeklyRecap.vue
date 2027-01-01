@@ -1,16 +1,24 @@
 <script setup lang="ts">
-import { IMAGE_SIZE, resizeImageUrl } from '@/utils/image';
+import { useArtistImages } from '@/features/stats/composables/useArtistImages';
 
-import type { WeeklyRecap } from '../types/home.types';
+import type { WeeklyArtist, WeeklyRecap } from '../types/home.types';
+import type { ArtistDetail } from '@/features/search/types/search.types';
+
+import HomeRecapTile from './HomeRecapTile.vue';
 
 const CLOSED_KEY = 'weekly-recap-closed';
+const ARTIST_SONGS = 10;
 
 const { t, locale } = useI18n({ useScope: 'global' });
 const authStore = useAuthStore();
 const player = usePlayer();
+const playerStore = usePlayerStore();
+const toast = useToast();
+const { images: artistImages, load: loadArtistImages } = useArtistImages();
 
 const recap = ref<WeeklyRecap | null>(null);
 const isClosed = ref(false);
+const loadingArtist = ref('');
 
 function readClosedWeek(): string | null {
   try {
@@ -47,11 +55,79 @@ function close(): void {
   }
 }
 
+const artists = computed(() => {
+  if (!recap.value) return [];
+  const { topArtist, discovery } = recap.value;
+  return [
+    topArtist && {
+      ...topArtist,
+      label: t('home.weekly.topArtist', { count: topArtist.plays })
+    },
+    discovery && { ...discovery, label: t('home.weekly.discovery') }
+  ].filter((artist) => artist !== null);
+});
+const isTopTrackActive = computed(
+  () => !!recap.value?.topTrack && playerStore.currentTrack?.videoId === recap.value.topTrack.id
+);
+
+function isArtistActive(name: string): boolean {
+  const context = playerStore.playbackContext;
+  return context?.type === 'artist' && context.sourceId === name;
+}
+
 function playTopTrack(): void {
   const track = recap.value?.topTrack;
   if (!track) return;
+  loadingArtist.value = '';
+  if (isTopTrackActive.value) {
+    player.togglePlay();
+    return;
+  }
   const { id, title, artist, thumbnailUrl, durationSeconds = 0 } = track;
+  playerStore.playbackContext = null;
   player.playQueue([{ videoId: id, title, artist, thumbnailUrl, durationSeconds }], 0);
+}
+
+async function playArtist({ name }: WeeklyArtist): Promise<void> {
+  if (isArtistActive(name)) {
+    player.togglePlay();
+    return;
+  }
+  loadingArtist.value = name;
+  try {
+    const { topSongs } = await $fetch<ArtistDetail>(useApiUrl('/api/artist'), {
+      query: { id: name },
+      headers: getAuthHeaders()
+    });
+    if (loadingArtist.value !== name) return;
+    const songs = topSongs.slice(0, ARTIST_SONGS);
+    if (songs.length === 0) {
+      toast.danger(t('home.weekly.artistFailed'));
+      return;
+    }
+    playerStore.playbackContext = {
+      type: 'artist',
+      sourceId: name,
+      name,
+      currentOffset: songs.length,
+      totalItems: songs.length
+    };
+    player.playQueue(
+      songs.map((song) => ({
+        videoId: song.id,
+        title: song.title,
+        artist: song.artist,
+        artists: song.artists,
+        artistId: song.artistId,
+        thumbnailUrl: song.thumbnailUrl,
+        durationSeconds: song.durationSeconds ?? 0
+      }))
+    );
+  } catch {
+    if (loadingArtist.value === name) toast.danger(t('home.weekly.artistFailed'));
+  } finally {
+    if (loadingArtist.value === name) loadingArtist.value = '';
+  }
 }
 
 onMounted(async () => {
@@ -60,7 +136,10 @@ onMounted(async () => {
     const loaded = await $fetch<WeeklyRecap | null>(useApiUrl('/api/home/weekly'), {
       headers: getAuthHeaders()
     });
-    if (loaded?.week && loaded.week !== readClosedWeek()) recap.value = loaded;
+    if (loaded?.week && loaded.week !== readClosedWeek()) {
+      recap.value = loaded;
+      void loadArtistImages([...new Set(artists.value.map(({ name }) => name))]);
+    }
   } catch {
     recap.value = null;
   }
@@ -81,49 +160,40 @@ onMounted(async () => {
     </header>
 
     <div class="weekly-recap__items">
-      <div class="weekly-recap__item">
-        <strong class="weekly-recap__value">{{ formatTime(recap.seconds) }}</strong>
-        <span class="weekly-recap__label">{{ comparison || $t('home.weekly.listened') }}</span>
-      </div>
-      <NuxtLink
-        v-if="recap.topArtist"
-        :to="`/artist/${encodeURIComponent(recap.topArtist.name)}`"
-        class="weekly-recap__item weekly-recap__item--link">
-        <strong class="weekly-recap__value">{{ recap.topArtist.name }}</strong>
-        <span class="weekly-recap__label">
-          {{ $t('home.weekly.topArtist', { count: recap.topArtist.plays }) }}
-        </span>
-      </NuxtLink>
-      <NuxtLink
-        v-if="recap.discovery"
-        :to="`/artist/${encodeURIComponent(recap.discovery.name)}`"
-        class="weekly-recap__item weekly-recap__item--link">
-        <strong class="weekly-recap__value">{{ recap.discovery.name }}</strong>
-        <span class="weekly-recap__label">{{ $t('home.weekly.discovery') }}</span>
-      </NuxtLink>
-      <button
-        v-if="recap.topTrack"
-        type="button"
-        class="weekly-recap__item weekly-recap__item--link weekly-recap__item--track"
-        :aria-label="`${$t('home.play')}: ${recap.topTrack.title}`"
-        @click="playTopTrack">
-        <img
-          :src="resizeImageUrl(recap.topTrack.thumbnailUrl, IMAGE_SIZE.thumb)"
-          alt=""
-          class="weekly-recap__cover" />
+      <NuxtLink to="/stats" class="weekly-recap__time">
+        <span class="weekly-recap__icon"><AppIcon name="ph:headphones" size="1.75rem" /></span>
         <span class="weekly-recap__text">
-          <strong class="weekly-recap__value">{{ recap.topTrack.title }}</strong>
-          <span class="weekly-recap__label">
-            {{ $t('home.weekly.topTrack', { count: recap.topTrack.playCount }) }}
-          </span>
+          <strong class="weekly-recap__value">{{ formatTime(recap.seconds) }}</strong>
+          <span class="weekly-recap__label">{{ comparison || $t('home.weekly.listened') }}</span>
         </span>
-      </button>
+      </NuxtLink>
+      <HomeRecapTile
+        v-for="artist in artists"
+        :key="artist.name"
+        is-round
+        :name="artist.name"
+        :label="artist.label"
+        :image="artistImages[artist.name]"
+        :to="`/artist/${encodeURIComponent(artist.name)}`"
+        :is-active="isArtistActive(artist.name)"
+        :is-playing="player.isPlaying.value"
+        :is-loading="loadingArtist === artist.name"
+        @play="playArtist(artist)" />
+      <HomeRecapTile
+        v-if="recap.topTrack"
+        :name="recap.topTrack.title"
+        :label="$t('home.weekly.topTrack', { count: recap.topTrack.playCount })"
+        :image="recap.topTrack.thumbnailUrl"
+        :is-active="isTopTrackActive"
+        :is-playing="player.isPlaying.value"
+        @play="playTopTrack" />
     </div>
   </section>
 </template>
 
 <style scoped lang="scss">
 .weekly-recap {
+  container: recap / inline-size;
   padding: var(--space-4) var(--space-5) var(--space-5);
   border-radius: var(--radius-xl);
   background: var(--card-surface, var(--color-surface));
@@ -159,37 +229,41 @@ onMounted(async () => {
 
   &__items {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr));
     gap: var(--space-4) var(--space-6);
+
+    @container recap (min-width: 480px) {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    @container recap (min-width: 900px) {
+      grid-auto-columns: minmax(0, 1fr);
+      grid-auto-flow: column;
+      grid-template-columns: none;
+    }
   }
 
-  &__item {
+  &__time {
     display: flex;
-    flex-direction: column;
-    justify-content: center;
+    align-items: center;
+    gap: var(--space-3);
     min-width: 0;
-    padding: 0;
-    border: 0;
-    background: none;
     color: var(--color-text-primary);
-    font: inherit;
-    text-align: left;
     text-decoration: none;
 
-    &--link {
-      cursor: pointer;
-
-      &:hover .weekly-recap__value {
-        text-decoration: underline;
-      }
+    &:hover .weekly-recap__value {
+      text-decoration: underline;
     }
+  }
 
-    &--track {
-      flex-direction: row;
-      align-items: center;
-      justify-content: flex-start;
-      gap: var(--space-3);
-    }
+  &__icon {
+    display: grid;
+    flex-shrink: 0;
+    place-items: center;
+    width: 64px;
+    height: 64px;
+    border-radius: var(--radius-md);
+    background: var(--color-primary);
+    color: var(--color-primary-foreground);
   }
 
   &__text {
@@ -198,29 +272,17 @@ onMounted(async () => {
     min-width: 0;
   }
 
-  &__value,
-  &__label {
+  &__value {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-  }
-
-  &__value {
-    font-size: 1.25rem;
+    font-size: 1.125rem;
     font-weight: var(--font-weight-semibold);
   }
 
   &__label {
     color: var(--color-text-secondary);
     font-size: var(--text-sm);
-  }
-
-  &__cover {
-    flex-shrink: 0;
-    width: 52px;
-    height: 52px;
-    border-radius: var(--radius-sm);
-    object-fit: cover;
   }
 }
 </style>

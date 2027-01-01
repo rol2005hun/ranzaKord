@@ -1,20 +1,19 @@
-import { loadTrackAudio } from '../utils/trackAudio';
-import { analyzeTrack } from '../utils/trackAnalysis';
 import { getMatch, sortByMatch } from '../utils/matching';
+import { getSuggestions } from '../utils/suggestions';
 
 import type { CrateItem, CrateSource } from '../types/dj.types';
 import type { Track } from '@/features/player/types/player.types';
 import type { PlaylistTrack } from '@/features/playlists/types/playlists.types';
+import type { SearchResult } from '@/features/search/types/search.types';
 
 const QUEUE_ID = 'queue';
-const PLAYLIST_LIMIT = 300;
-const MAX_ANALYZED_SECONDS = 900;
+const LONGEST_SECONDS = 900;
+const MAX_PICKS = 5;
+const PAGE_SIZE = 50;
+const PAGES_AT_ONCE = 3;
 
-const isLoading = ref(false);
-const analyzed = ref(0);
-const toAnalyze = ref(0);
-let analysis: AbortController | null = null;
-let requestedSource = '';
+const pages = new Map<number, Promise<void>>();
+let lastRequest = 0;
 
 function toTrack({ durationMs, ...track }: PlaylistTrack): Track {
   return {
@@ -27,8 +26,34 @@ function toTrack({ durationMs, ...track }: PlaylistTrack): Track {
   };
 }
 
+function fromSearch({
+  id,
+  title,
+  artist,
+  artistId,
+  thumbnailUrl,
+  durationSeconds
+}: SearchResult): Track {
+  return {
+    videoId: id,
+    title,
+    artist,
+    artistId,
+    thumbnailUrl,
+    durationSeconds: durationSeconds ?? 0
+  };
+}
+
+function shuffle<T>(items: T[]): T[] {
+  return items
+    .map((item) => ({ item, order: Math.random() }))
+    .sort((first, second) => first.order - second.order)
+    .map(({ item }) => item);
+}
+
 export function useDjCrate() {
   const store = useDjStore();
+  const library = useDjLibraryStore();
   const playerStore = usePlayerStore();
   const playlistsStore = usePlaylistsStore();
   const { t } = useNuxtApp().$i18n;
@@ -47,90 +72,138 @@ export function useDjCrate() {
     return [...new Map(tracks.map((track) => [track.videoId, track])).values()];
   });
 
+  const tracksById = computed(
+    () => new Map(store.crateTracks.map((track) => [track.videoId, track]))
+  );
+
   const items = computed<CrateItem[]>(() => {
-    const live = store.decks[store.liveDeck];
     const onDecks = [store.decks.a.track?.videoId, store.decks.b.track?.videoId];
     return sortByMatch(
-      store.crateTracks
-        .filter(({ videoId }) => !onDecks.includes(videoId))
-        .map((track) => {
-          const features = store.getFeatures(track.videoId);
-          return { track, features, match: getMatch(features, live.features, live.tempo) };
-        })
+      [...new Set(store.crateIds)]
+        .filter((videoId) => !onDecks.includes(videoId))
+        .map((videoId) => toItem(videoId, tracksById.value.get(videoId) ?? null))
     );
   });
 
-  const unknownTracks = computed(() =>
-    store.crateTracks.filter(
-      ({ videoId, durationSeconds }) =>
-        !store.getFeatures(videoId) && durationSeconds <= MAX_ANALYZED_SECONDS
-    )
-  );
-  const isAnalyzing = computed(() => toAnalyze.value > 0);
+  const suggestions = computed(() => {
+    const { features, tempo } = store.decks[store.liveDeck];
+    return getSuggestions(items.value, features, tempo, store.usedIds);
+  });
 
-  async function loadSource(id: string): Promise<void> {
-    stopAnalysis();
+  const isLoading = computed(() => store.sourceId !== QUEUE_ID && playlistsStore.isLoading);
+  function toItem(videoId: string, track: Track | null): CrateItem {
+    const live = store.decks[store.liveDeck];
+    const features = store.getFeatures(videoId);
+    return { videoId, track, features, match: getMatch(features, live.features, live.tempo) };
+  }
+
+  function loadSource(id: string): void {
+    pages.clear();
     store.sourceId = id;
-    requestedSource = id;
     if (id === QUEUE_ID) {
-      isLoading.value = false;
-      store.crateTracks = queueTracks.value;
+      store.setCrate(queueTracks.value);
       return;
     }
-    isLoading.value = true;
-    const detail = await playlistsStore.fetchDetail(id, { limit: PLAYLIST_LIMIT });
-    if (requestedSource !== id) return;
-    isLoading.value = false;
-    store.crateTracks = (detail?.tracks ?? []).map(toTrack);
+    const playlist = [...playlistsStore.playlists, ...playlistsStore.sharedPlaylists].find(
+      (item) => item.id === id
+    );
+    store.setCrate([]);
+    store.crateIds = [...(playlist?.trackIds ?? [])];
   }
 
-  function getNextTrack(skippedIds: string[] = []): Track | null {
-    const candidates = items.value.filter(({ track }) => !skippedIds.includes(track.videoId));
-    const fresh = candidates.find(({ track }) => !store.usedIds.includes(track.videoId));
-    return (fresh ?? candidates[0])?.track ?? null;
-  }
-
-  function stopAnalysis(): void {
-    analysis?.abort();
-    analysis = null;
-    toAnalyze.value = 0;
-  }
-
-  async function analyzeAll(): Promise<void> {
-    stopAnalysis();
-    const request = new AbortController();
-    analysis = request;
-    const tracks = unknownTracks.value;
-    analyzed.value = 0;
-    toAnalyze.value = tracks.length;
-    for (const track of tracks) {
-      try {
-        const buffer = await loadTrackAudio(track, () => {}, request.signal);
-        const { bpm, firstBeat, key } = await analyzeTrack(buffer);
-        store.rememberFeatures(track.videoId, { bpm, firstBeat, key });
-      } catch (error) {
-        if (!request.signal.aborted) {
-          console.warn('[DJ] Analyzing a track failed', { trackId: track.videoId, error });
-        }
-      }
-      if (request.signal.aborted) return;
-      analyzed.value++;
+  async function fetchPage(offset: number): Promise<void> {
+    const { sourceId } = store;
+    const detail = await playlistsStore.fetchDetail(sourceId, { offset, limit: PAGE_SIZE });
+    if (store.sourceId !== sourceId) return;
+    if (!detail) {
+      pages.delete(offset);
+      return;
     }
-    stopAnalysis();
+    const isWhole = detail.tracks.length > PAGE_SIZE;
+    const tracks = (isWhole ? detail.tracks.slice(offset, offset + PAGE_SIZE) : detail.tracks).map(
+      toTrack
+    );
+    const following = tracks.length < PAGE_SIZE ? [] : store.crateIds.slice(offset + PAGE_SIZE);
+    store.addCrateTracks(tracks);
+    store.crateIds = [
+      ...store.crateIds.slice(0, offset),
+      ...tracks.map(({ videoId }) => videoId),
+      ...following
+    ];
+  }
+
+  function loadPage(offset: number): Promise<void> {
+    const page = pages.get(offset) ?? fetchPage(offset);
+    pages.set(offset, page);
+    return page;
+  }
+
+  function getPageOffset(videoId: string): number {
+    return Math.floor(store.crateIds.indexOf(videoId) / PAGE_SIZE) * PAGE_SIZE;
+  }
+
+  async function loadTracks(videoIds: string[]): Promise<void> {
+    const request = ++lastRequest;
+    const missing = videoIds.filter(
+      (videoId) => !tracksById.value.has(videoId) && store.crateIds.includes(videoId)
+    );
+    const offsets = [...new Set(missing.map(getPageOffset))];
+    for (let index = 0; index < offsets.length; index += PAGES_AT_ONCE) {
+      if (request !== lastRequest) return;
+      await Promise.all(offsets.slice(index, index + PAGES_AT_ONCE).map(loadPage));
+    }
+  }
+
+  async function loadTrack(videoId: string): Promise<Track | null> {
+    if (!tracksById.value.has(videoId) && store.crateIds.includes(videoId)) {
+      await loadPage(getPageOffset(videoId));
+    }
+    return tracksById.value.get(videoId) ?? null;
+  }
+
+  async function findIds(search: string): Promise<string[]> {
+    const { sourceId } = store;
+    if (sourceId === QUEUE_ID || !search) return [];
+    const detail = await playlistsStore.fetchDetail(sourceId, { search });
+    if (!detail || store.sourceId !== sourceId) return [];
+    store.addCrateTracks(detail.tracks.map(toTrack));
+    return detail.tracks.map(({ videoId }) => videoId);
+  }
+
+  async function searchCatalog(search: string): Promise<Track[]> {
+    if (!search || useAuthStore().currentUser?.isDemo) return [];
+    const query = new URLSearchParams({ q: search, type: 'song', _v: '2' });
+    const results = await $fetch<SearchResult[]>(useApiUrl(`/api/search?${query}`));
+    const tracks = results.filter(({ type }) => type === 'song').map(fromSearch);
+    void library.lookUp(tracks.map(({ videoId }) => videoId));
+    return tracks;
+  }
+
+  async function getNextTrack(skippedIds: string[] = []): Promise<Track | null> {
+    const candidates = items.value.filter(({ videoId }) => !skippedIds.includes(videoId));
+    const fresh = candidates.filter(({ videoId }) => !store.usedIds.includes(videoId));
+    const choices = fresh.length > 0 ? fresh : candidates;
+    let longTrack: Track | null = null;
+    for (const { videoId } of shuffle(choices).slice(0, MAX_PICKS)) {
+      const track = await loadTrack(videoId);
+      if (track && track.durationSeconds <= LONGEST_SECONDS) return track;
+      longTrack ??= track;
+    }
+    return longTrack;
   }
 
   return {
     sources,
     items,
+    suggestions,
     queueTracks,
-    unknownTracks,
-    isLoading: readonly(isLoading),
-    isAnalyzing,
-    analyzed: readonly(analyzed),
-    toAnalyze: readonly(toAnalyze),
+    isLoading,
     loadSource,
-    getNextTrack,
-    analyzeAll,
-    stopAnalysis
+    toItem,
+    loadTrack,
+    loadTracks,
+    findIds,
+    searchCatalog,
+    getNextTrack
   };
 }

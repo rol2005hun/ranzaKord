@@ -3,6 +3,7 @@ import { IMAGE_SIZE, resizeImageUrl } from '@/utils/image';
 
 import type { DeckColors, DeckId, DjMode } from '../types/dj.types';
 
+import DjActivity from './DjActivity.vue';
 import DjAutoMix from './DjAutoMix.vue';
 import DjCrate from './DjCrate.vue';
 import DjDeck from './DjDeck.vue';
@@ -12,6 +13,7 @@ import DjWaves from './DjWaves.vue';
 
 const DECKS: DeckId[] = ['a', 'b'];
 const PHONE_WIDTH = 768;
+const SIDE_CRATE_WIDTH = 1360;
 
 useDjSession();
 
@@ -19,6 +21,8 @@ const store = useDjStore();
 const player = usePlayer();
 const playerStore = usePlayerStore();
 const { width } = useWindowSize();
+const rootRef = ref<HTMLElement | null>(null);
+const { width: pageWidth } = useElementSize(rootRef, undefined, { box: 'border-box' });
 const isLandscape = useMediaQuery(
   '(max-height: 480px) and (orientation: landscape) and (pointer: coarse)'
 );
@@ -31,6 +35,7 @@ const mode = computed<DjMode>(() => {
   if (isLandscape.value) return 'landscape';
   return width.value <= PHONE_WIDTH ? 'phone' : 'full';
 });
+const isWide = computed(() => mode.value === 'full' && pageWidth.value >= SIDE_CRATE_WIDTH);
 const colors = computed<Record<DeckId, DeckColors>>(() => ({
   a: colorsA.value,
   b: colorsB.value
@@ -47,87 +52,119 @@ function onCrateLoad(id: DeckId): void {
   isCrateOpen.value = false;
 }
 
+const isLeaveOpen = ref(false);
+let answerLeave: ((canLeave: boolean) => void) | null = null;
+
+function finishLeave(canLeave: boolean): void {
+  isLeaveOpen.value = false;
+  answerLeave?.(canLeave);
+  answerLeave = null;
+}
+
+onBeforeRouteLeave(({ path }) => {
+  const isUsed = store.decks.a.status !== 'empty' || store.decks.b.status !== 'empty';
+  if (!isUsed || path === '/login') return true;
+  answerLeave?.(false);
+  isLeaveOpen.value = true;
+  return new Promise<boolean>((resolve) => {
+    answerLeave = resolve;
+  });
+});
+
 watch(mode, () => {
   isCrateOpen.value = false;
 });
 </script>
 
 <template>
-  <div class="dj" :class="`dj--${mode}`">
-    <header v-if="mode !== 'landscape'" class="dj__header">
-      <h1 class="dj__title">{{ $t('dj.title') }}</h1>
-      <template v-if="mode === 'full'">
-        <label class="dj__volume">
-          <AppIcon name="ph:speaker-high" />
-          <DjRange
-            :model-value="playerStore.volume"
-            :label="$t('dj.masterVolume')"
-            :value-text="`${Math.round(playerStore.volume * 100)}%`"
-            @update:model-value="player.setVolume" />
-        </label>
-        <DjAutoMix />
-      </template>
-      <button
-        v-else
-        type="button"
-        class="dj__open-crate"
-        :aria-label="$t('dj.crate.open')"
-        @click="isCrateOpen = true">
-        <AppIcon name="ph:playlist" />
-      </button>
-    </header>
-    <h1 v-else class="dj__hidden-title">{{ $t('dj.title') }}</h1>
+  <div ref="rootRef" class="dj" :class="[`dj--${mode}`, { 'dj--wide': isWide }]">
+    <div class="dj__stage">
+      <header v-if="mode !== 'landscape'" class="dj__header">
+        <h1 class="dj__title">{{ $t('dj.title') }}</h1>
+        <template v-if="mode === 'full'">
+          <label class="dj__volume">
+            <AppIcon name="ph:speaker-high" />
+            <DjRange
+              :model-value="playerStore.volume"
+              :label="$t('dj.masterVolume')"
+              :value-text="`${Math.round(playerStore.volume * 100)}%`"
+              @update:model-value="player.setVolume" />
+          </label>
+          <DjAutoMix />
+        </template>
+        <button
+          v-else
+          type="button"
+          class="dj__open-crate"
+          :aria-label="$t('dj.crate.open')"
+          @click="isCrateOpen = true">
+          <AppIcon name="ph:playlist" />
+        </button>
+      </header>
+      <h1 v-else class="dj__hidden-title">{{ $t('dj.title') }}</h1>
 
-    <div class="dj__waves">
-      <DjWaves :colors="colors" />
-      <button
-        v-if="mode === 'landscape'"
-        type="button"
-        class="dj__open-crate"
-        :aria-label="$t('dj.crate.open')"
-        @click="isCrateOpen = true">
-        <AppIcon name="ph:playlist" />
-      </button>
-    </div>
+      <div class="dj__waves">
+        <DjWaves :colors="colors" />
+        <button
+          v-if="mode === 'landscape'"
+          type="button"
+          class="dj__open-crate"
+          :aria-label="$t('dj.crate.open')"
+          @click="isCrateOpen = true">
+          <AppIcon name="ph:playlist" />
+        </button>
+      </div>
 
-    <div v-if="mode === 'phone'" class="dj__tabs" role="group" :aria-label="$t('dj.decks')">
-      <button
-        v-for="id in DECKS"
-        :key="id"
-        type="button"
-        class="dj__tab"
-        :class="{ 'dj__tab--active': selected === id }"
-        :style="getDeckStyle(id)"
-        :aria-pressed="selected === id"
-        @click="selected = id">
-        <AppCoverImage
-          class="dj__tab-cover"
-          :src="resizeImageUrl(store.decks[id].track?.thumbnailUrl, IMAGE_SIZE.thumb)" />
-        <span class="dj__tab-text">
-          <span class="dj__tab-title">
-            {{ store.decks[id].track?.title ?? $t('dj.deck.empty') }}
+      <div v-if="mode === 'phone'" class="dj__tabs" role="group" :aria-label="$t('dj.decks')">
+        <button
+          v-for="id in DECKS"
+          :key="id"
+          type="button"
+          class="dj__tab"
+          :class="{ 'dj__tab--active': selected === id }"
+          :style="getDeckStyle(id)"
+          :aria-pressed="selected === id"
+          @click="selected = id">
+          <AppCoverImage
+            class="dj__tab-cover"
+            :src="resizeImageUrl(store.decks[id].track?.thumbnailUrl, IMAGE_SIZE.thumb)" />
+          <span class="dj__tab-text">
+            <span class="dj__tab-title">
+              {{ store.decks[id].track?.title ?? $t('dj.deck.empty') }}
+            </span>
+            <span class="dj__tab-deck">{{ $t('dj.deck.name', { deck: id.toUpperCase() }) }}</span>
           </span>
-          <span class="dj__tab-deck">{{ $t('dj.deck.name', { deck: id.toUpperCase() }) }}</span>
-        </span>
-      </button>
+        </button>
+      </div>
+
+      <div class="dj__console">
+        <DjDeck
+          v-for="id in visibleDecks"
+          :id="id"
+          :key="id"
+          :mode="mode"
+          :class="`dj__deck-${id}`"
+          :style="getDeckStyle(id)" />
+        <DjMixer class="dj__mixer" :mode="mode" :selected="selected" :colors="colors" />
+      </div>
+      <DjActivity v-if="store.isAutoMixing && mode === 'phone'" class="dj__activity" />
     </div>
 
-    <div class="dj__console">
-      <DjDeck
-        v-for="id in visibleDecks"
-        :id="id"
-        :key="id"
-        :mode="mode"
-        :class="`dj__deck-${id}`"
-        :style="getDeckStyle(id)" />
-      <DjMixer class="dj__mixer" :mode="mode" :selected="selected" :colors="colors" />
+    <div v-if="mode === 'full'" class="dj__side">
+      <DjActivity v-if="store.isAutoMixing" />
+      <DjCrate class="dj__crate" :mode="isWide ? 'panel' : 'table'" />
     </div>
-
-    <DjCrate v-if="mode === 'full'" class="dj__crate" />
     <AppModal v-else v-model="isCrateOpen" :title="$t('dj.crate.title')" size="lg">
       <DjAutoMix class="dj__sheet-auto" />
-      <DjCrate is-compact @load="onCrateLoad" />
+      <DjCrate mode="sheet" @load="onCrateLoad" />
     </AppModal>
+    <AppConfirmModal
+      :model-value="isLeaveOpen"
+      :title="$t('dj.leave.title')"
+      :text="$t('dj.leave.text')"
+      :confirm-label="$t('dj.leave.confirm')"
+      @update:model-value="finishLeave(false)"
+      @confirm="finishLeave(true)" />
   </div>
 </template>
 
@@ -251,11 +288,21 @@ watch(mode, () => {
     margin-bottom: var(--space-4);
   }
 
+  &--full {
+    --lane-height: 56px;
+
+    box-sizing: border-box;
+  }
+
+  &--full &__header {
+    margin-bottom: var(--space-4);
+  }
+
   &--full &__console {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) 264px minmax(0, 1fr);
-    gap: var(--space-10);
-    margin-top: var(--space-6);
+    grid-template-columns: minmax(0, 1fr) 228px minmax(0, 1fr);
+    gap: var(--space-6);
+    margin-top: var(--space-4);
   }
 
   &--full &__deck-a,
@@ -273,8 +320,34 @@ watch(mode, () => {
     order: 3;
   }
 
-  &--full &__crate {
-    margin-top: var(--space-10);
+  &--full &__side {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+    min-width: 0;
+    min-height: 0;
+    margin-top: var(--space-8);
+  }
+
+  &--wide {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) clamp(400px, 27%, 560px);
+    gap: var(--space-6);
+    height: calc(100% - var(--space-4));
+    padding-top: var(--space-2);
+  }
+
+  &--wide &__stage {
+    min-height: 0;
+    overflow-y: auto;
+  }
+
+  &--wide &__side {
+    margin-top: 0;
+  }
+
+  &--wide &__crate {
+    flex: 1;
   }
 
   @container page (max-width: 1080px) {
@@ -290,6 +363,34 @@ watch(mode, () => {
       width: min(100%, 420px);
       border-width: 1px 0 0;
     }
+  }
+
+  &__activity {
+    margin-top: var(--space-4);
+  }
+
+  :deep([data-hand]) {
+    --hand-color: var(--deck-accent, var(--color-primary));
+
+    border-radius: var(--radius-lg);
+  }
+
+  :deep(.dj-knob[data-hand]),
+  :deep(.dj-deck__play[data-hand]) {
+    border-radius: 50%;
+  }
+
+  :deep([data-hand='ai']) {
+    box-shadow:
+      0 0 0 2px var(--color-bg),
+      0 0 0 4px var(--hand-color),
+      0 0 18px 4px var(--hand-color);
+    animation: dj-hand 0.35s ease-out;
+  }
+
+  :deep([data-hand='user']) {
+    outline: 2px dashed var(--hand-color);
+    outline-offset: 1px;
   }
 
   &--phone {
@@ -319,6 +420,10 @@ watch(mode, () => {
     padding: calc(var(--safe-area-top) + var(--space-2))
       max(env(safe-area-inset-right), var(--space-4)) var(--space-2)
       max(env(safe-area-inset-left), var(--space-4));
+  }
+
+  &--landscape &__stage {
+    display: contents;
   }
 
   &--landscape &__waves {
@@ -352,5 +457,17 @@ watch(mode, () => {
   margin-top: var(--space-4);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
+}
+
+@keyframes dj-hand {
+  from {
+    box-shadow: 0 0 0 0 var(--hand-color);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dj :deep([data-hand='ai']) {
+    animation: none;
+  }
 }
 </style>

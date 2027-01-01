@@ -6,10 +6,12 @@ import {
   seekDeck,
   setCrossfade,
   setDeckBuffer,
+  setDeckEcho,
   setDeckKnob,
   setDeckLoop,
   setDeckRate,
   setDeckVolume,
+  setRiser,
   START_DELAY,
   stopDeck
 } from '../utils/djEngine';
@@ -17,7 +19,7 @@ import { alignToBeat, getBeat, getSyncTempo } from '../utils/matching';
 import { analyzeTrack } from '../utils/trackAnalysis';
 import { loadTrackAudio } from '../utils/trackAudio';
 
-import type { CueId, DeckId, KnobId } from '../types/dj.types';
+import type { CueId, DeckId, KnobId, MixState } from '../types/dj.types';
 import type { Track } from '@/features/player/types/player.types';
 
 const MAX_TRACK_SECONDS = 900;
@@ -31,6 +33,7 @@ export function getOtherDeck(id: DeckId): DeckId {
 
 export function useDj() {
   const store = useDjStore();
+  const library = useDjLibraryStore();
   const player = usePlayer();
   const toast = useToast();
   const { t } = useNuxtApp().$i18n;
@@ -123,6 +126,17 @@ export function useDj() {
     setDeckLoop(id, { start, end });
   }
 
+  function rollLoop(id: DeckId, start: number, beats: number): void {
+    const deck = store.decks[id];
+    if (!deck.features || deck.loopBeats === beats) return;
+    if (beats === 0) {
+      clearLoop(id);
+      return;
+    }
+    deck.loopBeats = beats;
+    setDeckLoop(id, { start, end: start + (beats * 60) / deck.features.bpm });
+  }
+
   function seek(id: DeckId, position: number): void {
     const deck = store.decks[id];
     if (deck.status !== 'ready') return;
@@ -174,13 +188,25 @@ export function useDj() {
   }
 
   function setKnob(id: DeckId, knob: KnobId, value: number): void {
+    if (store.decks[id].knobs[knob] === value) return;
     store.decks[id].knobs[knob] = value;
     setDeckKnob(id, knob, value);
   }
 
   function moveCrossfade(position: number): void {
+    if (store.crossfade === position) return;
     store.crossfade = position;
     setCrossfade(position);
+  }
+
+  function applyEffects(
+    id: DeckId,
+    { echo, riser, speed }: Pick<MixState, 'echo' | 'riser' | 'speed'>,
+    beatSeconds: number
+  ): void {
+    setDeckEcho(id, echo, beatSeconds);
+    setRiser(riser);
+    setDeckRate(id, (1 + store.decks[id].tempo / 100) * speed);
   }
 
   function applyMixer(): void {
@@ -223,19 +249,22 @@ export function useDj() {
       );
       request.signal.throwIfAborted();
       deck.progress = 100;
-      const analysis = await analyzeTrack(buffer, store.getFeatures(track.videoId));
+      const analysis = await analyzeTrack(buffer, store.knownFeatures[track.videoId]);
       request.signal.throwIfAborted();
-      const { bpm, firstBeat, key, waveform, overview, cues } = analysis;
-      store.rememberFeatures(track.videoId, { bpm, firstBeat, key });
-      setDeckBuffer(id, buffer);
+      const { bpm, firstBeat, key, energy, drop, waveform, overview, cues, bars, gain } = analysis;
+      const features = { bpm, firstBeat, key, energy, drop };
+      store.rememberFeatures(track.videoId, features);
+      void library.share(track.videoId, features);
+      setDeckBuffer(id, buffer, gain);
       for (const knob of KNOBS) setDeckKnob(id, knob, 0);
       store.waveforms[id] = waveform;
       Object.assign(deck, {
         status: 'ready',
         duration: buffer.duration,
-        features: { bpm, firstBeat, key },
+        features,
         overview,
-        cues
+        cues,
+        bars
       });
       jump(id, cues.start);
       if (store.decks[getOtherDeck(id)].status === 'ready') sync(id);
@@ -263,8 +292,10 @@ export function useDj() {
     toggleSync,
     setTempo,
     toggleLoop,
+    rollLoop,
     setVolume,
     setKnob,
+    applyEffects,
     moveCrossfade,
     applyMixer,
     getLiveBpm

@@ -25,15 +25,7 @@
   "decor": {
     "auto": {
       "name": "Automatikus",
-      "description": "A naptár szerint"
-    },
-    "christmas": {
-      "name": "Karácsony",
-      "description": "Dec. 1. és jan. 6. között"
-    },
-    "football": {
-      "name": "Foci",
-      "description": "Eb és vb idején"
+      "description": "Karácsonykor, Eb és vb idején"
     },
     "walker": {
       "name": "Walker",

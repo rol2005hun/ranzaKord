@@ -16,7 +16,7 @@ describe('AppearanceSettings.vue', () => {
     const wrapper = await mountSuspended(AppearanceSettings);
     expect(wrapper.findAll('input[name="app-layout"]')).toHaveLength(4);
     expect(wrapper.findAll('input[name="app-theme"]')).toHaveLength(3);
-    expect(wrapper.findAll('input[name="app-decor"]')).toHaveLength(5);
+    expect(wrapper.findAll('input[name="app-decor"]')).toHaveLength(3);
   });
 
   it('applies each choice to its own setting', async () => {
@@ -24,11 +24,11 @@ describe('AppearanceSettings.vue', () => {
     const store = useThemeStore();
     await wrapper.find('input[value="studio"]').trigger('change');
     await wrapper.find('input[value="light"]').trigger('change');
-    await wrapper.find('input[value="football"]').trigger('change');
+    await wrapper.find('input[value="walker"]').trigger('change');
     expect(store.appearance).toMatchObject({
       layout: 'studio',
       theme: 'light',
-      decor: 'football',
+      decor: 'walker',
       isDecorAccent: true
     });
   });

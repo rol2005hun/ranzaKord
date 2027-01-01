@@ -38,7 +38,9 @@
     "same": "same as the week before",
     "topArtist": "Your artist of the week, {count} plays",
     "discovery": "New discovery",
-    "topTrack": "Your song of the week, {count} plays"
+    "topTrack": "Your song of the week, {count} plays",
+    "pause": "Pause",
+    "artistFailed": "This artist could not be played"
   },
   "newForYou": "New for you",
   "releaseFailed": "This album could not be loaded",

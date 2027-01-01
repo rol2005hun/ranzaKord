@@ -1,20 +1,30 @@
-import { mountSuspended } from '@nuxt/test-utils/runtime';
+import { mountSuspended, registerEndpoint } from '@nuxt/test-utils/runtime';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import DjCrate from '@/features/dj/components/DjCrate.vue';
 import DjView from '@/features/dj/components/DjView.vue';
 import { useDj } from '@/features/dj/composables/useDj';
 import { useDjCrate } from '@/features/dj/composables/useDjCrate';
+import { useDjAutoMix } from '@/features/dj/composables/useDjAutoMix';
+import { useDjControls } from '@/features/dj/composables/useDjControls';
+import { useDjHandsStore } from '@/features/dj/stores/useDjHandsStore';
 import { useDjStore } from '@/features/dj/stores/useDjStore';
+import { usePlaylistsStore } from '@/features/playlists/stores/usePlaylistsStore';
 
 import type { DeckId, TrackFeatures } from '@/features/dj/types/dj.types';
 import type { Track } from '@/features/player/types/player.types';
+import type {
+  PlaylistDetail,
+  PlaylistSummary,
+  PlaylistTrack
+} from '@/features/playlists/types/playlists.types';
 
 const engine = vi.hoisted(() => ({
   setDeckRate: vi.fn(),
   setDeckLoop: vi.fn(),
   playDeck: vi.fn(),
-  position: 0
+  position: 0,
+  positions: {} as Partial<Record<string, number>>
 }));
 
 vi.mock('@/features/dj/utils/djEngine', () => ({
@@ -22,16 +32,18 @@ vi.mock('@/features/dj/utils/djEngine', () => ({
   setDeckRate: engine.setDeckRate,
   setDeckLoop: engine.setDeckLoop,
   playDeck: engine.playDeck,
-  getDeckPosition: () => engine.position,
+  getDeckPosition: (id: string) => engine.positions[id] ?? engine.position,
   getDeckLevel: () => 0,
   seekDeck: vi.fn(),
   setCrossfade: vi.fn(),
   setDeckBuffer: vi.fn(),
+  setDeckEcho: vi.fn(),
   setDeckEndedListener: vi.fn(),
   setDeckKnob: vi.fn(),
   setDeckVolume: vi.fn(),
   setEngineOutput: vi.fn().mockResolvedValue(undefined),
   setMasterVolume: vi.fn(),
+  setRiser: vi.fn(),
   stopDeck: vi.fn(),
   suspendEngine: vi.fn()
 }));
@@ -44,6 +56,14 @@ function createTrack(videoId: string): Track {
     thumbnailUrl: '',
     durationSeconds: 200
   };
+}
+
+function createPlaylistTracks(count: number): PlaylistTrack[] {
+  return Array.from({ length: count }, (_, index) => ({
+    ...createTrack(`${index}`),
+    durationMs: 200_000,
+    addedAt: ''
+  }));
 }
 
 function fillDeck(id: DeckId, features: TrackFeatures): void {
@@ -62,7 +82,7 @@ describe('DJ deck', () => {
     engine.position = 0;
     const store = useDjStore();
     store.knownFeatures = {};
-    store.crateTracks = [];
+    store.setCrate([]);
     store.usedIds = [];
     fillDeck('a', { bpm: 120, firstBeat: 0, key: '8A' });
     fillDeck('b', { bpm: 124, firstBeat: 0, key: '9A' });
@@ -102,24 +122,151 @@ describe('DJ deck', () => {
     expect(engine.setDeckLoop).toHaveBeenLastCalledWith('a', null);
   });
 
-  it('puts matching tracks first and skips used ones', () => {
+  it('puts matching tracks first', () => {
     const store = useDjStore();
-    store.crateTracks = ['far', 'near', 'unknown'].map(createTrack);
+    store.setCrate(['far', 'near', 'unknown'].map(createTrack));
     store.rememberFeatures('far', { bpm: 90, firstBeat: 0, key: '2B' });
     store.rememberFeatures('near', { bpm: 121, firstBeat: 0, key: '8A' });
-    const crate = useDjCrate();
-    expect(crate.items.value[0]?.track.videoId).toBe('near');
-    expect(crate.getNextTrack()?.videoId).toBe('near');
-    store.markUsed('near');
-    expect(crate.getNextTrack()?.videoId).not.toBe('near');
+    expect(useDjCrate().items.value.map(({ videoId }) => videoId)).toEqual([
+      'near',
+      'unknown',
+      'far'
+    ]);
+  });
+
+  it('picks a random next track that was not used yet', async () => {
+    const store = useDjStore();
+    store.setCrate(['one', 'two', 'three'].map(createTrack));
+    store.markUsed('two');
+    const random = vi.spyOn(Math, 'random');
+    const { getNextTrack } = useDjCrate();
+    random.mockReturnValueOnce(0.1).mockReturnValueOnce(0.9);
+    expect((await getNextTrack())?.videoId).toBe('one');
+    random.mockReturnValueOnce(0.9).mockReturnValueOnce(0.1);
+    expect((await getNextTrack())?.videoId).toBe('three');
+    random.mockRestore();
+  });
+
+  it('avoids very long tracks as the next one', async () => {
+    const long = { ...createTrack('long'), durationSeconds: 3600 };
+    useDjStore().setCrate([long, createTrack('short')]);
+    expect((await useDjCrate().getNextTrack())?.videoId).toBe('short');
   });
 
   it('filters the list by the search words', async () => {
-    useDjStore().crateTracks = ['one', 'two'].map(createTrack);
+    useDjStore().setCrate(['one', 'two'].map(createTrack));
     const wrapper = await mountSuspended(DjCrate);
     await wrapper.find('input[type="search"]').setValue('two');
     expect(wrapper.findAll('tbody tr')).toHaveLength(1);
     expect(wrapper.text()).toContain('Title two');
+    wrapper.unmount();
+  });
+
+  describe('with a long playlist', () => {
+    const tracks = createPlaylistTracks(450);
+
+    function openPlaylist() {
+      const playlists = usePlaylistsStore();
+      playlists.playlists = [
+        { id: 'big', name: 'Big', trackIds: tracks.map(({ videoId }) => videoId) }
+      ] as PlaylistSummary[];
+      playlists.isLoading = false;
+      const fetchDetail = vi
+        .spyOn(playlists, 'fetchDetail')
+        .mockImplementation(async (_id, { offset = 0, limit = 450, search = '' } = {}) => {
+          const found = tracks.filter(({ title }) => title.includes(search));
+          return { tracks: found.slice(offset, offset + limit) } as PlaylistDetail;
+        });
+      useDjCrate().loadSource('big');
+      return fetchDetail;
+    }
+
+    afterEach(() => {
+      vi.restoreAllMocks();
+      usePlaylistsStore().playlists = [];
+      useDjCrate().loadSource('queue');
+    });
+
+    it('fetches only the visible rows, once the list stands still', async () => {
+      const fetchDetail = openPlaylist();
+      const wrapper = await mountSuspended(DjCrate);
+      expect(wrapper.find('table').attributes('aria-rowcount')).toBe('451');
+      expect(wrapper.find('.app-skeleton').exists()).toBe(true);
+      expect(fetchDetail).not.toHaveBeenCalled();
+      await vi.waitFor(() => expect(wrapper.text()).toContain('Title 0'));
+      expect(fetchDetail.mock.calls).toEqual([['big', { offset: 0, limit: 50 }]]);
+      wrapper.unmount();
+    });
+
+    it('fetches the page of a random track that is far down the list', async () => {
+      const fetchDetail = openPlaylist();
+      useDjStore().usedIds = tracks.map(({ videoId }) => videoId).filter((id) => id !== '320');
+      expect((await useDjCrate().getNextTrack())?.videoId).toBe('320');
+      expect(fetchDetail).toHaveBeenCalledWith('big', { offset: 300, limit: 50 });
+      expect(useDjStore().crateIds).toHaveLength(450);
+    });
+
+    it('searches in tracks that are not loaded yet', async () => {
+      openPlaylist();
+      const wrapper = await mountSuspended(DjCrate);
+      await wrapper.find('input[type="search"]').setValue('Title 444');
+      await vi.waitFor(() => expect(wrapper.find('tbody').text()).toContain('Title 444'));
+      wrapper.unmount();
+    });
+
+    it('finds songs outside the playlist and loads them', async () => {
+      const unregister = registerEndpoint('/api/search', () => [
+        { id: 'new-song', type: 'song', title: 'Somewhere Else', artist: 'X', thumbnailUrl: '' }
+      ]);
+      openPlaylist();
+      const wrapper = await mountSuspended(DjCrate);
+      await wrapper.find('input[type="search"]').setValue('somewhere');
+      await vi.waitFor(() => expect(wrapper.find('tbody').text()).toContain('Somewhere Else'));
+      expect(wrapper.find('.dj-crate__group').exists()).toBe(true);
+      await wrapper.find('tbody .dj-crate__load').trigger('click');
+      expect(wrapper.emitted('load')).toEqual([['a']]);
+      unregister();
+      wrapper.unmount();
+    });
+
+    it('does not search in another list after the page was closed', async () => {
+      const wrapper = await mountSuspended(DjCrate);
+      await wrapper.find('input[type="search"]').setValue('Title 1');
+      wrapper.unmount();
+      const fetchDetail = openPlaylist();
+      await new Promise((resolve) => setTimeout(resolve, 400));
+      expect(fetchDetail).not.toHaveBeenCalled();
+    });
+
+    it('shows every result after searching from far down the list', async () => {
+      openPlaylist();
+      const wrapper = await mountSuspended(DjCrate);
+      const list = wrapper.find('.dj-crate__list');
+      list.element.scrollTop = 20_000;
+      await list.trigger('scroll');
+      await wrapper.find('input[type="search"]').setValue('Title 44');
+      await vi.waitFor(() => expect(wrapper.find('tbody').text()).toContain('Title 449'));
+      expect(wrapper.findAll('tbody tr')).toHaveLength(11);
+      wrapper.unmount();
+    });
+
+    it('tries a page again after a failure', async () => {
+      const fetchDetail = openPlaylist();
+      fetchDetail.mockResolvedValueOnce(null);
+      const crate = useDjCrate();
+      await crate.loadTracks(['60']);
+      expect(useDjStore().crateTracks).toHaveLength(0);
+      await crate.loadTracks(['60']);
+      expect(useDjStore().crateTracks).toHaveLength(50);
+    });
+  });
+
+  it('renders only the visible part of a long list', async () => {
+    useDjStore().setCrate(Array.from({ length: 500 }, (_, index) => createTrack(`${index}`)));
+    const wrapper = await mountSuspended(DjCrate);
+    expect(wrapper.find('table').attributes('aria-rowcount')).toBe('501');
+    expect(wrapper.findAll('tbody tr').length).toBeLessThan(60);
+    wrapper.unmount();
   });
 
   it('shows both decks and plays one', async () => {
@@ -128,5 +275,112 @@ describe('DJ deck', () => {
     await wrapper.find('.dj-deck__play').trigger('click');
     expect(engine.playDeck).toHaveBeenCalledWith('a', expect.any(Number));
     wrapper.unmount();
+  });
+
+  it('suggests a fitting track for the other deck', async () => {
+    const store = useDjStore();
+    store.resetDeck('b');
+    store.setCrate(['near', 'far'].map(createTrack));
+    store.rememberFeatures('near', { bpm: 121, firstBeat: 0, key: '8A' });
+    store.rememberFeatures('far', { bpm: 90, firstBeat: 0, key: '2B' });
+    const wrapper = await mountSuspended(DjCrate);
+    const suggestions = wrapper.findAll('button.dj-suggestions__item');
+    expect(suggestions).toHaveLength(1);
+    expect(suggestions[0]?.text()).toContain('Title near');
+    await suggestions[0]?.trigger('click');
+    expect(wrapper.emitted('load')).toEqual([['b']]);
+    wrapper.unmount();
+  });
+
+  describe('with the AI DJ', () => {
+    const bars = Array.from({ length: 100 }, (_, index) => ({
+      time: index * 2,
+      energy: 1,
+      energyBefore: 1,
+      change: index === 20 ? 0.9 : 0,
+      isPhrase: index % 4 === 0
+    }));
+
+    function startMix(): ReturnType<typeof useDjAutoMix> {
+      const autoMix = useDjAutoMix();
+      for (const id of ['a', 'b'] as const) useDjStore().decks[id].bars = bars;
+      autoMix.start();
+      vi.advanceTimersByTime(50);
+      const plan = autoMix.plan.value;
+      if (!plan) throw new Error('No plan');
+      engine.positions.a = autoMix.getStart(plan);
+      engine.positions.b = plan.entry - 8;
+      vi.advanceTimersByTime(50);
+      return autoMix;
+    }
+
+    beforeEach(() => {
+      vi.useFakeTimers();
+      engine.positions = {};
+    });
+
+    afterEach(() => {
+      useDjAutoMix().stop();
+      engine.positions = {};
+      vi.useRealTimers();
+    });
+
+    it('shows what it does', () => {
+      const autoMix = startMix();
+      const hands = useDjHandsStore();
+      expect(autoMix.isMixing.value).toBe(true);
+      expect(hands.moves.map(({ move }) => move)).toEqual(
+        expect.arrayContaining(['play', 'start', 'bassOut'])
+      );
+      expect(hands.getHand('b-low')).toEqual({ 'data-hand': 'ai' });
+      vi.advanceTimersByTime(1000);
+      expect(hands.getHand('b-low')).toEqual({});
+    });
+
+    it('gives up instead of retrying tracks that are too long', async () => {
+      const store = useDjStore();
+      store.resetDeck('b');
+      store.setCrate(
+        ['x', 'y', 'z', 'w'].map((id) => ({ ...createTrack(id), durationSeconds: 7200 }))
+      );
+      useDjAutoMix().start();
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(store.isAutoMixing).toBe(false);
+      expect(useDjHandsStore().moves.filter(({ move }) => move === 'load')).toHaveLength(3);
+    });
+
+    it('leaves a knob alone once the user has turned it', () => {
+      startMix();
+      useDjControls().setKnob('b', 'low', 0.4);
+      vi.advanceTimersByTime(200);
+      const { decks } = useDjStore();
+      expect(decks.b.knobs.low).toBe(0.4);
+      expect(useDjHandsStore().moves[0]).toMatchObject({ actor: 'user', knob: 'low' });
+      useDjHandsStore().releaseAll();
+      vi.advanceTimersByTime(50);
+      expect(decks.b.knobs.low).toBe(-1);
+    });
+
+    it('gives up the transition when the user jumps in a track', () => {
+      const autoMix = startMix();
+      useDjControls().seek('b', 50);
+      expect(autoMix.isMixing.value).toBe(false);
+      expect(useDjStore().isAutoMixing).toBe(true);
+      expect(useDjStore().decks.b.knobs.low).toBe(0);
+    });
+
+    it('stays paused until the user presses play', () => {
+      startMix();
+      useDjAutoMix().handOver();
+      const { decks } = useDjStore();
+      const controls = useDjControls();
+      controls.toggle('b');
+      controls.toggle('a');
+      vi.advanceTimersByTime(500);
+      expect([decks.a.isPlaying, decks.b.isPlaying]).toEqual([false, false]);
+      controls.toggle('a');
+      expect(decks.a.isPlaying).toBe(true);
+      expect(useDjHandsStore().isHeld).toBe(false);
+    });
   });
 });

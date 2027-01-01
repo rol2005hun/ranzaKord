@@ -2,7 +2,7 @@ import type { BeatGrid, CrateItem, MatchLevel, TrackFeatures } from '../types/dj
 
 export const MAX_TEMPO = 8;
 
-const MATCH_ORDER: MatchLevel[] = ['perfect', 'key', 'tempo', 'unknown', 'none'];
+const MATCH_ORDER: MatchLevel[] = ['perfect', 'tempo', 'key', 'unknown', 'none'];
 
 export function getBeatFactor(ownBpm: number, targetBpm: number): number {
   return [1, 0.5, 2].reduce((best, factor) =>
@@ -24,6 +24,13 @@ export function areKeysClose(first: string, second: string): boolean {
   const gap = Math.abs(firstNumber - secondNumber);
   const distance = Math.min(gap, 12 - gap);
   return distance === 0 || (distance === 1 && first.at(-1) === second.at(-1));
+}
+
+export function shiftKey(key: string, tempo: number): string {
+  const number = Number.parseInt(key, 10);
+  if (!number) return key;
+  const semitones = Math.round(12 * Math.log2(1 + tempo / 100));
+  return `${((((number - 1 + semitones * 7) % 12) + 12) % 12) + 1}${key.at(-1)}`;
 }
 
 export function getMatch(

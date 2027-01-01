@@ -3,10 +3,21 @@
   "decks": "Deckek",
   "masterVolume": "Hangerő",
   "auto": {
-    "title": "Automata keverés",
-    "on": "Magától úsztat át a következőre",
+    "title": "AI DJ",
+    "on": "A következő számot keresi",
     "off": "Most te keversz",
-    "mixNow": "Keverés most"
+    "mixNow": "Keverés most",
+    "next": "{style}, {time} múlva",
+    "mixing": "Most: {style}",
+    "styles": {
+      "blend": "Basszuscsere",
+      "loop": "Hurkos kifutás",
+      "filter": "Szűrős úsztatás",
+      "drop": "Drop",
+      "echo": "Visszhangos váltás",
+      "brake": "Lemezfék"
+    },
+    "held": "Megállítottad, a lejátszással folytatódik"
   },
   "deck": {
     "name": "{deck} deck",
@@ -43,19 +54,20 @@
   },
   "crate": {
     "title": "Mi jöjjön most?",
+    "count": "{count} szám",
     "open": "Számok listája",
     "queue": "Lejátszási sor",
-    "search": "Keresés a listában",
-    "analyze": "Elemzés ({count})",
-    "stopAnalysis": "Leállítás ({done}/{total})",
+    "search": "Keresés bármilyen zenére",
     "empty": "Ez a lista üres. Válassz másikat, vagy tegyél számokat a sorba.",
-    "noResults": "Nincs ilyen szám ebben a listában.",
+    "noResults": "Nincs ilyen zene.",
     "track": "Cím",
     "key": "Hangnem",
     "match": "Illeszkedés",
     "length": "Hossz",
     "load": "Betöltés",
-    "loadTo": "{title} betöltése, {deck} deck"
+    "loadTo": "{title} betöltése, {deck} deck",
+    "others": "További zenék",
+    "searchFailed": "Most csak a saját listádban tudtam keresni."
   },
   "match": {
     "unknown": "Még nincs elemezve",
@@ -70,5 +82,57 @@
     "load": "Nem sikerült betölteni: {title}",
     "tooFar": "Túl messze van a két szám tempója, nem lehet szinkronizálni.",
     "noNext": "Nincs több betölthető szám a listában, az automata keverés leállt."
+  },
+  "activity": {
+    "title": "Mit csinál az AI?",
+    "release": "Vegye vissza"
+  },
+  "moves": {
+    "ai": {
+      "load": "{deck} deckre tölti: {title}",
+      "play": "Elindítja: {title}",
+      "start": "Átmenetet kezd: {style}",
+      "bassOut": "Kiveszi a mélyet, {deck} deck",
+      "bassSwap": "Megcseréli a basszusokat",
+      "filter": "Szűrőt teker, {deck} deck",
+      "loop": "{beats} ütéses hurok, {deck} deck",
+      "riser": "Felfutó zajt kever be",
+      "echo": "Visszhangot tesz rá, {deck} deck",
+      "brake": "Lefékezi a lemezt, {deck} deck",
+      "swap": "Átvált erre: {title}",
+      "tempo": "Visszaállítja a tempót, {deck} deck",
+      "handOver": "Átadja neked ezt az átmenetet"
+    },
+    "user": {
+      "knob": "Te: {knob}, {deck} deck",
+      "volume": "Te: hangerő, {deck} deck",
+      "crossfade": "Te: átúsztató",
+      "loop": "Te: {beats} ütéses hurok, {deck} deck",
+      "play": "Te: lejátszás, {deck} deck",
+      "pause": "Te: szünet, {deck} deck",
+      "cue": "Te: cue, {deck} deck",
+      "seek": "Te: ugrás, {deck} deck",
+      "tempo": "Te: tempó, {deck} deck",
+      "sync": "Te: szinkron, {deck} deck",
+      "load": "Te: {title}, {deck} deck"
+    }
+  },
+  "leave": {
+    "title": "Kilépsz a DJ pultból?",
+    "text": "A zene megáll, a keverésed pedig elveszhet.",
+    "confirm": "Kilépek"
+  },
+  "suggestions": {
+    "title": "Ez passzolna ide",
+    "empty": "Ahogy játszol, egyre több számot ismer meg, és itt fog ajánlani.",
+    "reasons": {
+      "sameKey": "Azonos hangnem",
+      "closeKey": "Passzoló hangnem",
+      "sameTempo": "azonos tempó",
+      "tempo": "{bpm} BPM",
+      "louder": "nagyobbat szól",
+      "calmer": "nyugodtabb",
+      "drop": "nagy drop"
+    }
   }
 }

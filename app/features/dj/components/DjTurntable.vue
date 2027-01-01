@@ -26,7 +26,8 @@ const GROOVES = Array.from({ length: 18 }, (_, index) => 82 + index * 5);
 
 const { t, n } = useI18n({ useScope: 'global' });
 const store = useDjStore();
-const dj = useDj();
+const hands = useDjHandsStore();
+const dj = useDjControls();
 const clipId = useId();
 const motion = usePreferredReducedMotion();
 const platterRef = ref<SVGGElement | null>(null);
@@ -53,7 +54,11 @@ useRafFn(() => {
 
 <template>
   <div class="dj-turntable">
-    <svg class="dj-turntable__art" viewBox="0 0 460 400" aria-hidden="true">
+    <svg
+      class="dj-turntable__art"
+      :class="{ 'dj-turntable__art--ai': hands.aiControls.includes(`${id}-platter`) }"
+      viewBox="0 0 460 400"
+      aria-hidden="true">
       <defs>
         <clipPath :id="clipId"><circle cx="200" cy="200" r="72" /></clipPath>
       </defs>
@@ -109,6 +114,7 @@ useRafFn(() => {
 
     <div class="dj-turntable__tempo">
       <DjRange
+        v-bind="hands.getHand(`${id}-tempo`)"
         is-vertical
         :model-value="deck.tempo"
         :label="t('dj.deck.tempo', { deck: id.toUpperCase() })"
@@ -131,6 +137,12 @@ useRafFn(() => {
     display: block;
     width: 100%;
     height: auto;
+
+    &--ai .dj-turntable__plate {
+      stroke: var(--deck-accent);
+      stroke-width: 6;
+      filter: drop-shadow(0 0 8px var(--deck-accent));
+    }
   }
 
   &__plate {

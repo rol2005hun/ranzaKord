@@ -17,6 +17,8 @@ overrides:
   'undici@6': ^6.29.1
   'es-toolkit@1': ^1.53.1
   'postcss-selector-parser@7': ^7.1.8
+  devframe: 1.4.0
+  '@devframes/agentic': 1.4.0
 
 peerDependencyRules:
   ignoreMissing:
@@ -27,6 +29,7 @@ peerDependencyRules:
     '@unhead/vue': '*'
     pinia: '*'
     '@pinia/nuxt': '*'
+    'vite>sass': '^2.0.0'
 
 minimumReleaseAgeExclude:
   - '@intlify/core-base@11.4.19'
@@ -65,6 +68,16 @@ minimumReleaseAgeExclude:
   - '@oxlint/binding-win32-x64-msvc@1.100.0'
   - eslint-plugin-oxlint@1.100.0
   - oxlint@1.100.0
+  - '@vue/compiler-core@3.5.49'
+  - '@vue/compiler-dom@3.5.49'
+  - '@vue/compiler-sfc@3.5.49'
+  - '@vue/compiler-ssr@3.5.49'
+  - '@vue/reactivity@3.5.49'
+  - '@vue/runtime-core@3.5.49'
+  - '@vue/runtime-dom@3.5.49'
+  - '@vue/server-renderer@3.5.49'
+  - '@vue/shared@3.5.49'
+  - vue@3.5.49
 
 allowBuilds:
   '@parcel/watcher': true

@@ -273,16 +273,6 @@ function playTrack(index: number): void {
 </template>
 
 <style scoped lang="scss">
-.wrapped-fade-enter-active,
-.wrapped-fade-leave-active {
-  transition: opacity 0.35s ease;
-}
-
-.wrapped-fade-enter-from,
-.wrapped-fade-leave-to {
-  opacity: 0;
-}
-
 .stats-meta {
   display: flex;
   flex-wrap: wrap;

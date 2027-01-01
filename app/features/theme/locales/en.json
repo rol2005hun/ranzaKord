@@ -25,15 +25,7 @@
   "decor": {
     "auto": {
       "name": "Automatic",
-      "description": "Follows the calendar"
-    },
-    "christmas": {
-      "name": "Christmas",
-      "description": "Dec 1 to Jan 6"
-    },
-    "football": {
-      "name": "Football",
-      "description": "During Euros and World Cups"
+      "description": "At Christmas, Euros and World Cups"
     },
     "walker": {
       "name": "Walker",

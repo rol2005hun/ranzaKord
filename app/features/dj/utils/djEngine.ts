@@ -12,10 +12,17 @@ const CUT_DB = 30;
 const BOOST_DB = 6;
 const OPEN_LOWPASS = 20_000;
 const OPEN_HIGHPASS = 20;
+const ECHO_BEATS = 0.75;
+const ECHO_FEEDBACK = 0.55;
+const ECHO_LEVEL = 0.7;
+const ECHO_HIGHPASS = 350;
+const MAX_ECHO_SECONDS = 2;
+const RISER_LEVEL = 0.1;
 
 let context: AudioContext | null = null;
 let master: GainNode | null = null;
 let decks: Record<DeckId, EngineDeck> | null = null;
+let riser: { filter: BiquadFilterNode; gain: GainNode } | null = null;
 let onDeckEnded: (id: DeckId) => void = () => {};
 const meterSamples = new Float32Array(512);
 
@@ -40,10 +47,14 @@ function createDeck(audio: AudioContext, output: AudioNode): EngineDeck {
     highpass: createFilter('highpass', OPEN_HIGHPASS),
     volume: audio.createGain(),
     fader: audio.createGain(),
+    trim: audio.createGain(),
+    echoSend: audio.createGain(),
+    echoDelay: audio.createDelay(MAX_ECHO_SECONDS),
     meter: audio.createAnalyser()
   };
   deck.meter.fftSize = meterSamples.length;
-  deck.low
+  deck.trim
+    .connect(deck.low)
     .connect(deck.mid)
     .connect(deck.high)
     .connect(deck.lowpass)
@@ -52,6 +63,15 @@ function createDeck(audio: AudioContext, output: AudioNode): EngineDeck {
     .connect(deck.fader)
     .connect(output);
   deck.fader.connect(deck.meter);
+  const echoFilter = createFilter('highpass', ECHO_HIGHPASS);
+  const echoFeedback = audio.createGain();
+  const echoOutput = audio.createGain();
+  deck.echoSend.gain.value = 0;
+  echoFeedback.gain.value = ECHO_FEEDBACK;
+  echoOutput.gain.value = ECHO_LEVEL;
+  deck.volume.connect(deck.echoSend).connect(deck.echoDelay).connect(echoFilter);
+  echoFilter.connect(echoFeedback).connect(deck.echoDelay);
+  echoFilter.connect(echoOutput).connect(output);
   return deck;
 }
 
@@ -109,7 +129,7 @@ function startSource(id: DeckId, offset: number): void {
   }
   envelope.gain.setValueAtTime(0, when);
   envelope.gain.linearRampToValueAtTime(1, when + FADE_SECONDS);
-  source.connect(envelope).connect(deck.low);
+  source.connect(envelope).connect(deck.trim);
   source.onended = () => {
     envelope.disconnect();
     deck.source = null;
@@ -183,11 +203,12 @@ export function stopDeck(id: DeckId): void {
   stopSource(deck, context.currentTime);
 }
 
-export function setDeckBuffer(id: DeckId, buffer: AudioBuffer | null): void {
+export function setDeckBuffer(id: DeckId, buffer: AudioBuffer | null, gain = 1): void {
   if (!buffer && !decks) return;
   stopDeck(id);
   const deck = getEngine().deck[id];
   deck.buffer = buffer;
+  deck.trim.gain.value = gain;
   deck.clock = { startedAt: 0, offset: 0, rate: 1, loop: null };
 }
 
@@ -242,6 +263,38 @@ export function setCrossfade(position: number): void {
   const { deck } = getEngine();
   glide(deck.a.fader.gain, Math.cos((position * Math.PI) / 2));
   glide(deck.b.fader.gain, Math.sin((position * Math.PI) / 2));
+}
+
+export function setDeckEcho(id: DeckId, amount: number, beatSeconds: number): void {
+  const deck = getEngine().deck[id];
+  if (amount > 0) {
+    deck.echoDelay.delayTime.value = Math.min(MAX_ECHO_SECONDS, beatSeconds * ECHO_BEATS);
+  }
+  glide(deck.echoSend.gain, amount);
+}
+
+function createRiser(audio: AudioContext, output: AudioNode): NonNullable<typeof riser> {
+  const noise = audio.createBuffer(1, audio.sampleRate * 2, audio.sampleRate);
+  const samples = noise.getChannelData(0);
+  for (let index = 0; index < samples.length; index++) samples[index] = Math.random() * 2 - 1;
+  const source = audio.createBufferSource();
+  const filter = audio.createBiquadFilter();
+  const gain = audio.createGain();
+  source.buffer = noise;
+  source.loop = true;
+  filter.type = 'bandpass';
+  gain.gain.value = 0;
+  source.connect(filter).connect(gain).connect(output);
+  source.start();
+  return { filter, gain };
+}
+
+export function setRiser(level: number): void {
+  if (!riser && level === 0) return;
+  const { audio, output } = getEngine();
+  riser ??= createRiser(audio, output);
+  glide(riser.filter.frequency, 500 * 16 ** level);
+  glide(riser.gain.gain, level ** 2 * RISER_LEVEL);
 }
 
 export function setMasterVolume(volume: number): void {

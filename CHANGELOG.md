@@ -5,26 +5,31 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [0.3.0] - 2026-12-31
+## [0.3.0] - 2027-01-02
 
 ### Added
 
 - **New Design**: Every page, dialog and the splash screen was rebuilt around independent layout, theme, accent and decoration settings with live previews, including the new Glass layout with a cover-colored backdrop.
+- **DJ Deck**: Two decks with waveforms, beat sync, cue points, loops, an equalizer, filters and a crossfader, with layouts for wide screens and phones.
+- **AI DJ**: Mixes a playlist on its own with six beat-matched transitions (bass swap, loop out, filter fade, drop, echo out, vinyl brake). Every move is listed and highlighted, and any control can be taken over at any time.
+- **DJ Suggestions**: Up to three known tracks that fit the playing one by tempo, key and energy. Track analysis results are shared between users through the new `/api/dj` endpoints, without storing who played them.
+- **DJ Search**: Any song can be found and loaded from the deck, and long playlists load in pages while scrolling.
 - **Listen Together**: Shared rooms with a common queue, synchronized playback, host or everyone control, invite links and emoji reactions.
 - **Friends**: People who follow each other see the current song in the side panel and on profiles, and can join or invite each other to a room. Can be turned off in the account settings.
 - **New for You**: Albums and singles from the last 90 days by the most played artists, with a marker for unseen releases.
 - **Smart Radio**: Similar songs are ranked by listening history, never repeat, and artists skipped twice drop out. A radio can be started from the current song.
-- **Weekly Recap**: Listening time, favorite artist, song of the week and new discovery on the home page.
+- **Weekly Recap**: Listening time, favorite artist, song of the week and new discovery on the home page, with artist photos that start their music.
 - **Lyrics Images**: Up to six lines can be saved or shared as a story-sized picture.
 - **Wrapped Story**: Wrapped was rebuilt as an interactive full-screen story.
 - **Imports & Downloads**: Full Spotify playlist imports with verified matches, whole album downloads and downloading popular songs.
 - **Audio Output Picker**: Choose the playback device where the platform supports it.
-- **Seasonal Decorations**: Christmas, football and Walker ornaments that work with every theme and layout.
+- **Seasonal Decorations**: Christmas and football ornaments appear only in their season, Walker is available all year.
 - **Local Streaming**: The Windows app streams directly from YouTube when possible.
 
 ### Changed
 
 - **Performance**: Overlays load on demand, the queue moved to IndexedDB, database reads and caches were reduced, the logo shrank, and listeners of the same song share audio chunks on the server.
+- **Search**: The overview fills the screen width, shows more songs, artists and albums, links to each category, and categories list up to twice as many results.
 - **Player**: The bar turns into the artist section bar on scroll, one button opens the side panel, and the equalizer preset is a dropdown.
 - **Artist Details**: Redesigned artist panel in the player.
 - **In-App Changelog**: Rewritten for listeners.
@@ -37,7 +42,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **Playback**: Crossfaded tracks are counted, repeat one works with crossfade, refused visitor IDs are replaced, and whole stream links are verified.
 - **Statistics**: Listening reports are validated, days follow Budapest time, and yearly stats stay correct after replays.
-- **Interface**: Loading skeletons follow the phone layout, the search bar no longer moves the window, and settings use a single scrollbar.
+- **Wrapped**: Closing it fades out right away instead of freezing for half a second.
+- **Interface**: The Christmas slider no longer looks filled at the start of a song, loading skeletons follow the phone layout, the search bar no longer moves the window, and settings use a single scrollbar.
 - **Android**: Fixed the in-app update flow in release builds.
 
 ### Security

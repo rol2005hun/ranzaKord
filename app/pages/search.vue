@@ -19,6 +19,24 @@ useHead({
     query.value ? t('search.page.titleWithQuery', { query: query.value }) : t('search.page.title')
 });
 
+const DEFAULT_COLUMNS = 5;
+const WIDE_COLUMNS = 6;
+const MIN_CARDS = 4;
+
+const rootRef = ref<HTMLElement | null>(null);
+const columns = ref(DEFAULT_COLUMNS);
+const cardLimit = computed(() =>
+  Math.max(MIN_CARDS, columns.value >= WIDE_COLUMNS ? columns.value : columns.value * 2)
+);
+
+function updateColumns(): void {
+  const grid = rootRef.value?.querySelector('.search-page__section .search-page__grid');
+  if (grid) columns.value = getComputedStyle(grid).gridTemplateColumns.split(' ').length;
+}
+
+useResizeObserver(rootRef, updateColumns);
+watch(categorizedResults, updateColumns, { flush: 'post' });
+
 const currentTab = ref<'all' | SearchResultType>(
   (route.query.type as 'all' | SearchResultType) || 'all'
 );
@@ -154,7 +172,7 @@ function onPlay(track: SearchResult) {
 </script>
 
 <template>
-  <div class="search-page">
+  <div ref="rootRef" class="search-page">
     <div class="search-page__header">
       <h1 class="search-page__title">{{ $t('search.page.title') }}</h1>
       <SearchCategoryTabs v-if="query" v-model="currentTab" />
@@ -270,8 +288,13 @@ function onPlay(track: SearchResult) {
         <div
           v-if="categorizedResults.songs && categorizedResults.songs.length > 0"
           class="search-page__songs-col">
-          <h2 class="search-page__section-title">{{ $t('search.page.songs') }}</h2>
-          <div class="search-page__list">
+          <div class="search-page__section-head">
+            <h2 class="search-page__section-title">{{ $t('search.page.songs') }}</h2>
+            <button type="button" class="search-page__clear" @click="currentTab = 'song'">
+              {{ $t('search.page.showAll') }}
+            </button>
+          </div>
+          <div class="search-page__list search-page__list--columns">
             <SearchListItem
               v-for="item in categorizedResults.songs"
               :key="item.id"
@@ -284,10 +307,15 @@ function onPlay(track: SearchResult) {
       <div
         v-if="categorizedResults.artists && categorizedResults.artists.length > 0"
         class="search-page__section">
-        <h2 class="search-page__section-title">{{ $t('search.page.artists') }}</h2>
+        <div class="search-page__section-head">
+          <h2 class="search-page__section-title">{{ $t('search.page.artists') }}</h2>
+          <button type="button" class="search-page__clear" @click="currentTab = 'artist'">
+            {{ $t('search.page.showAll') }}
+          </button>
+        </div>
         <div class="search-page__grid">
           <TopResultCard
-            v-for="artist in categorizedResults.artists.slice(0, 5)"
+            v-for="artist in categorizedResults.artists.slice(0, cardLimit)"
             :key="artist.id"
             :result="artist"
             variant="cover"
@@ -298,10 +326,15 @@ function onPlay(track: SearchResult) {
       <div
         v-if="categorizedResults.albums && categorizedResults.albums.length > 0"
         class="search-page__section">
-        <h2 class="search-page__section-title">{{ $t('search.page.albums') }}</h2>
+        <div class="search-page__section-head">
+          <h2 class="search-page__section-title">{{ $t('search.page.albums') }}</h2>
+          <button type="button" class="search-page__clear" @click="currentTab = 'album'">
+            {{ $t('search.page.showAll') }}
+          </button>
+        </div>
         <div class="search-page__grid">
           <TopResultCard
-            v-for="album in categorizedResults.albums.slice(0, 5)"
+            v-for="album in categorizedResults.albums.slice(0, cardLimit)"
             :key="album.id"
             :result="album"
             variant="cover"
@@ -315,7 +348,7 @@ function onPlay(track: SearchResult) {
         <h2 class="search-page__section-title">{{ $t('search.page.profiles') }}</h2>
         <div class="search-page__grid">
           <TopResultCard
-            v-for="profile in categorizedResults.profiles.slice(0, 5)"
+            v-for="profile in categorizedResults.profiles.slice(0, cardLimit)"
             :key="profile.id"
             :result="profile"
             variant="cover"
@@ -497,6 +530,10 @@ function onPlay(track: SearchResult) {
     flex-direction: column;
     gap: var(--space-2);
     min-width: 0;
+
+    > * {
+      min-width: 0;
+    }
   }
 
   &__grid {
@@ -526,6 +563,14 @@ function onPlay(track: SearchResult) {
 .text-error {
   color: hsl(0, 84%, 60%) !important;
   opacity: 1 !important;
+}
+
+@container page (min-width: 1100px) {
+  .search-page__list--columns {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: var(--space-6);
+  }
 }
 
 @container page (max-width: 700px) {

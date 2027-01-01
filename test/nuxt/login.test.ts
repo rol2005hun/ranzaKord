@@ -93,10 +93,12 @@ describe('login.vue', () => {
     await new Promise((r) => setTimeout(r, 0));
     expect(plain.find('.login-stadium').exists()).toBe(false);
 
-    themeStore.setDecor('football');
+    themeStore.setDecor('auto');
+    themeStore.today = new Date(2028, 5, 15);
     const decorated = mountLogin();
     await new Promise((r) => setTimeout(r, 0));
     expect(decorated.find('.login-stadium').exists()).toBe(true);
     themeStore.setDecor('none');
+    themeStore.today = new Date();
   });
 });

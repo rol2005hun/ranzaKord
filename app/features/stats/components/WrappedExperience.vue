@@ -466,6 +466,20 @@ onUnmounted(() => {
   }
 }
 
+.wrapped-experience.wrapped-fade-enter-active {
+  transition: opacity 0.25s ease;
+}
+
+.wrapped-experience.wrapped-fade-leave-active {
+  pointer-events: none;
+  transition: opacity 0.15s ease;
+}
+
+.wrapped-experience.wrapped-fade-enter-from,
+.wrapped-experience.wrapped-fade-leave-to {
+  opacity: 0;
+}
+
 @container wrapped (max-width: 700px) {
   .wrapped-experience {
     &__top {

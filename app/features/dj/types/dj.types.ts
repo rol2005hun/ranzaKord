@@ -26,6 +26,62 @@ export interface Onsets {
 
 export interface TrackFeatures extends BeatGrid {
   key: string;
+  energy?: number;
+  drop?: number;
+}
+
+export interface Bar {
+  time: number;
+  energy: number;
+  energyBefore: number;
+  change: number;
+  isPhrase: boolean;
+}
+
+export interface TrackStructure {
+  bars: Bar[];
+  phraseStart: number;
+  gain: number;
+  energy: number;
+}
+
+export type TransitionStyle = 'blend' | 'loop' | 'filter' | 'drop' | 'echo' | 'brake';
+
+export interface MixTrack {
+  bpm: number;
+  key: string;
+  tempo: number;
+  duration: number;
+  bars: Bar[];
+}
+
+export interface TransitionRequest {
+  live: MixTrack;
+  next: MixTrack;
+  from: number;
+  isNow: boolean;
+  recentStyles: TransitionStyle[];
+}
+
+export interface TransitionPlan {
+  style: TransitionStyle;
+  lead: number;
+  tail: number;
+  isSynced: boolean;
+  nextTempo: number;
+  liveBpm: number;
+  exit: number;
+  entry: number;
+}
+
+export interface MixState {
+  crossfade: number;
+  outgoing: KnobValues;
+  incoming: KnobValues;
+  echo: number;
+  riser: number;
+  roll: number;
+  speed: number;
 }
 
 export interface Waveform {
@@ -34,10 +90,38 @@ export interface Waveform {
   high: Uint8Array;
 }
 
-export interface TrackAnalysis extends TrackFeatures {
+export interface TrackAnalysis extends Required<TrackFeatures> {
   waveform: Waveform;
   overview: number[];
   cues: CuePoints;
+  bars: Bar[];
+  gain: number;
+}
+
+export interface MonoSamples {
+  samples: Float32Array<ArrayBuffer>;
+  sampleRate: number;
+}
+
+export interface SampleAnalysisInput extends MonoSamples {
+  duration: number;
+  known: TrackFeatures | null;
+}
+
+export interface AnalysisRequest {
+  id: number;
+  input: SampleAnalysisInput;
+}
+
+export interface AnalysisReply {
+  id: number;
+  analysis?: TrackAnalysis;
+  error?: string;
+}
+
+export interface PendingAnalysis {
+  resolve: (analysis: TrackAnalysis) => void;
+  reject: (error: Error) => void;
 }
 
 export interface Loop {
@@ -66,6 +150,7 @@ export interface DeckState {
   duration: number;
   features: TrackFeatures | null;
   cues: CuePoints | null;
+  bars: Bar[];
   overview: number[];
 }
 
@@ -82,13 +167,30 @@ export interface EngineDeck {
   highpass: BiquadFilterNode;
   volume: GainNode;
   fader: GainNode;
+  trim: GainNode;
+  echoSend: GainNode;
+  echoDelay: DelayNode;
   meter: AnalyserNode;
 }
 
 export interface CrateItem {
-  track: Track;
+  videoId: string;
+  track: Track | null;
   features: TrackFeatures | null;
   match: MatchLevel;
+}
+
+export type SuggestionReasonId =
+  'sameKey' | 'closeKey' | 'sameTempo' | 'tempo' | 'louder' | 'calmer' | 'drop';
+
+export interface SuggestionReason {
+  id: SuggestionReasonId;
+  bpm?: number;
+}
+
+export interface DjSuggestion {
+  item: CrateItem;
+  reasons: SuggestionReason[];
 }
 
 export interface CrateSource {
@@ -106,6 +208,59 @@ export interface WaveColors {
   wave: string;
   detail: string;
   grid: string;
+}
+
+export type CrateMode = 'table' | 'panel' | 'sheet';
+
+export type ControlId =
+  | `${DeckId}-${KnobId | 'volume' | 'loop' | 'play' | 'sync' | 'tempo' | 'position' | 'platter' | 'deck'}`
+  | 'crossfade';
+
+export type DjActor = 'ai' | 'user';
+
+export type AiMoveId =
+  | 'load'
+  | 'play'
+  | 'start'
+  | 'bassOut'
+  | 'bassSwap'
+  | 'filter'
+  | 'loop'
+  | 'riser'
+  | 'echo'
+  | 'brake'
+  | 'swap'
+  | 'tempo'
+  | 'handOver';
+
+export type UserMoveId =
+  | 'knob'
+  | 'volume'
+  | 'crossfade'
+  | 'loop'
+  | 'play'
+  | 'pause'
+  | 'cue'
+  | 'seek'
+  | 'tempo'
+  | 'sync'
+  | 'load';
+
+export interface MoveDetails {
+  deck?: DeckId;
+  title?: string;
+  style?: TransitionStyle;
+  knob?: KnobId;
+  beats?: number;
+}
+
+export type DjMoveInput = MoveDetails &
+  ({ actor: 'ai'; move: AiMoveId } | { actor: 'user'; move: UserMoveId });
+
+export type DjMove = DjMoveInput & { id: number };
+
+export interface HandAttributes {
+  'data-hand'?: DjActor;
 }
 
 export type DjMode = 'full' | 'phone' | 'landscape';

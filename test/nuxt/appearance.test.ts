@@ -2,7 +2,10 @@ import { describe, expect, it } from 'vitest';
 
 import { THEME_OPTIONS } from '../../app/features/theme/constants/appearance';
 import { resolveAccent } from '../../app/features/theme/utils/accent';
-import { migrateLegacyAppearance } from '../../app/features/theme/utils/appearance';
+import {
+  migrateLegacyAppearance,
+  normalizeAppearance
+} from '../../app/features/theme/utils/appearance';
 import { getSeasonalDecor, resolveDecor } from '../../app/features/theme/utils/season';
 import { getContrastRatio } from '../../app/utils/color';
 
@@ -23,6 +26,10 @@ describe('seasonal decoration', () => {
   it('never turns walker on automatically and respects manual choices', () => {
     expect(resolveDecor('walker', new Date(2027, 4, 1))).toBe('walker');
     expect(resolveDecor('none', new Date(2026, 11, 24))).toBe('none');
+  });
+
+  it.each(['christmas', 'football'])('turns a saved %s choice into the automatic one', (decor) => {
+    expect(normalizeAppearance({ decor }).decor).toBe('auto');
   });
 });
 

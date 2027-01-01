@@ -6,7 +6,7 @@ export type AccentId = 'neutral' | 'cover' | 'coral' | 'blue' | 'green' | 'custo
 
 export type DecorId = 'christmas' | 'football' | 'walker';
 
-export type DecorMode = DecorId | 'auto' | 'none';
+export type DecorMode = 'auto' | 'walker' | 'none';
 
 export type ActiveDecor = DecorId | 'none';
 

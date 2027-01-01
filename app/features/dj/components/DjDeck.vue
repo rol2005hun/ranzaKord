@@ -20,7 +20,8 @@ const OVERVIEW_STEP = 3;
 
 const { t, n } = useI18n({ useScope: 'global' });
 const store = useDjStore();
-const dj = useDj();
+const hands = useDjHandsStore();
+const dj = useDjControls();
 
 const deck = computed(() => store.decks[props.id]);
 const letter = computed(() => props.id.toUpperCase());
@@ -57,7 +58,9 @@ const overviewPath = computed(() =>
     :class="`dj-deck--${mode}`"
     :aria-label="$t('dj.deck.name', { deck: letter })">
     <header v-if="mode === 'full'" class="dj-deck__header">
-      <span class="dj-deck__letter" aria-hidden="true">{{ letter }}</span>
+      <span class="dj-deck__letter" v-bind="hands.getHand(`${id}-deck`)" aria-hidden="true">
+        {{ letter }}
+      </span>
       <div class="dj-deck__info">
         <p class="dj-deck__title">{{ deck.track?.title ?? $t('dj.deck.empty') }}</p>
         <p class="dj-deck__muted" role="status">
@@ -73,7 +76,7 @@ const overviewPath = computed(() =>
     </header>
 
     <div v-if="mode !== 'landscape'" class="dj-deck__timeline">
-      <div class="dj-deck__overview">
+      <div class="dj-deck__overview" v-bind="hands.getHand(`${id}-position`)">
         <svg viewBox="0 0 300 30" preserveAspectRatio="none" aria-hidden="true">
           <path class="dj-deck__wave" :d="overviewPath" />
           <path
@@ -114,6 +117,7 @@ const overviewPath = computed(() =>
       <button
         type="button"
         class="dj-deck__play"
+        v-bind="hands.getHand(`${id}-play`)"
         :disabled="!isReady"
         :aria-label="$t(deck.isPlaying ? 'dj.deck.pause' : 'dj.deck.play', { deck: letter })"
         @click="dj.toggle(id)">
@@ -124,6 +128,7 @@ const overviewPath = computed(() =>
         type="button"
         class="dj-deck__button"
         :class="{ 'dj-deck__button--on': deck.isSynced }"
+        v-bind="hands.getHand(`${id}-sync`)"
         :disabled="!isReady"
         :aria-pressed="deck.isSynced"
         @click="dj.toggleSync(id)">
@@ -144,7 +149,11 @@ const overviewPath = computed(() =>
           <span class="dj-deck__muted">{{ deck.cues ? formatClock(deck.cues[cue]) : '–' }}</span>
         </button>
       </div>
-      <div class="dj-deck__loops" role="group" :aria-label="$t('dj.deck.loop')">
+      <div
+        class="dj-deck__loops"
+        v-bind="hands.getHand(`${id}-loop`)"
+        role="group"
+        :aria-label="$t('dj.deck.loop')">
         <span class="dj-deck__muted">{{ $t('dj.deck.loop') }}</span>
         <button
           v-for="beats in LOOPS"
@@ -241,6 +250,10 @@ const overviewPath = computed(() =>
     align-items: baseline;
     justify-content: space-between;
     gap: var(--space-3);
+  }
+
+  &__summary &__bpm {
+    margin-right: var(--space-2);
   }
 
   &__overview {
@@ -367,6 +380,36 @@ const overviewPath = computed(() =>
     align-items: center;
   }
 
+  &--full &__turntable {
+    width: min(clamp(240px, (100vh - 690px) * 1.15, 460px), 100%);
+    margin: 0 auto;
+  }
+
+  &--full &__overview {
+    height: 28px;
+  }
+
+  &--full &__bpm {
+    font-size: 1.5rem;
+  }
+
+  &--full &__button {
+    height: 40px;
+  }
+
+  &--full &__button--tall {
+    height: 48px;
+  }
+
+  &--full &__transport {
+    grid-template-columns: 1fr 52px 1fr;
+  }
+
+  &--full &__play {
+    width: 52px;
+    height: 52px;
+  }
+
   &--phone &__turntable {
     width: min(292px, 100%);
     margin: 0 auto;
@@ -406,14 +449,10 @@ const overviewPath = computed(() =>
   --deck-metal-dark: #b4b4b4;
   --color-border-focus: #ffffff;
 
-  padding: var(--space-6);
+  padding: var(--space-4);
   border-radius: var(--radius-xl);
   background: var(--deck-fill);
   color: #ffffff;
-}
-
-[data-layout='cover'] .dj-deck--phone:not(.dj-deck--landscape) {
-  padding: var(--space-4);
 }
 
 [data-layout='studio'] .dj-deck--full {

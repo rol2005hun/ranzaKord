@@ -19,7 +19,8 @@
     "profiles": "Profilok",
     "placeholder": "Dal, előadó, album",
     "moodsTitle": "Hangulat szerint",
-    "clearRecent": "Törlés"
+    "clearRecent": "Törlés",
+    "showAll": "Összes megjelenítése"
   },
   "album": {
     "badge": "Album",

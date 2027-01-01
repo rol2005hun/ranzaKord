@@ -1232,14 +1232,8 @@ function onVolumeInput(event: Event) {
     &::-webkit-slider-runnable-track {
       background: linear-gradient(
         to right,
-        var(--color-primary)
-          calc(
-            var(--thumb-radius, 6px) + var(--progress-ratio, 0) * (100% - var(--thumb-width, 12px))
-          ),
-        var(--color-border)
-          calc(
-            var(--thumb-radius, 6px) + var(--progress-ratio, 0) * (100% - var(--thumb-width, 12px))
-          )
+        var(--color-primary) calc(var(--progress-ratio, 0) * 100%),
+        var(--color-border) calc(var(--progress-ratio, 0) * 100%)
       );
       border-radius: var(--radius-full);
       height: 4px;
@@ -1249,16 +1243,8 @@ function onVolumeInput(event: Event) {
       &::-webkit-slider-runnable-track {
         background: linear-gradient(
           to right,
-          var(--color-primary-hover)
-            calc(
-              var(--thumb-radius, 6px) + var(--progress-ratio, 0) *
-                (100% - var(--thumb-width, 12px))
-            ),
-          var(--color-border-hover)
-            calc(
-              var(--thumb-radius, 6px) + var(--progress-ratio, 0) *
-                (100% - var(--thumb-width, 12px))
-            )
+          var(--color-primary-hover) calc(var(--progress-ratio, 0) * 100%),
+          var(--color-border-hover) calc(var(--progress-ratio, 0) * 100%)
         );
       }
     }

@@ -15,6 +15,7 @@ let afterLeaving: EffectScope | null = null;
 
 export function useDjSession() {
   const store = useDjStore();
+  const library = useDjLibraryStore();
   const playerStore = usePlayerStore();
   const playlistsStore = usePlaylistsStore();
   const dj = useDj();
@@ -70,8 +71,13 @@ export function useDjSession() {
   watch(activeId, (id) => setEngineOutput(id).catch(() => {}));
 
   watch(crate.queueTracks, (tracks) => {
-    if (store.sourceId === 'queue') store.crateTracks = tracks;
+    if (store.sourceId === 'queue') store.setCrate(tracks);
   });
+
+  watch(
+    () => store.crateIds,
+    (videoIds) => library.lookUp(videoIds)
+  );
 
   onMounted(async () => {
     afterLeaving?.stop();
@@ -82,12 +88,11 @@ export function useDjSession() {
     });
     await playlistsStore.fetchAll();
     const isKnown = crate.sources.value.some(({ value }) => value === store.sourceId);
-    await crate.loadSource(isKnown ? store.sourceId : 'queue');
+    crate.loadSource(isKnown ? store.sourceId : 'queue');
   });
 
   onBeforeUnmount(() => {
     autoMix.stop();
-    crate.stopAnalysis();
     dj.pauseAll();
     suspendEngine();
     releaseWhenMusicStarts();

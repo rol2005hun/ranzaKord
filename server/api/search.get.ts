@@ -10,11 +10,23 @@ import type {
   SearchResultType
 } from '../../app/features/search/types/search.types';
 
+type MusicCategory = 'song' | 'video' | 'artist' | 'album';
+
+const OVERVIEW_CATEGORIES: MusicCategory[] = ['song', 'artist', 'album'];
+const CATEGORY_PAGES = 2;
+const MAX_SONGS = 10;
+const MAX_CARDS = 20;
+
+function getUnique(items: SearchResult[]): SearchResult[] {
+  return [...new Map(items.map((item) => [item.id, item])).values()];
+}
+
 export default defineEventHandler(
   async (event): Promise<CategorizedSearchResults | SearchResult[]> => {
     const query = getQuery(event);
     const q = query['q'] as string | undefined;
     const type = query['type'] as string | undefined;
+    const isFull = query['full'] === '1';
 
     const session = await useAppSession(event);
     const currentUserSub = session.data?.user?.sub;
@@ -335,24 +347,30 @@ export default defineEventHandler(
       }));
     }
 
-    if (type === 'song' || type === 'video' || type === 'artist' || type === 'album') {
+    const searchCategory = async (
+      category: MusicCategory,
+      pageCount: number
+    ): Promise<SearchResult[]> => {
       try {
-        const results = await innertube.music.search(q.trim(), { type });
-        const items: SearchResult[] = [];
-        if (results.contents) {
-          for (const section of results.contents) {
-            if (!('contents' in section) || !Array.isArray(section.contents)) continue;
-            for (const item of section.contents) {
-              const parsed = parseItem(item, type as SearchResultType);
-              if (parsed) items.push(parsed);
-              if (items.length >= 20) break;
-            }
+        const results = await innertube.music.search(q.trim(), { type: category });
+        const sections = (results.contents ?? []).flatMap((section) =>
+          'contents' in section && Array.isArray(section.contents) ? [...section.contents] : []
+        );
+        const items = sections.flatMap((item) => parseItem(item, category) ?? []);
+        if (pageCount > 1 && results.has_continuation) {
+          const following = await results.getContinuation().catch(() => null);
+          for (const item of following?.contents?.contents ?? []) {
+            items.push(...[parseItem(item, category) ?? []].flat());
           }
         }
-        return items;
+        return getUnique(items);
       } catch {
         return [];
       }
+    };
+
+    if (type === 'song' || type === 'video' || type === 'artist' || type === 'album') {
+      return await searchCategory(type, isFull ? CATEGORY_PAGES : 1);
     }
 
     const response: CategorizedSearchResults = {
@@ -372,6 +390,9 @@ export default defineEventHandler(
       .limit(5)
       .lean()
       .catch(() => []);
+    const categoriesPromise = Promise.all(
+      OVERVIEW_CATEGORIES.map((category) => (isFull ? searchCategory(category, 1) : []))
+    );
 
     try {
       const results = await innertube.music.search(q.trim());
@@ -428,6 +449,7 @@ export default defineEventHandler(
     }
 
     const dbUsers = await dbUsersPromise;
+    const [songs = [], artists = [], albums = []] = await categoriesPromise;
 
     response.profiles = dbUsers.map((u) => ({
       id: u.sub,
@@ -438,15 +460,15 @@ export default defineEventHandler(
       rank: resolveUserRank(u.roles)
     }));
 
+    response.songs = getUnique([...response.songs, ...songs]).slice(0, MAX_SONGS);
+    response.artists = getUnique([...response.artists, ...artists]).slice(0, MAX_CARDS);
+    response.albums = getUnique([...response.albums, ...albums]).slice(0, MAX_CARDS);
+
     if (!response.topResult && response.profiles.length > 0) {
       response.topResult = response.profiles[0];
     } else if (!response.topResult && response.songs.length > 0) {
       response.topResult = response.songs[0];
     }
-
-    response.songs = response.songs.slice(0, 5);
-    response.artists = response.artists.slice(0, 10);
-    response.albums = response.albums.slice(0, 10);
 
     return response;
   }

@@ -38,7 +38,9 @@
     "same": "ugyanannyi, mint előtte",
     "topArtist": "A heti kedvenced, {count} lejátszás",
     "discovery": "Új felfedezésed",
-    "topTrack": "A heti dalod, {count} lejátszás"
+    "topTrack": "A heti dalod, {count} lejátszás",
+    "pause": "Szünet",
+    "artistFailed": "Ezt az előadót most nem sikerült elindítani"
   },
   "newForYou": "Új neked",
   "releaseFailed": "Ezt az albumot most nem sikerült betölteni",

@@ -38,7 +38,7 @@ export const DECOR_SHADES: Record<DecorId, AccentShades> = {
 
 export const ACCENT_IDS: AccentId[] = ['neutral', 'cover', 'coral', 'blue', 'green', 'custom'];
 
-export const DECOR_MODES: DecorMode[] = ['auto', 'christmas', 'football', 'walker', 'none'];
+export const DECOR_MODES: DecorMode[] = ['auto', 'walker', 'none'];
 
 export const YEARLY_SEASONS: YearlySeason[] = [
   { decor: 'christmas', from: { month: 12, day: 1 }, to: { month: 1, day: 6 } }

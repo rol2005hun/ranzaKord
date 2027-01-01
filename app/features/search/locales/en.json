@@ -19,7 +19,8 @@
     "profiles": "Profiles",
     "placeholder": "Song, artist, album",
     "moodsTitle": "By mood",
-    "clearRecent": "Clear"
+    "clearRecent": "Clear",
+    "showAll": "Show all"
   },
   "album": {
     "badge": "Album",

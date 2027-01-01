@@ -1,6 +1,7 @@
 import type { MainNavItem } from '../types/navigation.types';
 
 const DJ_PATH = '/dj';
+const DJ_NEW_UNTIL = new Date(2027, 2, 1);
 
 export function useMainNav() {
   const authStore = useAuthStore();
@@ -16,7 +17,12 @@ export function useMainNav() {
       },
       { to: '/search', icon: 'ph:magnifying-glass', label: 'core.nav.search' },
       { to: '/library', icon: 'ph:books', label: 'core.nav.library' },
-      { to: DJ_PATH, icon: 'ph:vinyl-record', label: 'dj.title' }
+      {
+        to: DJ_PATH,
+        icon: 'ph:vinyl-record',
+        label: 'dj.title',
+        isNew: new Date() < DJ_NEW_UNTIL
+      }
     ];
     if (authStore.isDeveloper || isWrappedSeason()) {
       nav.push({

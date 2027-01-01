@@ -58,7 +58,7 @@ describe('useSearch', () => {
     const { search, categorizedResults, isLoading } = useSearch();
     await search('immediate query', 'all', true);
 
-    expect(mockFetch).toHaveBeenCalledWith('/api/search?q=immediate%20query&_v=2');
+    expect(mockFetch).toHaveBeenCalledWith('/api/search?q=immediate%20query&full=1&_v=2');
     expect(categorizedResults.value).toEqual(mockData);
     expect(isLoading.value).toBe(false);
   });
@@ -70,7 +70,7 @@ describe('useSearch', () => {
     const { search, results } = useSearch();
     await search('test track', 'song', true);
 
-    expect(mockFetch).toHaveBeenCalledWith('/api/search?q=test%20track&type=song&_v=2');
+    expect(mockFetch).toHaveBeenCalledWith('/api/search?q=test%20track&type=song&full=1&_v=2');
     expect(results.value).toEqual(mockData);
   });
 
@@ -97,6 +97,6 @@ describe('useSearch', () => {
     // Wait for promise tick
     await Promise.resolve();
 
-    expect(mockFetch).toHaveBeenCalledWith('/api/search?q=debounce%20test&_v=2');
+    expect(mockFetch).toHaveBeenCalledWith('/api/search?q=debounce%20test&full=1&_v=2');
   });
 });

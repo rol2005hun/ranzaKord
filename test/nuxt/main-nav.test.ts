@@ -35,6 +35,15 @@ describe('useMainNav', () => {
     expect(useMainNav().mobileItems.value.map(({ to }) => to)).not.toContain('/dj');
   });
 
+  it.each([
+    [new Date(2027, 0, 10), true],
+    [new Date(2027, 2, 1), false]
+  ])('marks the DJ deck as new only until March (%s)', (date, isNew) => {
+    vi.setSystemTime(date);
+    signIn([]);
+    expect(useMainNav().items.value.find(({ to }) => to === '/dj')?.isNew).toBe(isNew);
+  });
+
   it('marks statistics as new in January', () => {
     vi.setSystemTime(new Date(2027, 0, 10));
     signIn([]);
