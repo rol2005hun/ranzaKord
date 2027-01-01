@@ -77,6 +77,42 @@ describe('usePlayerStore', () => {
       store.addToQueue(mockTrack2);
       expect(store.queue.length).toBe(3);
     });
+
+    it.each([
+      ['next', true, ['v1', 'v3', 'v2']],
+      ['last', false, ['v1', 'v2', 'v3']]
+    ])('places a new track %s', (_, isNext, expected) => {
+      const store = usePlayerStore();
+      store.setQueue([mockTrack1, mockTrack2]);
+      store.setTrack(store.queue[0]!);
+      store.placeInQueue(mockTrack3, isNext);
+      expect(store.queue.map(({ videoId }) => videoId)).toEqual(expected);
+    });
+
+    it('moves a queued track instead of doubling it', () => {
+      const store = usePlayerStore();
+      store.setQueue([mockTrack1, mockTrack2, mockTrack3]);
+      store.setTrack(store.queue[1]!);
+      store.placeInQueue(mockTrack1, true);
+      expect(store.queue.map(({ videoId }) => videoId)).toEqual(['v2', 'v1', 'v3']);
+      expect(store.nextTrack()?.videoId).toBe('v1');
+    });
+
+    it('plays the placed track next in reverse order too', () => {
+      const store = usePlayerStore();
+      store.setQueue([mockTrack1, mockTrack2]);
+      store.setTrack(store.queue[1]!);
+      store.playbackOrder = 'reverse';
+      store.placeInQueue(mockTrack3, true);
+      expect(store.nextTrack()?.videoId).toBe('v3');
+    });
+
+    it('keeps the playing track when the queue is empty', () => {
+      const store = usePlayerStore();
+      store.setTrack(mockTrack1);
+      store.placeInQueue(mockTrack2, false);
+      expect(store.nextTrack()?.videoId).toBe('v2');
+    });
   });
 
   describe('nextTrack / prevTrack / hasNext / hasPrev', () => {

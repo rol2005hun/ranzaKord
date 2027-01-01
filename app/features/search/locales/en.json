@@ -49,6 +49,13 @@
     "options": "Options",
     "addToPlaylist": "Add to playlist"
   },
+  "menu": {
+    "playNext": "Play next",
+    "addToQueue": "Add to queue",
+    "openArtist": "Go to artist",
+    "playsNext": "Up next: {title}",
+    "queued": "Added to queue: {title}"
+  },
   "badge": {
     "song": "Song",
     "artist": "Artist",

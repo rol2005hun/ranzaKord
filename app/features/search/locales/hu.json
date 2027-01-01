@@ -49,6 +49,13 @@
     "options": "Opciók",
     "addToPlaylist": "Hozzáadás lejátszási listához"
   },
+  "menu": {
+    "playNext": "Lejátszás következőként",
+    "addToQueue": "Hozzáadás a várólistához",
+    "openArtist": "Ugrás az előadóhoz",
+    "playsNext": "Ez jön következőnek: {title}",
+    "queued": "Várólistára került: {title}"
+  },
   "badge": {
     "song": "Zene",
     "artist": "Előadó",

@@ -92,6 +92,21 @@ describe('SearchListItem', () => {
     expect(wrapper.emitted('click')).toBeTruthy();
   });
 
+  it('opens and closes the options menu without playing the song', async () => {
+    const wrapper = await mountSuspended(SearchListItem, {
+      ...globalMountOptions,
+      props: { track: mockSong }
+    });
+    const button = wrapper.find('.search-list-item__action');
+
+    await button.trigger('click');
+    expect(document.querySelector('.track-menu')).not.toBeNull();
+    expect(wrapper.emitted('click')).toBeFalsy();
+
+    await button.trigger('click');
+    expect(document.querySelector('.track-menu')).toBeNull();
+  });
+
   it('shows check icon if song is in playlist', async () => {
     const wrapper = await mountSuspended(SearchListItem, {
       ...globalMountOptions,

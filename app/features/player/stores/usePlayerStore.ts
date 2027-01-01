@@ -432,6 +432,26 @@ export const usePlayerStore = defineStore(
       unshuffledQueue.value = newUnshuffled;
     }
 
+    function placeInQueue(track: Track, isNext: boolean): void {
+      const current = currentTrack.value;
+      if (!track.videoId || !current || track.videoId === current.videoId) return;
+      const placed: Track = { ...track, queueId: crypto.randomUUID() };
+      const isReverse = playbackOrder.value === 'reverse';
+      const place = (tracks: Track[]): Track[] => {
+        const others = tracks.filter(({ videoId }) => videoId !== track.videoId);
+        const index = others.findIndex(
+          (t) => (current.queueId && t.queueId === current.queueId) || t.videoId === current.videoId
+        );
+        const start = index === -1 ? [current, ...others] : others;
+        const nextIndex = Math.max(0, index) + (isReverse ? 0 : 1);
+        const lastIndex = isReverse ? 0 : start.length;
+        const target = isNext ? nextIndex : lastIndex;
+        return [...start.slice(0, target), placed, ...start.slice(target)];
+      };
+      queue.value = place(queue.value);
+      unshuffledQueue.value = place(unshuffledQueue.value);
+    }
+
     function reorderQueue(fromIndex: number, toIndex: number) {
       if (fromIndex < 0 || fromIndex >= queue.value.length) return;
       if (toIndex < 0 || toIndex >= queue.value.length) return;
@@ -854,6 +874,7 @@ export const usePlayerStore = defineStore(
       setQueue,
       dropUpcomingRadio,
       addToQueue,
+      placeInQueue,
       reorderQueue,
       removeFromQueue,
       clearQueue,

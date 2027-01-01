@@ -1,7 +1,10 @@
 <script setup lang="ts">
 import { IMAGE_SIZE, resizeImageUrl } from '@/utils/image';
 
+import type { Track } from '@/features/player/types/player.types';
 import type { SearchResult, SearchResultArtist } from '@/features/search/types/search.types';
+
+import SearchTrackMenu from './SearchTrackMenu.vue';
 
 interface Props {
   track: SearchResult;
@@ -16,6 +19,8 @@ const router = useRouter();
 
 const showAddToPlaylist = ref(false);
 const addBtnRef = ref<HTMLElement | null>(null);
+const isMenuOpen = ref(false);
+const menuBtnRef = ref<HTMLElement | null>(null);
 const isInAnyPlaylist = computed(
   () => props.track.type === 'song' && playlistsStore.isTrackInAnyPlaylist(props.track.id)
 );
@@ -37,18 +42,25 @@ const emit = defineEmits<{
 
 const { primeTitlebarMeta } = useTitlebarMeta();
 
+const playerTrack = computed<Track>(() => ({
+  videoId: props.track.id,
+  title: props.track.title,
+  artist: props.track.artist,
+  artists: props.track.artists,
+  artistId: props.track.artistId,
+  thumbnailUrl: props.track.thumbnailUrl,
+  durationSeconds: props.track.durationSeconds || 0
+}));
+
+function toggleMenu(): void {
+  showAddToPlaylist.value = false;
+  isMenuOpen.value = !isMenuOpen.value;
+}
+
 function onClick() {
   emit('click');
   if (props.track.type === 'song') {
-    playTrack({
-      videoId: props.track.id,
-      title: props.track.title,
-      artist: props.track.artist,
-      artists: props.track.artists,
-      artistId: props.track.artistId,
-      thumbnailUrl: props.track.thumbnailUrl,
-      durationSeconds: props.track.durationSeconds || 0
-    });
+    playTrack(playerTrack.value);
   } else if (props.track.type === 'artist') {
     const path = `/artist/${props.track.id}`;
     primeTitlebarMeta(path, {
@@ -122,7 +134,7 @@ const resolvedArtists = computed<SearchResultArtist[]>(() => {
     :class="{
       'search-list-item--artist': track.type === 'artist' || track.type === 'profile',
       'search-list-item--active': isCurrentlyPlaying,
-      'search-list-item--menu-open': showAddToPlaylist
+      'search-list-item--menu-open': showAddToPlaylist || isMenuOpen
     }"
     @click="onClick">
     <div class="search-list-item__thumb">
@@ -259,7 +271,12 @@ const resolvedArtists = computed<SearchResultArtist[]>(() => {
       }" />
 
     <div v-if="track.type === 'song'" class="search-list-item__actions">
-      <button class="search-list-item__action" :aria-label="$t('search.list.options')" @click.stop>
+      <button
+        ref="menuBtnRef"
+        class="search-list-item__action"
+        :aria-label="$t('search.list.options')"
+        :aria-expanded="isMenuOpen"
+        @click.stop="toggleMenu">
         <AppIcon name="ph:dots-three-bold" />
       </button>
       <button
@@ -271,6 +288,12 @@ const resolvedArtists = computed<SearchResultArtist[]>(() => {
         <AppIcon v-else name="ph:plus-circle" />
       </button>
     </div>
+
+    <SearchTrackMenu
+      v-if="isMenuOpen && track.type === 'song'"
+      :track="playerTrack"
+      :anchor="menuBtnRef"
+      @close="isMenuOpen = false" />
 
     <AddToPlaylistPopup
       v-if="showAddToPlaylist && track.type === 'song'"

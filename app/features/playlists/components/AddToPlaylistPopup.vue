@@ -1,7 +1,7 @@
 <script setup lang="ts">
+import { useAnchorPosition } from '@/composables/useAnchorPosition';
 import { IMAGE_SIZE, resizeImageUrl } from '@/utils/image';
 
-import type { CSSProperties } from 'vue';
 import type { PlaylistSummary, PlaylistTrack } from '../types/playlists.types';
 
 interface Props {
@@ -15,9 +15,6 @@ const emit = defineEmits<{
   (e: 'close'): void;
 }>();
 
-const EDGE_GAP = 16;
-const ANCHOR_GAP = 8;
-
 const { t } = useI18n({ useScope: 'global' });
 const store = usePlaylistsStore();
 const toast = useToast();
@@ -25,7 +22,7 @@ const isSheet = useMediaQuery('(max-width: 768px)');
 
 const popupRef = ref<HTMLElement | null>(null);
 const nameInputRef = ref<HTMLInputElement | null>(null);
-const position = ref<CSSProperties>({ top: '0', left: '0', visibility: 'hidden' });
+const position = useAnchorPosition(popupRef, () => props.anchor, isSheet);
 const processing = ref<string[]>([]);
 const isNaming = ref(false);
 const isCreating = ref(false);
@@ -35,32 +32,6 @@ const allPlaylists = computed<PlaylistSummary[]>(() => [
   ...store.playlists,
   ...store.sharedPlaylists
 ]);
-
-function updatePosition(): void {
-  if (!popupRef.value || isSheet.value) return;
-
-  const { offsetWidth: width, offsetHeight: height } = popupRef.value;
-  const maxLeft = window.innerWidth - width - EDGE_GAP;
-  const maxTop = window.innerHeight - height - EDGE_GAP;
-
-  if (!props.anchor) {
-    position.value = {
-      top: `${(window.innerHeight - height) / 2}px`,
-      left: `${(window.innerWidth - width) / 2}px`
-    };
-    return;
-  }
-
-  const rect = props.anchor.getBoundingClientRect();
-  const below = rect.bottom + ANCHOR_GAP;
-  const top = below > maxTop ? rect.top - height - ANCHOR_GAP : below;
-  const left = rect.left + (rect.width - width) / 2;
-
-  position.value = {
-    top: `${Math.max(EDGE_GAP, top)}px`,
-    left: `${Math.max(EDGE_GAP, Math.min(left, maxLeft))}px`
-  };
-}
 
 async function startNaming(): Promise<void> {
   isNaming.value = true;
@@ -122,12 +93,9 @@ async function createWithTrack(): Promise<void> {
 onClickOutside(popupRef, () => emit('close'), {
   ignore: props.anchor ? [props.anchor] : []
 });
-useResizeObserver(popupRef, updatePosition);
-useEventListener('resize', updatePosition);
 
 onMounted(async () => {
   await nextTick();
-  updatePosition();
   popupRef.value?.focus({ preventScroll: true });
 });
 </script>
@@ -142,7 +110,7 @@ onMounted(async () => {
       role="dialog"
       tabindex="-1"
       :aria-label="$t('playlists.addToPlaylist')"
-      :style="isSheet ? undefined : position"
+      :style="position"
       @click.stop
       @keydown.esc.stop="onEscape">
       <div class="add-playlist-popup__header">
