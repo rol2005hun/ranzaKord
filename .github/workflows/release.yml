@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Release tag (optional, e.g. v0.2.0-alpha.2; defaults to v<package.json version>)'
+        description: 'Release tag (optional, e.g. v0.3.0; defaults to v<package.json version>)'
         required: false
         default: ''
         type: string
@@ -111,7 +111,7 @@ jobs:
           releaseName: 'Release ${{ needs.init.outputs.tag }}'
           releaseBody: ${{ needs.init.outputs.notes }}
           releaseDraft: false
-          prerelease: true
+          prerelease: false
           includeUpdaterJson: true
 
   android:
@@ -235,7 +235,7 @@ jobs:
           tag_name: ${{ needs.init.outputs.tag }}
           name: 'Release ${{ needs.init.outputs.tag }}'
           body: ${{ needs.init.outputs.notes }}
-          prerelease: true
+          prerelease: false
           files: |
             ${{ env.SIGNED_APK }}
         env:
