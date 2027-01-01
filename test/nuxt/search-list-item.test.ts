@@ -62,6 +62,17 @@ describe('SearchListItem', () => {
     expect(wrapper.text()).toContain('Test Artist');
   });
 
+  it('labels videos and lets them be played and queued like songs', async () => {
+    const wrapper = await mountSuspended(SearchListItem, {
+      ...globalMountOptions,
+      props: { track: { ...mockSong, type: 'video' } }
+    });
+
+    expect(wrapper.text()).toContain('search.list.video');
+    expect(wrapper.find('.search-list-item__overlay').exists()).toBe(true);
+    expect(wrapper.findAll('.search-list-item__action')).toHaveLength(2);
+  });
+
   it('renders artist information correctly', async () => {
     const wrapper = await mountSuspended(SearchListItem, {
       ...globalMountOptions,

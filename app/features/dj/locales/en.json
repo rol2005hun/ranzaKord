@@ -68,6 +68,7 @@
     "load": "Load",
     "loadTo": "Load {title} to deck {deck}",
     "others": "More songs",
+    "videos": "Videos and remixes",
     "searchFailed": "Only your own list could be searched this time."
   },
   "match": {

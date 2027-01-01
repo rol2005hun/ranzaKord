@@ -180,6 +180,10 @@ export interface CrateItem {
   match: MatchLevel;
 }
 
+export type CatalogGroup = 'others' | 'videos';
+
+export type CatalogResults = Record<CatalogGroup, Track[]>;
+
 export type SuggestionReasonId =
   'sameKey' | 'closeKey' | 'sameTempo' | 'tempo' | 'louder' | 'calmer' | 'drop';
 

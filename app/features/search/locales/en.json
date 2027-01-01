@@ -11,8 +11,10 @@
     "title": "Search",
     "topResult": "Top Result",
     "songs": "Songs",
+    "videos": "Videos and remixes",
     "artists": "Artists",
     "albums": "Albums",
+    "channels": "YouTube channels",
     "noResultsQuery": "No results for: \"{query}\"",
     "noResultsCategory": "No results for: \"{query}\" in this category.",
     "all": "All",
@@ -44,6 +46,7 @@
   },
   "list": {
     "song": "Song",
+    "video": "Video",
     "artist": "Artist",
     "album": "Album",
     "options": "Options",
@@ -58,9 +61,11 @@
   },
   "badge": {
     "song": "Song",
+    "video": "Video",
     "artist": "Artist",
     "album": "Album",
     "profile": "Profile",
+    "channel": "Channel",
     "playlist": "Playlist"
   },
   "moods": {

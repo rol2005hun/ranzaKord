@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { isPlayable } from '@/features/search/utils/playable';
+
 import type { CategorizedSearchResults, SearchResult } from '@/features/search/types/search.types';
 import type { SearchInputExpose } from '@/types';
 
@@ -85,12 +87,10 @@ function onQueryUpdate(text: string): void {
           seenIds.add(data.topResult.id);
         }
 
-        if (Array.isArray(data.songs)) {
-          for (const song of data.songs) {
-            if (!seenIds.has(song.id)) {
-              items.push(song);
-              seenIds.add(song.id);
-            }
+        for (const item of [...(data.songs ?? []), ...(data.videos ?? [])]) {
+          if (isPlayable(item) && !seenIds.has(item.id)) {
+            items.push(item);
+            seenIds.add(item.id);
           }
         }
       }

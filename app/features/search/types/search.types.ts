@@ -1,6 +1,7 @@
 import type { UserRank } from '#shared/types/rank.types';
 
-export type SearchResultType = 'song' | 'artist' | 'album' | 'video' | 'playlist' | 'profile';
+export type SearchResultType =
+  'song' | 'artist' | 'album' | 'video' | 'playlist' | 'profile' | 'channel';
 
 export interface SearchResultArtist {
   name: string;
@@ -24,8 +25,10 @@ export interface SearchResult {
 export interface CategorizedSearchResults {
   topResult?: SearchResult;
   songs: SearchResult[];
+  videos?: SearchResult[];
   artists: SearchResult[];
   albums: SearchResult[];
+  channels?: SearchResult[];
   profiles: SearchResult[];
 }
 

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { isPlayable } from '@/features/search/utils/playable';
 import { IMAGE_SIZE, resizeImageUrl } from '@/utils/image';
 
 import type { SearchResult, SearchResultArtist } from '@/features/search/types/search.types';
@@ -9,9 +10,10 @@ interface Props {
 }
 const props = withDefaults(defineProps<Props>(), { variant: 'row' });
 
-const isRound = computed(() => ['artist', 'profile'].includes(props.result.type));
+const isRound = computed(() => ['artist', 'profile', 'channel'].includes(props.result.type));
 const routeTo = computed(() => {
   if (props.result.type === 'artist') return `/artist/${props.result.id}`;
+  if (props.result.type === 'channel') return `/artist/${props.result.id}?channel=1`;
   if (props.result.type === 'album') return `/album/${props.result.id}`;
   if (props.result.type === 'playlist') return `/playlist/${props.result.id}`;
   if (props.result.type === 'profile') return `/user/${props.result.id}`;
@@ -19,8 +21,9 @@ const routeTo = computed(() => {
 });
 
 const playerStore = usePlayerStore();
+const canPlay = computed(() => isPlayable(props.result));
 const isCurrentlyPlaying = computed(
-  () => props.result.type === 'song' && playerStore.currentTrack?.videoId === props.result.id
+  () => canPlay.value && playerStore.currentTrack?.videoId === props.result.id
 );
 const isPlaying = computed(() => isCurrentlyPlaying.value && playerStore.isPlaying);
 
@@ -50,7 +53,9 @@ const resolvedArtists = computed<SearchResultArtist[]>(() => {
 
 const hasBadge = computed(() => {
   if (!props.result?.type) return false;
-  return ['song', 'artist', 'album', 'playlist', 'profile'].includes(props.result.type);
+  return ['song', 'video', 'artist', 'album', 'playlist', 'profile', 'channel'].includes(
+    props.result.type
+  );
 });
 
 const { primeTitlebarMeta } = useTitlebarMeta();
@@ -61,10 +66,10 @@ function primeNavigation(): void {
     props.result.type === 'album' && props.result.artist
       ? `${props.result.artist} - ${props.result.title}`
       : props.result.title;
-  primeTitlebarMeta(routeTo.value, {
+  primeTitlebarMeta(routeTo.value.split('?')[0] ?? '', {
     title,
     image: props.result.thumbnailUrl || undefined,
-    rounded: props.result.type === 'artist' || props.result.type === 'profile'
+    rounded: isRound.value
   });
 }
 </script>
@@ -159,8 +164,8 @@ function primeNavigation(): void {
     <div
       v-else
       class="top-result-card__inner"
-      :class="{ 'top-result-card__inner--clickable': props.result.type === 'song' }"
-      @click="props.result.type === 'song' && emit('play', props.result)">
+      :class="{ 'top-result-card__inner--clickable': canPlay }"
+      @click="canPlay && emit('play', props.result)">
       <div
         class="top-result-card__image-container"
         :class="{
@@ -244,7 +249,7 @@ function primeNavigation(): void {
         </div>
       </div>
       <button
-        v-if="props.result.type === 'song'"
+        v-if="canPlay"
         class="top-result-card__play-btn"
         :aria-label="isPlaying ? $t('player.pause') : $t('player.play')"
         @click.stop="emit('play', props.result)">

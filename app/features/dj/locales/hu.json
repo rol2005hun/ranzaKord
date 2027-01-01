@@ -68,6 +68,7 @@
     "load": "Betöltés",
     "loadTo": "{title} betöltése, {deck} deck",
     "others": "További zenék",
+    "videos": "Videók és remixek",
     "searchFailed": "Most csak a saját listádban tudtam keresni."
   },
   "match": {

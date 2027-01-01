@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { isPlayable } from '@/features/search/utils/playable';
 import { IMAGE_SIZE, resizeImageUrl } from '@/utils/image';
 
 import type { Track } from '@/features/player/types/player.types';
@@ -21,12 +22,13 @@ const showAddToPlaylist = ref(false);
 const addBtnRef = ref<HTMLElement | null>(null);
 const isMenuOpen = ref(false);
 const menuBtnRef = ref<HTMLElement | null>(null);
+const canPlay = computed(() => isPlayable(props.track));
 const isInAnyPlaylist = computed(
-  () => props.track.type === 'song' && playlistsStore.isTrackInAnyPlaylist(props.track.id)
+  () => canPlay.value && playlistsStore.isTrackInAnyPlaylist(props.track.id)
 );
 
 const isCurrentlyPlaying = computed(
-  () => props.track.type === 'song' && playerStore.currentTrack?.videoId === props.track.id
+  () => canPlay.value && playerStore.currentTrack?.videoId === props.track.id
 );
 const isPlaying = computed(() => isCurrentlyPlaying.value && playerStore.isPlaying);
 const fallbackIcon = computed(() => {
@@ -59,7 +61,7 @@ function toggleMenu(): void {
 
 function onClick() {
   emit('click');
-  if (props.track.type === 'song') {
+  if (canPlay.value) {
     playTrack(playerTrack.value);
   } else if (props.track.type === 'artist') {
     const path = `/artist/${props.track.id}`;
@@ -148,7 +150,7 @@ const resolvedArtists = computed<SearchResultArtist[]>(() => {
         decoding="async" />
       <AppIcon v-else :name="fallbackIcon" />
       <div
-        v-if="track.type === 'song'"
+        v-if="canPlay"
         class="search-list-item__overlay"
         :class="{ 'search-list-item__overlay--active': isCurrentlyPlaying }">
         <AppIcon v-if="isPlaying" name="ph:pause-fill" />
@@ -170,8 +172,8 @@ const resolvedArtists = computed<SearchResultArtist[]>(() => {
         {{ track.title }}
       </h3>
       <p class="search-list-item__subtitle">
-        <span v-if="track.type === 'song'">
-          {{ $t('search.list.song') }}
+        <span v-if="canPlay">
+          {{ $t(`search.list.${track.type}`) }}
           <template v-if="resolvedArtists.length > 0 || track.artist">
             •
             <template v-if="resolvedArtists.length > 0">
@@ -261,7 +263,7 @@ const resolvedArtists = computed<SearchResultArtist[]>(() => {
     </div>
 
     <RoomAddButton
-      v-if="track.type === 'song'"
+      v-if="canPlay"
       :track="{
         videoId: track.id,
         title: track.title,
@@ -270,7 +272,7 @@ const resolvedArtists = computed<SearchResultArtist[]>(() => {
         durationSeconds: track.durationSeconds || 0
       }" />
 
-    <div v-if="track.type === 'song'" class="search-list-item__actions">
+    <div v-if="canPlay" class="search-list-item__actions">
       <button
         ref="menuBtnRef"
         class="search-list-item__action"
@@ -290,13 +292,13 @@ const resolvedArtists = computed<SearchResultArtist[]>(() => {
     </div>
 
     <SearchTrackMenu
-      v-if="isMenuOpen && track.type === 'song'"
+      v-if="isMenuOpen && canPlay"
       :track="playerTrack"
       :anchor="menuBtnRef"
       @close="isMenuOpen = false" />
 
     <AddToPlaylistPopup
-      v-if="showAddToPlaylist && track.type === 'song'"
+      v-if="showAddToPlaylist && canPlay"
       :track="{
         videoId: track.id,
         title: track.title,

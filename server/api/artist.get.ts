@@ -1,11 +1,14 @@
 import { createHash } from 'node:crypto';
 
+import { getChannelVideos } from '../utils/channelVideos';
+
 import type { ArtistDetail, SearchResult } from '../../app/features/search/types/search.types';
 
 export default defineCachedEventHandler(
   async (event): Promise<ArtistDetail> => {
     const query = getQuery(event);
     const id = query['id'] as string | undefined;
+    const isChannel = query['channel'] === '1';
 
     const { t } = useServerTranslation(event);
 
@@ -47,10 +50,9 @@ export default defineCachedEventHandler(
       type ThumbCandidate = {
         thumbnails?: Array<{ url: string }>;
         foreground_thumbnails?: Array<{ url: string }>;
-        foreground_thumbnail?: {
-          contents?: Array<{ url: string }>;
-          thumbnails?: Array<{ url: string }>;
-        };
+        foreground_thumbnail?:
+          | Array<{ url: string }>
+          | { contents?: Array<{ url: string }>; thumbnails?: Array<{ url: string }> };
         thumbnail?:
           | Array<{ url: string }>
           | { contents?: Array<{ url: string }>; thumbnails?: Array<{ url: string }> };
@@ -67,12 +69,15 @@ export default defineCachedEventHandler(
         const directThumb = Array.isArray(t.thumbnail)
           ? t.thumbnail[0]?.url
           : t.thumbnail?.contents?.[0]?.url || t.thumbnail?.thumbnails?.[0]?.url;
+        const foregroundThumb = Array.isArray(t.foreground_thumbnail)
+          ? t.foreground_thumbnail[0]?.url
+          : t.foreground_thumbnail?.contents?.[0]?.url ||
+            t.foreground_thumbnail?.thumbnails?.[0]?.url;
         return normalizeThumbUrl(
           t.thumbnails?.[0]?.url ||
             directThumb ||
             t.foreground_thumbnails?.[0]?.url ||
-            t.foreground_thumbnail?.contents?.[0]?.url ||
-            t.foreground_thumbnail?.thumbnails?.[0]?.url
+            foregroundThumb
         );
       };
 
@@ -198,6 +203,17 @@ export default defineCachedEventHandler(
         if (rawVisuals?.avatar?.[0]?.url) {
           thumbnailUrl = normalizeThumbUrl(rawVisuals.avatar[0].url);
         }
+      }
+
+      if (isChannel) {
+        return {
+          id: targetBrowseId,
+          name,
+          description,
+          thumbnailUrl,
+          topSongs: getChannelVideos(artist.sections ?? [], name, targetBrowseId),
+          albums: []
+        };
       }
 
       const topSongs: SearchResult[] = [];
@@ -478,7 +494,7 @@ export default defineCachedEventHandler(
     getKey: (event) => {
       const query = getQuery(event);
       return createHash('sha256')
-        .update(String(query['id'] || 'none'))
+        .update(`${query['id'] || 'none'}${query['channel'] === '1' ? '-channel' : ''}`)
         .digest('hex')
         .slice(0, 32);
     }

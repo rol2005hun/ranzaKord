@@ -3,7 +3,7 @@ import { IMAGE_SIZE, resizeImageUrl } from '@/utils/image';
 
 import { formatClock } from '../utils/formatClock';
 
-import type { CrateItem, CrateMode, DeckId } from '../types/dj.types';
+import type { CatalogGroup, CatalogResults, CrateItem, CrateMode, DeckId } from '../types/dj.types';
 import type { Track } from '@/features/player/types/player.types';
 
 import DjSuggestions from './DjSuggestions.vue';
@@ -19,6 +19,7 @@ const emit = defineEmits<{
 }>();
 
 const DECKS: DeckId[] = ['a', 'b'];
+const GROUPS: CatalogGroup[] = ['others', 'videos'];
 const ROW_HEIGHT = 60;
 const EXTRA_ROWS = 6;
 const SCROLL_STOP_MS = 200;
@@ -32,7 +33,7 @@ const autoMix = useDjAutoMix();
 const toast = useToast();
 const search = ref('');
 const foundIds = ref<string[]>([]);
-const catalog = ref<Track[]>([]);
+const catalog = ref<CatalogResults>({ others: [], videos: [] });
 const isSearching = ref(false);
 const listRef = ref<HTMLElement | null>(null);
 const scrollTop = ref(0);
@@ -49,15 +50,16 @@ const visibleItems = computed<CrateItem[]>(() => {
   );
 });
 
-const entries = computed<(CrateItem | null)[]>(() => {
-  const own = new Set(visibleItems.value.map(({ videoId }) => videoId));
-  const others = catalog.value.filter(({ videoId }) => !own.has(videoId));
-  if (others.length === 0) return visibleItems.value;
-  return [
-    ...visibleItems.value,
-    null,
-    ...others.map((track) => crate.toItem(track.videoId, track))
-  ];
+const entries = computed<(CrateItem | CatalogGroup)[]>(() => {
+  const shown = new Set(visibleItems.value.map(({ videoId }) => videoId));
+  const found = GROUPS.flatMap((group) => {
+    const tracks = catalog.value[group].filter(({ videoId }) => !shown.has(videoId));
+    tracks.forEach(({ videoId }) => shown.add(videoId));
+    return tracks.length > 0
+      ? [group, ...tracks.map((track) => crate.toItem(track.videoId, track))]
+      : [];
+  });
+  return [...visibleItems.value, ...found];
 });
 
 const hasSuggestions = computed(
@@ -82,7 +84,7 @@ const heightBelow = computed(
 );
 
 const missingIds = computed(() =>
-  rows.value.flatMap((item) => (item && !item.track ? item.videoId : []))
+  rows.value.flatMap((item) => (typeof item !== 'string' && !item.track ? item.videoId : []))
 );
 
 function updateScrollTop(): void {
@@ -94,7 +96,7 @@ watch(listRef, updateScrollTop);
 watch([search, () => store.sourceId], () => {
   listRef.value?.scrollTo({ top: 0 });
   foundIds.value = [];
-  catalog.value = [];
+  catalog.value = { others: [], videos: [] };
   isSearching.value = search.value.trim() !== '';
 });
 
@@ -110,8 +112,8 @@ watchDebounced(
     };
     const findOthers = async (): Promise<void> => {
       try {
-        const tracks = await crate.searchCatalog(text);
-        if (!isOutdated()) catalog.value = tracks;
+        const results = await crate.searchCatalog(text);
+        if (!isOutdated()) catalog.value = results;
       } catch {
         if (!isOutdated()) toast.info(t('dj.crate.searchFailed'));
       }
@@ -202,10 +204,12 @@ function getSubtitle(item: CrateItem, track: Track): string {
         </thead>
         <tbody>
           <tr v-if="heightAbove > 0" aria-hidden="true" :style="{ height: `${heightAbove}px` }" />
-          <template v-for="(item, index) in rows" :key="item?.videoId ?? 'catalog'">
-            <tr v-if="!item" :style="{ height: `${ROW_HEIGHT}px` }">
+          <template
+            v-for="(item, index) in rows"
+            :key="typeof item === 'string' ? item : item.videoId">
+            <tr v-if="typeof item === 'string'" :style="{ height: `${ROW_HEIGHT}px` }">
               <th :colspan="columnCount" scope="rowgroup" class="dj-crate__group">
-                {{ $t('dj.crate.others') }}
+                {{ $t(`dj.crate.${item}`) }}
               </th>
             </tr>
             <tr v-else :aria-rowindex="firstRow + index + 2" :style="{ height: `${ROW_HEIGHT}px` }">

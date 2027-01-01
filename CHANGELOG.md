@@ -11,7 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **New Design**: Every page, dialog and the splash screen was rebuilt around independent layout, theme, accent and decoration settings with live previews, including the new Glass layout with a cover-colored backdrop.
 - **DJ Deck**: Two decks with waveforms, beat sync, cue points, loops, an equalizer, filters and a crossfader, with layouts for wide screens and phones.
-- **AI DJ**: Mixes a playlist on its own with six beat-matched transitions (bass swap, loop out, filter fade, drop, echo out, vinyl brake). Every move is listed and highlighted, and any control can be taken over at any time.
+- **AI DJ**: Mixes a playlist on its own with seven transitions (bass swap, loop out, filter fade, drop, smooth fade, echo out, vinyl brake). Every move is listed and highlighted, and any control can be taken over at any time.
 - **DJ Suggestions**: Up to three known tracks that fit the playing one by tempo, key and energy. Track analysis results are shared between users through the new `/api/dj` endpoints, without storing who played them.
 - **DJ Search**: Any song can be found and loaded from the deck, and long playlists load in pages while scrolling.
 - **Listen Together**: Shared rooms with a common queue, synchronized playback, host or everyone control, invite links and emoji reactions.
@@ -29,7 +29,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - **Performance**: Overlays load on demand, the queue moved to IndexedDB, database reads and caches were reduced, the logo shrank, and listeners of the same song share audio chunks on the server.
-- **Search**: The overview fills the screen width, shows more songs, artists and albums, links to each category, and categories list up to twice as many results.
+- **Song Options**: Search results can be played next, queued, downloaded, turned into a radio or opened at the artist.
+- **Search**: The overview fills the screen width, shows more songs, artists and albums, links to each category, and categories list up to twice as many results. Official songs come first, videos and remixes have their own section and category, plain YouTube channels are listed apart from artists, and podcasts are left out.
 - **Player**: The bar turns into the artist section bar on scroll, one button opens the side panel, and the equalizer preset is a dropdown.
 - **Artist Details**: Redesigned artist panel in the player.
 - **In-App Changelog**: Rewritten for listeners.

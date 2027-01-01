@@ -216,13 +216,17 @@ describe('DJ deck', () => {
 
     it('finds songs outside the playlist and loads them', async () => {
       const unregister = registerEndpoint('/api/search', () => [
-        { id: 'new-song', type: 'song', title: 'Somewhere Else', artist: 'X', thumbnailUrl: '' }
+        { id: 'new-song', type: 'song', title: 'Somewhere Else', artist: 'X', thumbnailUrl: '' },
+        { id: 'new-video', type: 'video', title: 'Somewhere Remix', artist: 'Y', thumbnailUrl: '' }
       ]);
       openPlaylist();
       const wrapper = await mountSuspended(DjCrate);
       await wrapper.find('input[type="search"]').setValue('somewhere');
       await vi.waitFor(() => expect(wrapper.find('tbody').text()).toContain('Somewhere Else'));
-      expect(wrapper.find('.dj-crate__group').exists()).toBe(true);
+      expect(wrapper.findAll('.dj-crate__group')).toHaveLength(2);
+      expect(wrapper.text().indexOf('Somewhere Else')).toBeLessThan(
+        wrapper.text().indexOf('Somewhere Remix')
+      );
       await wrapper.find('tbody .dj-crate__load').trigger('click');
       expect(wrapper.emitted('load')).toEqual([['a']]);
       unregister();

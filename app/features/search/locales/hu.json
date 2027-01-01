@@ -11,8 +11,10 @@
     "title": "Keresés",
     "topResult": "Legjobb találat",
     "songs": "Zenék",
+    "videos": "Videók és remixek",
     "artists": "Előadók",
     "albums": "Albumok",
+    "channels": "YouTube-csatornák",
     "noResultsQuery": "Nincs találat: \"{query}\"",
     "noResultsCategory": "Nincs találat: \"{query}\" ebben a kategóriában.",
     "all": "Összes",
@@ -44,6 +46,7 @@
   },
   "list": {
     "song": "Zene",
+    "video": "Videó",
     "artist": "Előadó",
     "album": "Album",
     "options": "Opciók",
@@ -58,9 +61,11 @@
   },
   "badge": {
     "song": "Zene",
+    "video": "Videó",
     "artist": "Előadó",
     "album": "Album",
     "profile": "Profil",
+    "channel": "Csatorna",
     "playlist": "Lejátszási lista"
   },
   "moods": {

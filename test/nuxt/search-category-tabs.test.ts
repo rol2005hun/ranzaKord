@@ -11,12 +11,13 @@ describe('SearchCategoryTabs', () => {
     });
 
     const buttons = wrapper.findAll('button');
-    expect(buttons.length).toBe(5);
+    expect(buttons.length).toBe(6);
     expect(buttons[0]?.text()).toBe('All');
     expect(buttons[1]?.text()).toBe('Songs');
-    expect(buttons[2]?.text()).toBe('Artists');
-    expect(buttons[3]?.text()).toBe('Albums');
-    expect(buttons[4]?.text()).toBe('Profiles');
+    expect(buttons[2]?.text()).toBe('Videos and remixes');
+    expect(buttons[3]?.text()).toBe('Artists');
+    expect(buttons[4]?.text()).toBe('Albums');
+    expect(buttons[5]?.text()).toBe('Profiles');
   });
 
   it('adds active class to selected tab', async () => {
@@ -39,8 +40,8 @@ describe('SearchCategoryTabs', () => {
     });
 
     const buttons = wrapper.findAll('button');
-    if (buttons[2]) {
-      await buttons[2].trigger('click');
+    if (buttons[3]) {
+      await buttons[3].trigger('click');
     }
 
     expect(wrapper.emitted('update:modelValue')).toBeTruthy();

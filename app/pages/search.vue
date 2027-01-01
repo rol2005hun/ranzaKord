@@ -41,6 +41,8 @@ const currentTab = ref<'all' | SearchResultType>(
   (route.query.type as 'all' | SearchResultType) || 'all'
 );
 
+const isTrackList = computed(() => searchType.value === 'song' || searchType.value === 'video');
+
 const { start: scheduleRemember, isPending: isRememberPending } = useTimeoutFn(
   () => searchStore.rememberSearch(query.value),
   2000,
@@ -131,9 +133,8 @@ function onPlay(track: SearchResult) {
 
   let tracksToQueue: SearchResult[] = [];
   if (currentTab.value === 'all' && categorizedResults.value) {
-    tracksToQueue = Array.isArray(categorizedResults.value.songs)
-      ? categorizedResults.value.songs
-      : [];
+    const { songs, videos } = categorizedResults.value;
+    tracksToQueue = (track.type === 'video' ? videos : songs) ?? [];
   } else if (currentTab.value === 'video' || currentTab.value === 'song') {
     tracksToQueue = Array.isArray(results.value) ? results.value : [];
   }
@@ -208,8 +209,8 @@ function onPlay(track: SearchResult) {
         </div>
       </div>
       <div v-else class="search-page__results">
-        <div :class="searchType === 'song' ? 'search-page__list' : 'search-page__grid'">
-          <template v-if="searchType === 'song'">
+        <div :class="isTrackList ? 'search-page__list' : 'search-page__grid'">
+          <template v-if="isTrackList">
             <div
               v-for="i in 8"
               :key="i"
@@ -302,6 +303,22 @@ function onPlay(track: SearchResult) {
               @click="onPlay(item)" />
           </div>
         </div>
+
+        <div v-if="categorizedResults.videos?.length" class="search-page__songs-col">
+          <div class="search-page__section-head">
+            <h2 class="search-page__section-title">{{ $t('search.page.videos') }}</h2>
+            <button type="button" class="search-page__clear" @click="currentTab = 'video'">
+              {{ $t('search.page.showAll') }}
+            </button>
+          </div>
+          <div class="search-page__list search-page__list--columns">
+            <SearchListItem
+              v-for="item in categorizedResults.videos"
+              :key="item.id"
+              :track="item"
+              @click="onPlay(item)" />
+          </div>
+        </div>
       </div>
 
       <div
@@ -342,6 +359,18 @@ function onPlay(track: SearchResult) {
         </div>
       </div>
 
+      <div v-if="categorizedResults.channels?.length" class="search-page__section">
+        <h2 class="search-page__section-title">{{ $t('search.page.channels') }}</h2>
+        <div class="search-page__grid">
+          <TopResultCard
+            v-for="channel in categorizedResults.channels.slice(0, cardLimit)"
+            :key="channel.id"
+            :result="channel"
+            variant="cover"
+            @play="onPlay" />
+        </div>
+      </div>
+
       <div
         v-if="categorizedResults.profiles && categorizedResults.profiles.length > 0"
         class="search-page__section">
@@ -360,6 +389,8 @@ function onPlay(track: SearchResult) {
         v-if="
           !categorizedResults.topResult &&
           (!categorizedResults.songs || categorizedResults.songs.length === 0) &&
+          !categorizedResults.videos?.length &&
+          !categorizedResults.channels?.length &&
           (!categorizedResults.artists || categorizedResults.artists.length === 0) &&
           (!categorizedResults.albums || categorizedResults.albums.length === 0) &&
           (!categorizedResults.profiles || categorizedResults.profiles.length === 0)
@@ -372,8 +403,8 @@ function onPlay(track: SearchResult) {
     <div v-else-if="searchType !== 'all'" class="search-page__results">
       <div
         v-if="results.length > 0"
-        :class="searchType === 'song' ? 'search-page__list' : 'search-page__grid'">
-        <template v-if="searchType === 'song'">
+        :class="isTrackList ? 'search-page__list' : 'search-page__grid'">
+        <template v-if="isTrackList">
           <SearchListItem
             v-for="item in results"
             :key="item.id"

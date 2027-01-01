@@ -12,9 +12,11 @@ import type {
 
 type MusicCategory = 'song' | 'video' | 'artist' | 'album';
 
-const OVERVIEW_CATEGORIES: MusicCategory[] = ['song', 'artist', 'album'];
+const OVERVIEW_CATEGORIES: MusicCategory[] = ['song', 'video', 'artist', 'album'];
+const PODCAST_TYPES = ['podcast_show', 'non_music_track'];
 const CATEGORY_PAGES = 2;
 const MAX_SONGS = 10;
+const MAX_VIDEOS = 6;
 const MAX_CARDS = 20;
 
 function getUnique(items: SearchResult[]): SearchResult[] {
@@ -43,7 +45,13 @@ export default defineEventHandler(
       id?: string;
       browse_id?: string;
       endpoint?: {
-        payload?: { videoId?: string; browseId?: string };
+        payload?: {
+          videoId?: string;
+          browseId?: string;
+          browseEndpointContextSupportedConfigs?: {
+            browseEndpointContextMusicConfig?: { pageType?: string };
+          };
+        };
         metadata?: { pageType?: string };
       };
       title?: { toString: () => string };
@@ -87,6 +95,7 @@ export default defineEventHandler(
       fallbackArtist?: { name: string; id?: string }
     ): SearchResult | null => {
       const item = rawItem as YTItem;
+      if (PODCAST_TYPES.includes(item.item_type ?? '')) return null;
       const id =
         item.id ||
         item.browse_id ||
@@ -98,6 +107,9 @@ export default defineEventHandler(
       const title = item.title?.toString() || item.name?.toString() || '';
       if (!title) return null;
 
+      const browsePage =
+        item.endpoint?.payload?.browseEndpointContextSupportedConfigs
+          ?.browseEndpointContextMusicConfig?.pageType;
       let parsedType: SearchResultType = forceType || 'song';
       if (!forceType) {
         const isArtist =
@@ -112,15 +124,28 @@ export default defineEventHandler(
         const isPlaylist =
           item.type === 'MusicPlaylist' ||
           item.item_type === 'playlist' ||
-          item.endpoint?.metadata?.pageType === 'MUSIC_PAGE_TYPE_PLAYLIST' ||
-          item.endpoint?.metadata?.pageType === 'MUSIC_PAGE_TYPE_PODCAST_SHOW_DETAIL_PAGE';
+          item.endpoint?.metadata?.pageType === 'MUSIC_PAGE_TYPE_PLAYLIST';
         const isSong =
           item.type === 'MusicSong' || item.item_type === 'song' || item.endpoint?.payload?.videoId;
 
-        if (isArtist) parsedType = 'artist';
+        if (browsePage === 'MUSIC_PAGE_TYPE_USER_CHANNEL') parsedType = 'channel';
+        else if (isArtist) parsedType = 'artist';
         else if (isAlbum) parsedType = 'album';
         else if (isPlaylist) parsedType = 'playlist';
+        else if (item.item_type === 'video') parsedType = 'video';
         else if (isSong) parsedType = 'song';
+      }
+
+      if (parsedType === 'channel') {
+        const images = [...(item.thumbnails ?? item.thumbnail?.contents ?? [])];
+        const image = images.sort((a, b) => (b.width ?? 0) - (a.width ?? 0))[0]?.url ?? '';
+        return {
+          id,
+          type: 'channel',
+          title,
+          artist: '',
+          thumbnailUrl: image.replace(/^\/\//, 'https://')
+        };
       }
 
       let artistName = '';
@@ -375,8 +400,10 @@ export default defineEventHandler(
 
     const response: CategorizedSearchResults = {
       songs: [],
+      videos: [],
       artists: [],
       albums: [],
+      channels: [],
       profiles: []
     };
 
@@ -393,6 +420,9 @@ export default defineEventHandler(
     const categoriesPromise = Promise.all(
       OVERVIEW_CATEGORIES.map((category) => (isFull ? searchCategory(category, 1) : []))
     );
+
+    const videos: SearchResult[] = [];
+    const channels: SearchResult[] = [];
 
     try {
       const results = await innertube.music.search(q.trim());
@@ -427,12 +457,17 @@ export default defineEventHandler(
             else if (sectionTitle.includes('playlist') || sectionTitle.includes('lejátszási lista'))
               forcedType = 'playlist';
 
-            const parsed = parseItem(item, forcedType, fallbackArtist);
+            const hasOwnType = Boolean((item as unknown as YTItem).item_type);
+            const parsed = parseItem(item, hasOwnType ? undefined : forcedType, fallbackArtist);
             if (parsed) {
               if (sectionTitle.includes('top result') || sectionTitle.includes('legjobb találat')) {
                 if (!response.topResult) response.topResult = parsed;
               } else if (parsed.type === 'song') {
                 response.songs.push(parsed);
+              } else if (parsed.type === 'video') {
+                videos.push(parsed);
+              } else if (parsed.type === 'channel') {
+                channels.push(parsed);
               } else if (parsed.type === 'artist') {
                 response.artists.push(parsed);
               } else if (parsed.type === 'album') {
@@ -449,7 +484,7 @@ export default defineEventHandler(
     }
 
     const dbUsers = await dbUsersPromise;
-    const [songs = [], artists = [], albums = []] = await categoriesPromise;
+    const [songs = [], moreVideos = [], artists = [], albums = []] = await categoriesPromise;
 
     response.profiles = dbUsers.map((u) => ({
       id: u.sub,
@@ -461,6 +496,8 @@ export default defineEventHandler(
     }));
 
     response.songs = getUnique([...response.songs, ...songs]).slice(0, MAX_SONGS);
+    response.channels = getUnique(channels);
+    response.videos = getUnique([...videos, ...moreVideos]).slice(0, MAX_VIDEOS);
     response.artists = getUnique([...response.artists, ...artists]).slice(0, MAX_CARDS);
     response.albums = getUnique([...response.albums, ...albums]).slice(0, MAX_CARDS);
 
@@ -468,6 +505,8 @@ export default defineEventHandler(
       response.topResult = response.profiles[0];
     } else if (!response.topResult && response.songs.length > 0) {
       response.topResult = response.songs[0];
+    } else if (!response.topResult) {
+      response.topResult = response.videos[0];
     }
 
     return response;

@@ -9,7 +9,7 @@ import type {
   SearchResult
 } from '@/features/search/types/search.types';
 
-export function useArtist(id: string) {
+export function useArtist(id: string, isChannel = false) {
   const headers = useRequestHeaders(['cookie']);
   const { togglePlay, isPlaying, currentTrack, playQueue } = usePlayer();
   const playerStore = usePlayerStore();
@@ -20,7 +20,7 @@ export function useArtist(id: string) {
     error
   } = useFetch<ArtistDetail>('/api/artist', {
     headers,
-    query: { id },
+    query: isChannel ? { id, channel: '1' } : { id },
     getCachedData(key) {
       const nuxtApp = useNuxtApp();
       return nuxtApp.payload.data[key] || nuxtApp.static.data[key];
@@ -111,7 +111,7 @@ export function useArtist(id: string) {
   async function loadSongs(isRetry = false): Promise<void> {
     if (isDisposed) return;
     if (!isRetry && isLoadingSongs.value && hasLoadedInitialSongs.value) return;
-    if (!artist.value?.name && !continuation.value) {
+    if (isChannel || (!artist.value?.name && !continuation.value)) {
       isLoadingSongs.value = false;
       hasLoadedInitialSongs.value = true;
       return;

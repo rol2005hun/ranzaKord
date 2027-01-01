@@ -14,6 +14,7 @@ const { t } = useI18n();
 const tabs = computed(() => [
   { value: 'all', label: t('search.page.all') },
   { value: 'song', label: t('search.page.songs') },
+  { value: 'video', label: t('search.page.videos') },
   { value: 'artist', label: t('search.page.artists') },
   { value: 'album', label: t('search.page.albums') },
   { value: 'profile', label: t('search.page.profiles') }

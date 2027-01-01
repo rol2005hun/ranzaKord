@@ -1,10 +1,10 @@
 import { getMatch, sortByMatch } from '../utils/matching';
 import { getSuggestions } from '../utils/suggestions';
 
-import type { CrateItem, CrateSource } from '../types/dj.types';
+import type { CatalogResults, CrateItem, CrateSource } from '../types/dj.types';
 import type { Track } from '@/features/player/types/player.types';
 import type { PlaylistTrack } from '@/features/playlists/types/playlists.types';
-import type { SearchResult } from '@/features/search/types/search.types';
+import type { SearchResult, SearchResultType } from '@/features/search/types/search.types';
 
 const QUEUE_ID = 'queue';
 const LONGEST_SECONDS = 900;
@@ -170,13 +170,20 @@ export function useDjCrate() {
     return detail.tracks.map(({ videoId }) => videoId);
   }
 
-  async function searchCatalog(search: string): Promise<Track[]> {
-    if (!search || useAuthStore().currentUser?.isDemo) return [];
-    const query = new URLSearchParams({ q: search, type: 'song', _v: '2' });
+  async function searchCategory(search: string, category: SearchResultType): Promise<Track[]> {
+    const query = new URLSearchParams({ q: search, type: category, _v: '2' });
     const results = await $fetch<SearchResult[]>(useApiUrl(`/api/search?${query}`));
-    const tracks = results.filter(({ type }) => type === 'song').map(fromSearch);
-    void library.lookUp(tracks.map(({ videoId }) => videoId));
-    return tracks;
+    return results.filter(({ type }) => type === category).map(fromSearch);
+  }
+
+  async function searchCatalog(search: string): Promise<CatalogResults> {
+    if (!search || useAuthStore().currentUser?.isDemo) return { others: [], videos: [] };
+    const [others, videos] = await Promise.all([
+      searchCategory(search, 'song'),
+      searchCategory(search, 'video').catch(() => [])
+    ]);
+    void library.lookUp([...others, ...videos].map(({ videoId }) => videoId));
+    return { others, videos };
   }
 
   async function getNextTrack(skippedIds: string[] = []): Promise<Track | null> {

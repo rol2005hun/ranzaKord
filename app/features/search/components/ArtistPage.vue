@@ -6,9 +6,10 @@ import DownloadAllButton from '@/features/offline/components/DownloadAllButton.v
 
 interface Props {
   artistId: string;
+  isChannel?: boolean;
 }
 
-const props = defineProps<Props>();
+const props = withDefaults(defineProps<Props>(), { isChannel: false });
 
 const { t } = useI18n();
 const router = useRouter();
@@ -29,7 +30,7 @@ const {
   onPlaySong,
   onPlayAlbumSong,
   onScroll
-} = useArtist(props.artistId);
+} = useArtist(props.artistId, props.isChannel);
 
 const { playQueue } = usePlayer();
 
@@ -141,7 +142,7 @@ const filteredMappedAllSongs = computed(() => {
       <AppMusicPage
         :is-loading="status === 'pending'"
         :title="artist?.name || ''"
-        :badge="t('search.artist.badge')"
+        :badge="t(isChannel ? 'search.badge.channel' : 'search.artist.badge')"
         :image-url="artist?.thumbnailUrl || allSongs[0]?.thumbnailUrl || ''"
         :rounded-image="true"
         :is-list-playing="isArtistPlaying"
@@ -224,7 +225,9 @@ const filteredMappedAllSongs = computed(() => {
 
           <div v-else-if="artist" class="artist-page__sections">
             <section v-if="filteredMappedTopSongs.length > 0" class="artist-page__section">
-              <h2 class="artist-page__section-title">{{ t('search.artist.topSongs') }}</h2>
+              <h2 class="artist-page__section-title">
+                {{ t(isChannel ? 'search.page.videos' : 'search.artist.topSongs') }}
+              </h2>
               <AppTrackList
                 :tracks="filteredMappedTopSongs"
                 :columns="['index', 'title', 'plays', 'time']"
