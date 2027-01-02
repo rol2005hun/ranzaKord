@@ -74,7 +74,8 @@ function play(): void {
       <span class="release-card__name">{{ release.title }}</span>
     </NuxtLink>
     <p class="release-card__detail">
-      {{ release.artist }} · {{ formatReleaseAge(release.releasedAt, locale) }}
+      <AppTrackArtists :track="release" />
+      · {{ formatReleaseAge(release.releasedAt, locale) }}
     </p>
   </article>
 </template>

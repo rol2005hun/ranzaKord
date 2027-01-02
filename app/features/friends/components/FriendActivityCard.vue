@@ -38,13 +38,12 @@ const isBusy = computed(() => friendsStore.busySub === props.friend.sub);
       {{ status }}
     </p>
 
-    <button
-      v-if="friend.activity"
-      type="button"
-      class="friend-activity__track"
-      :aria-label="$t('friends.play', { title: friend.activity.track.title })"
-      @click="play(friend)">
-      <span class="friend-activity__cover">
+    <div v-if="friend.activity" class="friend-activity__track" @click="play(friend)">
+      <button
+        type="button"
+        class="friend-activity__cover"
+        :aria-label="$t('friends.play', { title: friend.activity.track.title })"
+        @click.stop="play(friend)">
         <img
           :src="
             resizeImageUrl(friend.activity.track.thumbnailUrl, IMAGE_SIZE.thumb) ||
@@ -53,12 +52,12 @@ const isBusy = computed(() => friendsStore.busySub === props.friend.sub);
           alt=""
           loading="lazy" />
         <AppIcon name="ph:play-fill" class="friend-activity__play" />
-      </span>
+      </button>
       <span class="friend-activity__text">
-        <span class="friend-activity__title">{{ friend.activity.track.title }}</span>
-        <span class="friend-activity__artist">{{ friend.activity.track.artist }}</span>
+        <AppSongLink :track="friend.activity.track" class="friend-activity__title" />
+        <AppTrackArtists :track="friend.activity.track" class="friend-activity__artist" />
       </span>
-    </button>
+    </div>
 
     <p v-if="isSameRoom" class="friend-activity__status">{{ $t('friends.inRoom') }}</p>
     <AppButton
@@ -149,6 +148,10 @@ const isBusy = computed(() => friendsStore.busySub === props.friend.sub);
     flex-shrink: 0;
     width: 44px;
     height: 44px;
+    padding: 0;
+    border: 0;
+    color: inherit;
+    cursor: pointer;
     overflow: hidden;
     border-radius: var(--radius-sm);
     background: var(--color-surface-hover);

@@ -688,7 +688,6 @@ const skeletonRows = useSkeletonRows(skeletonRef, 5);
     padding: var(--space-2) var(--space-3);
     margin: 0;
     color: var(--color-text-muted);
-    transition: all var(--transition-fast);
 
     &--collapsed {
       align-items: center;

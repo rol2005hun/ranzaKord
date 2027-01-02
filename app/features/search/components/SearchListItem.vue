@@ -3,7 +3,7 @@ import { isPlayable } from '@/features/search/utils/playable';
 import { IMAGE_SIZE, resizeImageUrl } from '@/utils/image';
 
 import type { Track } from '@/features/player/types/player.types';
-import type { SearchResult, SearchResultArtist } from '@/features/search/types/search.types';
+import type { SearchResult } from '@/features/search/types/search.types';
 
 import SearchTrackMenu from './SearchTrackMenu.vue';
 
@@ -43,6 +43,17 @@ const emit = defineEmits<{
 }>();
 
 const { primeTitlebarMeta } = useTitlebarMeta();
+
+const typeKey = computed(() => {
+  const { type } = props.track;
+  const isListed = ['song', 'video', 'artist', 'album'].includes(type);
+  return `search.${isListed ? 'list' : 'badge'}.${type}`;
+});
+const hasArtists = computed(
+  () =>
+    (canPlay.value || props.track.type === 'album' || props.track.type === 'playlist') &&
+    getTrackArtists(props.track).length > 0
+);
 
 const playerTrack = computed<Track>(() => ({
   videoId: props.track.id,
@@ -103,31 +114,6 @@ function onClick() {
     router.push(path);
   }
 }
-
-const SEPARATOR_RE = /,\s*|\s+feat\.\s+|\s+ft\.\s+|\s+&\s+/i;
-
-const resolvedArtists = computed<SearchResultArtist[]>(() => {
-  const track = props.track;
-  const parts = (track.artist || '')
-    .split(SEPARATOR_RE)
-    .map((s) => s.trim())
-    .filter(Boolean);
-
-  if (track.artists && track.artists.length > 0) {
-    if (parts.length > track.artists.length) {
-      const merged = [...track.artists];
-      for (const part of parts) {
-        if (!merged.find((a) => a.name.toLowerCase() === part.toLowerCase())) {
-          merged.push({ name: part });
-        }
-      }
-      return merged.map((a) => ({ ...a, name: formatArtistName(a.name) }));
-    }
-    return track.artists.map((a) => ({ ...a, name: formatArtistName(a.name) }));
-  }
-
-  return parts.map((name) => ({ name: formatArtistName(name) }));
-});
 </script>
 
 <template>
@@ -172,93 +158,11 @@ const resolvedArtists = computed<SearchResultArtist[]>(() => {
         {{ track.title }}
       </h3>
       <p class="search-list-item__subtitle">
-        <span v-if="canPlay">
-          {{ $t(`search.list.${track.type}`) }}
-          <template v-if="resolvedArtists.length > 0 || track.artist">
-            •
-            <template v-if="resolvedArtists.length > 0">
-              <template v-for="(artist, index) in resolvedArtists" :key="index">
-                <NuxtLink
-                  :to="`/artist/${encodeURIComponent(artist.id || artist.name)}`"
-                  class="artist-link"
-                  @click.stop>
-                  {{ artist.name }}
-                </NuxtLink>
-                <span v-if="index < resolvedArtists.length - 1">,&nbsp;</span>
-              </template>
-            </template>
-            <template v-else>
-              <NuxtLink
-                v-if="track.artistId"
-                :to="`/artist/${track.artistId}`"
-                class="artist-link"
-                @click.stop>
-                {{ formatArtistName(track.artist!) }}
-              </NuxtLink>
-              <NuxtLink
-                v-else-if="track.artist"
-                :to="`/artist/${encodeURIComponent(track.artist)}`"
-                class="artist-link"
-                @click.stop>
-                {{ formatArtistName(track.artist) }}
-              </NuxtLink>
-            </template>
-          </template>
-        </span>
-        <span v-else-if="track.type === 'artist'">{{ $t('search.list.artist') }}</span>
-        <span v-else-if="track.type === 'album'">
-          {{ $t('search.list.album') }}
-          <template v-if="resolvedArtists.length > 0 || track.artist">
-            •
-            <template v-if="resolvedArtists.length > 0">
-              <template v-for="(artist, index) in resolvedArtists" :key="index">
-                <NuxtLink
-                  :to="`/artist/${encodeURIComponent(artist.id || artist.name)}`"
-                  class="artist-link"
-                  @click.stop>
-                  {{ artist.name }}
-                </NuxtLink>
-                <span v-if="index < resolvedArtists.length - 1">,&nbsp;</span>
-              </template>
-            </template>
-            <template v-else>
-              <NuxtLink
-                v-if="track.artistId"
-                :to="`/artist/${track.artistId}`"
-                class="artist-link"
-                @click.stop>
-                {{ formatArtistName(track.artist!) }}
-              </NuxtLink>
-              <NuxtLink
-                v-else-if="track.artist"
-                :to="`/artist/${encodeURIComponent(track.artist)}`"
-                class="artist-link"
-                @click.stop>
-                {{ formatArtistName(track.artist) }}
-              </NuxtLink>
-            </template>
-          </template>
-        </span>
-        <span v-else-if="track.type === 'profile'">{{ $t('search.badge.profile') }}</span>
-        <span v-else-if="track.type === 'playlist'">
-          Playlist
-          <template v-if="track.artistId || track.artist">
-            •
-            <template v-if="track.artistId">
-              <NuxtLink :to="`/artist/${track.artistId}`" class="artist-link" @click.stop>
-                {{ formatArtistName(track.artist!) }}
-              </NuxtLink>
-            </template>
-            <template v-else-if="track.artist">
-              <NuxtLink
-                :to="`/artist/${encodeURIComponent(track.artist)}`"
-                class="artist-link"
-                @click.stop>
-                {{ formatArtistName(track.artist) }}
-              </NuxtLink>
-            </template>
-          </template>
-        </span>
+        {{ $t(typeKey) }}
+        <template v-if="hasArtists">
+          •
+          <AppTrackArtists :track="track" />
+        </template>
       </p>
     </div>
 
@@ -449,16 +353,5 @@ const resolvedArtists = computed<SearchResultArtist[]>(() => {
 
 .text-primary {
   color: var(--color-primary) !important;
-}
-
-.artist-link {
-  color: inherit;
-  text-decoration: none;
-  transition: color var(--transition-fast);
-
-  &:hover {
-    text-decoration: underline;
-    color: var(--color-text-primary);
-  }
 }
 </style>

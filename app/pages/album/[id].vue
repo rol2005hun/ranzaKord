@@ -222,7 +222,7 @@ function onShuffleAlbum(): void {
       :disable-play-button="!album || album.tracks.length === 0"
       @play-all="onPlayAlbum">
       <template #meta>
-        <span class="album-page__artist">{{ album?.artist }}</span>
+        <AppTrackArtists v-if="album?.artist" :track="album" class="album-page__artist" />
         <span v-if="album?.year" class="album-page__year">• {{ album.year }}</span>
         <span class="album-page__tracks-count">
           {{ t('search.album.trackCount', { count: album?.tracks.length || 0 }) }}

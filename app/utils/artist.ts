@@ -23,7 +23,7 @@ export function getTrackArtists(track?: {
   }
 
   if (track.artist) {
-    const parts = track.artist.split(/\s*,\s*/);
+    const parts = track.artist.split(/\s*,\s*|\s+(?:feat|ft)\.\s+/i);
     if (parts.length > 1) {
       return parts.map((name, idx) => ({
         name: formatArtistName(name.trim()),

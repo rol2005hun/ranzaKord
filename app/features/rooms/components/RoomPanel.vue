@@ -94,8 +94,8 @@ function canRemove(item: RoomQueueItem): boolean {
             loading="lazy"
             class="room-panel__cover" />
           <span class="room-panel__track">
-            <span class="room-panel__track-title">{{ item.title }}</span>
-            <span class="room-panel__track-artist">{{ item.artist }}</span>
+            <AppSongLink :track="item" class="room-panel__track-title" />
+            <AppTrackArtists :track="item" class="room-panel__track-artist" />
           </span>
           <span
             v-if="membersBySub.get(item.addedBy)"

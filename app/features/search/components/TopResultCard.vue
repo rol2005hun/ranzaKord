@@ -2,7 +2,7 @@
 import { isPlayable } from '@/features/search/utils/playable';
 import { IMAGE_SIZE, resizeImageUrl } from '@/utils/image';
 
-import type { SearchResult, SearchResultArtist } from '@/features/search/types/search.types';
+import type { SearchResult } from '@/features/search/types/search.types';
 
 interface Props {
   result: SearchResult;
@@ -30,26 +30,6 @@ const isPlaying = computed(() => isCurrentlyPlaying.value && playerStore.isPlayi
 const emit = defineEmits<{
   (e: 'play', result: SearchResult): void;
 }>();
-
-const SEPARATOR_RE = /,\s*|\s+feat\.\s+|\s+ft\.\s+|\s+&\s+/i;
-
-const resolvedArtists = computed<SearchResultArtist[]>(() => {
-  const result = props.result;
-  if (result.artists && result.artists.length > 0) {
-    return result.artists.map((a) => ({ ...a, name: formatArtistName(a.name) }));
-  }
-  if (!result.artist) return [];
-  const parts = result.artist
-    .split(SEPARATOR_RE)
-    .map((s) => s.trim())
-    .filter(Boolean);
-
-  if (parts.length === 1 && result.artistId) {
-    return [{ name: formatArtistName(parts[0] || ''), id: result.artistId }];
-  }
-
-  return parts.map((name) => ({ name: formatArtistName(name) }));
-});
 
 const hasBadge = computed(() => {
   if (!props.result?.type) return false;
@@ -125,35 +105,10 @@ function primeNavigation(): void {
           {{ props.result.title }}
         </h2>
         <div class="top-result-card__meta">
-          <span v-if="props.result.type !== 'artist'" class="top-result-card__artist">
-            <template v-if="resolvedArtists.length > 0">
-              <template v-for="(artist, index) in resolvedArtists" :key="index">
-                <NuxtLink
-                  :to="`/artist/${encodeURIComponent(artist.id || artist.name)}`"
-                  class="artist-link"
-                  @click.stop>
-                  {{ artist.name }}
-                </NuxtLink>
-                <span v-if="index < resolvedArtists.length - 1">,&nbsp;</span>
-              </template>
-            </template>
-            <template v-else>
-              <NuxtLink
-                v-if="props.result.artistId"
-                :to="`/artist/${props.result.artistId}`"
-                class="artist-link"
-                @click.stop>
-                {{ formatArtistName(props.result.artist!) }}
-              </NuxtLink>
-              <NuxtLink
-                v-else-if="props.result.artist"
-                :to="`/artist/${encodeURIComponent(props.result.artist)}`"
-                class="artist-link"
-                @click.stop>
-                {{ formatArtistName(props.result.artist) }}
-              </NuxtLink>
-            </template>
-          </span>
+          <AppTrackArtists
+            v-if="props.result.type !== 'artist' && props.result.artist"
+            :track="props.result"
+            class="top-result-card__artist" />
           <span v-if="hasBadge" class="top-result-card__badge">
             {{ $t(`search.badge.${props.result.type}`) }}
           </span>
@@ -214,35 +169,10 @@ function primeNavigation(): void {
           {{ props.result.title }}
         </h2>
         <div class="top-result-card__meta">
-          <span v-if="props.result.type !== 'artist'" class="top-result-card__artist">
-            <template v-if="resolvedArtists.length > 0">
-              <template v-for="(artist, index) in resolvedArtists" :key="index">
-                <NuxtLink
-                  :to="`/artist/${encodeURIComponent(artist.id || artist.name)}`"
-                  class="artist-link"
-                  @click.stop>
-                  {{ artist.name }}
-                </NuxtLink>
-                <span v-if="index < resolvedArtists.length - 1">,&nbsp;</span>
-              </template>
-            </template>
-            <template v-else>
-              <NuxtLink
-                v-if="props.result.artistId"
-                :to="`/artist/${props.result.artistId}`"
-                class="artist-link"
-                @click.stop>
-                {{ formatArtistName(props.result.artist!) }}
-              </NuxtLink>
-              <NuxtLink
-                v-else-if="props.result.artist"
-                :to="`/artist/${encodeURIComponent(props.result.artist)}`"
-                class="artist-link"
-                @click.stop>
-                {{ formatArtistName(props.result.artist) }}
-              </NuxtLink>
-            </template>
-          </span>
+          <AppTrackArtists
+            v-if="props.result.type !== 'artist' && props.result.artist"
+            :track="props.result"
+            class="top-result-card__artist" />
           <span v-if="hasBadge" class="top-result-card__badge">
             {{ $t(`search.badge.${props.result.type}`) }}
           </span>
@@ -450,16 +380,5 @@ function primeNavigation(): void {
 
 .text-primary {
   color: var(--color-primary) !important;
-}
-
-.artist-link {
-  color: inherit;
-  text-decoration: none;
-  transition: color var(--transition-fast);
-
-  &:hover {
-    text-decoration: underline;
-    color: var(--color-text-primary);
-  }
 }
 </style>
