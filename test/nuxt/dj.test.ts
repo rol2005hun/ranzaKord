@@ -292,7 +292,9 @@ describe('DJ deck', () => {
       expect(wrapper.text().indexOf('Somewhere Else')).toBeLessThan(
         wrapper.text().indexOf('Somewhere Remix')
       );
-      expect(wrapper.find('.app-song-link').attributes('href')).toContain('watch?v=new-song');
+      expect(wrapper.find('.app-song-link').attributes('href')).toContain(
+        '/search?q=X+Somewhere+Else'
+      );
       expect(wrapper.find('.app-track-artists__link').attributes('href')).toBe('/artist/X');
       await wrapper.findAll('tbody .dj-crate__load')[1]?.trigger('click');
       expect(wrapper.emitted('load')).toEqual([['a']]);

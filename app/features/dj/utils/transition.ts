@@ -127,7 +127,7 @@ export function findExit(
 }
 
 function rankStyles(
-  { live, next, recentStyles }: TransitionRequest,
+  { live, next, recentStyles, isKeyLocked }: TransitionRequest,
   tempo: number | null,
   beat: number
 ): TransitionStyle[] {
@@ -139,7 +139,9 @@ function rankStyles(
     ['brake', hasPunch ? 0.6 : 0.1]
   ];
   if (tempo !== null) {
-    const isHarmonic = areKeysClose(shiftKey(live.key, live.tempo), shiftKey(next.key, tempo));
+    const isHarmonic = isKeyLocked
+      ? areKeysClose(live.key, next.key)
+      : areKeysClose(shiftKey(live.key, live.tempo), shiftKey(next.key, tempo));
     const rise = findEntry(next, LEAD_BEATS.drop[0]! * beat, 0)?.change ?? 0;
     scores.push(
       ['blend', isHarmonic ? 3 : 0.7],

@@ -90,7 +90,7 @@ export function useDjCrate() {
 
   const suggestions = computed(() => {
     const { features, tempo } = store.decks[store.liveDeck];
-    return getSuggestions(items.value, features, tempo, store.usedIds);
+    return getSuggestions(items.value, features, tempo, store.usedIds, library.hasKeyLock);
   });
 
   const isLoading = computed(() => store.sourceId !== QUEUE_ID && playlistsStore.isLoading);
@@ -191,7 +191,7 @@ export function useDjCrate() {
 
   function orderChoices(choices: CrateItem[]): CrateItem[] {
     const { features, tempo } = store.decks[store.liveDeck];
-    const fitting = getFittingItems(choices, features, tempo);
+    const fitting = getFittingItems(choices, features, tempo, library.hasKeyLock);
     if (fitting.length === 0) return shuffle(choices);
     const unknown = choices.filter((item) => !item.features);
     const isDiscovery = unknown.length > 0 && Math.random() < DISCOVERY_SHARE;

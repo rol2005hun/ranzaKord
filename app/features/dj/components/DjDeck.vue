@@ -68,7 +68,7 @@ const overviewPath = computed(() =>
       </AppCoverImage>
       <div class="dj-deck__info">
         <p class="dj-deck__title">
-          <AppSongLink v-if="deck.track" :video-id="deck.track.videoId" :title="deck.track.title" />
+          <AppSongLink v-if="deck.track" :track="deck.track" />
           <template v-else>{{ $t('dj.deck.empty') }}</template>
         </p>
         <p class="dj-deck__muted" role="status">

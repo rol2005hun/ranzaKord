@@ -16,6 +16,8 @@ export interface Track {
   isSong?: boolean;
 }
 
+export type LinkableSong = Pick<Track, 'title' | 'artist' | 'artists' | 'artistId'>;
+
 export interface PlayerState {
   currentTrack: Track | null;
   isPlaying: boolean;

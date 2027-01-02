@@ -319,7 +319,7 @@ function getFacts(item: CrateItem): string {
                     :src="resizeImageUrl(item.track.thumbnailUrl, IMAGE_SIZE.thumb)" />
                   <div class="dj-crate__names">
                     <p class="dj-crate__name">
-                      <AppSongLink :video-id="item.videoId" :title="item.track.title" />
+                      <AppSongLink :track="item.track" />
                     </p>
                     <p class="dj-crate__artist">
                       <template v-if="getFacts(item)">{{ getFacts(item) }}</template>

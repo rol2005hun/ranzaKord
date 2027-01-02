@@ -1,34 +1,28 @@
 <script setup lang="ts">
-import { isTauriApp, openExternalUrl } from '@/utils/tauri';
+import { getTrackArtists } from '@/utils/artist';
+
+import type { LinkableSong } from '@/features/player/types/player.types';
 
 interface Props {
-  videoId: string;
-  title: string;
+  track: LinkableSong;
 }
 
 const props = defineProps<Props>();
 
-const url = computed(
-  () => `https://music.youtube.com/watch?v=${encodeURIComponent(props.videoId)}`
-);
-
-function onClick(event: MouseEvent): void {
-  if (!isTauriApp()) return;
-  event.preventDefault();
-  void openExternalUrl(url.value);
-}
+const target = computed(() => ({
+  path: '/search',
+  query: { q: [getTrackArtists(props.track)[0]?.name, props.track.title].filter(Boolean).join(' ') }
+}));
 </script>
 
 <template>
-  <a
-    :href="url"
-    target="_blank"
-    rel="noopener noreferrer"
+  <NuxtLink
+    :to="target"
     class="app-song-link"
-    :aria-label="$t('core.openSong', { title })"
-    @click.stop="onClick">
-    {{ title }}
-  </a>
+    :aria-label="$t('core.openSong', { title: track.title })"
+    @click.stop>
+    {{ track.title }}
+  </NuxtLink>
 </template>
 
 <style scoped lang="scss">

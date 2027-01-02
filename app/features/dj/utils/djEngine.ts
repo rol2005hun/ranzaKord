@@ -1,3 +1,5 @@
+import keyLockUrl from '../worklets/keyLock.worklet?worker&url';
+import { PITCH_DELAY } from './pitchShifter';
 import { getClockPosition } from './playClock';
 
 import type { DeckId, EngineDeck, KnobId, Loop } from '../types/dj.types';
@@ -22,6 +24,8 @@ const RISER_LEVEL = 0.1;
 let context: AudioContext | null = null;
 let master: GainNode | null = null;
 let decks: Record<DeckId, EngineDeck> | null = null;
+let keyLockLoad: Promise<void> | null = null;
+let soundDelay = 0;
 let riser: { filter: BiquadFilterNode; gain: GainNode } | null = null;
 let onDeckEnded: (id: DeckId) => void = () => {};
 const meterSamples = new Float32Array(512);
@@ -40,6 +44,8 @@ function createDeck(audio: AudioContext, output: AudioNode): EngineDeck {
     envelope: null,
     clock: { startedAt: 0, offset: 0, rate: 1, loop: null },
     isPlaying: false,
+    input: audio.createGain(),
+    keyLock: null,
     low: createFilter('lowshelf', 220),
     mid: createFilter('peaking', 1000, 0.6),
     high: createFilter('highshelf', 4000),
@@ -53,7 +59,8 @@ function createDeck(audio: AudioContext, output: AudioNode): EngineDeck {
     meter: audio.createAnalyser()
   };
   deck.meter.fftSize = meterSamples.length;
-  deck.trim
+  deck.input
+    .connect(deck.trim)
     .connect(deck.low)
     .connect(deck.mid)
     .connect(deck.high)
@@ -95,10 +102,31 @@ function getEngine(): {
   return { audio: context, output: master, deck: decks };
 }
 
+async function addKeyLock(): Promise<void> {
+  const { audio, deck: all } = getEngine();
+  if (!audio.audioWorklet) return;
+  try {
+    await audio.audioWorklet.addModule(keyLockUrl);
+    const nodes = {
+      a: new AudioWorkletNode(audio, 'key-lock', { outputChannelCount: [2] }),
+      b: new AudioWorkletNode(audio, 'key-lock', { outputChannelCount: [2] })
+    };
+    for (const id of ['a', 'b'] as const) {
+      const deck = all[id];
+      deck.input.disconnect();
+      deck.input.connect(nodes[id]).connect(deck.trim);
+      deck.keyLock = nodes[id].parameters.get('ratio') ?? null;
+    }
+    soundDelay = PITCH_DELAY / audio.sampleRate;
+  } catch (error) {
+    console.warn('[DJ] Key lock is not available', { error });
+  }
+}
+
 function glide(parameter: AudioParam, value: number): void {
-  const now = context?.currentTime ?? 0;
-  parameter.cancelScheduledValues(now);
-  parameter.setTargetAtTime(value, now, SMOOTHING);
+  const when = (context?.currentTime ?? 0) + soundDelay;
+  parameter.cancelScheduledValues(when);
+  parameter.setTargetAtTime(value, when, SMOOTHING);
 }
 
 function stopSource(deck: EngineDeck, when: number): void {
@@ -129,7 +157,7 @@ function startSource(id: DeckId, offset: number): void {
   }
   envelope.gain.setValueAtTime(0, when);
   envelope.gain.linearRampToValueAtTime(1, when + FADE_SECONDS);
-  source.connect(envelope).connect(deck.trim);
+  source.connect(envelope).connect(deck.input);
   source.onended = () => {
     envelope.disconnect();
     deck.source = null;
@@ -174,7 +202,9 @@ export async function setEngineOutput(deviceId: string): Promise<void> {
   await audio.setSinkId(deviceId);
 }
 
-export function decodeAudio(data: ArrayBuffer): Promise<AudioBuffer> {
+export async function decodeAudio(data: ArrayBuffer): Promise<AudioBuffer> {
+  keyLockLoad ??= addKeyLock();
+  await keyLockLoad;
   return getEngine().audio.decodeAudioData(data);
 }
 
@@ -209,6 +239,7 @@ export function setDeckBuffer(id: DeckId, buffer: AudioBuffer | null, gain = 1):
   const deck = getEngine().deck[id];
   deck.buffer = buffer;
   deck.trim.gain.value = gain;
+  deck.keyLock?.setValueAtTime(1, context?.currentTime ?? 0);
   deck.clock = { startedAt: 0, offset: 0, rate: 1, loop: null };
 }
 
@@ -223,13 +254,14 @@ export function seekDeck(id: DeckId, offset: number): void {
   else deck.clock.offset = offset;
 }
 
-export function setDeckRate(id: DeckId, rate: number): void {
+export function setDeckRate(id: DeckId, rate: number, pitch = 1): void {
   const { audio, deck: all } = getEngine();
   const deck = all[id];
   const now = audio.currentTime;
   rebase(deck, now);
   deck.clock.rate = rate;
   deck.source?.playbackRate.setValueAtTime(rate, now);
+  deck.keyLock?.setValueAtTime(pitch, now);
 }
 
 export function setDeckLoop(id: DeckId, loop: Loop | null): void {

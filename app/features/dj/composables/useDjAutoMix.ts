@@ -220,6 +220,7 @@ export function useDjAutoMix() {
     if (current && key === plannedFor && !isMissed) return current;
     plannedFor = key;
     plan.value = planTransition({
+      isKeyLocked: library.hasKeyLock,
       live: toMixTrack(liveDeck),
       next: toMixTrack(nextDeck),
       from: position,

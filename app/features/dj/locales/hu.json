@@ -88,7 +88,8 @@
   "activity": {
     "title": "Mit csinál az AI?",
     "release": "Vegye vissza",
-    "accents": "Effektek szám közben"
+    "accents": "Effektek szám közben",
+    "keyLock": "Eredeti hangmagasság megtartása"
   },
   "moves": {
     "ai": {
@@ -133,6 +134,7 @@
     "clear": "Törlés",
     "add": "{title} a sorrendedbe",
     "addHint": "Sorrendbe teszem",
+    "load": "{title} betöltése",
     "move": "{title} áthelyezése",
     "remove": "{title} kivétele a sorrendből",
     "removeHint": "Kiveszem a sorrendből"

@@ -13,6 +13,7 @@ export const useDjLibraryStore = defineStore(
     const sourceId = ref('queue');
     const plannedTracks = ref<Track[]>([]);
     const hasAccents = ref(true);
+    const hasKeyLock = ref(true);
     const requestedIds = new Set<string>();
 
     function rememberFeatures(
@@ -89,6 +90,7 @@ export const useDjLibraryStore = defineStore(
       sourceId,
       plannedTracks,
       hasAccents,
+      hasKeyLock,
       rememberFeatures,
       addPlanned,
       removePlanned,
@@ -103,7 +105,7 @@ export const useDjLibraryStore = defineStore(
       {
         key: 'dj',
         storage: import.meta.client ? piniaPluginPersistedstate.localStorage() : undefined,
-        pick: ['knownFeatures', 'sourceId', 'plannedTracks', 'hasAccents']
+        pick: ['knownFeatures', 'sourceId', 'plannedTracks', 'hasAccents', 'hasKeyLock']
       }
     ]
   }

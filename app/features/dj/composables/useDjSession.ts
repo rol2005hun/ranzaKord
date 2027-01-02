@@ -76,6 +76,14 @@ export function useDjSession() {
     (volume) => setMasterVolume(volume)
   );
 
+  watch(
+    () => library.hasKeyLock,
+    () => {
+      dj.setSpeed('a');
+      dj.setSpeed('b');
+    }
+  );
+
   watch(activeId, (id) => setEngineOutput(id).catch(() => {}));
 
   watch(crate.queueTracks, (tracks) => {

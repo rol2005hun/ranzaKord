@@ -49,9 +49,14 @@ export function useDj() {
     return features ? features.bpm * (1 + tempo / 100) : null;
   }
 
+  function setSpeed(id: DeckId, speed = 1): void {
+    const rate = 1 + store.decks[id].tempo / 100;
+    setDeckRate(id, rate * speed, library.hasKeyLock ? 1 / rate : 1);
+  }
+
   function applyTempo(id: DeckId, tempo: number): void {
     store.decks[id].tempo = tempo;
-    setDeckRate(id, 1 + tempo / 100);
+    setSpeed(id);
   }
 
   function getAlignedPosition(id: DeckId, position: number): number {
@@ -206,7 +211,7 @@ export function useDj() {
   ): void {
     setDeckEcho(id, echo, beatSeconds);
     setRiser(riser);
-    setDeckRate(id, (1 + store.decks[id].tempo / 100) * speed);
+    setSpeed(id, speed);
   }
 
   function applyMixer(): void {
@@ -280,6 +285,7 @@ export function useDj() {
   }
 
   return {
+    setSpeed,
     load,
     unload,
     play,

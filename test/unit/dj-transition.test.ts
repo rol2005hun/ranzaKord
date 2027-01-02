@@ -51,6 +51,7 @@ function plan(changes: Partial<TransitionRequest> = {}): TransitionPlan {
     next: createTrack(),
     from: 10,
     isNow: false,
+    isKeyLocked: false,
     recentStyles: [],
     ...changes
   });

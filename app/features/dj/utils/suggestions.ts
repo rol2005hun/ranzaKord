@@ -21,15 +21,16 @@ function suggest(
   item: CrateItem,
   features: TrackFeatures,
   live: TrackFeatures,
-  liveTempo: number
+  liveTempo: number,
+  isKeyLocked: boolean
 ): RankedSuggestion | null {
   const liveBpm = live.bpm * (1 + liveTempo / 100);
   const tempo = getSyncTempo(features.bpm, liveBpm);
   if (tempo === null) return null;
 
   const reasons: SuggestionReason[] = [];
-  const liveKey = shiftKey(live.key, liveTempo);
-  const key = shiftKey(features.key, tempo);
+  const liveKey = isKeyLocked ? live.key : shiftKey(live.key, liveTempo);
+  const key = isKeyLocked ? features.key : shiftKey(features.key, tempo);
   const isKeyClose = areKeysClose(liveKey, key);
   const isKeySame = isKeyClose && liveKey === key;
   if (isKeyClose) reasons.push({ id: isKeySame ? 'sameKey' : 'closeKey' });
@@ -52,19 +53,27 @@ function suggest(
   return { item, reasons: reasons.slice(0, MAX_REASONS), score };
 }
 
-function rankByFit(items: CrateItem[], live: TrackFeatures, liveTempo: number): RankedSuggestion[] {
+function rankByFit(
+  items: CrateItem[],
+  live: TrackFeatures,
+  liveTempo: number,
+  isKeyLocked: boolean
+): RankedSuggestion[] {
   return items
-    .flatMap((item) => (item.features && suggest(item, item.features, live, liveTempo)) ?? [])
+    .flatMap(
+      (item) => (item.features && suggest(item, item.features, live, liveTempo, isKeyLocked)) ?? []
+    )
     .sort((first, second) => second.score - first.score);
 }
 
 export function getFittingItems(
   items: CrateItem[],
   live: TrackFeatures | null,
-  liveTempo: number
+  liveTempo: number,
+  isKeyLocked = false
 ): CrateItem[] {
   if (!live) return [];
-  const ranked = rankByFit(items, live, liveTempo).map(({ item }) => item);
+  const ranked = rankByFit(items, live, liveTempo, isKeyLocked).map(({ item }) => item);
   const harmonic = ranked.filter(({ match }) => match === 'perfect');
   return (harmonic.length > 0 ? harmonic : ranked).slice(0, MAX_FITTING);
 }
@@ -73,12 +82,13 @@ export function getSuggestions(
   items: CrateItem[],
   live: TrackFeatures | null,
   liveTempo: number,
-  usedIds: string[]
+  usedIds: string[],
+  isKeyLocked = false
 ): DjSuggestion[] {
   if (!live) return [];
   const used = new Set(usedIds);
   const unused = items.filter(({ videoId }) => !used.has(videoId));
-  return rankByFit(unused, live, liveTempo)
+  return rankByFit(unused, live, liveTempo, isKeyLocked)
     .slice(0, MAX_SUGGESTIONS)
     .map(({ item, reasons }) => ({ item, reasons }));
 }

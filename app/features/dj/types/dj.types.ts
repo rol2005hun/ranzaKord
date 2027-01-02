@@ -60,6 +60,7 @@ export interface TransitionRequest {
   next: MixTrack;
   from: number;
   isNow: boolean;
+  isKeyLocked: boolean;
   recentStyles: TransitionStyle[];
 }
 
@@ -184,6 +185,8 @@ export interface EngineDeck {
   buffer: AudioBuffer | null;
   source: AudioBufferSourceNode | null;
   envelope: GainNode | null;
+  input: GainNode;
+  keyLock: AudioParam | null;
   clock: PlayClock;
   isPlaying: boolean;
   low: BiquadFilterNode;

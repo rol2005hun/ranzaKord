@@ -71,19 +71,25 @@ async function moveByKey(event: KeyboardEvent, videoId: string, index: number): 
           <AppIcon name="ph:dots-six-vertical" />
         </button>
         <span class="dj-plan__number">{{ n(index + 1) }}</span>
-        <button
-          type="button"
+        <div
           class="dj-plan__track"
-          :disabled="disabled"
-          @click="emit('pick', track)">
-          <AppCoverImage
-            class="dj-plan__cover"
-            :src="resizeImageUrl(track.thumbnailUrl, IMAGE_SIZE.thumb)" />
-          <span class="dj-plan__names">
-            <span class="dj-plan__name">{{ track.title }}</span>
-            <span class="dj-plan__artist">{{ track.artist }}</span>
-          </span>
-        </button>
+          :class="{ 'dj-plan__track--disabled': disabled }"
+          @click="!disabled && emit('pick', track)">
+          <button
+            type="button"
+            class="dj-plan__load"
+            :aria-label="$t('dj.plan.load', { title: track.title })"
+            :disabled="disabled"
+            @click.stop="emit('pick', track)">
+            <AppCoverImage
+              class="dj-plan__cover"
+              :src="resizeImageUrl(track.thumbnailUrl, IMAGE_SIZE.thumb)" />
+          </button>
+          <div class="dj-plan__names">
+            <AppSongLink :track="track" class="dj-plan__name" />
+            <AppTrackArtists :track="track" class="dj-plan__artist" />
+          </div>
+        </div>
         <button
           type="button"
           class="dj-plan__handle dj-plan__remove"
@@ -207,13 +213,26 @@ async function moveByKey(event: KeyboardEvent, videoId: string, index: number): 
     text-align: left;
     cursor: pointer;
 
-    &:hover:not(:disabled) {
+    &:hover:not(.dj-plan__track--disabled) {
       background: var(--color-surface-hover);
     }
 
+    &--disabled {
+      cursor: default;
+    }
+  }
+
+  &__load {
+    flex: none;
+    padding: 0;
+    border: 0;
+    border-radius: var(--radius-sm);
+    background: none;
+    cursor: inherit;
+
     &:focus-visible {
       outline: 2px solid var(--color-border-focus);
-      outline-offset: -2px;
+      outline-offset: 2px;
     }
 
     &:disabled {

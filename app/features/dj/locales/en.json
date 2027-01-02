@@ -88,7 +88,8 @@
   "activity": {
     "title": "What is the AI doing?",
     "release": "Give back to AI",
-    "accents": "Effects during songs"
+    "accents": "Effects during songs",
+    "keyLock": "Keep the original pitch"
   },
   "moves": {
     "ai": {
@@ -133,6 +134,7 @@
     "clear": "Clear",
     "add": "Add {title} to your order",
     "addHint": "Add to your order",
+    "load": "Load {title}",
     "move": "Move {title}",
     "remove": "Remove {title} from your order",
     "removeHint": "Remove from your order"

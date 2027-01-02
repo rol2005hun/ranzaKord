@@ -7,9 +7,6 @@ const { t, n } = useI18n({ useScope: 'global' });
 const hands = useDjHandsStore();
 const library = useDjLibraryStore();
 
-const accentsId = useId();
-provide('settingsItemTitleId', accentsId);
-
 const visibleMoves = computed(() => hands.moves.slice(0, VISIBLE_MOVES));
 
 function getText({ actor, move, deck, title, style, knob, beats }: DjMove): string {
@@ -45,10 +42,8 @@ function getText({ actor, move, deck, title, style, knob, beats }: DjMove): stri
         <span class="dj-activity__text">{{ getText(move) }}</span>
       </li>
     </TransitionGroup>
-    <div class="dj-activity__option">
-      <span :id="accentsId">{{ $t('dj.activity.accents') }}</span>
-      <AppToggle v-model="library.hasAccents" />
-    </div>
+    <DjOption v-model="library.hasAccents" :label="$t('dj.activity.accents')" />
+    <DjOption v-model="library.hasKeyLock" :label="$t('dj.activity.keyLock')" />
   </section>
 </template>
 
@@ -98,16 +93,6 @@ function getText({ actor, move, deck, title, style, knob, beats }: DjMove): stri
     &--user {
       color: var(--color-primary);
     }
-  }
-
-  &__option {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--space-3);
-    margin-top: var(--space-2);
-    color: var(--color-text-secondary);
-    font-size: var(--text-sm);
   }
 
   &__text {

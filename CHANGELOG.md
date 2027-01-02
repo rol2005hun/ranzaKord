@@ -16,6 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **DJ Search**: Any song can be found and loaded from the deck, and long playlists load in pages while scrolling.
 - **DJ Order**: Songs can be lined up in a list that is reordered by dragging or with the arrow keys. The AI DJ plays them first, in that order.
 - **DJ Effects**: The AI DJ cuts the bass before a drop, sweeps the filter or adds an echo up to three times in a song. Can be turned off on the deck.
+- **DJ Song Choice & Pitch**: The AI DJ prefers songs that fit by tempo and key, changes songs on phrase boundaries, and keeps the original pitch when it changes the speed. Keeping the pitch can be turned off on the deck.
 - **Full Text on Hover**: Any text that the app shortens shows its full length in a tooltip.
 - **Listen Together**: Shared rooms with a common queue, synchronized playback, host or everyone control, invite links and emoji reactions.
 - **Friends**: People who follow each other see the current song in the side panel and on profiles, and can join or invite each other to a room. Can be turned off in the account settings.
