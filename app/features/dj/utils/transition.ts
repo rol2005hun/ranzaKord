@@ -45,6 +45,8 @@ const BRAKE_STOP_BEATS = 2.5;
 const SLOWEST_SPEED = 0.02;
 const REPEAT_PENALTIES = [2, 1.2];
 const EARLY_BEATS = 0.06;
+const BOUNDARY_CHANGE = 0.25;
+const MID_DIP = -0.25;
 const NO_EFFECTS = { echo: 0, riser: 0, roll: 0, speed: 1 };
 const NEUTRAL: KnobValues = { high: 0, mid: 0, low: 0, filter: 0 };
 
@@ -57,6 +59,13 @@ function pickBar(bars: Bar[], getScore: (bar: Bar) => number): Bar | null {
     (best, bar) => (!best || getScore(bar) > getScore(best) ? bar : best),
     null
   );
+}
+
+function preferBoundaries(bars: Bar[]): Bar[] {
+  const boundaries = bars.filter(
+    ({ isPhrase, change }) => isPhrase || Math.abs(change) >= BOUNDARY_CHANGE
+  );
+  return boundaries.length > 0 ? boundaries : bars;
 }
 
 function smooth(value: number): number {
@@ -72,7 +81,7 @@ function getEntryBars({ bars, duration }: MixTrack, lead: number, heardLead: num
   const latest = Math.max(lead, heardLead + getLongestCut(duration));
   const possible = bars.filter(({ time }) => time >= lead);
   const early = possible.filter(({ time }) => time <= latest);
-  return early.length > 0 ? early : possible.slice(0, 1);
+  return early.length > 0 ? preferBoundaries(early) : possible.slice(0, 1);
 }
 
 export function findEntry(track: MixTrack, lead: number, heardLead = lead): Bar | null {
@@ -107,7 +116,7 @@ export function findExit(
   const late = possible.filter(({ time }) => time >= earliest && time <= end);
   return (
     pickBar(
-      late.filter(({ energyBefore }) => energyBefore >= MIN_EXIT_ENERGY),
+      preferBoundaries(late.filter(({ energyBefore }) => energyBefore >= MIN_EXIT_ENERGY)),
       ({ energyBefore, change, isPhrase }) =>
         0.8 * limit(-change) + 0.5 * energyBefore + (isPhrase ? 0.3 : 0)
     ) ??
@@ -219,6 +228,7 @@ export function getMixState({ style, lead, tail }: TransitionPlan, beat: number)
   const bassOut = -smooth((beat + BASS_OUT_BEATS) / BASS_OUT_BEATS);
   const bassIn = smooth((beat + BASS_IN_BEATS) / BASS_IN_BEATS) - 1;
   const isSwapped = beat >= -EARLY_BEATS;
+  const midDip = isSwapped ? MID_DIP * (1 + 1.4 * after) : MID_DIP * before;
   const state: MixState = {
     crossfade: isSwapped ? 1 : 0,
     outgoing: { ...NEUTRAL },
@@ -236,7 +246,7 @@ export function getMixState({ style, lead, tail }: TransitionPlan, beat: number)
       state.incoming.mid = isSwapped ? 0 : -0.4 * (1 - before);
       state.incoming.high = isSwapped ? 0 : -0.5 * (1 - before);
       state.outgoing.low = isSwapped ? -1 : bassOut;
-      state.outgoing.mid = -0.5 * after;
+      state.outgoing.mid = midDip;
       state.outgoing.high = -0.6 * after;
       break;
     case 'loop':
@@ -244,6 +254,7 @@ export function getMixState({ style, lead, tail }: TransitionPlan, beat: number)
       state.incoming.low = isSwapped ? 0 : bassIn;
       state.incoming.mid = isSwapped ? 0 : -0.4 * (1 - before);
       state.outgoing.low = isSwapped ? -1 : bassOut;
+      state.outgoing.mid = midDip;
       state.outgoing.filter = 0.6 * after;
       state.roll = beat >= -LOOP_BEATS && beat < tail ? LOOP_BEATS : 0;
       break;
@@ -252,6 +263,7 @@ export function getMixState({ style, lead, tail }: TransitionPlan, beat: number)
       state.incoming.low = isSwapped ? 0 : bassIn;
       state.incoming.filter = isSwapped ? 0 : 0.8 * (1 - before);
       state.outgoing.low = isSwapped ? -1 : bassOut;
+      state.outgoing.mid = midDip;
       state.outgoing.filter = 0.7 * after;
       break;
     case 'fade':

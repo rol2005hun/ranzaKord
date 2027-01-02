@@ -1,8 +1,15 @@
 import { areKeysClose, getBeatFactor, getSyncTempo, shiftKey } from './matching';
 
-import type { CrateItem, DjSuggestion, SuggestionReason, TrackFeatures } from '../types/dj.types';
+import type {
+  CrateItem,
+  DjSuggestion,
+  RankedSuggestion,
+  SuggestionReason,
+  TrackFeatures
+} from '../types/dj.types';
 
 const MAX_SUGGESTIONS = 3;
+const MAX_FITTING = 5;
 const MAX_REASONS = 2;
 const SAME_BPM = 0.5;
 const CLEAR_ENERGY_CHANGE = 0.1;
@@ -15,7 +22,7 @@ function suggest(
   features: TrackFeatures,
   live: TrackFeatures,
   liveTempo: number
-): (DjSuggestion & { score: number }) | null {
+): RankedSuggestion | null {
   const liveBpm = live.bpm * (1 + liveTempo / 100);
   const tempo = getSyncTempo(features.bpm, liveBpm);
   if (tempo === null) return null;
@@ -45,6 +52,23 @@ function suggest(
   return { item, reasons: reasons.slice(0, MAX_REASONS), score };
 }
 
+function rankByFit(items: CrateItem[], live: TrackFeatures, liveTempo: number): RankedSuggestion[] {
+  return items
+    .flatMap((item) => (item.features && suggest(item, item.features, live, liveTempo)) ?? [])
+    .sort((first, second) => second.score - first.score);
+}
+
+export function getFittingItems(
+  items: CrateItem[],
+  live: TrackFeatures | null,
+  liveTempo: number
+): CrateItem[] {
+  if (!live) return [];
+  const ranked = rankByFit(items, live, liveTempo).map(({ item }) => item);
+  const harmonic = ranked.filter(({ match }) => match === 'perfect');
+  return (harmonic.length > 0 ? harmonic : ranked).slice(0, MAX_FITTING);
+}
+
 export function getSuggestions(
   items: CrateItem[],
   live: TrackFeatures | null,
@@ -53,12 +77,8 @@ export function getSuggestions(
 ): DjSuggestion[] {
   if (!live) return [];
   const used = new Set(usedIds);
-  return items
-    .flatMap((item) => {
-      if (!item.features || used.has(item.videoId)) return [];
-      return suggest(item, item.features, live, liveTempo) ?? [];
-    })
-    .sort((first, second) => second.score - first.score)
+  const unused = items.filter(({ videoId }) => !used.has(videoId));
+  return rankByFit(unused, live, liveTempo)
     .slice(0, MAX_SUGGESTIONS)
     .map(({ item, reasons }) => ({ item, reasons }));
 }

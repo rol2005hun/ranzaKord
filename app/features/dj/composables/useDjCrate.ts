@@ -1,5 +1,5 @@
 import { getMatch, sortByMatch } from '../utils/matching';
-import { getSuggestions } from '../utils/suggestions';
+import { getFittingItems, getSuggestions } from '../utils/suggestions';
 
 import type { CatalogResults, CrateItem, CrateSource } from '../types/dj.types';
 import type { Track } from '@/features/player/types/player.types';
@@ -9,6 +9,7 @@ import type { SearchResult, SearchResultType } from '@/features/search/types/sea
 const QUEUE_ID = 'queue';
 const LONGEST_SECONDS = 900;
 const MAX_PICKS = 5;
+const DISCOVERY_SHARE = 0.25;
 const PAGE_SIZE = 50;
 const PAGES_AT_ONCE = 3;
 
@@ -188,6 +189,16 @@ export function useDjCrate() {
     return { others, videos };
   }
 
+  function orderChoices(choices: CrateItem[]): CrateItem[] {
+    const { features, tempo } = store.decks[store.liveDeck];
+    const fitting = getFittingItems(choices, features, tempo);
+    if (fitting.length === 0) return shuffle(choices);
+    const unknown = choices.filter((item) => !item.features);
+    const isDiscovery = unknown.length > 0 && Math.random() < DISCOVERY_SHARE;
+    const first = shuffle(isDiscovery ? unknown : fitting);
+    return [...first, ...shuffle(choices.filter((item) => !first.includes(item)))];
+  }
+
   async function getNextTrack(skippedIds: string[] = []): Promise<Track | null> {
     const planned = library.plannedTracks.find(({ videoId }) => !skippedIds.includes(videoId));
     if (planned) return planned;
@@ -195,7 +206,7 @@ export function useDjCrate() {
     const fresh = candidates.filter(({ videoId }) => !store.usedIds.includes(videoId));
     const choices = fresh.length > 0 ? fresh : candidates;
     let longTrack: Track | null = null;
-    for (const { videoId } of shuffle(choices).slice(0, MAX_PICKS)) {
+    for (const { videoId } of orderChoices(choices).slice(0, MAX_PICKS)) {
       const track = await loadTrack(videoId);
       if (track && track.durationSeconds <= LONGEST_SECONDS) return track;
       longTrack ??= track;

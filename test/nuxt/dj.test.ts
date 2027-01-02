@@ -150,6 +150,21 @@ describe('DJ deck', () => {
     random.mockRestore();
   });
 
+  it('prefers fitting tracks but sometimes tries an unknown one', async () => {
+    const store = useDjStore();
+    store.setCrate(['clash', 'unknown', 'fit', 'far'].map(createTrack));
+    store.rememberFeatures('clash', { bpm: 120, firstBeat: 0, key: '2B' });
+    store.rememberFeatures('fit', { bpm: 121, firstBeat: 0, key: '8A' });
+    store.rememberFeatures('far', { bpm: 90, firstBeat: 0, key: '8A' });
+    const random = vi.spyOn(Math, 'random');
+    const { getNextTrack } = useDjCrate();
+    random.mockReturnValue(0.5);
+    expect((await getNextTrack())?.videoId).toBe('fit');
+    random.mockReturnValue(0.1);
+    expect((await getNextTrack())?.videoId).toBe('unknown');
+    random.mockRestore();
+  });
+
   it('plays the planned tracks first, in the order set by the user', async () => {
     const library = useDjLibraryStore();
     useDjStore().setCrate(['one', 'two'].map(createTrack));

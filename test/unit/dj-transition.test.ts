@@ -155,6 +155,20 @@ describe('planTransition', () => {
     }
   });
 
+  it('starts and ends on a phrase when nothing bigger happens', () => {
+    const steady = createTrack();
+    steady.bars = steady.bars.map((bar, index) => ({
+      ...bar,
+      energy: 0.8 + (index % 3) / 20,
+      energyBefore: 0.8 + (index % 5) / 20,
+      change: 0
+    }));
+    for (const style of STYLES) {
+      const { exit, entry } = plan({ live: steady, next: steady, recentStyles: [style] });
+      expect([exit % 8, entry % 8]).toEqual([0, 0]);
+    }
+  });
+
   it('leaves before a silent ending', () => {
     const live = createTrack();
     live.bars = live.bars.map((bar, index) =>
@@ -224,6 +238,12 @@ describe('getMixState', () => {
       }
       previous = state;
     }
+  });
+
+  it.each(['blend', 'loop', 'filter'] as const)('%s makes room for the new vocals', (style) => {
+    expect(getMixState(create(style), -16).outgoing.mid).toBeCloseTo(0);
+    expect(getMixState(create(style), 0).outgoing.mid).toBeCloseTo(-0.25);
+    expect(getMixState(create(style), 8).outgoing.mid).toBeCloseTo(-0.6);
   });
 
   it('keeps the old track looping under the new one for a while', () => {

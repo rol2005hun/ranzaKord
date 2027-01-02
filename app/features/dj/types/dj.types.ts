@@ -223,6 +223,10 @@ export interface DjSuggestion {
   reasons: SuggestionReason[];
 }
 
+export interface RankedSuggestion extends DjSuggestion {
+  score: number;
+}
+
 export interface CrateSource {
   value: string;
   label: string;
