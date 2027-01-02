@@ -1,10 +1,13 @@
 <script setup lang="ts">
+import { IMAGE_SIZE, resizeImageUrl } from '@/utils/image';
+
 import { formatClock } from '../utils/formatClock';
 
 import type { CueId, DeckId, DjMode } from '../types/dj.types';
 
 import DjRange from './DjRange.vue';
 import DjTurntable from './DjTurntable.vue';
+import AppSongLink from '@/components/shared/SongLink.vue';
 
 interface Props {
   id: DeckId;
@@ -58,13 +61,19 @@ const overviewPath = computed(() =>
     :class="`dj-deck--${mode}`"
     :aria-label="$t('dj.deck.name', { deck: letter })">
     <header v-if="mode === 'full'" class="dj-deck__header">
-      <span class="dj-deck__letter" v-bind="hands.getHand(`${id}-deck`)" aria-hidden="true">
-        {{ letter }}
-      </span>
+      <AppCoverImage
+        class="dj-deck__cover"
+        :src="resizeImageUrl(deck.track?.thumbnailUrl, IMAGE_SIZE.thumb)">
+        <AppIcon name="ph:music-note" />
+      </AppCoverImage>
       <div class="dj-deck__info">
-        <p class="dj-deck__title">{{ deck.track?.title ?? $t('dj.deck.empty') }}</p>
+        <p class="dj-deck__title">
+          <AppSongLink v-if="deck.track" :video-id="deck.track.videoId" :title="deck.track.title" />
+          <template v-else>{{ $t('dj.deck.empty') }}</template>
+        </p>
         <p class="dj-deck__muted" role="status">
-          {{ statusText || (deck.track?.artist ?? $t('dj.deck.emptyHint')) }}
+          <AppTrackArtists v-if="deck.track && !statusText" :track="deck.track" />
+          <template v-else>{{ statusText || $t('dj.deck.emptyHint') }}</template>
         </p>
       </div>
       <div class="dj-deck__tempo">
@@ -98,7 +107,16 @@ const overviewPath = computed(() =>
       </div>
     </div>
 
-    <DjTurntable :id="id" class="dj-deck__turntable" />
+    <div class="dj-deck__player">
+      <span
+        v-if="mode === 'full'"
+        class="dj-deck__letter"
+        v-bind="hands.getHand(`${id}-deck`)"
+        aria-hidden="true">
+        {{ letter }}
+      </span>
+      <DjTurntable :id="id" class="dj-deck__turntable" />
+    </div>
 
     <div v-if="mode === 'phone'" class="dj-deck__summary">
       <span>
@@ -192,17 +210,33 @@ const overviewPath = computed(() =>
     gap: var(--space-3);
   }
 
+  &__player {
+    position: relative;
+  }
+
   &__letter {
+    position: absolute;
+    top: 0;
+    left: 0;
     display: grid;
-    flex: none;
     place-items: center;
-    width: 40px;
-    height: 40px;
+    width: 36px;
+    height: 36px;
     border-radius: min(var(--radius-md), 12px);
     background: var(--deck-strong);
     color: var(--deck-on-strong);
     font-size: var(--text-xl);
     font-weight: var(--font-weight-semibold);
+  }
+
+  &__cover {
+    --cover-fallback-bg: var(--deck-button);
+    --cover-fallback-color: var(--deck-muted);
+
+    flex: none;
+    width: 40px;
+    height: 40px;
+    border-radius: min(var(--radius-md), 12px);
   }
 
   &__info {

@@ -527,6 +527,12 @@ export function usePlayer() {
     }
   }
 
+  function restoreMediaSession(): void {
+    if (!import.meta.client || !('mediaSession' in navigator)) return;
+    if (store.currentTrack) updateMediaSession(store.currentTrack);
+    else navigator.mediaSession.metadata = null;
+  }
+
   function bindAudio(el1: HTMLAudioElement, el2: HTMLAudioElement) {
     if (audioAbortController) {
       audioAbortController.abort();
@@ -1910,6 +1916,7 @@ export function usePlayer() {
     bindAudio,
     ...controls,
     local,
+    restoreMediaSession,
     setVolume,
     toggleShuffle,
     toggleRepeat,

@@ -226,6 +226,7 @@ export function useDj() {
 
   async function load(id: DeckId, track: Track): Promise<boolean> {
     if (isBlockedByRoom()) return false;
+    library.removePlanned(track.videoId);
     if (track.durationSeconds > MAX_TRACK_SECONDS) {
       toast.info(t('dj.errors.tooLong'));
       return false;
@@ -249,7 +250,7 @@ export function useDj() {
       );
       request.signal.throwIfAborted();
       deck.progress = 100;
-      const analysis = await analyzeTrack(buffer, store.knownFeatures[track.videoId]);
+      const analysis = await analyzeTrack(buffer, store.getFeatures(track.videoId));
       request.signal.throwIfAborted();
       const { bpm, firstBeat, key, energy, drop, waveform, overview, cues, bars, gain } = analysis;
       const features = { bpm, firstBeat, key, energy, drop };

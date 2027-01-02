@@ -84,6 +84,32 @@ export interface MixState {
   speed: number;
 }
 
+export type AccentStyle = 'accentBuild' | 'accentSweep' | 'accentEcho';
+
+export interface Accent {
+  style: AccentStyle;
+  time: number;
+  lead: number;
+  score: number;
+}
+
+export interface AccentRequest {
+  bars: Bar[];
+  bpm: number;
+  from: number;
+  until: number;
+}
+
+export interface AccentState {
+  knobs: KnobValues;
+  echo: number;
+}
+
+export interface ActiveAccent {
+  deck: DeckId;
+  accent: Accent;
+}
+
 export interface Waveform {
   rate: number;
   full: Uint8Array;
@@ -223,6 +249,7 @@ export type ControlId =
 export type DjActor = 'ai' | 'user';
 
 export type AiMoveId =
+  | AccentStyle
   | 'load'
   | 'play'
   | 'start'

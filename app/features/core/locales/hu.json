@@ -108,5 +108,6 @@
   "rank": {
     "creator": "ranzaKreator",
     "developer": "Fejlesztő"
-  }
+  },
+  "openSong": "{title} megnyitása a YouTube Musicban"
 }

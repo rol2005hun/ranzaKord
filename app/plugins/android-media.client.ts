@@ -1,3 +1,5 @@
+import { useActivePlayback } from '@/features/player/composables/useActivePlayback';
+
 declare global {
   interface Window {
     AndroidMedia?: {
@@ -11,41 +13,40 @@ export default defineNuxtPlugin(() => {
   if (!import.meta.client) return;
   if (!window.AndroidMedia && !/android/i.test(navigator.userAgent)) return;
 
-  const playerStore = usePlayerStore();
-  const player = usePlayer();
+  const playback = useActivePlayback();
 
   window.addEventListener('android_media_action', (e: Event) => {
     const customEvent = e as CustomEvent<string>;
     switch (customEvent.detail) {
       case 'play':
-        player.resume();
+        playback.play();
         break;
       case 'pause':
-        player.pause();
+        playback.pause();
         break;
       case 'next':
-        player.playNext();
+        playback.next();
         break;
       case 'prev':
-        player.playPrev();
+        playback.prev();
         break;
     }
   });
 
   watch(
     () => [
-      playerStore.currentTrack?.videoId,
-      playerStore.currentTrack?.title,
-      playerStore.currentTrack?.artist,
-      playerStore.currentTrack?.thumbnailUrl,
-      playerStore.isPlaying
+      playback.track.value?.videoId,
+      playback.track.value?.title,
+      playback.track.value?.artist,
+      playback.track.value?.thumbnailUrl,
+      playback.isPlaying.value
     ],
     () => {
       if (window.AndroidMedia) {
-        const track = playerStore.currentTrack;
+        const track = playback.track.value;
         if (track) {
           window.AndroidMedia.updateState(
-            playerStore.isPlaying,
+            playback.isPlaying.value,
             track.title || '',
             track.artist || '',
             track.thumbnailUrl || ''

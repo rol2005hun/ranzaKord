@@ -1,11 +1,11 @@
 import { register, unregisterAll, isRegistered } from '@tauri-apps/plugin-global-shortcut';
 import { usePlayerStore } from '../stores/usePlayerStore';
-import { usePlayer } from './usePlayer';
+import { useActivePlayback } from './useActivePlayback';
 import { isTauri } from '@tauri-apps/api/core';
 
 export function useGlobalShortcuts() {
   const playerStore = usePlayerStore();
-  const player = usePlayer();
+  const playback = useActivePlayback();
 
   const SHORTCUTS = {
     PLAY_PAUSE: 'CommandOrControl+Alt+Space',
@@ -22,13 +22,13 @@ export function useGlobalShortcuts() {
     if (cmdOrCtrl && e.altKey) {
       if (e.code === 'Space') {
         e.preventDefault();
-        player.togglePlay();
+        playback.toggle();
       } else if (e.code === 'ArrowRight') {
         e.preventDefault();
-        player.playNext();
+        playback.next();
       } else if (e.code === 'ArrowLeft') {
         e.preventDefault();
-        player.playPrev();
+        playback.prev();
       }
     }
   }
@@ -57,21 +57,21 @@ export function useGlobalShortcuts() {
       const playPauseRegistered = await isRegistered(SHORTCUTS.PLAY_PAUSE);
       if (!playPauseRegistered) {
         await register(SHORTCUTS.PLAY_PAUSE, () => {
-          player.togglePlay();
+          playback.toggle();
         });
       }
 
       const nextRegistered = await isRegistered(SHORTCUTS.NEXT);
       if (!nextRegistered) {
         await register(SHORTCUTS.NEXT, () => {
-          player.playNext();
+          playback.next();
         });
       }
 
       const prevRegistered = await isRegistered(SHORTCUTS.PREVIOUS);
       if (!prevRegistered) {
         await register(SHORTCUTS.PREVIOUS, () => {
-          player.playPrev();
+          playback.prev();
         });
       }
     } catch (error) {

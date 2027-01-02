@@ -1,5 +1,6 @@
 import { invoke, isTauri } from '@tauri-apps/api/core';
 
+import { getPlaybackSurface } from '@/features/player/utils/playbackSurface';
 import { loadStoredQueue, saveStoredQueue } from '@/features/player/utils/queueStorage';
 
 import type { CrossfadeType, PlaybackContext, Track } from '@/features/player/types/player.types';
@@ -574,21 +575,22 @@ export const usePlayerStore = defineStore(
         const pauseIconUrl =
           'https://cdn.jsdelivr.net/gh/twitter/twemoji@14.0.2/assets/72x72/23f8.png';
 
-        if (isPlaying.value && currentTrack.value) {
-          const speed = playbackSpeed.value > 0 ? playbackSpeed.value : 1;
+        const surface = getPlaybackSurface()?.getState();
+        const track = surface ? surface.track : currentTrack.value;
+        const isActive = surface ? surface.isPlaying : isPlaying.value;
+        const position = surface ? surface.position : currentTimeSeconds.value;
+        const knownDuration = surface ? surface.duration : durationSeconds.value;
+        const currentDuration = knownDuration > 0 ? knownDuration : track?.durationSeconds || 0;
+        const activeSpeed = surface ? surface.speed : playbackSpeed.value;
+
+        if (isActive && track) {
+          const speed = activeSpeed > 0 ? activeSpeed : 1;
           const nowSec = Date.now() / 1000;
-          const startTimestamp = Math.round(nowSec - currentTimeSeconds.value / speed);
-          const currentDuration =
-            durationSeconds.value > 0
-              ? durationSeconds.value
-              : currentTrack.value.durationSeconds || 0;
-          const remainingRealSec = Math.max(
-            0,
-            (currentDuration - currentTimeSeconds.value) / speed
-          );
+          const startTimestamp = Math.round(nowSec - position / speed);
+          const remainingRealSec = Math.max(0, (currentDuration - position) / speed);
           const endTimestamp = currentDuration > 0 ? Math.round(nowSec + remainingRealSec) : null;
 
-          const isSameTrack = lastTrackId === currentTrack.value.videoId;
+          const isSameTrack = lastTrackId === track.videoId;
           const isSamePlaying = lastIsPlaying === true;
           const isSameEnd = lastEndTimestamp === endTimestamp;
           const drift = Math.abs(startTimestamp - lastStartTimestamp);
@@ -598,20 +600,20 @@ export const usePlayerStore = defineStore(
           }
 
           lastStartTimestamp = startTimestamp;
-          lastTrackId = currentTrack.value.videoId;
+          lastTrackId = track.videoId;
           lastIsPlaying = true;
           lastEndTimestamp = endTimestamp;
           lastPausedText = '';
 
           if (callId !== discordSyncCallId) return;
 
-          const buttonUrl = baseUrl ? `${baseUrl}/?play=${currentTrack.value.videoId}` : undefined;
+          const buttonUrl = baseUrl ? `${baseUrl}/?play=${track.videoId}` : undefined;
 
           await invoke('set_discord_presence', {
-            details: currentTrack.value.title,
-            stateStr: currentTrack.value.artist,
-            largeImage: currentTrack.value.thumbnailUrl,
-            largeText: undefined,
+            details: track.title,
+            stateStr: track.artist,
+            largeImage: track.thumbnailUrl,
+            largeText: surface?.label,
             smallImage: undefined,
             smallText: undefined,
             buttonUrl,
@@ -619,18 +621,14 @@ export const usePlayerStore = defineStore(
             endTimestamp,
             isPlaying: true
           });
-        } else if (currentTrack.value) {
-          const currentDuration =
-            durationSeconds.value > 0
-              ? durationSeconds.value
-              : currentTrack.value.durationSeconds || 0;
-          const posText = formatRpcTime(currentTimeSeconds.value);
+        } else if (track) {
+          const posText = formatRpcTime(position);
           const pausedText =
             currentDuration > 0
               ? `⏸ ${posText} / ${formatRpcTime(currentDuration)}`
               : `⏸ ${posText}`;
 
-          const isSameTrack = lastTrackId === currentTrack.value.videoId;
+          const isSameTrack = lastTrackId === track.videoId;
           const isSamePlaying = lastIsPlaying === false;
           const isSamePausedText = lastPausedText === pausedText;
 
@@ -639,20 +637,20 @@ export const usePlayerStore = defineStore(
           }
 
           lastIsPlaying = false;
-          lastTrackId = currentTrack.value.videoId;
+          lastTrackId = track.videoId;
           lastStartTimestamp = 0;
           lastEndTimestamp = null;
           lastPausedText = pausedText;
 
           if (callId !== discordSyncCallId) return;
 
-          const buttonUrl = baseUrl ? `${baseUrl}/?play=${currentTrack.value.videoId}` : undefined;
+          const buttonUrl = baseUrl ? `${baseUrl}/?play=${track.videoId}` : undefined;
 
           await invoke('set_discord_presence', {
-            details: currentTrack.value.title,
-            stateStr: currentTrack.value.artist,
-            largeImage: currentTrack.value.thumbnailUrl,
-            largeText: pausedText,
+            details: track.title,
+            stateStr: track.artist,
+            largeImage: track.thumbnailUrl,
+            largeText: surface ? `${surface.label} ${pausedText}` : pausedText,
             smallImage: pauseIconUrl,
             smallText: 'Paused',
             buttonUrl,
@@ -718,6 +716,16 @@ export const usePlayerStore = defineStore(
         doSyncDiscord();
 
         watch(
+          () => {
+            const surface = getPlaybackSurface()?.getState();
+            return surface ? `${surface.track?.videoId}|${surface.isPlaying}|${surface.label}` : '';
+          },
+          () => {
+            doSyncDiscord(true);
+          }
+        );
+
+        watch(
           () => isPlaying.value,
           () => {
             doSyncDiscord(true);
@@ -741,7 +749,7 @@ export const usePlayerStore = defineStore(
         );
 
         useIntervalFn(() => {
-          if (isPlaying.value) {
+          if (getPlaybackSurface()?.getState().isPlaying ?? isPlaying.value) {
             doSyncDiscord();
           }
         }, 5000);

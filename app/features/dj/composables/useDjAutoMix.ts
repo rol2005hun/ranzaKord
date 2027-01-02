@@ -1,8 +1,11 @@
-import { getDeckPosition, START_DELAY } from '../utils/djEngine';
+import { getAccentState, planAccents } from '../utils/accents';
+import { getDeckPosition, setDeckEcho, START_DELAY } from '../utils/djEngine';
 import { getMixMoves, getMixState, planTransition } from '../utils/transition';
 import { getOtherDeck } from './useDj';
 
 import type {
+  Accent,
+  ActiveAccent,
   AiMoveId,
   ControlId,
   DeckId,
@@ -27,6 +30,8 @@ const USER_IDLE_MS = 8000;
 const CROSSFADE_STEP = 0.01;
 const CROSSFADE_DONE = 0.95;
 const LONGEST_WAIT_BEATS = 32;
+const REPLACE_SECONDS = 30;
+const ACCENTS_UNTIL_SHARE = 0.9;
 const KNOBS: KnobId[] = ['high', 'mid', 'low', 'filter'];
 const NEUTRAL_KNOBS: KnobValues = { high: 0, mid: 0, low: 0, filter: 0 };
 const NO_EFFECTS = { echo: 0, riser: 0, speed: 1 };
@@ -44,6 +49,10 @@ let previousState: MixState | null = null;
 let isLoadingNext = false;
 let isMixRequested = false;
 let failedIds: string[] = [];
+let ownPickId = '';
+let accents: Accent[] = [];
+let accentsFor = '';
+let activeAccent: ActiveAccent | null = null;
 
 function toMixTrack({ features, tempo, duration, bars }: DeckState): MixTrack {
   return { bpm: features?.bpm ?? 120, key: features?.key ?? '', tempo, duration, bars };
@@ -51,6 +60,7 @@ function toMixTrack({ features, tempo, duration, bars }: DeckState): MixTrack {
 
 export function useDjAutoMix() {
   const store = useDjStore();
+  const library = useDjLibraryStore();
   const hands = useDjHandsStore();
   const dj = useDj();
   const { getNextTrack } = useDjCrate();
@@ -94,6 +104,53 @@ export function useDjAutoMix() {
     isMixRequested = false;
   }
 
+  function clearAccent(): void {
+    if (!activeAccent) return;
+    const { deck } = activeAccent;
+    activeAccent = null;
+    setDeckEcho(deck, 0, 0.5);
+    setKnobs(deck, NEUTRAL_KNOBS);
+  }
+
+  function canStartAccent(live: DeckId): boolean {
+    const isNeutral = KNOBS.every((knob) => store.decks[live].knobs[knob] === 0);
+    const isFree = KNOBS.every((knob) => !hands.isClaimed(`${live}-${knob}`));
+    return isNeutral && isFree && hands.getIdleMs() > USER_IDLE_MS;
+  }
+
+  function playAccents(live: DeckId): void {
+    const { track, features, bars, duration } = store.decks[live];
+    if (!library.hasAccents || !track || !features) {
+      clearAccent();
+      return;
+    }
+    const position = getDeckPosition(live, LOOKAHEAD_SECONDS);
+    if (accentsFor !== track.videoId) {
+      accentsFor = track.videoId;
+      const until = duration * ACCENTS_UNTIL_SHARE;
+      accents = planAccents({ bars, bpm: features.bpm, from: position, until });
+    }
+    const beat = 60 / features.bpm;
+    const latest = plan.value ? getStart(plan.value) - beat : duration;
+    const accent = accents.find(
+      ({ time, lead }) => position >= time - lead * beat && position < time && time <= latest
+    );
+    if (!accent) {
+      clearAccent();
+      return;
+    }
+    const beatsLeft = (position - accent.time) / beat;
+    if (activeAccent?.accent !== accent || activeAccent.deck !== live) {
+      clearAccent();
+      if (beatsLeft > 1 - accent.lead || !canStartAccent(live)) return;
+      activeAccent = { deck: live, accent };
+      addMove(accent.style, { deck: live });
+    }
+    const { knobs, echo } = getAccentState(accent, beatsLeft);
+    setKnobs(live, knobs);
+    setDeckEcho(live, echo, beat / (1 + store.decks[live].tempo / 100));
+  }
+
   function clearMix(): void {
     const gone = getOtherDeck(target);
     dj.applyEffects(gone, NO_EFFECTS, 0.5);
@@ -109,6 +166,8 @@ export function useDjAutoMix() {
     if (timer) clearInterval(timer);
     timer = null;
     if (isMixing.value) clearMix();
+    clearAccent();
+    accentsFor = '';
     forgetPlan();
     easedTempo = null;
     store.isAutoMixing = false;
@@ -136,6 +195,8 @@ export function useDjAutoMix() {
         toast.info(t('dj.errors.noNext'));
         return;
       }
+      const isPlanned = library.plannedTracks.some(({ videoId }) => videoId === track.videoId);
+      ownPickId = isPlanned ? '' : track.videoId;
       addMove('load', { deck: id, title: track.title });
       hands.touch(`${id}-deck`);
       if (await dj.load(id, track)) failedIds = [];
@@ -174,6 +235,7 @@ export function useDjAutoMix() {
   }
 
   function startMix(id: DeckId, { exit, entry, isSynced, nextTempo }: TransitionPlan): void {
+    clearAccent();
     const live = getOtherDeck(id);
     const liveRate = 1 + store.decks[live].tempo / 100;
     target = id;
@@ -293,6 +355,21 @@ export function useDjAutoMix() {
     hands.releaseDeck(silent);
   }
 
+  function replaceOwnPick(next: DeckId, secondsLeft: number): boolean {
+    const [planned] = library.plannedTracks;
+    const { track } = store.decks[next];
+    if (!planned || !track || track.videoId !== ownPickId) return false;
+    if (planned.videoId === track.videoId) {
+      library.removePlanned(planned.videoId);
+      ownPickId = '';
+      return false;
+    }
+    if (isLoadingNext || isMixRequested || secondsLeft < REPLACE_SECONDS) return false;
+    dj.unload(next);
+    void loadNext(next);
+    return true;
+  }
+
   function tick(): void {
     hands.expireTouches();
     if (isMixing.value) {
@@ -300,6 +377,7 @@ export function useDjAutoMix() {
       return;
     }
     const { a, b } = store.decks;
+    if (a.isPlaying === b.isPlaying) clearAccent();
     if (!a.isPlaying && !b.isPlaying) {
       if (hands.isHeld) return;
       const ready = a.status === 'ready' ? 'a' : b.status === 'ready' ? 'b' : null;
@@ -325,6 +403,7 @@ export function useDjAutoMix() {
     const next = getOtherDeck(live);
     centerOn(live);
     easeTempo(live);
+    playAccents(live);
     if (store.decks[next].status !== 'ready') {
       if (plan.value) forgetPlan();
       if (store.decks[next].status !== 'loading') void loadNext(next);
@@ -332,6 +411,7 @@ export function useDjAutoMix() {
     }
     const position = getDeckPosition(live);
     const current = updatePlan(live, next, position);
+    if (replaceOwnPick(next, getStart(current) - position)) return;
     if (position >= getStart(current)) startMix(next, current);
   }
 

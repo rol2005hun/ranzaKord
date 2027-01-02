@@ -1,6 +1,7 @@
 import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 
+import { useActivePlayback } from '@/features/player/composables/useActivePlayback';
 import { isTauriApp } from '@/utils/tauri';
 
 type TaskbarMediaAction = 'shuffle' | 'prev' | 'toggle' | 'next' | 'repeat';
@@ -11,23 +12,24 @@ export default defineNuxtPlugin(() => {
 
   const player = usePlayer();
   const playerStore = usePlayerStore();
+  const playback = useActivePlayback();
 
   let unlistenControl: (() => void) | null = null;
   let isDisposed = false;
 
   listen<TaskbarMediaAction>('taskbar-media-control', (event) => {
     if (event.payload === 'shuffle') {
-      player.toggleShuffle();
+      if (!playback.hasSurface.value) player.toggleShuffle();
     } else if (event.payload === 'prev') {
-      player.playPrev();
+      playback.prev();
     } else if (event.payload === 'toggle') {
-      if (!playerStore.isLoading) {
-        player.togglePlay();
+      if (!playback.isLoading.value) {
+        playback.toggle();
       }
     } else if (event.payload === 'next') {
-      player.playNext();
+      playback.next();
     } else if (event.payload === 'repeat') {
-      player.toggleRepeat();
+      if (!playback.hasSurface.value) player.toggleRepeat();
     }
   })
     .then((unlisten) => {
@@ -47,10 +49,10 @@ export default defineNuxtPlugin(() => {
 
   watch(
     [
-      () => playerStore.isPlaying,
-      () => playerStore.isLoading,
-      () => playerStore.playbackOrder === 'random',
-      () => playerStore.repeatMode
+      playback.isPlaying,
+      playback.isLoading,
+      () => !playback.hasSurface.value && playerStore.playbackOrder === 'random',
+      () => (playback.hasSurface.value ? 'off' : playerStore.repeatMode)
     ],
     ([isPlaying, isLoading, isShuffled, repeatMode]) => {
       invoke('update_taskbar_playback_state', {

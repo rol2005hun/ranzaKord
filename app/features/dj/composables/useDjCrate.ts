@@ -30,6 +30,7 @@ function fromSearch({
   id,
   title,
   artist,
+  artists,
   artistId,
   thumbnailUrl,
   durationSeconds
@@ -38,6 +39,7 @@ function fromSearch({
     videoId: id,
     title,
     artist,
+    artists,
     artistId,
     thumbnailUrl,
     durationSeconds: durationSeconds ?? 0
@@ -187,6 +189,8 @@ export function useDjCrate() {
   }
 
   async function getNextTrack(skippedIds: string[] = []): Promise<Track | null> {
+    const planned = library.plannedTracks.find(({ videoId }) => !skippedIds.includes(videoId));
+    if (planned) return planned;
     const candidates = items.value.filter(({ videoId }) => !skippedIds.includes(videoId));
     const fresh = candidates.filter(({ videoId }) => !store.usedIds.includes(videoId));
     const choices = fresh.length > 0 ? fresh : candidates;

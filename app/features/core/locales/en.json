@@ -119,5 +119,6 @@
   "rank": {
     "creator": "ranzaKreator",
     "developer": "Developer"
-  }
+  },
+  "openSong": "Open {title} in YouTube Music"
 }

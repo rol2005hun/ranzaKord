@@ -122,6 +122,23 @@ export interface PlayerRemote {
   needsUser: () => boolean;
 }
 
+export interface PlaybackSurfaceState {
+  track: Track | null;
+  isPlaying: boolean;
+  isLoading: boolean;
+  position: number;
+  duration: number;
+  speed: number;
+  label: string;
+}
+
+export interface PlaybackSurface {
+  getState: () => PlaybackSurfaceState;
+  toggle: () => void;
+  next: () => void;
+  prev: () => void;
+}
+
 export interface LocalPlayerControls {
   playTrack: (track: Track, startTime: number, isShown: boolean) => Promise<void>;
   pause: () => void;

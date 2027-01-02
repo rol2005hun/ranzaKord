@@ -87,7 +87,8 @@
   },
   "activity": {
     "title": "What is the AI doing?",
-    "release": "Give back to AI"
+    "release": "Give back to AI",
+    "accents": "Effects during songs"
   },
   "moves": {
     "ai": {
@@ -103,7 +104,10 @@
       "brake": "Brakes the record on deck {deck}",
       "swap": "Switches to {title}",
       "tempo": "Restores the tempo of deck {deck}",
-      "handOver": "Leaves this transition to you"
+      "handOver": "Leaves this transition to you",
+      "accentBuild": "Cuts the bass before the drop on deck {deck}",
+      "accentSweep": "Plays with the filter on deck {deck}",
+      "accentEcho": "Throws an echo on deck {deck}"
     },
     "user": {
       "knob": "You: {knob}, deck {deck}",
@@ -123,6 +127,15 @@
     "title": "Leave the DJ deck?",
     "text": "The music stops and your mix may be lost.",
     "confirm": "Leave"
+  },
+  "plan": {
+    "title": "Your order",
+    "clear": "Clear",
+    "add": "Add {title} to your order",
+    "addHint": "Add to your order",
+    "move": "Move {title}",
+    "remove": "Remove {title} from your order",
+    "removeHint": "Remove from your order"
   },
   "suggestions": {
     "title": "This would fit",

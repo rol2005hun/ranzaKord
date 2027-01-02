@@ -87,7 +87,8 @@
   },
   "activity": {
     "title": "Mit csinál az AI?",
-    "release": "Vegye vissza"
+    "release": "Vegye vissza",
+    "accents": "Effektek szám közben"
   },
   "moves": {
     "ai": {
@@ -103,7 +104,10 @@
       "brake": "Lefékezi a lemezt, {deck} deck",
       "swap": "Átvált erre: {title}",
       "tempo": "Visszaállítja a tempót, {deck} deck",
-      "handOver": "Átadja neked ezt az átmenetet"
+      "handOver": "Átadja neked ezt az átmenetet",
+      "accentBuild": "Kiveszi a mélyet a drop előtt, {deck} deck",
+      "accentSweep": "Játszik a szűrővel, {deck} deck",
+      "accentEcho": "Visszhangot dob rá, {deck} deck"
     },
     "user": {
       "knob": "Te: {knob}, {deck} deck",
@@ -123,6 +127,15 @@
     "title": "Kilépsz a DJ pultból?",
     "text": "A zene megáll, a keverésed pedig elveszhet.",
     "confirm": "Kilépek"
+  },
+  "plan": {
+    "title": "A te sorrended",
+    "clear": "Törlés",
+    "add": "{title} a sorrendedbe",
+    "addHint": "Sorrendbe teszem",
+    "move": "{title} áthelyezése",
+    "remove": "{title} kivétele a sorrendből",
+    "removeHint": "Kiveszem a sorrendből"
   },
   "suggestions": {
     "title": "Ez passzolna ide",

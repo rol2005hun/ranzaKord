@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { IMAGE_SIZE, resizeImageUrl } from '@/utils/image';
 
+import { useDjPlayback } from '../composables/useDjPlayback';
+
 import type { DeckColors, DeckId, DjMode } from '../types/dj.types';
 
 import DjActivity from './DjActivity.vue';
@@ -16,6 +18,7 @@ const PHONE_WIDTH = 768;
 const SIDE_CRATE_WIDTH = 1360;
 
 useDjSession();
+useDjPlayback();
 
 const store = useDjStore();
 const player = usePlayer();

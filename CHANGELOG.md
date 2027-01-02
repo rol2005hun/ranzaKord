@@ -14,6 +14,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **AI DJ**: Mixes a playlist on its own with seven transitions (bass swap, loop out, filter fade, drop, smooth fade, echo out, vinyl brake). Every move is listed and highlighted, and any control can be taken over at any time.
 - **DJ Suggestions**: Up to three known tracks that fit the playing one by tempo, key and energy. Track analysis results are shared between users through the new `/api/dj` endpoints, without storing who played them.
 - **DJ Search**: Any song can be found and loaded from the deck, and long playlists load in pages while scrolling.
+- **DJ Order**: Songs can be lined up in a list that is reordered by dragging or with the arrow keys. The AI DJ plays them first, in that order.
+- **DJ Effects**: The AI DJ cuts the bass before a drop, sweeps the filter or adds an echo up to three times in a song. Can be turned off on the deck.
+- **Full Text on Hover**: Any text that the app shortens shows its full length in a tooltip.
 - **Listen Together**: Shared rooms with a common queue, synchronized playback, host or everyone control, invite links and emoji reactions.
 - **Friends**: People who follow each other see the current song in the side panel and on profiles, and can join or invite each other to a room. Can be turned off in the account settings.
 - **New for You**: Albums and singles from the last 90 days by the most played artists, with a marker for unseen releases.
@@ -31,6 +34,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Performance**: Overlays load on demand, the queue moved to IndexedDB, database reads and caches were reduced, the logo shrank, and listeners of the same song share audio chunks on the server.
 - **Song Options**: Search results can be played next, queued, downloaded, turned into a radio or opened at the artist.
 - **Search**: The overview fills the screen width, shows more songs, artists and albums, links to each category, and categories list up to twice as many results. Official songs come first, videos and remixes have their own section and category, plain YouTube channels are listed apart from artists, and podcasts are left out.
+- **DJ Deck Takeover**: Opening the deck stops the player, except in a shared room. Media keys, global shortcuts, taskbar buttons, the Android notification and Discord follow the deck while it is open.
+- **DJ Track List**: Songs link to YouTube Music and artists to their page, search sections can be collapsed, decks show the cover, and saved track analysis is reused when a song is loaded.
+- **Loading Skeletons**: Track lists, the sidebar and the DJ track list draw only as many placeholder rows as fit on the screen.
 - **Player**: The bar turns into the artist section bar on scroll, one button opens the side panel, and the equalizer preset is a dropdown.
 - **Artist Details**: Redesigned artist panel in the player.
 - **In-App Changelog**: Rewritten for listeners.

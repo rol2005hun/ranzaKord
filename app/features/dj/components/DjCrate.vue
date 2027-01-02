@@ -1,12 +1,15 @@
 <script setup lang="ts">
 import { IMAGE_SIZE, resizeImageUrl } from '@/utils/image';
+import { countFittingRows, getVisibleBottom } from '@/utils/skeletonRows';
 
 import { formatClock } from '../utils/formatClock';
 
 import type { CatalogGroup, CatalogResults, CrateItem, CrateMode, DeckId } from '../types/dj.types';
 import type { Track } from '@/features/player/types/player.types';
 
+import DjPlan from './DjPlan.vue';
 import DjSuggestions from './DjSuggestions.vue';
+import AppSongLink from '@/components/shared/SongLink.vue';
 
 interface Props {
   mode?: CrateMode;
@@ -24,9 +27,11 @@ const ROW_HEIGHT = 60;
 const EXTRA_ROWS = 6;
 const SCROLL_STOP_MS = 200;
 const SEARCH_MS = 300;
+const PLACEHOLDER_PREFIX = 'placeholder-';
 
 const { t, n } = useI18n({ useScope: 'global' });
 const store = useDjStore();
+const library = useDjLibraryStore();
 const dj = useDjControls();
 const crate = useDjCrate();
 const autoMix = useDjAutoMix();
@@ -35,9 +40,12 @@ const search = ref('');
 const foundIds = ref<string[]>([]);
 const catalog = ref<CatalogResults>({ others: [], videos: [] });
 const isSearching = ref(false);
+const closedGroups = useLocalStorage<CatalogGroup[]>('dj-closed-groups', []);
 const listRef = ref<HTMLElement | null>(null);
 const scrollTop = ref(0);
 const { height: listHeight } = useElementSize(listRef);
+const { height: windowHeight } = useWindowSize();
+const roomForRows = ref(0);
 
 const visibleItems = computed<CrateItem[]>(() => {
   const words = search.value.trim().toLowerCase();
@@ -50,20 +58,37 @@ const visibleItems = computed<CrateItem[]>(() => {
   );
 });
 
-const entries = computed<(CrateItem | CatalogGroup)[]>(() => {
+const foundGroups = computed(() => {
   const shown = new Set(visibleItems.value.map(({ videoId }) => videoId));
-  const found = GROUPS.flatMap((group) => {
+  return GROUPS.map((group) => {
     const tracks = catalog.value[group].filter(({ videoId }) => !shown.has(videoId));
     tracks.forEach(({ videoId }) => shown.add(videoId));
-    return tracks.length > 0
-      ? [group, ...tracks.map((track) => crate.toItem(track.videoId, track))]
-      : [];
-  });
+    return { group, tracks };
+  }).filter(({ tracks }) => tracks.length > 0);
+});
+
+const entries = computed<(CrateItem | CatalogGroup)[]>(() => {
+  if (crate.isLoading.value && visibleItems.value.length === 0) return createPlaceholders(0);
+  if (isSearching.value && foundGroups.value.length === 0) {
+    return [
+      ...visibleItems.value,
+      'others',
+      ...(isClosed('others') ? [] : createPlaceholders(visibleItems.value.length + 1))
+    ];
+  }
+  const found = foundGroups.value.flatMap(({ group, tracks }) => [
+    group,
+    ...(isClosed(group) ? [] : tracks.map((track) => crate.toItem(track.videoId, track)))
+  ]);
   return [...visibleItems.value, ...found];
 });
 
+const hasPlan = computed(() => !search.value.trim() && library.plannedTracks.length > 0);
+const planNumbers = computed(
+  () => new Map(library.plannedTracks.map(({ videoId }, index) => [videoId, index + 1]))
+);
 const hasSuggestions = computed(
-  () => !search.value.trim() && store.decks[store.liveDeck].features !== null
+  () => !hasPlan.value && !search.value.trim() && store.decks[store.liveDeck].features !== null
 );
 const canPick = computed(
   () => !autoMix.isMixing.value && !(store.decks.a.isPlaying && store.decks.b.isPlaying)
@@ -84,17 +109,51 @@ const heightBelow = computed(
 );
 
 const missingIds = computed(() =>
-  rows.value.flatMap((item) => (typeof item !== 'string' && !item.track ? item.videoId : []))
+  rows.value.flatMap((item) =>
+    typeof item !== 'string' && !item.track && !item.videoId.startsWith(PLACEHOLDER_PREFIX)
+      ? item.videoId
+      : []
+  )
 );
+
+function createPlaceholders(rowsAbove: number): CrateItem[] {
+  const count = countFittingRows(roomForRows.value - rowsAbove * ROW_HEIGHT, ROW_HEIGHT);
+  return Array.from({ length: count }, (_, index) =>
+    crate.toItem(`${PLACEHOLDER_PREFIX}${index}`, null)
+  );
+}
+
+function measureRoom(): void {
+  const list = listRef.value;
+  if (!list) return;
+  const headHeight = list.querySelector('thead')?.clientHeight ?? 0;
+  roomForRows.value = getVisibleBottom(list) - list.getBoundingClientRect().top - headHeight;
+}
+
+function isClosed(group: CatalogGroup): boolean {
+  return closedGroups.value.includes(group);
+}
+
+function toggleGroup(group: CatalogGroup): void {
+  closedGroups.value = isClosed(group)
+    ? closedGroups.value.filter((id) => id !== group)
+    : [...closedGroups.value, group];
+}
+
+function getGroupSize(group: CatalogGroup): number {
+  return foundGroups.value.find((found) => found.group === group)?.tracks.length ?? 0;
+}
 
 function updateScrollTop(): void {
   scrollTop.value = listRef.value?.scrollTop ?? 0;
 }
 
 watch(listRef, updateScrollTop);
+watch([listRef, listHeight, windowHeight], measureRoom, { flush: 'post' });
 
 watch([search, () => store.sourceId], () => {
   listRef.value?.scrollTo({ top: 0 });
+  scrollTop.value = 0;
   foundIds.value = [];
   catalog.value = { others: [], videos: [] };
   isSearching.value = search.value.trim() !== '';
@@ -136,6 +195,11 @@ function onLoad(deck: DeckId, track: Track): void {
   emit('load', deck);
 }
 
+function togglePlanned(track: Track): void {
+  if (planNumbers.value.has(track.videoId)) library.removePlanned(track.videoId);
+  else library.addPlanned(track);
+}
+
 function onPick(track: Track): void {
   onLoad(store.liveDeck === 'a' ? 'b' : 'a', track);
 }
@@ -144,26 +208,33 @@ function formatBpm({ features }: CrateItem): string {
   return features ? n(features.bpm, { maximumFractionDigits: 0 }) : '–';
 }
 
-function getSubtitle(item: CrateItem, track: Track): string {
+function getFacts(item: CrateItem): string {
   const { features, match } = item;
-  if (props.mode !== 'sheet' || !features) return track.artist;
-  return [`${formatBpm(item)} ${t('dj.deck.bpm')}`, features.key, t(`dj.match.${match}`)]
-    .filter(Boolean)
-    .join(', ');
+  if (props.mode !== 'sheet' || !features) return '';
+  const fit = match === 'unknown' ? '' : t(`dj.match.${match}`);
+  return [`${formatBpm(item)} ${t('dj.deck.bpm')}`, features.key, fit].filter(Boolean).join(', ');
 }
 </script>
 
 <template>
   <section class="dj-crate" :class="`dj-crate--${mode}`" :aria-label="$t('dj.crate.title')">
     <header v-if="mode !== 'sheet'" class="dj-crate__header">
-      <h2 class="dj-crate__title">{{ $t('dj.crate.title') }}</h2>
-      <span class="dj-crate__count">
-        {{ $t('dj.crate.count', { count: store.crateIds.length }, store.crateIds.length) }}
-      </span>
+      <div class="dj-crate__heading">
+        <h2 class="dj-crate__title">{{ $t('dj.crate.title') }}</h2>
+        <span class="dj-crate__count">
+          {{ $t('dj.crate.count', { count: store.crateIds.length }, store.crateIds.length) }}
+        </span>
+      </div>
+      <div class="dj-crate__source">
+        <AppSelect
+          :model-value="store.sourceId"
+          :options="crate.sources.value"
+          @update:model-value="crate.loadSource(String($event))" />
+      </div>
     </header>
 
     <div class="dj-crate__tools">
-      <div class="dj-crate__source">
+      <div v-if="mode === 'sheet'" class="dj-crate__source">
         <AppSelect
           :model-value="store.sourceId"
           :options="crate.sources.value"
@@ -175,17 +246,18 @@ function getSubtitle(item: CrateItem, track: Track): string {
         :placeholder="$t('dj.crate.search')" />
     </div>
 
+    <DjPlan v-if="hasPlan" :disabled="!canPick" @pick="onPick" />
     <DjSuggestions v-if="hasSuggestions" :disabled="!canPick" @pick="onPick" />
 
-    <div
-      v-if="crate.isLoading.value || (isSearching && entries.length === 0)"
-      class="dj-crate__empty">
-      <AppSpinner />
-    </div>
-    <p v-else-if="entries.length === 0" class="dj-crate__empty">
+    <p v-if="entries.length === 0" class="dj-crate__empty">
       {{ $t(search ? 'dj.crate.noResults' : 'dj.crate.empty') }}
     </p>
-    <div v-else ref="listRef" class="dj-crate__list" @scroll.passive="updateScrollTop">
+    <div
+      v-else
+      ref="listRef"
+      class="dj-crate__list"
+      :aria-busy="isSearching || crate.isLoading.value"
+      @scroll.passive="updateScrollTop">
       <table class="dj-crate__table" :aria-rowcount="entries.length + 1">
         <thead>
           <tr>
@@ -209,7 +281,34 @@ function getSubtitle(item: CrateItem, track: Track): string {
             :key="typeof item === 'string' ? item : item.videoId">
             <tr v-if="typeof item === 'string'" :style="{ height: `${ROW_HEIGHT}px` }">
               <th :colspan="columnCount" scope="rowgroup" class="dj-crate__group">
-                {{ $t(`dj.crate.${item}`) }}
+                <button
+                  type="button"
+                  class="dj-crate__toggle"
+                  :aria-expanded="!isClosed(item)"
+                  @click="toggleGroup(item)">
+                  <span>{{ $t(`dj.crate.${item}`) }}</span>
+                  <span v-if="getGroupSize(item)" class="dj-crate__count">
+                    {{ n(getGroupSize(item)) }}
+                  </span>
+                  <span
+                    class="dj-crate__chevron"
+                    :class="{ 'dj-crate__chevron--closed': isClosed(item) }"
+                    aria-hidden="true">
+                    <svg
+                      width="16"
+                      height="16"
+                      viewBox="0 0 16 16"
+                      fill="none"
+                      xmlns="http://www.w3.org/2000/svg">
+                      <path
+                        d="M4 6L8 10L12 6"
+                        stroke="currentColor"
+                        stroke-width="1.5"
+                        stroke-linecap="round"
+                        stroke-linejoin="round" />
+                    </svg>
+                  </span>
+                </button>
               </th>
             </tr>
             <tr v-else :aria-rowindex="firstRow + index + 2" :style="{ height: `${ROW_HEIGHT}px` }">
@@ -219,8 +318,13 @@ function getSubtitle(item: CrateItem, track: Track): string {
                     class="dj-crate__cover"
                     :src="resizeImageUrl(item.track.thumbnailUrl, IMAGE_SIZE.thumb)" />
                   <div class="dj-crate__names">
-                    <p class="dj-crate__name">{{ item.track.title }}</p>
-                    <p class="dj-crate__artist">{{ getSubtitle(item, item.track) }}</p>
+                    <p class="dj-crate__name">
+                      <AppSongLink :video-id="item.videoId" :title="item.track.title" />
+                    </p>
+                    <p class="dj-crate__artist">
+                      <template v-if="getFacts(item)">{{ getFacts(item) }}</template>
+                      <AppTrackArtists v-else :track="item.track" />
+                    </p>
                   </div>
                 </div>
                 <div v-else class="dj-crate__track-content" aria-hidden="true">
@@ -241,6 +345,7 @@ function getSubtitle(item: CrateItem, track: Track): string {
                     {{ $t(`dj.match.${item.match}`) }}
                   </p>
                 </template>
+                <div v-else-if="!item.track" class="dj-crate__line app-skeleton" />
                 <span v-else class="dj-crate__artist" :title="$t('dj.match.unknown')">–</span>
               </td>
               <td v-if="!isCompact" class="dj-crate__number">{{ formatBpm(item) }}</td>
@@ -249,13 +354,28 @@ function getSubtitle(item: CrateItem, track: Track): string {
                 v-if="!isCompact"
                 class="dj-crate__match"
                 :class="{ 'dj-crate__match--perfect': item.match === 'perfect' }">
-                {{ $t(`dj.match.${item.match}`) }}
+                {{ item.features && item.match === 'unknown' ? '–' : $t(`dj.match.${item.match}`) }}
               </td>
               <td v-if="!isCompact" class="dj-crate__number dj-crate__length">
                 {{ item.track ? formatClock(item.track.durationSeconds) : '–' }}
               </td>
               <td>
                 <div v-if="item.track" class="dj-crate__buttons">
+                  <button
+                    type="button"
+                    class="dj-crate__load"
+                    :class="{ 'dj-crate__load--planned': planNumbers.has(item.videoId) }"
+                    :aria-pressed="planNumbers.has(item.videoId)"
+                    :aria-label="$t('dj.plan.add', { title: item.track.title })"
+                    :data-tooltip="
+                      $t(planNumbers.has(item.videoId) ? 'dj.plan.removeHint' : 'dj.plan.addHint')
+                    "
+                    @click="togglePlanned(item.track)">
+                    <template v-if="planNumbers.has(item.videoId)">
+                      {{ n(planNumbers.get(item.videoId) ?? 0) }}
+                    </template>
+                    <AppIcon v-else name="ph:plus" />
+                  </button>
                   <button
                     v-for="id in DECKS"
                     :key="id"
@@ -267,6 +387,9 @@ function getSubtitle(item: CrateItem, track: Track): string {
                     @click="onLoad(id, item.track)">
                     {{ id.toUpperCase() }}
                   </button>
+                </div>
+                <div v-else class="dj-crate__buttons" aria-hidden="true">
+                  <div v-for="bone in 3" :key="bone" class="dj-crate__button-bone app-skeleton" />
                 </div>
               </td>
             </tr>
@@ -287,10 +410,14 @@ function getSubtitle(item: CrateItem, track: Track): string {
 
   &__header {
     display: flex;
-    align-items: baseline;
+    align-items: center;
     justify-content: space-between;
-    gap: var(--space-3);
-    margin-bottom: var(--space-4);
+    gap: var(--space-4);
+    margin-bottom: var(--space-3);
+  }
+
+  &__heading {
+    flex: none;
   }
 
   &__count {
@@ -308,6 +435,7 @@ function getSubtitle(item: CrateItem, track: Track): string {
   &__title {
     margin: 0;
     font-size: var(--text-section);
+    line-height: 1.2;
   }
 
   &__match {
@@ -322,6 +450,40 @@ function getSubtitle(item: CrateItem, track: Track): string {
     vertical-align: bottom;
   }
 
+  &__toggle {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    width: 100%;
+    min-height: 44px;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+  }
+
+  &__chevron {
+    display: grid;
+    margin-left: auto;
+    color: var(--color-text-secondary);
+    transition: transform 0.2s ease;
+
+    &--closed {
+      transform: rotate(-90deg);
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      transition: none;
+    }
+  }
+
+  &__toggle:hover &__chevron {
+    color: var(--color-text-primary);
+  }
+
   &__tools {
     display: flex;
     flex-wrap: wrap;
@@ -331,7 +493,8 @@ function getSubtitle(item: CrateItem, track: Track): string {
   }
 
   &__source {
-    width: 220px;
+    flex: 0 1 220px;
+    min-width: 0;
   }
 
   &__search {
@@ -451,7 +614,15 @@ function getSubtitle(item: CrateItem, track: Track): string {
     gap: var(--space-2);
   }
 
+  &__button-bone {
+    width: 40px;
+    height: 40px;
+    border-radius: var(--radius-lg);
+  }
+
   &__load {
+    display: grid;
+    place-items: center;
     width: 44px;
     height: 44px;
     border: 0;
@@ -462,7 +633,8 @@ function getSubtitle(item: CrateItem, track: Track): string {
     font-weight: var(--font-weight-semibold);
     cursor: pointer;
 
-    &:hover {
+    &:hover,
+    &--planned {
       background: var(--color-text-primary);
       color: var(--color-bg);
     }
@@ -482,12 +654,14 @@ function getSubtitle(item: CrateItem, track: Track): string {
   }
 
   &--panel &__facts {
-    width: 30%;
+    width: 28%;
     max-width: 0;
   }
 
-  &--panel &__load {
-    width: 40px;
+  &--panel &__load,
+  &--panel &__button-bone {
+    width: 34px;
+    padding: 0;
     height: 40px;
   }
 
@@ -495,9 +669,8 @@ function getSubtitle(item: CrateItem, track: Track): string {
     max-height: 55vh;
   }
 
-  &--panel &__source,
   &--sheet &__source {
-    width: 100%;
+    flex-basis: 100%;
   }
 
   &--panel &__table,

@@ -1,6 +1,8 @@
 import type { EffectScope } from 'vue';
 import { effectScope } from 'vue';
 
+import { getPlayerRemote } from '@/features/player/utils/playerRemote';
+
 import {
   getDeckPosition,
   setDeckEndedListener,
@@ -16,6 +18,7 @@ let afterLeaving: EffectScope | null = null;
 export function useDjSession() {
   const store = useDjStore();
   const library = useDjLibraryStore();
+  const player = usePlayer();
   const playerStore = usePlayerStore();
   const playlistsStore = usePlaylistsStore();
   const dj = useDj();
@@ -48,9 +51,14 @@ export function useDjSession() {
     () => playerStore.isPlaying,
     (isPlaying) => {
       if (!isPlaying) return;
+      if (!getPlayerRemote()) {
+        player.pause();
+        return;
+      }
       autoMix.stop();
       dj.pauseAll();
-    }
+    },
+    { immediate: true }
   );
 
   watch(

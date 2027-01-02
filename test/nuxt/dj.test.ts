@@ -8,7 +8,10 @@ import { useDjCrate } from '@/features/dj/composables/useDjCrate';
 import { useDjAutoMix } from '@/features/dj/composables/useDjAutoMix';
 import { useDjControls } from '@/features/dj/composables/useDjControls';
 import { useDjHandsStore } from '@/features/dj/stores/useDjHandsStore';
+import { useDjLibraryStore } from '@/features/dj/stores/useDjLibraryStore';
 import { useDjStore } from '@/features/dj/stores/useDjStore';
+import { useActivePlayback } from '@/features/player/composables/useActivePlayback';
+import { usePlayerStore } from '@/features/player/stores/usePlayerStore';
 import { usePlaylistsStore } from '@/features/playlists/stores/usePlaylistsStore';
 
 import type { DeckId, TrackFeatures } from '@/features/dj/types/dj.types';
@@ -147,6 +150,30 @@ describe('DJ deck', () => {
     random.mockRestore();
   });
 
+  it('plays the planned tracks first, in the order set by the user', async () => {
+    const library = useDjLibraryStore();
+    useDjStore().setCrate(['one', 'two'].map(createTrack));
+    const wrapper = await mountSuspended(DjCrate);
+    for (const id of ['x', 'y', 'z']) library.addPlanned(createTrack(id));
+    await wrapper.find('tbody .dj-crate__load').trigger('click');
+    const getIds = () => library.plannedTracks.map(({ videoId }) => videoId);
+    expect(getIds()).toEqual(['x', 'y', 'z', 'one']);
+
+    const handles = wrapper.findAll('.dj-plan__handle:not(.dj-plan__remove)');
+    await handles[2]?.trigger('keydown', { key: 'ArrowUp' });
+    library.movePlanned('one', 0);
+    expect(getIds()).toEqual(['one', 'x', 'z', 'y']);
+
+    const { getNextTrack } = useDjCrate();
+    expect((await getNextTrack())?.videoId).toBe('one');
+    expect((await getNextTrack(['one']))?.videoId).toBe('x');
+    void useDj().load('a', createTrack('one'));
+    useDj().unload('a');
+    expect(getIds()).toEqual(['x', 'z', 'y']);
+    library.clearPlanned();
+    wrapper.unmount();
+  });
+
   it('avoids very long tracks as the next one', async () => {
     const long = { ...createTrack('long'), durationSeconds: 3600 };
     useDjStore().setCrate([long, createTrack('short')]);
@@ -157,9 +184,30 @@ describe('DJ deck', () => {
     useDjStore().setCrate(['one', 'two'].map(createTrack));
     const wrapper = await mountSuspended(DjCrate);
     await wrapper.find('input[type="search"]').setValue('two');
-    expect(wrapper.findAll('tbody tr')).toHaveLength(1);
+    expect(wrapper.findAll('tbody .app-song-link')).toHaveLength(1);
     expect(wrapper.text()).toContain('Title two');
     wrapper.unmount();
+  });
+
+  it('takes over the music and the media controls while it is open', async () => {
+    const playerStore = usePlayerStore();
+    const playback = useActivePlayback();
+    playerStore.currentTrack = createTrack('song');
+    expect(playback.track.value?.videoId).toBe('song');
+
+    const wrapper = await mountSuspended(DjView);
+    fillDeck('a', { bpm: 120, firstBeat: 0, key: '8A', energy: 0.5, drop: 0 });
+    expect(playback.track.value?.videoId).toBe('deck-a');
+    playback.play();
+    expect(useDjStore().decks.a.isPlaying).toBe(true);
+    expect(playback.isPlaying.value).toBe(true);
+    playback.pause();
+    expect(useDjStore().decks.a.isPlaying).toBe(false);
+
+    wrapper.unmount();
+    expect(playback.track.value?.videoId).toBe('song');
+    playerStore.currentTrack = null;
+    useDjStore().resetDeck('a');
   });
 
   describe('with a long playlist', () => {
@@ -222,13 +270,25 @@ describe('DJ deck', () => {
       openPlaylist();
       const wrapper = await mountSuspended(DjCrate);
       await wrapper.find('input[type="search"]').setValue('somewhere');
+      expect(wrapper.find('.dj-crate__button-bone').exists()).toBe(true);
       await vi.waitFor(() => expect(wrapper.find('tbody').text()).toContain('Somewhere Else'));
+      expect(wrapper.find('.dj-crate__button-bone').exists()).toBe(false);
       expect(wrapper.findAll('.dj-crate__group')).toHaveLength(2);
       expect(wrapper.text().indexOf('Somewhere Else')).toBeLessThan(
         wrapper.text().indexOf('Somewhere Remix')
       );
-      await wrapper.find('tbody .dj-crate__load').trigger('click');
+      expect(wrapper.find('.app-song-link').attributes('href')).toContain('watch?v=new-song');
+      expect(wrapper.find('.app-track-artists__link').attributes('href')).toBe('/artist/X');
+      await wrapper.findAll('tbody .dj-crate__load')[1]?.trigger('click');
       expect(wrapper.emitted('load')).toEqual([['a']]);
+
+      const toggle = wrapper.find('.dj-crate__toggle');
+      await toggle.trigger('click');
+      expect(toggle.attributes('aria-expanded')).toBe('false');
+      expect(wrapper.text()).not.toContain('Somewhere Else');
+      expect(wrapper.text()).toContain('Somewhere Remix');
+      await toggle.trigger('click');
+      expect(wrapper.text()).toContain('Somewhere Else');
       unregister();
       wrapper.unmount();
     });
@@ -351,6 +411,25 @@ describe('DJ deck', () => {
       await vi.advanceTimersByTimeAsync(1000);
       expect(store.isAutoMixing).toBe(false);
       expect(useDjHandsStore().moves.filter(({ move }) => move === 'load')).toHaveLength(3);
+    });
+
+    it('cuts the bass before a drop and brings it back on the beat', () => {
+      const store = useDjStore();
+      store.resetDeck('b');
+      store.decks.a.bars = bars;
+      useDjAutoMix().start();
+      vi.advanceTimersByTime(9000);
+      const { knobs } = store.decks.a;
+      for (const position of [36.1, 39.4]) {
+        engine.positions.a = position;
+        vi.advanceTimersByTime(50);
+      }
+      expect(knobs.low).toBeLessThan(-0.8);
+      expect(knobs.filter).toBeGreaterThan(0.3);
+      engine.positions.a = 40;
+      vi.advanceTimersByTime(50);
+      expect([knobs.low, knobs.filter]).toEqual([0, 0]);
+      expect(useDjHandsStore().moves.map(({ move }) => move)).toContain('accentBuild');
     });
 
     it('leaves a knob alone once the user has turned it', () => {
