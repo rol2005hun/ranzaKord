@@ -441,6 +441,27 @@ describe('Shared Components', () => {
       wrapper.unmount();
       host.remove();
     });
+
+    it.each([
+      [300, 'A very long song title'],
+      [100, undefined]
+    ])('shows the full text only when it is cut (%i px wide)', async (scrollWidth, expected) => {
+      const host = document.createElement('p');
+      host.style.overflow = 'hidden';
+      host.style.textOverflow = 'ellipsis';
+      host.innerHTML = '<a>A very long\n song title</a>';
+      Object.defineProperty(host, 'scrollWidth', { value: scrollWidth });
+      Object.defineProperty(host, 'clientWidth', { value: 100 });
+      document.body.appendChild(host);
+
+      const wrapper = await mountSuspended(AppGlobalTooltip);
+      host.firstElementChild?.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }));
+      await nextTick();
+      expect(document.body.querySelector('.tooltip')?.textContent?.trim()).toBe(expected);
+
+      wrapper.unmount();
+      host.remove();
+    });
   });
 
   describe('SearchInput', () => {

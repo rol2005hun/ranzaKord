@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useSkeletonRows } from '@/composables/useSkeletonRows';
 import { IMAGE_SIZE, resizeImageUrl } from '@/utils/image';
 import { retryImageOnError } from '@/utils/imageRetry';
 
@@ -70,6 +71,9 @@ const isMounted = ref(false);
 onMounted(() => {
   isMounted.value = true;
 });
+
+const skeletonRef = ref<HTMLElement | null>(null);
+const skeletonRows = useSkeletonRows(skeletonRef, 6);
 </script>
 
 <template>
@@ -104,10 +108,10 @@ onMounted(() => {
           </div>
         </div>
       </div>
-      <div class="music-page__skeleton-tracks">
+      <div ref="skeletonRef" class="music-page__skeleton-tracks">
         <slot name="skeleton-tracks">
           <div
-            v-for="i in 6"
+            v-for="i in skeletonRows"
             :key="`sk-${i}`"
             class="music-page__track music-page__track--skeleton">
             <div class="music-page__track-num-wrapper">

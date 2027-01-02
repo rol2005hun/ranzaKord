@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useSkeletonRows } from '@/composables/useSkeletonRows';
 import { IMAGE_SIZE, resizeImageUrl } from '@/utils/image';
 
 const ROUTES_TO_PRELOAD = [
@@ -134,6 +135,9 @@ const stopPageHook = useNuxtApp().hook('page:finish', () => {
   if (mainRef.value) mainRef.value.scrollTop = 0;
 });
 onBeforeUnmount(stopPageHook);
+
+const skeletonRef = ref<HTMLElement | null>(null);
+const skeletonRows = useSkeletonRows(skeletonRef, 5);
 </script>
 
 <template>
@@ -199,9 +203,10 @@ onBeforeUnmount(stopPageHook);
 
           <div
             v-if="!isHydrated || playlistsStore.isLoading"
+            ref="skeletonRef"
             class="music-layout__library-skeletons">
             <div
-              v-for="i in 5"
+              v-for="i in skeletonRows"
               :key="`skeleton-${i}`"
               class="app-sidebar-item music-layout__playlist-item music-layout__playlist-skeleton">
               <div class="music-layout__playlist-cover skeleton-box"></div>

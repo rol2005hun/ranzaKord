@@ -1,5 +1,7 @@
 import {
   computeTooltipPlacement,
+  findCutElement,
+  getCutText,
   isIconOnlyControl,
   isValidTooltipPosition
 } from '@/utils/tooltip';
@@ -45,7 +47,7 @@ function extractTooltipText(element: HTMLElement): string {
     return ariaLabel;
   }
 
-  return '';
+  return getCutText(element);
 }
 
 function extractPreferredPosition(element: HTMLElement): TooltipPosition {
@@ -162,6 +164,10 @@ function resolveCandidate(eventTarget: EventTarget | null): HTMLElement | null {
     return null;
   }
 
+  return findLabeledElement(eventTarget) ?? findCutElement(eventTarget);
+}
+
+function findLabeledElement(eventTarget: Element): HTMLElement | null {
   let current: Element | null = eventTarget;
   while (current) {
     const match: Element | null = current.closest(TARGET_SELECTOR);
@@ -225,8 +231,10 @@ function onMouseOut(event: MouseEvent): void {
 
 function onFocusIn(event: FocusEvent): void {
   if (isTouchInteraction) return;
-  const candidate = resolveCandidate(event.target);
-  if (candidate && candidate.matches(':focus-visible')) {
+  const { target } = event;
+  if (!(target instanceof Element) || !target.matches(':focus-visible')) return;
+  const candidate = resolveCandidate(target);
+  if (candidate) {
     activateTarget(candidate);
   }
 }

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useSkeletonRows } from '@/composables/useSkeletonRows';
 import { IMAGE_SIZE, resizeImageUrl } from '@/utils/image';
 
 import { computed, ref, onMounted } from 'vue';
@@ -169,6 +170,9 @@ const isHydrated = ref(false);
 onMounted(() => {
   isHydrated.value = true;
 });
+
+const skeletonRef = ref<HTMLElement | null>(null);
+const skeletonRows = useSkeletonRows(skeletonRef, 15);
 </script>
 
 <template>
@@ -591,9 +595,12 @@ onMounted(() => {
         </Transition>
       </div>
       <template v-if="isLoading">
-        <div class="app-track-list__skeletons" style="padding-top: var(--space-2)">
+        <div
+          ref="skeletonRef"
+          class="app-track-list__skeletons"
+          style="padding-top: var(--space-2)">
           <div
-            v-for="i in 15"
+            v-for="i in skeletonRows"
             :key="`normal-skel-${i}`"
             class="app-track-list__track app-track-list__track--skeleton"
             :style="{ height: `${itemHeight}px`, gridTemplateColumns: gridColumns }">

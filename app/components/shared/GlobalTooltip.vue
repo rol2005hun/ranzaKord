@@ -64,10 +64,15 @@ onBeforeUnmount(() => {
   border: 1px solid var(--color-border-hover, var(--color-border));
   box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45);
   border-radius: var(--radius-md);
-  max-width: 280px;
-  white-space: nowrap;
+  display: -webkit-box;
+  box-sizing: border-box;
+  width: max-content;
+  max-width: min(360px, calc(100vw - 16px));
   overflow: hidden;
-  text-overflow: ellipsis;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 8;
+  line-clamp: 8;
   pointer-events: none;
   user-select: none;
   z-index: 300000;

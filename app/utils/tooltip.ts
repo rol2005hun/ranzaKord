@@ -2,6 +2,7 @@ import type { TooltipPlacement, TooltipPosition } from '@/types/tooltip.types';
 
 const TOOLTIP_GAP = 8;
 const VIEWPORT_MARGIN = 8;
+const MAX_CUT_LEVELS = 5;
 
 function clamp(value: number, min: number, max: number): number {
   return Math.min(Math.max(value, min), max);
@@ -139,4 +140,26 @@ export function isIconOnlyControl(element: HTMLElement): boolean {
     element.querySelector('svg, img, canvas, [class*="icon"]') !== null ||
     element.children.length > 0
   );
+}
+
+function isTextCut(element: HTMLElement): boolean {
+  const { overflowX, textOverflow, webkitLineClamp } = window.getComputedStyle(element);
+  if (overflowX === 'visible') return false;
+  if (webkitLineClamp && webkitLineClamp !== 'none') {
+    return element.scrollHeight > element.clientHeight + 1;
+  }
+  return textOverflow === 'ellipsis' && element.scrollWidth > element.clientWidth;
+}
+
+export function getCutText(element: HTMLElement): string {
+  return isTextCut(element) ? (element.textContent ?? '').replace(/\s+/g, ' ').trim() : '';
+}
+
+export function findCutElement(start: Element): HTMLElement | null {
+  let current: Element | null = start;
+  for (let level = 0; current && level < MAX_CUT_LEVELS; level++) {
+    if (current instanceof HTMLElement && getCutText(current)) return current;
+    current = current.parentElement;
+  }
+  return null;
 }
